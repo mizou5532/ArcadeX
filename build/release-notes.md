@@ -1,3 +1,4 @@
-Masquer des jeux et regrouper les doublons :
-- Clic droit (ou menu « … ») sur un jeu → « Masquer ce jeu » pour cacher les démos, outils ou jeux gratuits sans intérêt (retrouvables à tout moment via la puce « Masqués ») ;
-- Menu « Regrouper » → « Regrouper les doublons Steam / Epic » pour n'afficher qu'une seule carte quand tu possèdes un jeu sur les deux plateformes.
+Fiches des jeux Epic plus propres et plus utiles :
+- Les tuiles vides (« — ») sont remplacées par des infos réelles : état, taille sur le disque, version locale et note critique ;
+- Bouton « Ouvrir le dossier » directement accessible sous la bannière pour tout jeu installé ;
+- Le bloc vide « Non disponible pour les jeux Epic » est retiré (avec un lien discret vers les Réglages IGDB si les infos manquent).
