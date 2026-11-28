@@ -17,8 +17,9 @@ import {
 } from 'recharts';
 import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
-import { ArtImage, CoverFallback, coverSrcs } from '../components/ArtImage';
+import { CoverArt } from '../components/ArtImage';
 import { gamePath, useLibrary } from '../hooks';
+import { BAR_CURSOR, TOOLTIP_PROPS } from '../chart-theme';
 
 const intFmt = new Intl.NumberFormat('fr-FR');
 const decFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -35,13 +36,7 @@ const PLATFORM_LABEL: Record<'steam' | 'epic', string> = {
 
 const GENRE_COLORS = ['#f5c542', '#eab338', '#dfa22e', '#d19026', '#c27e1f', '#b06d1a', '#9c5d16', '#864e13', '#6e4010'];
 
-const TOOLTIP_STYLE = {
-  backgroundColor: 'rgba(18,20,27,.96)',
-  border: '1px solid rgba(255,255,255,.12)',
-  borderRadius: '12px',
-  color: '#f4f5f7',
-  fontSize: '13px',
-};
+const TOOLTIP_STYLE = TOOLTIP_PROPS.contentStyle;
 
 function formatHoursWhole(minutes: number): string {
   const h = Math.round(minutes / 60);
@@ -188,7 +183,7 @@ export default function Stats() {
                     ))}
                   </Pie>
                   <Tooltip
-                    contentStyle={TOOLTIP_STYLE}
+                    {...TOOLTIP_PROPS}
                     formatter={(val) => [`${decFmt.format(Number(val ?? 0))} h`, 'Temps de jeu']}
                   />
                 </PieChart>
@@ -238,8 +233,8 @@ export default function Stats() {
                     axisLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,.04)' }}
-                    contentStyle={TOOLTIP_STYLE}
+                    cursor={BAR_CURSOR}
+                    {...TOOLTIP_PROPS}
                     formatter={(val) => [`${decFmt.format(Number(val ?? 0))} h`, 'Heures']}
                   />
                   <Bar dataKey="hours" radius={[0, 999, 999, 0]} barSize={16} isAnimationActive={anim}>
@@ -277,12 +272,7 @@ export default function Stats() {
                     <span className="text-right text-[13px] text-[#a3a8b8]">{idx + 1}</span>
                     <div className="h-[45px] w-[30px] overflow-hidden rounded-md bg-surface-2">
                       {full ? (
-                        <ArtImage
-                          srcs={coverSrcs(full)}
-                          alt=""
-                          fallback={<CoverFallback title={g.title} className="p-0.5 text-[7px]" />}
-                          className="h-full w-full object-cover"
-                        />
+                        <CoverArt game={full} compact />
                       ) : null}
                     </div>
                     <span className="truncate text-sm font-semibold text-text">{g.title}</span>
@@ -318,8 +308,8 @@ export default function Stats() {
                   <XAxis dataKey="year" stroke="#a3a8b8" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis allowDecimals={false} stroke="#8b90a0" fontSize={12} tickLine={false} axisLine={false} />
                   <Tooltip
-                    cursor={{ fill: 'rgba(255,255,255,.04)' }}
-                    contentStyle={TOOLTIP_STYLE}
+                    cursor={BAR_CURSOR}
+                    {...TOOLTIP_PROPS}
                     formatter={(val) => [`${val} jeu${Number(val) > 1 ? 'x' : ''}`, 'Dernière session']}
                   />
                   <Bar dataKey="games" radius={[10, 10, 4, 4]} maxBarSize={52} isAnimationActive={anim}>

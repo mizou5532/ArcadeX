@@ -180,3 +180,14 @@ export function libraryStats(games: Game[]): LibraryStats {
     criticVsPlaytime,
   };
 }
+
+/**
+ * « Mieux notés, jamais lancés » : jeux jamais lancés (temps connu et nul) notés au moins `minScore`,
+ * du mieux noté au moins bien noté, limités à `limit` ; `total` compte tous les jeux concernés.
+ */
+export function bestUnplayed(games: Game[], limit: number, minScore = 80): { list: Game[]; total: number } {
+  const all = games
+    .filter((g) => (g.meta?.criticScore ?? 0) >= minScore && g.playtimeMinutes === 0)
+    .sort((a, b) => (b.meta?.criticScore ?? 0) - (a.meta?.criticScore ?? 0) || collator.compare(a.title, b.title));
+  return { list: all.slice(0, limit), total: all.length };
+}

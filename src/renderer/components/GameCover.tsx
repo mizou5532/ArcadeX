@@ -3,7 +3,7 @@ import { Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
-import { ArtImage, CoverFallback, coverSrcs } from './ArtImage';
+import { CoverArt } from './ArtImage';
 
 export type GameAction = 'play' | 'install' | 'update';
 
@@ -61,12 +61,7 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
       className="group flex cursor-pointer flex-col gap-2.5 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
       <div className="relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-all duration-200 group-hover:scale-[1.03] group-hover:shadow-[0_18px_40px_rgba(0,0,0,.6)]">
-        <ArtImage
-          srcs={coverSrcs(game)}
-          alt={game.title}
-          fallback={<CoverFallback title={game.title} />}
-          className={`block h-full w-full object-cover ${game.installed ? '' : 'grayscale-[30%] brightness-[0.82]'}`}
-        />
+        <CoverArt game={game} className={game.installed ? '' : 'grayscale-[30%] brightness-[0.82]'} />
 
         <span
           className="absolute left-2 top-2 rounded-full bg-[#07080c]/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"

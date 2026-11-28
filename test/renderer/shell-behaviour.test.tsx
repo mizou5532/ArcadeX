@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Shell } from '../../src/renderer/App';
@@ -55,4 +55,56 @@ describe('routes inconnues', () => {
     await screen.findByRole('main');
     expect(screen.getByRole('button', { name: 'Accueil' })).toHaveClass('text-accent');
   });
+});
+
+describe('défilement entre les pages (n° 1 et 2)', () => {
+  it('ouvre une nouvelle page en haut, même si la précédente était défilée', async () => {
+    setup('/library');
+    await screen.findByText('Ta bibliothèque');
+    const main = screen.getByRole('main');
+    main.scrollTop = 900;
+    fireEvent.scroll(main);
+    fireEvent.click(screen.getByRole('link', { name: 'Stats' }));
+    await screen.findByText('Tes stats');
+    expect(main.scrollTop).toBe(0);
+  });
+
+  it('restaure la position de la bibliothèque au retour', async () => {
+    setup('/library');
+    await screen.findByText('Ta bibliothèque');
+    const main = screen.getByRole('main');
+    main.scrollTop = 900;
+    fireEvent.scroll(main);
+    fireEvent.click(screen.getByRole('link', { name: 'Stats' }));
+    await screen.findByText('Tes stats');
+    fireEvent.click(screen.getByRole('button', { name: 'Retour' }));
+    await screen.findByText('Ta bibliothèque');
+    await waitFor(() => expect(main.scrollTop).toBe(900));
+  });
+});
+
+describe('changement de page (n° 7)', () => {
+  it("affiche la nouvelle page sans attendre la sortie de l'ancienne", async () => {
+    setup('/library');
+    await screen.findByText('Ta bibliothèque');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Stats' }));
+    });
+    expect(screen.queryByText('Ta bibliothèque')).toBeNull();
+    expect(screen.getByText('Tes stats')).toBeInTheDocument();
+  });
+});
+
+describe('pastille « Bibliothèque » (n° 6)', () => {
+  it("n'est pas sélectionnée sur l'accueil", () => {
+    setup('/');
+    expect(screen.getByRole('link', { name: 'Bibliothèque' })).not.toHaveClass('bg-text');
+  });
+
+  for (const path of ['/library', '/game/steam%3A1030300']) {
+    it(`est sélectionnée sur ${path}`, () => {
+      setup(path);
+      expect(screen.getByRole('link', { name: 'Bibliothèque' })).toHaveClass('bg-text');
+    });
+  }
 });

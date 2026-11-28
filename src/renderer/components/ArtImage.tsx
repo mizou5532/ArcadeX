@@ -10,19 +10,31 @@ export interface ArtImageProps {
   loading?: 'lazy' | 'eager';
 }
 
+// Mémoire de session : une image déjà affichée réapparaît sans fondu (plus de clignotement au retour
+// sur une page) et une adresse en échec (404) n'est pas retentée à chaque montage.
+const loadedSrcs = new Set<string>();
+const failedSrcs = new Set<string>();
+
+/** Tests seulement : oublie les images vues. */
+export function resetArtCache(): void {
+  loadedSrcs.clear();
+  failedSrcs.clear();
+}
+
 export function ArtImage({ srcs, alt, fallback, className = '', style, loading = 'lazy' }: ArtImageProps) {
-  const list = srcs.filter((s): s is string => Boolean(s));
+  const list = srcs.filter((s): s is string => Boolean(s) && !failedSrcs.has(s!));
   const key = list.join('\0');
-  const [state, setState] = useState({ key, index: 0, loaded: false });
+  const [state, setState] = useState(() => ({ key, index: 0, loaded: list[0] ? loadedSrcs.has(list[0]) : false }));
   const imgRef = useRef<HTMLImageElement>(null);
 
   const index = state.key === key ? state.index : 0;
-  const loaded = state.key === key ? state.loaded : false;
   const current = list[index];
+  const loaded = state.key === key ? state.loaded : current ? loadedSrcs.has(current) : false;
 
   useEffect(() => {
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
+      loadedSrcs.add(el.currentSrc || el.src);
       setState((prev) => (prev.key === key && prev.index === index ? { ...prev, loaded: true } : { key, index, loaded: true }));
     }
   }, [key, index, current]);
@@ -36,8 +48,14 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
       alt={alt}
       loading={loading}
       style={style}
-      onLoad={() => setState({ key, index, loaded: true })}
-      onError={() => setState({ key, index: index + 1, loaded: false })}
+      onLoad={() => {
+        loadedSrcs.add(current);
+        setState({ key, index, loaded: true });
+      }}
+      onError={() => {
+        failedSrcs.add(current);
+        setState({ key, index: index + 1, loaded: false });
+      }}
       className={`transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'} ${className}`}
     />
   );
@@ -55,7 +73,8 @@ export function titleGradient(title: string): string {
   return `linear-gradient(135deg, hsl(${hue} 38% 22%) 0%, hsl(${hue2} 42% 11%) 100%)`;
 }
 
-export const coverSrcs = (game: Game): (string | undefined)[] => [game.art.cover, game.art.header];
+/** Jaquettes verticales seulement : sans elles, voir `CoverArt` (bannière entière, jamais recadrée). */
+export const coverSrcs = (game: Game): (string | undefined)[] => [game.art.cover];
 export const logoSrcs = (game: Game): (string | undefined)[] => [game.art.logo];
 export const heroSrcs = (game: Game): (string | undefined)[] => [
   game.art.hero,
@@ -81,5 +100,50 @@ export function LogoFallback({ title, className = '' }: { title: string; classNa
     <h1 className={`m-0 font-display text-4xl font-extrabold leading-tight tracking-tight text-text drop-shadow-[0_6px_24px_rgba(0,0,0,.6)] md:text-5xl ${className}`}>
       {title}
     </h1>
+  );
+}
+
+/**
+ * Jaquette d'un jeu (2:3). Sans jaquette verticale, la bannière horizontale est montrée entière,
+ * centrée sur un fond flou d'elle-même, avec le titre ; sans bannière, le dégradé titré.
+ */
+export function CoverArt({ game, className = '', compact = false }: { game: Game; className?: string; compact?: boolean }) {
+  return (
+    <ArtImage
+      srcs={coverSrcs(game)}
+      alt={game.title}
+      fallback={<HeaderCover game={game} className={className} compact={compact} />}
+      className={`block h-full w-full object-cover ${className}`}
+    />
+  );
+}
+
+function HeaderCover({ game, className, compact }: { game: Game; className: string; compact: boolean }) {
+  const fallback = <CoverFallback title={game.title} className={compact ? 'p-1 text-[9px]' : ''} />;
+  if (!game.art.header || failedSrcs.has(game.art.header)) return fallback;
+  return (
+    <div
+      data-testid="header-cover"
+      style={{ background: titleGradient(game.title) }}
+      className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden ${className}`}
+    >
+      <ArtImage
+        srcs={[game.art.header]}
+        alt=""
+        fallback={null}
+        className="absolute inset-0 h-full w-full scale-125 object-cover blur-xl brightness-[0.45] saturate-150"
+      />
+      <ArtImage
+        srcs={[game.art.header]}
+        alt={game.title}
+        fallback={fallback}
+        className="relative w-full object-contain shadow-[0_10px_30px_rgba(0,0,0,.55)]"
+      />
+      {!compact && (
+        <span className="absolute inset-x-3 bottom-3 line-clamp-2 text-center font-display text-sm font-extrabold leading-tight text-text drop-shadow">
+          {game.title}
+        </span>
+      )}
+    </div>
   );
 }

@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DEMO_GAMES } from '@shared/demo';
 import type { Game } from '@shared/types';
-import { ArtImage } from '../../src/renderer/components/ArtImage';
+import { ArtImage, resetArtCache } from '../../src/renderer/components/ArtImage';
 import { GameCover } from '../../src/renderer/components/GameCover';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetArtCache();
+});
 
 describe('ArtImage', () => {
   it('essaie la source suivante sur erreur puis affiche le repli si toutes échouent', () => {
@@ -71,5 +74,43 @@ describe('GameCover', () => {
 
     fireEvent.click(screen.getByText('Outer Wilds'));
     expect(onOpen).toHaveBeenCalledWith(uninstalled);
+  });
+});
+
+describe('ArtImage : images déjà vues (n° 3)', () => {
+  it('une image déjà chargée réapparaît opaque, sans rejouer le fondu', () => {
+    const first = render(<ArtImage srcs={['https://example.com/vu.jpg']} alt="Vu" fallback={null} />);
+    const img = screen.getByRole('img', { name: 'Vu' });
+    expect(img).toHaveClass('opacity-0');
+    fireEvent.load(img);
+    first.unmount();
+
+    render(<ArtImage srcs={['https://example.com/vu.jpg']} alt="Vu" fallback={null} />);
+    expect(screen.getByRole('img', { name: 'Vu' })).toHaveClass('opacity-100');
+  });
+
+  it("une source en échec n'est pas réessayée au montage suivant", () => {
+    const first = render(
+      <ArtImage srcs={['https://example.com/404.jpg', 'https://example.com/ok.jpg']} alt="Repli" fallback={null} />,
+    );
+    fireEvent.error(screen.getByRole('img', { name: 'Repli' }));
+    first.unmount();
+
+    render(<ArtImage srcs={['https://example.com/404.jpg', 'https://example.com/ok.jpg']} alt="Repli" fallback={null} />);
+    expect(screen.getByRole('img', { name: 'Repli' })).toHaveAttribute('src', 'https://example.com/ok.jpg');
+  });
+});
+
+describe('jaquette absente (n° 5)', () => {
+  it('compose une jaquette avec la bannière entière au lieu de la recadrer', () => {
+    const game = DEMO_GAMES[0];
+    render(<GameCover game={game} onOpen={vi.fn()} onAction={vi.fn()} />);
+    fireEvent.error(screen.getByRole('img', { name: game.title }));
+
+    const composed = screen.getByTestId('header-cover');
+    const banner = within(composed).getByRole('img', { name: game.title });
+    expect(banner).toHaveAttribute('src', game.art.header);
+    expect(banner).toHaveClass('object-contain');
+    expect(banner).not.toHaveClass('object-cover');
   });
 });

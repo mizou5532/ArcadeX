@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { autoCategories, filterGames, hasUpdate, libraryStats, searchGames, sortGames } from '@shared/library';
+import { autoCategories, bestUnplayed, filterGames, hasUpdate, libraryStats, searchGames, sortGames } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -137,5 +137,31 @@ describe('performance', () => {
     const t = performance.now();
     sortGames(filterGames(searchGames(games, 'silk'), { kind: 'installed' }), 'critic');
     expect(performance.now() - t).toBeLessThan(50);
+  });
+});
+
+describe('bestUnplayed (n° 6)', () => {
+  const make = (i: number, critic: number | undefined, playtime: number | null): Game => ({
+    id: `steam:${i}`, platform: 'steam', platformId: String(i), title: `Jeu ${i}`, installed: false,
+    playtimeMinutes: playtime, lastPlayed: null, achievements: null, art: {},
+    meta: { genres: [], tags: [], screenshots: [], fetchedAt: '2026-11-28T00:00:00Z', criticScore: critic },
+    collections: [], favorite: false, update: null,
+  });
+
+  it('garde les jeux jamais lancés notés au moins 80, du mieux noté au moins bien noté, limités', () => {
+    const games = [
+      ...Array.from({ length: 30 }, (_, i) => make(i, 80 + (i % 15), 0)),
+      make(100, 99, 120), // déjà joué
+      make(101, 79, 0), // note trop basse
+      make(102, 95, null), // temps inconnu (Epic) : exclu
+      make(103, undefined, 0),
+    ];
+    const { list, total } = bestUnplayed(games, 15);
+    expect(total).toBe(30);
+    expect(list).toHaveLength(15);
+    expect(list[0].meta?.criticScore).toBe(94);
+    expect(list.every((g) => g.playtimeMinutes === 0 && (g.meta?.criticScore ?? 0) >= 80)).toBe(true);
+    const scores = list.map((g) => g.meta!.criticScore!);
+    expect([...scores].sort((a, b) => b - a)).toEqual(scores);
   });
 });

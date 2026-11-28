@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
@@ -65,8 +65,12 @@ export default function Library() {
   const { data: library } = useLibrary();
   const actions = useAction();
 
-  const [filter, setFilter] = useState<Filter>(loadFilter);
-  const [sort, setSort] = useState<SortKey>(loadSort);
+  const location = useLocation();
+  // « Tout voir » de l'accueil ouvre la bibliothèque sur un tri donné (n° 6).
+  const requestedSort = (location.state as { sort?: SortKey } | null)?.sort;
+  const sortRequested = !!requestedSort && requestedSort in SORT_LABELS;
+  const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
+  const [filter, setFilter] = useState<Filter>(() => (sortRequested ? { kind: 'all' } : loadFilter()));
   const [sortOpen, setSortOpen] = useState(false);
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 

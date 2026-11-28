@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
 import { useLibrarySync, useSettings } from './hooks';
+import { rememberScroll, scrollTarget } from './scroll-memory';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
@@ -19,8 +20,12 @@ const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/
 /** Défilement (px) au-delà duquel la barre flottante devient opaque. */
 const SCROLL_THRESHOLD = 24;
 
+/** Images (~0,5 s) pendant lesquelles on réessaie de restaurer une position : la page peut encore grandir. */
+const RESTORE_FRAMES = 30;
+
 export function Shell() {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const { data: settings } = useSettings();
@@ -28,6 +33,8 @@ export function Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const redirectedRef = useRef(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const locationKeyRef = useRef(location.key);
 
   useEffect(() => {
     if (redirectedRef.current || !settings) return;
@@ -50,37 +57,59 @@ export function Shell() {
   }, []);
 
   const overlay = isOverlayRoute(location.pathname);
-  const onMainScroll = (e: React.UIEvent<HTMLElement>) => setScrolled(e.currentTarget.scrollTop > SCROLL_THRESHOLD);
+  const onMainScroll = (e: React.UIEvent<HTMLElement>) => {
+    const y = e.currentTarget.scrollTop;
+    rememberScroll(locationKeyRef.current, y);
+    setScrolled(y > SCROLL_THRESHOLD);
+  };
 
-  // Une nouvelle page démarre en haut : la barre redevient transparente.
-  useEffect(() => setScrolled(false), [location.pathname]);
-  const duration = reduced ? 0 : 0.2;
+  // Le <main> est partagé par toutes les pages : une nouvelle page démarre en haut, un retour
+  // (Précédent / Suivant) retrouve la position où on l'avait laissée (n° 1 et 2).
+  useLayoutEffect(() => {
+    locationKeyRef.current = location.key;
+    const main = mainRef.current;
+    if (!main) return;
+    const target = scrollTarget(location.key, navigationType);
+    main.scrollTop = target;
+    setScrolled(target > SCROLL_THRESHOLD);
+    if (target === 0) return;
+    let frames = 0;
+    let raf = 0;
+    const retry = () => {
+      if (Math.abs(main.scrollTop - target) <= 1 || ++frames > RESTORE_FRAMES) return;
+      main.scrollTop = target;
+      raf = requestAnimationFrame(retry);
+    };
+    raf = requestAnimationFrame(retry);
+    return () => cancelAnimationFrame(raf);
+    // navigationType change toujours avec location.key.
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fondu d'entrée court, sans attendre la sortie de l'ancienne page (~150 ms au lieu de ~470 ms, n° 7).
+  const duration = reduced ? 0 : 0.15;
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative flex h-full flex-col overflow-hidden">
         <TopBar overlay={overlay} scrolled={overlay && scrolled} onOpenSearch={() => setSearchOpen(true)} />
         <ErrorBanner overlay={overlay} />
-        <main onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: reduced ? 0 : 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration }}
-              className="min-h-full"
-            >
-              <Routes location={location}>
-                <Route path="/" element={<Home />} />
-                <Route path="/library" element={<Library />} />
-                <Route path="/game/:id" element={<GameDetail />} />
-                <Route path="/stats" element={<Stats />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </motion.div>
-          </AnimatePresence>
+        <main ref={mainRef} onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: reduced ? 0 : 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration, ease: 'easeOut' }}
+            className="min-h-full"
+          >
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/library" element={<Library />} />
+              <Route path="/game/:id" element={<GameDetail />} />
+              <Route path="/stats" element={<Stats />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </motion.div>
         </main>
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
         <Toasts />

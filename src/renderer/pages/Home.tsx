@@ -2,13 +2,16 @@ import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isRecentlyPlayed } from '@shared/format';
-import { hasUpdate, sortGames } from '@shared/library';
+import { bestUnplayed, hasUpdate, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
-import { ArtImage, CoverFallback, coverSrcs, titleGradient } from '../components/ArtImage';
+import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
+
+/** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
+const TOP_UNPLAYED_LIMIT = 15;
 
 const UPDATE_LABEL: Record<string, string> = {
   available: 'Mise à jour',
@@ -113,22 +116,21 @@ export default function Home() {
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
   }, [games]);
 
-  const { hero, resume, updates, topUnplayed, installed } = useMemo(() => {
+  const { hero, resume, updates, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
     const byRecent = sortGames(games, 'recent');
     const heroGame = byRecent[0] ?? null;
     const resumeList = byRecent
       .filter((g) => g.id !== heroGame?.id && g.lastPlayed !== null)
       .slice(0, 8);
     const updatesList = games.filter(hasUpdate);
-    const unplayedList = games
-      .filter((g) => (g.meta?.criticScore ?? 0) >= 80 && g.playtimeMinutes === 0)
-      .sort((a, b) => (b.meta?.criticScore ?? 0) - (a.meta?.criticScore ?? 0));
+    const unplayed = bestUnplayed(games, TOP_UNPLAYED_LIMIT);
     const installedList = byRecent.filter((g) => g.installed).slice(0, 12);
     return {
       hero: heroGame,
       resume: resumeList,
       updates: updatesList,
-      topUnplayed: unplayedList,
+      topUnplayed: unplayed.list,
+      topUnplayedTotal: unplayed.total,
       installed: installedList,
     };
   }, [games]);
@@ -208,7 +210,19 @@ export default function Home() {
       {topUnplayed.length > 0 && (
         <RowSection
           title="Mieux notés, jamais lancés"
-          right={<span className="text-sm text-[#a3a8b8]">Note de la critique ≥ 80</span>}
+          right={
+            topUnplayedTotal > topUnplayed.length ? (
+              <Link
+                to="/library"
+                state={{ sort: 'critic' }}
+                className="text-[15px] font-semibold text-[#d4d7e0] hover:text-white"
+              >
+                Tout voir ({topUnplayedTotal}) →
+              </Link>
+            ) : (
+              <span className="text-sm text-[#a3a8b8]">Note de la critique ≥ 80</span>
+            )
+          }
         >
           {topUnplayed.map((g, i) => (
             <motion.div
@@ -223,12 +237,7 @@ export default function Home() {
                 className="group flex flex-col gap-2.5 rounded-[16px] transition-transform duration-200 hover:-translate-y-1"
               >
                 <div className="relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-shadow duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
-                  <ArtImage
-                    srcs={coverSrcs(g)}
-                    alt={g.title}
-                    fallback={<CoverFallback title={g.title} />}
-                    className="block h-full w-full object-cover saturate-75"
-                  />
+                  <CoverArt game={g} className="saturate-75" />
                   {g.meta?.criticScore != null && (
                     <span className="absolute right-2.5 top-2.5 flex h-[34px] min-w-[34px] items-center justify-center rounded-[10px] bg-accent px-1.5 font-display text-[15px] font-extrabold text-on-accent">
                       {g.meta.criticScore}

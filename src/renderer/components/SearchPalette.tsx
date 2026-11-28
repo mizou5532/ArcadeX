@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { searchGames } from '@shared/library';
 import { gamePath, useLibrary } from '../hooks';
+import { CoverArt } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
 
 const MAX_RESULTS = 8;
@@ -82,11 +83,9 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               onClick={() => open(i)}
               className={`flex cursor-pointer items-center gap-3 rounded-[14px] p-2 ${i === active ? 'bg-white/[.08]' : ''}`}
             >
-              {g.art.cover ? (
-                <img src={g.art.cover} alt="" className="h-14 w-[37px] shrink-0 rounded-md object-cover" />
-              ) : (
-                <div className="h-14 w-[37px] shrink-0 rounded-md bg-surface-2" />
-              )}
+              <div className="h-14 w-[37px] shrink-0 overflow-hidden rounded-md bg-surface-2">
+                <CoverArt game={g} compact />
+              </div>
               <span className="flex-1 truncate text-sm font-semibold">{g.title}</span>
               <PlatformBadge platform={g.platform} />
             </li>

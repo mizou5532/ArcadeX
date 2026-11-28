@@ -44,7 +44,8 @@ export function TopBar({
   const updates = data?.games.filter(hasUpdate).length ?? 0;
   const refreshing = data?.refreshing ?? false;
   const glass = overlay ? 'glass' : 'bg-surface';
-  const libraryActive = !pathname.startsWith('/stats') && !pathname.startsWith('/settings');
+  // L'accueil a son propre bouton : « Bibliothèque » n'y est pas sélectionnée (n° 6).
+  const libraryActive = pathname.startsWith('/library') || pathname.startsWith('/game/');
   const persona = settings?.steam.personaName || 'Mon profil';
 
   const pill = (active: boolean) =>

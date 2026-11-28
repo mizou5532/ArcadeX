@@ -6,7 +6,7 @@ import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
-import { ArtImage, CoverFallback, coverSrcs } from './ArtImage';
+import { CoverArt } from './ArtImage';
 
 function progressPercent(g: Game): number {
   const u = g.update;
@@ -71,12 +71,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                 return (
                   <div key={g.id} className="flex items-center gap-3">
                     <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
-                      <ArtImage
-                        srcs={coverSrcs(g)}
-                        alt={g.title}
-                        fallback={<CoverFallback title={g.title} className="p-1 text-[9px]" />}
-                        className="h-full w-full object-cover"
-                      />
+                      <CoverArt game={g} compact />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2 text-sm font-semibold">
@@ -119,12 +114,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                 return (
                   <div key={g.id} className="flex items-center gap-3">
                     <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
-                      <ArtImage
-                        srcs={coverSrcs(g)}
-                        alt={g.title}
-                        fallback={<CoverFallback title={g.title} className="p-1 text-[9px]" />}
-                        className="h-full w-full object-cover"
-                      />
+                      <CoverArt game={g} compact />
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-semibold text-text">{g.title}</span>
