@@ -100,7 +100,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | ✅ fait, relu | `3e28dc9` |
 | 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | ✅ fait, relu | `2a2d0bb` |
 
-État des tests au dernier point stable (`5ec167a`) : **180 tests OK**, typecheck et build propres, 6 captures vérifiées sans erreur console.
+État des tests au dernier point stable (commit « fix: polish banner offset, achievements loop and details freshness », qui suit `110a6a6`) : **182 tests OK**, typecheck et build propres, 6 captures vérifiées sans erreur console + contrôle à 1100×800 (barre du haut sur une ligne, bandeau visible).
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -147,7 +147,7 @@ Elles complètent le plan. Les respecter.
   - réglages déplacés dans `SettingsService` (`ce49e36`), avec tests du mappage d'erreurs (`288b9c7`) ;
   - course entre l'enrichissement et l'enregistrement de la session Epic (`0027c7e`) ;
   - succès Steam chargés en arrière-plan pour les 10 jeux joués le plus récemment, et eux seuls (les autres à l'ouverture de leur fiche), spec §7.2 (`1657230`) ;
-  - `secrets.bin` illisible sauvegardé en `secrets.bin.bak` avant écrasement, avertissement si `safeStorage` est indisponible (`5ec167a`).
+  - `secrets.bin` illisible sauvegardé en `secrets.bin.bak` avant écrasement, avertissement si `safeStorage` est indisponible (`5ec167a`). Limite : il n'y a qu'**une** sauvegarde. Un nouvel incident plus tard (fichier de nouveau illisible) écrase le `secrets.bin.bak` précédent.
 - `library-service.ts` fait encore ~550 lignes : les réglages sont sortis, mais les succès en arrière-plan ont été ajoutés.
 
 ## 8. Ce qui reste à faire après les 16 étapes
@@ -177,3 +177,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Build Windows GitHub Actions **vert** (run `46127822924`, https://github.com/mizou5532/steammm/actions/runs/46127822924) : 161 tests OK sous Windows, artefact `Steammm-Windows-Installer` (~128 Mo, `.exe` NSIS) prêt à télécharger et tester.
 - 2026-11-28 — Correctifs des relectures des étapes 7 et 8 (`366a439` → `5ec167a`) : navigation, bandeau d'erreur, fiche rafraîchie, mode démo Electron, `SettingsService`, course enrichissement / session Epic, succès en arrière-plan, sauvegarde de `secrets.bin` (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
 - 2026-11-28 — Décisions sur la relecture : la fiche ouverte n'est plus rechargée à chaque changement (seul son jeu est remplacé depuis l'instantané, sans appel réseau) ; succès en arrière-plan limités aux 10 jeux Steam joués le plus récemment (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
+- 2026-11-28 — Finitions de relecture : la barre du haut ne passe plus à la ligne (champ de recherche qui rétrécit, pseudo tronqué) et le bandeau d'erreur flottant est calé à 82 px, vérifié en capture 1100×800 ; les succès déjà chargés sont gardés si le mode démo s'active pendant le chargement en arrière-plan ; `details()` renvoie l'état actuel du jeu (182 tests OK, typecheck et build propres, 6 captures 0 erreur console).

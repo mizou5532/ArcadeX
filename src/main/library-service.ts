@@ -366,7 +366,7 @@ export class LibraryService extends EventEmitter {
     const load = this.deps.steamAchievements ?? getAchievements;
     let changed = false;
     for (const g of recent) {
-      if (this.isDemo) return;
+      if (this.isDemo) break; // keep what was already loaded
       this.achievementsTried.add(g.id);
       const list = await load(steam.apiKey, steam.steamId, g.platformId).catch(() => null);
       if (!list) continue;
@@ -408,9 +408,11 @@ export class LibraryService extends EventEmitter {
     let game = g;
     if (achievements) {
       const summary = summarize(achievements);
-      game = { ...g, achievements: summary };
+      // The game may have changed while loading (favourite, install state…): start from the current entry.
+      const current = this.games.find((x) => x.id === id) ?? g;
+      game = { ...current, achievements: summary };
       // Unchanged summary: nothing to store or announce.
-      if (JSON.stringify(summary) !== JSON.stringify(g.achievements)) {
+      if (JSON.stringify(summary) !== JSON.stringify(current.achievements)) {
         game = this.patch(id, (x) => ({ ...x, achievements: summary })) ?? game;
         await this.persistCache();
         this.emitChanged();

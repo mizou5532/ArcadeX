@@ -45,11 +45,12 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
 
   return (
     <header
-      className={`drag z-20 flex flex-wrap items-center gap-4 px-6 py-4 ${
+      // Toujours sur une ligne (82 px) : le bandeau d'erreur se place juste dessous en mode flottant.
+      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 py-4 ${
         overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-white/[.06] bg-bg'
       }`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
           <ArrowLeft size={18} />
         </button>
@@ -62,20 +63,20 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
           <Home size={18} />
         </button>
       </div>
-      <nav aria-label="Navigation" className={`no-drag flex gap-1 rounded-full border border-border p-1 ${glass}`}>
+      <nav aria-label="Navigation" className={`no-drag flex shrink-0 gap-1 rounded-full border border-border p-1 ${glass}`}>
         <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
         <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
       </nav>
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`no-drag mx-auto flex h-11 min-w-[320px] max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-[#a3a8b8] ${glass}`}
+        className={`no-drag mx-auto flex h-11 min-w-0 max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-[#a3a8b8] ${glass}`}
       >
-        <Search size={18} aria-hidden />
-        <span className="flex-1 text-left">Rechercher parmi tes {count} jeux</span>
-        <kbd className="rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
+        <Search size={18} aria-hidden className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-left">Rechercher parmi tes {count} jeux</span>
+        <kbd className="shrink-0 rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
       </button>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <div ref={updatesWrapRef} className="relative">
           <button
             type="button"
@@ -107,10 +108,10 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
           onClick={() => navigate('/settings')}
           className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2a2e3b] text-[13px]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2a2e3b] text-[13px]">
             {persona.charAt(0).toUpperCase()}
           </span>
-          {persona}
+          <span className="max-w-[160px] truncate">{persona}</span>
         </button>
         <WindowControls />
       </div>

@@ -34,7 +34,9 @@ describe("bandeau d'erreur", () => {
     for (const path of ['/', '/game/steam%3A1030300']) {
       const banner = await setup(path);
       expect(banner).toHaveTextContent('Impossible de joindre Steam');
-      expect(banner).toHaveClass('absolute', 'top-[76px]', 'z-10');
+      expect(banner).toHaveClass('absolute', 'top-[82px]', 'z-10');
+      // The offset assumes a one-row header: it must never wrap (checked visually at 1100 px).
+      expect(screen.getByRole('banner')).toHaveClass('flex-nowrap');
       cleanup();
       vi.restoreAllMocks();
     }

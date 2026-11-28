@@ -330,6 +330,22 @@ describe('LibraryService — details', () => {
     expect((await storage.readCache())!.games[0].achievements).toMatchObject({ unlocked: 2 });
   });
 
+  it('returns the current game (not the one captured before loading) when the summary is unchanged', async () => {
+    let release!: () => void;
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(
+      () => new Promise((r) => { release = () => r(achievements); }),
+    );
+    const { storage, service } = setup({ steamAchievements, steamNews: async () => [] });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({ games: [game('steam:1', { achievements: { unlocked: 2, total: 3, recent: [achievements[1], achievements[0]] } })], refreshedAt: null });
+    const pending = service.details('steam:1');
+    await vi.waitFor(() => expect(steamAchievements).toHaveBeenCalled());
+    await service.setFavorite('steam:1', true); // changes while the achievements load
+    release();
+    const d = await pending;
+    expect(d.game).toMatchObject({ favorite: true, achievements: { unlocked: 2, total: 3 } });
+  });
+
   it('emits changed only when the achievement summary changed', async () => {
     const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => achievements);
     const { storage, service } = setup({ steamAchievements, steamNews: async () => [] });
@@ -383,6 +399,26 @@ describe('LibraryService — details', () => {
     await service.refresh();
     await service.idle();
     expect(steamAchievements).toHaveBeenCalledTimes(9);
+  });
+
+  it('still stores the achievements loaded before demo mode is switched on mid-way', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({
+      games: [game('steam:1', { lastPlayed: '2026-11-02T00:00:00.000Z' }), game('steam:2', { lastPlayed: '2026-11-01T00:00:00.000Z' })],
+      errors: [],
+    }));
+    let service!: LibraryService;
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => {
+      await service.setDemoMode(true); // user turns demo on while the first game loads
+      return achievements;
+    });
+    const ctx = setup({ loadSteam, steamAchievements });
+    service = ctx.service;
+    await ctx.storage.writeSecrets({ steam: STEAM });
+    await service.refresh();
+    await service.idle();
+    expect(steamAchievements).toHaveBeenCalledTimes(1);
+    const cached = (await ctx.storage.readCache())!.games;
+    expect(cached.find((g) => g.id === 'steam:1')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
   });
 
   it('does not load background achievements without a Steam account', async () => {
