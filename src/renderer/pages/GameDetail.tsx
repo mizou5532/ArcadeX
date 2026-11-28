@@ -13,6 +13,7 @@ import type { GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
+import { CoverZoom } from '../components/CoverZoom';
 
 type NewsFilter = 'all' | 'news' | 'patch';
 
@@ -143,6 +144,7 @@ export default function GameDetail() {
 
   return (
     <div className="pb-16" style={pageStyle}>
+      <CoverZoom gameId={game.id} />
       <Hero
         game={game}
         variant="detail"

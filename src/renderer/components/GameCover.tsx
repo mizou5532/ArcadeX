@@ -5,6 +5,7 @@ import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 import { CoverArt } from './ArtImage';
 import { useAppearance, useReducedMotionPref } from '../appearance';
+import { recordCoverTransition } from '../cover-transition';
 
 /** N° 33 : inclinaison maximale (degrés) de l'effet 3D. */
 const TILT_DEG = 12;
@@ -66,7 +67,12 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
   return (
     <article
       tabIndex={0}
-      onClick={() => onOpen(game)}
+      onClick={() => {
+        // N° 8 : la fiche fera grandir la jaquette depuis cette position.
+        const r = frameRef.current?.getBoundingClientRect();
+        if (r && game.art.cover) recordCoverTransition(game.id, r, game.art.cover);
+        onOpen(game);
+      }}
       onMouseMove={tiltOn ? onTiltMove : undefined}
       onMouseLeave={tiltOn ? () => setTilt(0, 0, 50, 50) : undefined}
       onKeyDown={(e) => {
