@@ -12,7 +12,15 @@ import { WindowControls } from './WindowControls';
 const ICON_BTN =
   'ghost no-drag relative flex h-11 w-11 items-center justify-center rounded-full border border-border text-text cursor-pointer';
 
-export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSearch: () => void }) {
+export function TopBar({
+  overlay,
+  scrolled = false,
+  onOpenSearch,
+}: {
+  overlay: boolean;
+  scrolled?: boolean;
+  onOpenSearch: () => void;
+}) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { data } = useLibrary();
@@ -46,8 +54,13 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
   return (
     <header
       // Toujours sur une ligne (82 px) : le bandeau d'erreur se place juste dessous en mode flottant.
-      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 py-4 ${
+      data-scrolled={scrolled}
+      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 py-4 transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
         overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-white/[.06] bg-bg'
+      } ${
+        scrolled
+          ? 'bg-[#07080c]/85 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] backdrop-blur-xl'
+          : ''
       }`}
     >
       <div className="flex shrink-0 items-center gap-2">
