@@ -42,6 +42,7 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
     () => [
       { id: 'home', label: "Aller à l'accueil", keywords: 'accueil maison reprendre', run: () => navigate('/') },
       { id: 'library', label: 'Aller à la bibliothèque', keywords: 'bibliotheque jeux grille', run: () => navigate('/library') },
+      { id: 'random', label: 'Me proposer un jeu (au hasard)', keywords: 'hasard aleatoire random de quoi jouer tirage', run: () => navigate('/library', { state: { random: true } }) },
       { id: 'stats', label: 'Aller aux Stats', keywords: 'statistiques graphiques heures', run: () => navigate('/stats') },
       { id: 'settings', label: 'Ouvrir les réglages', keywords: 'reglages parametres options apparence comptes', run: () => navigate('/settings') },
       {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
-import { Check, CheckSquare, ChevronDown, Layers, LayoutGrid, List } from 'lucide-react';
+import { Check, CheckSquare, ChevronDown, Dices, Layers, LayoutGrid, List } from 'lucide-react';
 import {
   allCategories,
   collectionInfos,
@@ -21,6 +21,7 @@ import {
 import type { Game } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { CollectionsManager } from '../components/CollectionsManager';
+import { RandomGameModal } from '../components/RandomGameModal';
 import { SelectionBar } from '../components/SelectionBar';
 import { LibraryListHeader, LibraryListRow } from '../components/LibraryList';
 import { loadDisplay, loadQuery, loadSort, saveDisplay, saveQuery, saveSort, type LibraryDisplay } from '../library-query';
@@ -75,8 +76,9 @@ export default function Library() {
   const actions = useAction();
 
   const location = useLocation();
-  // « Tout voir » de l'accueil ouvre la bibliothèque sur un tri donné (n° 6).
-  const requestedSort = (location.state as { sort?: SortKey } | null)?.sort;
+  // « Tout voir » de l'accueil ouvre la bibliothèque sur un tri donné (n° 6) ; Ctrl+K peut ouvrir le tirage au sort (n° 43).
+  const navState = location.state as { sort?: SortKey; random?: boolean } | null;
+  const requestedSort = navState?.sort;
   const sortRequested = !!requestedSort && requestedSort in SORT_LABELS;
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
   const [sortDir, setSortDir] = useState<SortDir>(() => defaultSortDir(sortRequested ? requestedSort! : loadSort()));
@@ -88,6 +90,8 @@ export default function Library() {
   // N° 14 : gestion des collections et sélection multiple.
   const [managerOpen, setManagerOpen] = useState(false);
   const [selected, setSelected] = useState<string[] | null>(null);
+  // N° 43 : tirage au sort « Je ne sais pas à quoi jouer ».
+  const [randomOpen, setRandomOpen] = useState(() => !!navState?.random);
   // N° 46 : afficher les jeux masqués à la demande.
   const [showHidden, setShowHidden] = useState(false);
   // Densité choisie dans Réglages → Apparence (n° 34).
@@ -345,6 +349,16 @@ export default function Library() {
               </span>
             </label>
           )}
+
+          <button
+            type="button"
+            onClick={() => setRandomOpen(true)}
+            title="Je ne sais pas à quoi jouer"
+            className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-fg/10 bg-surface px-[18px] text-sm font-semibold text-text"
+          >
+            <Dices size={15} aria-hidden />
+            Au hasard
+          </button>
 
           <button
             type="button"
@@ -652,6 +666,7 @@ export default function Library() {
         />
       )}
       {managerOpen && <CollectionsManager collections={collectionList} onClose={() => setManagerOpen(false)} />}
+      {randomOpen && <RandomGameModal games={unhiddenGames} onClose={() => setRandomOpen(false)} />}
       {activeMenuGame && menu && (
         <GameMenu
           game={activeMenuGame}

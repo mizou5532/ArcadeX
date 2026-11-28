@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dices } from 'lucide-react';
 import { isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -10,6 +10,7 @@ import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
+import { RandomGameModal } from '../components/RandomGameModal';
 import { useReducedMotionPref } from '../appearance';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
@@ -206,6 +207,7 @@ export default function Home() {
   const { data: settings } = useSettings();
   const actions = useAction();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
+  const [randomOpen, setRandomOpen] = useState(false);
 
   const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
   const userCollections = useMemo(() => {
@@ -333,9 +335,19 @@ export default function Home() {
         <RowSection
           title="Reprendre"
           right={
-            <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
-              Tous les {games.length} jeux →
-            </Link>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setRandomOpen(true)}
+                className="ghost inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface px-3.5 py-1.5 text-xs font-semibold text-text transition-colors hover:border-accent/50"
+              >
+                <Dices size={14} aria-hidden />
+                Au hasard
+              </button>
+              <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
+                Tous les {games.length} jeux →
+              </Link>
+            </div>
           }
         >
           {resume.map((g, i) => (
@@ -457,6 +469,7 @@ export default function Home() {
           ))}
         </RowSection>
       )}
+      {randomOpen && <RandomGameModal games={games} onClose={() => setRandomOpen(false)} />}
       {activeMenuGame && menu && (
         <GameMenu
           game={activeMenuGame}
