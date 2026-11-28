@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
 import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
+import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 
@@ -88,6 +89,7 @@ export default function Settings() {
   const [igdbSecret, setIgdbSecret] = useState('');
   const [igdbBusy, setIgdbBusy] = useState(false);
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
+  const [detailEditorOpen, setDetailEditorOpen] = useState(false);
   // N° 38 : intégration Windows
   const [systemPrefs, setSystemPrefs] = useState<SystemPrefs | null>(null);
   useEffect(() => {
@@ -413,6 +415,19 @@ export default function Settings() {
           <span className="text-xs text-subtle">Le fond de Windows (fond d’écran teinté) transparaît derrière Steammm. Mica est discret, Acrylique plus flou et plus transparent.</span>
         </div>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-semibold text-text">Fiche de jeu</span>
+          <span className="text-xs text-subtle">Sections affichées, leur ordre et celles repliées par défaut.</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setDetailEditorOpen(true)}
+          className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+        >
+          Personnaliser la fiche
+        </button>
+      </div>
       <div className="flex flex-col gap-3">
         <AppearanceSwitch
           label="Ambiance aux couleurs du jeu"
@@ -978,6 +993,7 @@ export default function Settings() {
           </p>
         )}
       </section>
+      {detailEditorOpen && <DetailLayoutEditor onClose={() => setDetailEditorOpen(false)} />}
     </div>
   );
 }

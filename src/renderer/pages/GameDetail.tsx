@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, FolderOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderOpen, LayoutList } from 'lucide-react';
 import { formatBytes, formatLastPlayed } from '@shared/format';
 import { isTechnicalCategory, queryGames, similarGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
@@ -18,6 +18,9 @@ import { GameTrackerCard } from '../components/GameTrackerCard';
 import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
+import { DetailSection } from '../components/DetailSection';
+import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
+import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
 
 type NewsFilter = 'all' | 'news' | 'patch';
 
@@ -57,6 +60,8 @@ export default function GameDetail() {
   const [newsFilter, setNewsFilter] = useState<NewsFilter>('all');
   const [shotTab, setShotTab] = useState<'official' | 'local'>('official');
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const layout = useDetailLayout();
 
   useEffect(() => {
     setShotTab('official');
@@ -249,226 +254,8 @@ export default function GameDetail() {
         : 'border-fg/10 bg-surface text-soft hover:bg-fg/10'
     }`;
 
-  return (
-    <div className="pb-16" style={pageStyle}>
-      <CoverZoom gameId={game.id} />
-      <Hero
-        game={game}
-        variant="detail"
-        onAction={handleAction}
-        onOpenMenu={handleOpenMenu}
-        topBanner={topBanner}
-        rightContent={<StatTiles game={game} />}
-      />
-
-      <div className="flex flex-wrap gap-2.5 px-14 pt-2">
-        <button type="button" onClick={openStore} className={linkCls}>
-          Boutique ↗
-        </button>
-        {game.installPath && (
-          <button
-            type="button"
-            onClick={() =>
-              void api.openFolder(game.id).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
-            }
-            className={linkCls}
-          >
-            <FolderOpen size={15} aria-hidden />
-            Ouvrir le dossier
-          </button>
-        )}
-        {isSteam && (
-          <>
-            <a
-              href={`https://store.steampowered.com/dlc/${game.platformId}`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              DLC ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Communauté ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}/discussions/`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Discussions ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}/guides/`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Guides ↗
-            </a>
-          </>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-start gap-8 px-14 pt-10">
-        <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-10">
-          <section className="flex flex-col gap-[18px]">
-            <h2 className="m-0 font-display text-[26px] font-extrabold">À propos</h2>
-            <p className="m-0 max-w-[760px] text-base leading-relaxed text-soft">
-              {game.meta?.description || 'Aucune description disponible pour ce jeu.'}
-            </p>
-            {tags.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-soft"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-            {hasBothShots && (
-              <div role="tablist" aria-label="Captures d'écran" className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeShotTab === 'official'}
-                  onClick={() => setShotTab('official')}
-                  className={newsPill(activeShotTab === 'official')}
-                >
-                  Captures du jeu ({screenshots.length})
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeShotTab === 'local'}
-                  onClick={() => setShotTab('local')}
-                  className={newsPill(activeShotTab === 'local')}
-                >
-                  Mes captures ({localScreenshots.length})
-                </button>
-              </div>
-            )}
-            {!hasBothShots && localScreenshots.length > 0 && (
-              <span className="text-sm font-semibold text-soft">Mes captures ({localScreenshots.length})</span>
-            )}
-            <Carousel key={`${game.id}-${activeShotTab}`} screenshots={activeShots} title={game.title} />
-          </section>
-
-          {isSteam ? (
-            <section className="flex flex-col gap-[18px]">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-col gap-1">
-                  <h2 className="m-0 font-display text-[26px] font-extrabold">Actus</h2>
-                  <span className="text-sm text-subtle">
-                    {game.meta?.developer
-                      ? `De ${game.meta.developer}, les plus récentes d'abord`
-                      : "Les plus récentes d'abord"}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => setNewsFilter('all')} className={newsPill(newsFilter === 'all')}>
-                    Toutes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewsFilter('news')}
-                    className={newsPill(newsFilter === 'news')}
-                  >
-                    Actus
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNewsFilter('patch')}
-                    className={newsPill(newsFilter === 'patch')}
-                  >
-                    Mises à jour
-                  </button>
-                </div>
-              </div>
-
-              {filteredNews.length === 0 ? (
-                <p className="m-0 rounded-[20px] border border-fg/[.06] bg-surface p-6 text-sm text-subtle">
-                  Aucune actualité dans cette catégorie.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {filteredNews.map((item: NewsItem) => (
-                    <a
-                      key={item.id}
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex flex-wrap gap-5 rounded-[20px] border border-fg/[.06] bg-surface p-4 transition-colors hover:border-fg/15"
-                    >
-                      {item.image && (
-                        <img
-                          src={imageSrc(item.image)}
-                          alt=""
-                          loading="lazy"
-                          className="aspect-video w-[260px] max-w-full shrink-0 rounded-[14px] object-cover"
-                        />
-                      )}
-                      <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5 py-1">
-                        <div className="flex items-center gap-2.5 text-[13px] text-subtle">
-                          <span
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] ${
-                              item.kind === 'patch'
-                                ? 'bg-steam/15 text-steam'
-                                : 'bg-accent/15 text-accent'
-                            }`}
-                          >
-                            {item.kind === 'patch' ? 'MISE À JOUR' : 'ACTU'}
-                          </span>
-                          <span>{formatNewsDate(item.date)}</span>
-                        </div>
-                        <h3 className="m-0 font-display text-xl font-extrabold leading-snug text-text">
-                          {item.title}
-                        </h3>
-                        {item.excerpt && (
-                          <p className="m-0 line-clamp-3 text-sm leading-relaxed text-subtle">{item.excerpt}</p>
-                        )}
-                      </div>
-                    </a>
-                  ))}
-                </div>
-              )}
-            </section>
-          ) : (
-            !game.meta && (
-              <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
-                Connecte IGDB dans les{' '}
-                <Link to="/settings" className="font-semibold text-accent hover:underline">
-                  Réglages
-                </Link>{' '}
-                pour compléter automatiquement le résumé, la note et les captures de ce jeu Epic.
-              </p>
-            )
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-1 basis-[360px] flex-col gap-6">
-          {isSteam &&
-            (game.achievements && game.achievements.total > 0 ? (
-              <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
-            ) : (
-              <aside className="flex flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
-                <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
-                <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
-              </aside>
-            ))}
-
-          {/* N° 40 : suivi personnel (statut, note sur 5, notes libres). */}
-          <GameTrackerCard game={game} />
-
-          {/* N° 20 : panneau Infos (données locales + métadonnées). */}
+  // N° 20 : panneau Infos (données locales + métadonnées).
+  const infoPanel = (
           <aside
             aria-label="Infos"
             className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]"
@@ -542,31 +329,259 @@ export default function GameDetail() {
               )}
             </dl>
           </aside>
-        </div>
+  );
+
+  return (
+    <div className="pb-16" style={pageStyle}>
+      <CoverZoom gameId={game.id} />
+      <Hero
+        game={game}
+        variant="detail"
+        onAction={handleAction}
+        onOpenMenu={handleOpenMenu}
+        topBanner={topBanner}
+        rightContent={<StatTiles game={game} />}
+      />
+
+      <div className="flex flex-wrap gap-2.5 px-14 pt-2">
+        <button type="button" onClick={() => setLayoutOpen(true)} className={linkCls}>
+          <LayoutList size={15} aria-hidden />
+          Personnaliser la fiche
+        </button>
+        <button type="button" onClick={openStore} className={linkCls}>
+          Boutique ↗
+        </button>
+        {game.installPath && (
+          <button
+            type="button"
+            onClick={() =>
+              void api.openFolder(game.id).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+            }
+            className={linkCls}
+          >
+            <FolderOpen size={15} aria-hidden />
+            Ouvrir le dossier
+          </button>
+        )}
+        {isSteam && (
+          <>
+            <a
+              href={`https://store.steampowered.com/dlc/${game.platformId}`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              DLC ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Communauté ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}/discussions/`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Discussions ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}/guides/`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Guides ↗
+            </a>
+          </>
+        )}
       </div>
 
-      {/* N° 20 : Dans ta bibliothèque aussi (jusqu'à 6 jeux proches). */}
       {(() => {
-        const similar = similarGames(game, games, 6);
-        if (similar.length === 0) return null;
+        const rk = game.id;
+        const section = (id: DetailSectionId, collapsed: boolean) => {
+          switch (id) {
+            case 'about':
+              return (
+                <DetailSection key={id} title="À propos" collapsedByDefault={collapsed} resetKey={rk}>
+                  <p className="m-0 max-w-[760px] text-base leading-relaxed text-soft">
+                    {game.meta?.description || 'Aucune description disponible pour ce jeu.'}
+                  </p>
+                  {tags.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {tags.map((tag) => (
+                        <span key={tag} className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-soft">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {!isSteam && !game.meta && (
+                    <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
+                      Connecte IGDB dans les{' '}
+                      <Link to="/settings" className="font-semibold text-accent hover:underline">
+                        Réglages
+                      </Link>{' '}
+                      pour compléter automatiquement le résumé, la note et les captures de ce jeu Epic.
+                    </p>
+                  )}
+                </DetailSection>
+              );
+            case 'screenshots':
+              if (screenshots.length === 0 && localScreenshots.length === 0) return null;
+              return (
+                <DetailSection
+                  key={id}
+                  title={`Captures (${screenshots.length + localScreenshots.length})`}
+                  collapsedByDefault={collapsed}
+                  resetKey={rk}
+                  actions={
+                    hasBothShots ? (
+                      <div role="tablist" aria-label="Captures d'écran" className="flex flex-wrap gap-2">
+                        <button type="button" role="tab" aria-selected={activeShotTab === 'official'} onClick={() => setShotTab('official')} className={newsPill(activeShotTab === 'official')}>
+                          Captures du jeu ({screenshots.length})
+                        </button>
+                        <button type="button" role="tab" aria-selected={activeShotTab === 'local'} onClick={() => setShotTab('local')} className={newsPill(activeShotTab === 'local')}>
+                          Mes captures ({localScreenshots.length})
+                        </button>
+                      </div>
+                    ) : undefined
+                  }
+                >
+                  {!hasBothShots && localScreenshots.length > 0 && (
+                    <span className="text-sm font-semibold text-soft">Mes captures ({localScreenshots.length})</span>
+                  )}
+                  <Carousel key={`${game.id}-${activeShotTab}`} screenshots={activeShots} title={game.title} />
+                </DetailSection>
+              );
+            case 'news':
+              if (!isSteam) return null;
+              return (
+                <DetailSection
+                  key={id}
+                  title="Actus"
+                  collapsedByDefault={collapsed}
+                  resetKey={rk}
+                  actions={
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => setNewsFilter('all')} className={newsPill(newsFilter === 'all')}>
+                        Toutes
+                      </button>
+                      <button type="button" onClick={() => setNewsFilter('news')} className={newsPill(newsFilter === 'news')}>
+                        Actus
+                      </button>
+                      <button type="button" onClick={() => setNewsFilter('patch')} className={newsPill(newsFilter === 'patch')}>
+                        Mises à jour
+                      </button>
+                    </div>
+                  }
+                >
+                  <span className="-mt-2 text-sm text-subtle">
+                    {game.meta?.developer ? `De ${game.meta.developer}, les plus récentes d'abord` : "Les plus récentes d'abord"}
+                  </span>
+                  {filteredNews.length === 0 ? (
+                    <p className="m-0 rounded-[20px] border border-fg/[.06] bg-surface p-6 text-sm text-subtle">
+                      Aucune actualité dans cette catégorie.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-4">
+                      {filteredNews.map((item: NewsItem) => (
+                        <a
+                          key={item.id}
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex flex-wrap gap-5 rounded-[20px] border border-fg/[.06] bg-surface p-4 transition-colors hover:border-fg/15"
+                        >
+                          {item.image && (
+                            <img src={imageSrc(item.image)} alt="" loading="lazy" className="aspect-video w-[260px] max-w-full shrink-0 rounded-[14px] object-cover" />
+                          )}
+                          <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5 py-1">
+                            <div className="flex items-center gap-2.5 text-[13px] text-subtle">
+                              <span
+                                className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] ${
+                                  item.kind === 'patch' ? 'bg-steam/15 text-steam' : 'bg-accent/15 text-accent'
+                                }`}
+                              >
+                                {item.kind === 'patch' ? 'MISE À JOUR' : 'ACTU'}
+                              </span>
+                              <span>{formatNewsDate(item.date)}</span>
+                            </div>
+                            <h3 className="m-0 font-display text-xl font-extrabold leading-snug text-text">{item.title}</h3>
+                            {item.excerpt && <p className="m-0 line-clamp-3 text-sm leading-relaxed text-subtle">{item.excerpt}</p>}
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </DetailSection>
+              );
+            case 'achievements':
+              if (!isSteam) return null;
+              return (
+                <DetailSection key={id} card title="Succès" collapsedByDefault={collapsed} resetKey={rk}>
+                  {game.achievements && game.achievements.total > 0 ? (
+                    <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
+                  ) : (
+                    <aside className="flex flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+                      <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
+                      <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
+                    </aside>
+                  )}
+                </DetailSection>
+              );
+            case 'tracker':
+              return (
+                <DetailSection key={id} card title="Mon suivi" collapsedByDefault={collapsed} resetKey={rk}>
+                  {/* N° 40 : suivi personnel (statut, note sur 5, notes libres). */}
+                  <GameTrackerCard game={game} />
+                </DetailSection>
+              );
+            case 'info':
+              return (
+                <DetailSection key={id} card title="Infos" collapsedByDefault={collapsed} resetKey={rk}>
+                  {infoPanel}
+                </DetailSection>
+              );
+            case 'similar': {
+              const similar = similarGames(game, games, 6);
+              if (similar.length === 0) return null;
+              return (
+                <DetailSection key={id} title="Dans ta bibliothèque aussi" collapsedByDefault={collapsed} resetKey={rk}>
+                  <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
+                    {similar.map((g, i) => (
+                      <GameCover
+                        key={g.id}
+                        game={g}
+                        index={i}
+                        onOpen={(target) => navigate(gamePath(target.id))}
+                        onAction={handleAction}
+                        onMenu={(e) => setMenuPos({ x: e.clientX, y: e.clientY })}
+                      />
+                    ))}
+                  </div>
+                </DetailSection>
+              );
+            }
+          }
+        };
+        const render = (column: 'main' | 'side' | 'bottom') => sectionsOf(layout, column).map((p) => section(p.id, p.collapsed));
         return (
-          <section aria-label="Dans ta bibliothèque aussi" className="flex flex-col gap-[18px] px-14 pt-12">
-            <h2 className="m-0 font-display text-[26px] font-extrabold">Dans ta bibliothèque aussi</h2>
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
-              {similar.map((g, i) => (
-                <GameCover
-                  key={g.id}
-                  game={g}
-                  index={i}
-                  onOpen={(target) => navigate(gamePath(target.id))}
-                  onAction={handleAction}
-                  onMenu={(e) => setMenuPos({ x: e.clientX, y: e.clientY })}
-                />
-              ))}
+          <>
+            <div className="flex flex-wrap items-start gap-8 px-14 pt-10">
+              <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-10">{render('main')}</div>
+              <div className="flex min-w-0 flex-1 basis-[360px] flex-col gap-6">{render('side')}</div>
             </div>
-          </section>
+            <div className="flex flex-col gap-10 px-14 pt-12">{render('bottom')}</div>
+          </>
         );
       })()}
+
+      {layoutOpen && <DetailLayoutEditor onClose={() => setLayoutOpen(false)} />}
 
       {menuPos && (
         <GameMenu

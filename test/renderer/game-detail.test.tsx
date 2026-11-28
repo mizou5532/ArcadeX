@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { resetDetailLayoutStore } from '../../src/renderer/detail-layout';
 import { api } from '../../src/renderer/bridge';
 import GameDetail from '../../src/renderer/pages/GameDetail';
 
@@ -22,6 +23,8 @@ function setup(gameId: string) {
 }
 
 afterEach(() => {
+  localStorage.clear();
+  resetDetailLayoutStore();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -35,6 +38,9 @@ describe('page Fiche de jeu', () => {
     expect(screen.getByText('91')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Actus' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Succès' })).toBeInTheDocument();
+    // N° 50 : les actus sont repliées par défaut ; un clic sur le titre les ouvre.
+    expect(screen.queryByText(/Patch 1\.0\.3/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Actus' }));
     expect(screen.getByText(/Patch 1\.0\.3/)).toBeInTheDocument();
 
     // Ouvrir la liste complète des succès
@@ -162,6 +168,7 @@ describe('page Fiche de jeu', () => {
     const user = userEvent.setup();
     setup('steam:1030300');
 
+    await user.click(await screen.findByRole('button', { name: /^Captures \(\d+\)$/ }));
     const myTab = await screen.findByRole('tab', { name: /Mes captures \(2\)/ });
     const officialTab = screen.getByRole('tab', { name: /Captures du jeu/ });
     expect(officialTab).toHaveAttribute('aria-selected', 'true');
@@ -215,5 +222,25 @@ describe('page Fiche de jeu', () => {
     await user.type(notes, 'Boss final génial');
     await user.tab();
     expect(notes).toHaveValue('Boss final génial');
+  });
+
+  it('se personnalise : section masquée, repliée ou déplacée pour toutes les fiches (n° 50)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+    await screen.findByText('16/52');
+    expect(screen.getByRole('heading', { name: 'À propos' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Personnaliser la fiche/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Personnaliser la fiche' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'À propos' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Replier par défaut : Actus' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Monter : Actus' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+
+    expect(screen.queryByRole('heading', { name: 'À propos' })).toBeNull();
+    expect(screen.getByText(/Patch 1\.0\.3/)).toBeInTheDocument();
+    const saved = JSON.parse(localStorage.getItem('steammm.detail.layout')!) as { id: string; visible: boolean; collapsed: boolean }[];
+    expect(saved.find((p) => p.id === 'about')!.visible).toBe(false);
+    expect(saved.findIndex((p) => p.id === 'news')).toBeLessThan(saved.findIndex((p) => p.id === 'screenshots'));
   });
 });
