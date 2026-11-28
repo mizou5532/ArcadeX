@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, prêt pour test réel sous Windows).
+Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, tag `v0.2.0` présent sur le dépôt). L'utilisateur utilise l'appli avec **Steam + Epic connectés**. Exploration complète et **49 propositions d'amélioration** rédigées (`docs/propositions/2026-11-28-ameliorations.md`), **en attente de son choix** : aucun code modifié depuis.
 
 ---
 
@@ -35,6 +35,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | `docs/superpowers/plans/2026-11-28-game-library.md` | **Plan d'implémentation** en 16 étapes, avec signatures, tests et valeurs exactes |
 | `docs/design/mockup/*.dc.html` | **Maquette validée** par l'utilisateur (« c'est exactement ce style que je veux »). Référence visuelle des étapes 8 à 15 |
 | Maquette en ligne (privée, compte de l'utilisateur) | https://claude.ai/artifact/V5eSGGiicgqbqpKscqQWXp |
+| `docs/propositions/2026-11-28-ameliorations.md` | **Propositions d'amélioration** (49 idées numérotées, mesures, défauts repérés avec emplacements dans le code, ordre conseillé). L'utilisateur choisit les numéros à faire |
 
 ## 3. Décisions prises avec l'utilisateur (ne pas remettre en question)
 
@@ -59,6 +60,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 ## 4. Comment on travaille
 
 - **Branche de travail : `claude/peaceful-mayer-nfodoc`.** Ne pas pousser ailleurs sans l'accord de l'utilisateur. Le dépôt n'a pas encore de branche principale.
+  - Session du 2026-11-28 (exploration + propositions) : branche **`claude/nifty-allen-pp24ke`**, imposée par la configuration de la session, partie de `305bf1f` (même point que `claude/peaceful-mayer-nfodoc`).
 - **Méthode** : on suit le plan étape par étape. Pour chaque étape :
   - écrire les tests d'abord (TDD) ;
   - coder ;
@@ -167,6 +169,14 @@ Elles complètent le plan. Les respecter.
   - succès Steam chargés en arrière-plan pour les 10 jeux joués le plus récemment, et eux seuls (les autres à l'ouverture de leur fiche), spec §7.2 (`1657230`) ;
   - `secrets.bin` illisible sauvegardé en `secrets.bin.bak` avant écrasement, avertissement si `safeStorage` est indisponible (`5ec167a`). Limite : il n'y a qu'**une** sauvegarde. Un nouvel incident plus tard (fichier de nouveau illisible) écrase le `secrets.bin.bak` précédent.
 - `library-service.ts` fait encore ~550 lignes : les réglages sont sortis, mais les succès en arrière-plan ont été ajoutés.
+- **Défauts repérés lors de l'exploration du 2026-11-28** (non corrigés : n° 1 à 6 de `docs/propositions/2026-11-28-ameliorations.md`, avec emplacements dans le code) :
+  - une page s'ouvre déjà défilée si la précédente l'était (`App.tsx` ne remet jamais `main.scrollTop` à zéro) ;
+  - « Retour » vers la bibliothèque perd la position (1 300 px → 0) ;
+  - le fondu de 300 ms des images (`ArtImage`) est rejoué à chaque montage, même pour une image déjà chargée ;
+  - infobulles Recharts de la page Stats illisibles (valeurs en noir sur fond sombre) ;
+  - jaquette absente : la bannière horizontale est recadrée en 2:3 (titre coupé) ;
+  - rangée « Mieux notés, jamais lancés » de l'accueil sans limite (109 cartes avec 1 500 jeux).
+- Données : la « dernière session » Epic est toujours `null` (`epic/provider.ts`), donc les jeux Epic n'apparaissent jamais dans « Reprendre » ni avec le point vert.
 
 ## 8. Ce qui reste à faire après les 16 étapes
 
@@ -179,6 +189,8 @@ Elles complètent le plan. Les respecter.
    - mises à jour.
 4. Corriger ce que ce test révèle. Les URL exactes de protocole pour « Mettre à jour » sont à confirmer sous Windows.
 5. **Mise à jour de l'appli** : l'utilisateur rend le dépôt public, installe la 0.2.0 depuis la première release (tag `v0.2.0` à pousser), puis une 0.2.1 de test doit faire apparaître la pastille. Non testable sous Linux (appli empaquetée Windows uniquement).
+   - 2026-11-28 : le tag `v0.2.0` existe sur le dépôt et l'utilisateur dit avoir connecté Steam et Epic dans l'appli.
+6. **Propositions d'amélioration** : l'utilisateur choisit parmi les 49 idées numérotées de `docs/propositions/2026-11-28-ameliorations.md`. Ensuite, pour chaque lot retenu : design court validé, puis plan, puis code (méthode superpowers, TDD). Ordre conseillé : correctifs 1 à 7, puis Apparence (28 → 29, 30, 31, 34), puis grande bibliothèque (13, 14, 18).
 
 ## 9. Journal
 
@@ -200,3 +212,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Passe QA exploratoire (rendu web, démo) et correctifs : barre du haut opaque (fond `#07080c` 85 %, flou, filet) dès 24 px de défilement sur l'accueil et la fiche ; routes inconnues redirigées vers `/` ; `role="menuitem"` sur « Nouvelle collection… ». Script rejouable ajouté : `npm run qa` (`scripts/qa-explore.mjs`).
 - 2026-11-28 — Mise à jour de l'appli elle-même (demande de l'utilisateur) : `electron-updater` + GitHub Releases (`mizou5532/steammm`, public, sans jeton), `AppUpdateService` testé avec un faux updater, pastille « Nouvelle version » + popover (notes, progression, « Redémarrer pour installer », « Réessayer »), carte « Application » dans les Réglages, simulation démo (`steammm.demoAppUpdate`), workflow `release.yml` sur les tags `v*`, version 0.2.0 (`d5c3c03`, `744a1a3` ; 214 tests OK, typecheck et build propres, `npm run qa` OK avec 4 pas « app update », 0 erreur console). Aucun tag créé : la première release reste à publier.
 - 2026-11-28 — Correctifs de relecture de la mise à jour de l'appli (`392e27a` + commit ci suivant) : une nouvelle recherche garde la version connue (la pastille ne disparaît plus toutes les 6 h, et un échec de recherche restaure l'état précédent) ; le popover se referme quand plus rien n'est en attente ; « Réessayer » relance l'action qui a échoué (`failedAction`) ; vérifications arrêtées à la fermeture ; entités numériques hors plage gardées telles quelles dans les notes ; releases créées en brouillon puis rendues publiques après l'envoi des fichiers (221 tests OK, typecheck et build propres, `npm run qa` OK).
+- 2026-11-28 — Exploration complète à la demande de l'utilisateur (qui a connecté Steam et Epic) : lecture de tout le code, aperçu web en démo piloté par Playwright (~50 captures en 1100×800, 1440×900, 1920×1080, 2560×1440, images du CDN Steam remplacées par des illustrations générées car le CDN est bloqué dans le conteneur) et bibliothèque simulée de 1 500 jeux injectée via `window.steammm`. Mesures : grille à 60 images/s avec 1 500 jeux, changement de page ~470 ms, 6 défauts repérés (section 7). **49 propositions** numérotées dans `docs/propositions/2026-11-28-ameliorations.md`. Aucun code modifié. Branche `claude/nifty-allen-pp24ke`.
