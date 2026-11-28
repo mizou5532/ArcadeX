@@ -215,7 +215,7 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 | 2 | A | « Retour » perd la position dans la bibliothèque | 1 | petit | [#3](https://github.com/mizou5532/steammm/issues/3) | ✅ `c468222` |
 | 3 | A | Les jaquettes re-clignotent à chaque retour | 1 | petit | [#4](https://github.com/mizou5532/steammm/issues/4) | ✅ `c468222` |
 | 4 | A | Infobulles des graphiques illisibles (Stats) | 1 | petit | [#5](https://github.com/mizou5532/steammm/issues/5) | ✅ `c468222` |
-| 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | ✅ `c468222` |
+| 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | 🟡 jaquette composée ✅ `c468222` ; reste : adresses d\'images « hachées » des jeux récents (ticket #6 ouvert) |
 | 6 | A | Rangée « Mieux notés, jamais lancés » sans limite (+ pastille « Bibliothèque » sur l'accueil) | 1 | petit | [#7](https://github.com/mizou5532/steammm/issues/7) | ✅ `c468222` |
 | 7 | B | Changements de page trois fois plus rapides (fondu croisé) | 1 | petit | [#8](https://github.com/mizou5532/steammm/issues/8) | ✅ `c468222` |
 | 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ⬜ à faire |
