@@ -6,6 +6,7 @@ import { formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
 import { useLibrary, useSettings } from '../hooks';
+import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -28,7 +29,13 @@ export function TopBar({
   const { data } = useLibrary();
   const { data: settings } = useSettings();
   const [updatesOpen, setUpdatesOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const updatesWrapRef = useRef<HTMLDivElement>(null);
+  const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
 
   useEffect(() => {
     if (!updatesOpen) return;
@@ -140,9 +147,18 @@ export function TopBar({
           onClick={() => navigate('/settings')}
           className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[13px]">
-            {persona.charAt(0).toUpperCase()}
-          </span>
+          {avatarUrl && !avatarFailed ? (
+            <img
+              src={imageSrc(avatarUrl)}
+              alt=""
+              onError={() => setAvatarFailed(true)}
+              className="h-8 w-8 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[13px]">
+              {persona.charAt(0).toUpperCase()}
+            </span>
+          )}
           <span className="max-w-[160px] truncate">{persona}</span>
         </button>
         <WindowControls />

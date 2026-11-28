@@ -39,7 +39,7 @@ export interface LibrarySnapshot {
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string }
 export type CollectionStyles = Record<string, { color?: string }>;
-export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
+export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
 export interface AppUpdateState {
   status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';

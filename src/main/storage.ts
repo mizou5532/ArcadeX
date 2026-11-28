@@ -14,7 +14,7 @@ export interface UserData {
   collectionStyles: CollectionStyles;
 }
 export interface Secrets {
-  steam?: { apiKey: string; steamId: string; personaName: string };
+  steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
   epic?: EpicSession;
   /** Set when Epic refused to refresh the stored login: keeps "Reconnecte-toi à Epic" until login/logout. */
   epicExpired?: boolean;

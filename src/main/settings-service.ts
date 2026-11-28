@@ -28,7 +28,12 @@ export class SettingsService {
     const { storage, library } = this.deps;
     const [s, { demo }] = await Promise.all([storage.readSecrets(), library.snapshot()]);
     const steam: SettingsView['steam'] = s.steam
-      ? { configured: true, steamId: s.steam.steamId, personaName: s.steam.personaName }
+      ? {
+          configured: true,
+          steamId: s.steam.steamId,
+          personaName: s.steam.personaName,
+          ...(s.steam.avatarUrl ? { avatarUrl: s.steam.avatarUrl } : {}),
+        }
       : { configured: false };
     if (!s.steam) {
       const p = await this.deps.steamPath().catch(() => null);
@@ -43,7 +48,7 @@ export class SettingsService {
   /** Rejects with Error('bad-key' | 'profile-not-found' | 'network'). */
   async saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView> {
     const apiKey = input.apiKey.trim();
-    let profile: { steamId: string; personaName: string };
+    let profile: { steamId: string; personaName: string; avatarUrl?: string };
     try {
       profile = await (this.deps.resolveSteamId ?? resolveSteamId)(apiKey, input.profile.trim());
     } catch (e) {

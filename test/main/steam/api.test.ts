@@ -35,6 +35,16 @@ describe('resolveSteamId', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"response":{"success":42}}')));
     await expect(resolveSteamId('K', 'nobody')).rejects.toThrow();
   });
+  it('returns avatarUrl from GetPlayerSummaries avatarfull (n° 26)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      response: { players: [{ personaname: 'Benj', avatarfull: 'https://avatars.steamstatic.com/abc_full.jpg' }] },
+    }), { status: 200 })));
+    expect(await resolveSteamId('K', '76561198000000001')).toEqual({
+      steamId: '76561198000000001',
+      personaName: 'Benj',
+      avatarUrl: 'https://avatars.steamstatic.com/abc_full.jpg',
+    });
+  });
 });
 
 describe('getOwnedGames', () => {
