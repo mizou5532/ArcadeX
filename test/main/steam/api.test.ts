@@ -66,6 +66,40 @@ describe('getAchievements', () => {
     stub({ GetPlayerAchievements: 400, GetSchemaForGame: 'GetSchemaForGame.json' });
     expect(await getAchievements('K', '1', '220')).toBeNull();
   });
+  it('merges global rarity percentages and hidden flag from schema (n° 22)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('GetPlayerAchievements')) {
+        return new Response(JSON.stringify({
+          playerstats: { success: true, achievements: [
+            { apiname: 'ACH_ONE', achieved: 1, unlocktime: 1700000000 },
+            { apiname: 'ACH_SECRET', achieved: 0, unlocktime: 0 },
+          ] },
+        }), { status: 200 });
+      }
+      if (url.includes('GetSchemaForGame')) {
+        return new Response(JSON.stringify({
+          game: { availableGameStats: { achievements: [
+            { name: 'ACH_ONE', displayName: 'Premier pas', description: 'Tuto', hidden: 0 },
+            { name: 'ACH_SECRET', displayName: 'Fin secrète', description: 'Chut', hidden: 1 },
+          ] } },
+        }), { status: 200 });
+      }
+      if (url.includes('GetGlobalAchievementPercentagesForApp')) {
+        return new Response(JSON.stringify({
+          achievementpercentages: { achievements: [
+            { name: 'ACH_ONE', percent: 74.36 },
+            { name: 'ACH_SECRET', percent: 2.14 },
+          ] },
+        }), { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    }));
+    const a = await getAchievements('K', '1', '220');
+    expect(a).toEqual([
+      { id: 'ACH_ONE', name: 'Premier pas', description: 'Tuto', unlocked: true, unlockedAt: new Date(1700000000 * 1000).toISOString(), globalPercent: 74.4 },
+      { id: 'ACH_SECRET', name: 'Fin secrète', description: 'Chut', unlocked: false, hidden: true, globalPercent: 2.1 },
+    ]);
+  });
 });
 
 describe('getNews', () => {

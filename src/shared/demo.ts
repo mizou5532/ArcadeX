@@ -83,8 +83,18 @@ function achievementList(r: Row): Achievement[] | null {
   return Array.from({ length: total }, (_, i) => {
     const n = ACHIEVEMENT_NAMES.length;
     const name = ACHIEVEMENT_NAMES[i % n] + (i >= n ? ` ${Math.floor(i / n) + 1}` : '');
-    const a: Achievement = { id: `ACH_${String(i + 1).padStart(3, '0')}`, name, description: `Succès n° ${i + 1} de ${r.title}.`, unlocked: i < unlocked };
+    // Rareté déterministe : de ~84 % (premiers succès) à ~1,8 % (succès rares), avec quelques rares débloqués.
+    const ratio = total > 1 ? i / (total - 1) : 0;
+    const rawPct = i === unlocked - 1 && unlocked > 2 ? 3.4 : Math.max(1.8, 84 * Math.pow(1 - ratio, 1.8) + 1.8);
+    const a: Achievement = {
+      id: `ACH_${String(i + 1).padStart(3, '0')}`,
+      name,
+      description: `Succès n° ${i + 1} de ${r.title}.`,
+      unlocked: i < unlocked,
+      globalPercent: Math.round(rawPct * 10) / 10,
+    };
     if (a.unlocked) a.unlockedAt = new Date(end - (unlocked - 1 - i) * 3 * DAY_MS).toISOString();
+    else if (i >= total - 4) a.hidden = true;
     return a;
   });
 }

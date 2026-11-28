@@ -438,13 +438,13 @@ describe('LibraryService — details', () => {
     expect(changes).toBe(1);
   });
 
-  it('loads achievements in the background only for the 10 most recently played Steam games', async () => {
+  it('loads achievements in the background for all Steam games, most recently played first (n° 22)', async () => {
     const day = (d: number) => `2026-11-${String(d).padStart(2, '0')}T20:00:00.000Z`;
     const played = Array.from({ length: 12 }, (_, i) => game(`steam:${i + 1}`, { lastPlayed: day(i + 1) })); // steam:12 = most recent
     const library = [
       ...played,
-      game('steam:50', { lastPlayed: day(27), achievements: { unlocked: 1, total: 2, recent: [] } }), // already known, counts in the 10
-      game('steam:60'), // never played
+      game('steam:50', { lastPlayed: day(27), achievements: { unlocked: 1, total: 2, recent: [] } }), // already known
+      game('steam:60'), // never played: loaded after played games
       game('epic:A', { lastPlayed: day(28) }),
     ];
     const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: library.filter((g) => g.platform === 'steam'), errors: [] }));
@@ -463,21 +463,21 @@ describe('LibraryService — details', () => {
     await service.idle();
 
     const asked = steamAchievements.mock.calls.map((c) => c[2]);
-    expect(asked).toEqual(['12', '11', '10', '9', '8', '7', '6', '5', '4']); // top 10 = steam:50 + these 9
+    expect(asked).toEqual(['12', '11', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1', '60']);
     expect(steamAchievements).toHaveBeenCalledWith('KEY', STEAM.steamId, '12');
     const byId = new Map(seen.at(-1)!.games.map((g) => [g.id, g]));
     expect(byId.get('steam:12')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
-    expect(byId.get('steam:4')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
-    expect(byId.get('steam:3')!.achievements).toBeNull(); // 11th most recent: loaded when its page opens
+    expect(byId.get('steam:3')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
+    expect(byId.get('steam:60')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
     expect(byId.get('steam:11')!.achievements).toBeNull();
     expect(byId.get('steam:10')!.achievements).toBeNull();
     expect(byId.get('steam:50')!.achievements).toMatchObject({ unlocked: 1, total: 2 });
     expect((await storage.readCache())!.games.find((g) => g.id === 'steam:12')!.achievements).toMatchObject({ unlocked: 2 });
 
-    // Tried once per session, and never beyond the 10 most recent: the next refresh asks nothing.
+    // Tried once per session: the next refresh asks nothing.
     await service.refresh();
     await service.idle();
-    expect(steamAchievements).toHaveBeenCalledTimes(9);
+    expect(steamAchievements).toHaveBeenCalledTimes(13);
   });
 
   it('still stores the achievements loaded before demo mode is switched on mid-way', async () => {

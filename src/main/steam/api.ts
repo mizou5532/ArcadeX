@@ -62,16 +62,23 @@ export async function getOwnedGames(apiKey: string, steamId: string): Promise<Ow
 }
 
 export async function getAchievements(apiKey: string, steamId: string, appId: string): Promise<Achievement[] | null> {
-  type Schema = { game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string }[] } } };
+  type Schema = { game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string; hidden?: number }[] } } };
   type Player = { playerstats?: { success?: boolean; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } };
+  type Global = { achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } };
   try {
-    const [player, schema] = await Promise.all([
+    const [player, schema, global] = await Promise.all([
       fetchJson<Player>(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?${qs({ key: apiKey, steamid: steamId, appid: appId, l: 'french' })}`),
       fetchJson<Schema>(`${API}/ISteamUserStats/GetSchemaForGame/v2/?${qs({ key: apiKey, appid: appId, l: 'french' })}`),
+      fetchJson<Global>(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?${qs({ gameid: appId })}`).catch(() => null),
     ]);
     const list = player.playerstats?.achievements;
     if (!list?.length) return null;
     const defs = new Map((schema.game?.availableGameStats?.achievements ?? []).map((a) => [a.name, a]));
+    const pcts = new Map<string, number>();
+    for (const p of global?.achievementpercentages?.achievements ?? []) {
+      const n = Number(p.percent);
+      if (Number.isFinite(n)) pcts.set(p.name, Math.round(n * 10) / 10);
+    }
     return list.map((a) => {
       const d = defs.get(a.apiname);
       const unlocked = a.achieved === 1;
@@ -80,6 +87,9 @@ export async function getAchievements(apiKey: string, steamId: string, appId: st
       const icon = unlocked ? d?.icon : d?.icongray ?? d?.icon;
       if (icon) out.icon = icon;
       if (unlocked && a.unlocktime) out.unlockedAt = iso(a.unlocktime);
+      if (d?.hidden === 1) out.hidden = true;
+      const pct = pcts.get(a.apiname);
+      if (pct !== undefined) out.globalPercent = pct;
       return out;
     });
   } catch (e) {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -170,5 +170,25 @@ describe('page Fiche de jeu', () => {
     await user.click(myTab);
     expect(myTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByRole('button', { name: /Agrandir la capture/ })).toHaveLength(2);
+  });
+
+  it('affiche la rareté mondiale, les filtres et l’anti-spoil sur les succès cachés (n° 22)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+
+    await user.click(await screen.findByRole('button', { name: /Tous les 52/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Succès/ });
+
+    // Filtres présents + succès caché masqué par défaut
+    expect(within(dialog).getByRole('button', { name: /Rares/ })).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Succès caché').length).toBeGreaterThan(0);
+
+    // Révéler les succès cachés
+    await user.click(within(dialog).getByRole('button', { name: /Révéler les cachés/ }));
+    expect(within(dialog).queryByText('Succès caché')).not.toBeInTheDocument();
+
+    // Filtrer sur Rares (< 10 %)
+    await user.click(within(dialog).getByRole('button', { name: /Rares/ }));
+    expect(within(dialog).getAllByText(/% des joueurs|,\d %/).length).toBeGreaterThan(0);
   });
 });

@@ -1,5 +1,11 @@
 export type Platform = 'steam' | 'epic';
-export interface Achievement { id: string; name: string; description?: string; icon?: string; unlocked: boolean; unlockedAt?: string }
+export interface Achievement {
+  id: string; name: string; description?: string; icon?: string; unlocked: boolean; unlockedAt?: string;
+  /** N° 22 : pourcentage mondial de joueurs ayant débloqué ce succès (0–100). */
+  globalPercent?: number;
+  /** N° 22 : succès caché (masqué par défaut tant qu'il est verrouillé). */
+  hidden?: boolean;
+}
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
 export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
 export interface GameMeta {
