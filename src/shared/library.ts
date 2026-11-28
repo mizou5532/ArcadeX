@@ -541,3 +541,32 @@ export function similarGames(game: Game, all: Game[], max = 6): Game[] {
     .slice(0, max)
     .map((s) => s.game);
 }
+
+/** N° 25 : jeux dont la progression des succès est comprise entre 70 % et 99 %. */
+export function almostFinished(games: Game[], limit = 10): Game[] {
+  return games
+    .filter((g) => {
+      if (g.hidden || !g.achievements || g.achievements.total <= 0) return false;
+      const ratio = g.achievements.unlocked / g.achievements.total;
+      return ratio >= 0.7 && ratio < 1;
+    })
+    .sort((a, b) => {
+      const ra = a.achievements!.unlocked / a.achievements!.total;
+      const rb = b.achievements!.unlocked / b.achievements!.total;
+      return rb - ra || collator.compare(a.title, b.title);
+    })
+    .slice(0, limit);
+}
+
+/** N° 25 : jeux déjà joués (≥ 1 h) mais pas relancés depuis `days` jours. */
+export function longTimeNoPlay(games: Game[], now: Date = new Date(), days = 60, limit = 10): Game[] {
+  const cutoff = now.getTime() - days * 86_400_000;
+  return games
+    .filter((g) => {
+      if (g.hidden || (g.playtimeMinutes ?? 0) < 60 || !g.lastPlayed) return false;
+      const t = Date.parse(g.lastPlayed);
+      return Number.isFinite(t) && t < cutoff;
+    })
+    .sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0) || collator.compare(a.title, b.title))
+    .slice(0, limit);
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { allCategories, autoCategories, bestUnplayed, dedupeGames, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, similarGames, sortGames, type LibraryQuery } from '@shared/library';
+import { allCategories, almostFinished, autoCategories, bestUnplayed, dedupeGames, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, longTimeNoPlay, queryGames, searchGames, similarGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -293,5 +293,28 @@ describe('jeux proches similarGames (n° 20)', () => {
     const unrelated = g({ id: 'steam:5', title: 'Chess', meta: meta({ genres: ['Stratégie'] }) });
 
     expect(similarGames(base, [base, hk, action, hidden, unrelated], 6).map((x) => x.id)).toEqual(['steam:2', 'steam:3']);
+  });
+});
+
+describe('rangées accueil almostFinished et longTimeNoPlay (n° 25)', () => {
+  it('sélectionne les jeux entre 70 % et 99 % de succès', () => {
+    const games = [
+      g({ id: '1', title: 'A', achievements: { unlocked: 8, total: 10, recent: [] } }),
+      g({ id: '2', title: 'B', achievements: { unlocked: 10, total: 10, recent: [] } }),
+      g({ id: '3', title: 'C', achievements: { unlocked: 9, total: 10, recent: [] } }),
+      g({ id: '4', title: 'D', achievements: { unlocked: 5, total: 10, recent: [] } }),
+    ];
+    expect(almostFinished(games).map((x) => x.id)).toEqual(['3', '1']);
+  });
+
+  it('sélectionne les jeux joués ≥ 1 h mais pas lancés depuis > 60 jours', () => {
+    const now = new Date('2026-11-28T12:00:00.000Z');
+    const games = [
+      g({ id: '1', title: 'Old big', playtimeMinutes: 300, lastPlayed: '2026-01-10T12:00:00.000Z' }),
+      g({ id: '2', title: 'Old small', playtimeMinutes: 90, lastPlayed: '2026-05-10T12:00:00.000Z' }),
+      g({ id: '3', title: 'Recent', playtimeMinutes: 500, lastPlayed: '2026-11-20T12:00:00.000Z' }),
+      g({ id: '4', title: 'Barely', playtimeMinutes: 20, lastPlayed: '2026-01-10T12:00:00.000Z' }),
+    ];
+    expect(longTimeNoPlay(games, now).map((x) => x.id)).toEqual(['1', '2']);
   });
 });

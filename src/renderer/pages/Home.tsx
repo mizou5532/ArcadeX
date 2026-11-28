@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isRecentlyPlayed } from '@shared/format';
-import { bestUnplayed, hasUpdate, sortGames } from '@shared/library';
+import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
@@ -214,26 +214,44 @@ export default function Home() {
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
   }, [games]);
 
-  const { hero, resume, playing, updates, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+
+  const { heroPool, resume, playing, updates, almostDone, dusty, favorites, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
     const byRecent = sortGames(games, 'recent');
-    const heroGame = byRecent[0] ?? null;
+    const pool = byRecent.slice(0, 4);
+    const primaryHero = pool[0] ?? null;
     const resumeList = byRecent
-      .filter((g) => g.id !== heroGame?.id && g.lastPlayed !== null)
+      .filter((g) => g.id !== primaryHero?.id && g.lastPlayed !== null)
       .slice(0, 8);
     const playingList = byRecent.filter((g) => g.status === 'playing');
     const updatesList = games.filter(hasUpdate);
+    const almostList = almostFinished(games, 10);
+    const dustyList = longTimeNoPlay(games, new Date(), 60, 10);
+    const favList = byRecent.filter((g) => g.favorite).slice(0, 12);
     const unplayed = bestUnplayed(games, TOP_UNPLAYED_LIMIT);
     const installedList = byRecent.filter((g) => g.installed).slice(0, 12);
     return {
-      hero: heroGame,
+      heroPool: pool,
       resume: resumeList,
       playing: playingList,
       updates: updatesList,
+      almostDone: almostList,
+      dusty: dustyList,
+      favorites: favList,
       topUnplayed: unplayed.list,
       topUnplayedTotal: unplayed.total,
       installed: installedList,
     };
   }, [games]);
+
+  const hero = heroPool.length > 0 ? heroPool[heroIndex % heroPool.length] : null;
+
+  useEffect(() => {
+    if (reduced || heroPaused || heroPool.length <= 1) return;
+    const id = window.setInterval(() => setHeroIndex((i) => (i + 1) % heroPool.length), 12_000);
+    return () => window.clearInterval(id);
+  }, [reduced, heroPaused, heroPool.length]);
 
   const handleAction = (action: GameAction, game: Game) => {
     void actions[action](game.id);
@@ -271,15 +289,45 @@ export default function Home() {
     );
   }
 
+  const heroSwitcher =
+    heroPool.length > 1 ? (
+      <div className="flex justify-end px-8">
+        <div className="inline-flex items-center gap-1 rounded-full border border-fg/12 bg-surface/65 p-1 text-xs font-semibold text-text backdrop-blur-md">
+          <button
+            type="button"
+            aria-label="Jeu précédent à la une"
+            onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
+            className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text"
+          >
+            <ChevronLeft size={14} aria-hidden />
+          </button>
+          <span className="px-1.5 tabular-nums text-subtle">
+            {(heroIndex % heroPool.length) + 1} / {heroPool.length}
+          </span>
+          <button
+            type="button"
+            aria-label="Jeu suivant à la une"
+            onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
+            className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text"
+          >
+            <ChevronRight size={14} aria-hidden />
+          </button>
+        </div>
+      </div>
+    ) : undefined;
+
   return (
     <div className="pb-16">
-      <Hero
-        game={hero}
-        variant="home"
-        onAction={handleAction}
-        onOpenDetail={openGame}
-        onOpenMenu={openMenu}
-      />
+      <div onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
+        <Hero
+          game={hero}
+          variant="home"
+          onAction={handleAction}
+          onOpenDetail={openGame}
+          onOpenMenu={openMenu}
+          topBanner={heroSwitcher}
+        />
+      </div>
 
       {resume.length > 0 && (
         <RowSection
@@ -358,6 +406,39 @@ export default function Home() {
                 <span className="truncate px-0.5 text-sm font-semibold text-text">{g.title}</span>
               </Link>
             </motion.div>
+          ))}
+        </RowSection>
+      )}
+
+      {almostDone.length > 0 && (
+        <RowSection
+          title="Presque terminés"
+          right={<span className="text-sm text-subtle">70 à 99 % des succès</span>}
+        >
+          {almostDone.map((g, i) => (
+            <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
+          ))}
+        </RowSection>
+      )}
+
+      {dusty.length > 0 && (
+        <RowSection
+          title="Pas lancé depuis longtemps"
+          right={<span className="text-sm text-subtle">Plus de 2 mois</span>}
+        >
+          {dusty.map((g, i) => (
+            <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
+          ))}
+        </RowSection>
+      )}
+
+      {favorites.length > 0 && (
+        <RowSection
+          title="Favoris"
+          right={<span className="text-sm text-subtle">{favorites.length} jeu{favorites.length > 1 ? 'x' : ''}</span>}
+        >
+          {favorites.map((g, i) => (
+            <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
         </RowSection>
       )}
