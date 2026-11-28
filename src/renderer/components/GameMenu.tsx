@@ -148,7 +148,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           </button>
         </form>
       ) : (
-        <button type="button" onClick={() => setCreating(true)} className={btnCls}>
+        <button type="button" role="menuitem" onClick={() => setCreating(true)} className={btnCls}>
           <FolderPlus size={15} className="text-[#a3a8b8]" aria-hidden />
           Nouvelle collection…
         </button>

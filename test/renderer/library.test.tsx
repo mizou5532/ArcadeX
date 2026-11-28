@@ -75,7 +75,7 @@ describe('page Bibliothèque', () => {
     await user.click(optionsBtn);
 
     const menu = await screen.findByRole('menu', { name: /Options pour Hollow Knight: Silksong/ });
-    await user.click(within(menu).getByRole('button', { name: 'Nouvelle collection…' }));
+    await user.click(within(menu).getByRole('menuitem', { name: 'Nouvelle collection…' }));
     const input = within(menu).getByRole('textbox', { name: 'Nom de la collection' });
     await user.type(input, 'À finir{Enter}');
 
