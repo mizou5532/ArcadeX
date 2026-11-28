@@ -164,6 +164,7 @@ export function createDemoApi(): SteammmApi {
       customArt.set(id, { ...rest, [kind]: dataUrl });
       emit();
     },
+    reportMissingArt: async () => undefined,
     // Démo : propose les images des autres jeux de la bibliothèque d'exemple (sans réseau).
     searchCustomArt: async (id, kind) => {
       if (!state.steamgriddb?.configured) return { candidates: [], error: 'no-key' };

@@ -128,6 +128,10 @@ export function registerIpc(
     setCustomArt: (id, kind, url) => service.setCustomArt(str(id), artKind(kind), url === null ? null : str(url)),
     uploadCustomArt: (id, kind, dataUrl) => service.uploadCustomArt(str(id), artKind(kind), str(dataUrl)),
     searchCustomArt: (id, kind) => service.searchCustomArt(str(id), artKind(kind)),
+    reportMissingArt: async (id, kind) => {
+      if (kind !== 'cover' && kind !== 'hero') throw new Error('Argument invalide');
+      void service.reportMissingArt(str(id), kind);
+    },
     renameCollection: (from, to) => service.renameCollection(str(from), str(to)),
     deleteCollection: (name) => service.deleteCollection(str(name)),
     editCollection: (ids, name, add) => {

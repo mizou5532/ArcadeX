@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { Download, Pause, Play, RefreshCw, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import type { Game } from '@shared/types';
-import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
+import { ArtImage, LogoFallback, MissingArtReporter, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
 import { useAppearance, useReducedMotionPref } from '../appearance';
@@ -106,7 +106,12 @@ export function Hero({
           srcs={heroSrcs(game)}
           alt=""
           loading="eager"
-          fallback={<div className="h-full w-full" style={{ background: titleGradient(game.title) }} />}
+          fallback={
+            <>
+              <MissingArtReporter gameId={game.id} kind="hero" />
+              <div className="h-full w-full" style={{ background: titleGradient(game.title) }} />
+            </>
+          }
           className="h-full w-full object-cover object-[60%_30%]"
         />
         {trailerUrl && trailerActive && !trailerFailed && (

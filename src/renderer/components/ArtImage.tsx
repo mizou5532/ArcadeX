@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Game } from '@shared/types';
 import { imageSrc } from '../image-src';
+import { api } from '../bridge';
 
 export interface ArtImageProps {
   srcs: (string | undefined)[];
@@ -62,6 +63,20 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
   );
 }
 
+// Images introuvables déjà signalées pendant la session (le processus principal cherche un remplacement).
+const reportedMissing = new Set<string>();
+
+/** Signale une fois qu'un jeu n'a aucune image utilisable de ce type (rendu dans le repli). */
+export function MissingArtReporter({ gameId, kind }: { gameId: string; kind: 'cover' | 'hero' }) {
+  useEffect(() => {
+    const key = `${gameId}|${kind}`;
+    if (reportedMissing.has(key)) return;
+    reportedMissing.add(key);
+    void api.reportMissingArt(gameId, kind).catch(() => undefined);
+  }, [gameId, kind]);
+  return null;
+}
+
 /** Deterministic dark gradient derived from the game title. */
 export function titleGradient(title: string): string {
   let hash = 2166136261;
@@ -113,7 +128,12 @@ export function CoverArt({ game, className = '', compact = false }: { game: Game
     <ArtImage
       srcs={coverSrcs(game)}
       alt={game.title}
-      fallback={<HeaderCover game={game} className={className} compact={compact} />}
+      fallback={
+        <>
+          <MissingArtReporter gameId={game.id} kind="cover" />
+          <HeaderCover game={game} className={className} compact={compact} />
+        </>
+      }
       className={`block h-full w-full object-cover ${className}`}
     />
   );

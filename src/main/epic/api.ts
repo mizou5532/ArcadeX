@@ -76,12 +76,26 @@ export async function getLatestVersions(s: EpicSession): Promise<Record<string, 
   return out;
 }
 
+/**
+ * Images d'un jeu Epic. Les fiches du catalogue n'utilisent pas toutes les mêmes types d'images :
+ * on essaie, dans l'ordre, les variantes connues (lanceur, boutique, codes, vignette).
+ */
+const COVER_TYPES = ['DieselGameBoxTall', 'OfferImageTall', 'DieselStoreFrontTall', 'CodeRedemption_340x440', 'Thumbnail', 'ProductLogo_Tall'];
+const WIDE_TYPES = ['DieselGameBox', 'OfferImageWide', 'DieselStoreFrontWide', 'Featured', 'VaultClosed', 'ComingSoon'];
+const LOGO_TYPES = ['DieselGameBoxLogo', 'ProductLogo', 'Logo'];
+
 export function epicArt(item: CatalogItem): Game['art'] {
-  const url = (t: string) => item.keyImages?.find((k) => k.type === t)?.url;
+  const first = (types: string[]) => {
+    for (const t of types) {
+      const u = item.keyImages?.find((k) => k.type === t && typeof k.url === 'string' && k.url.startsWith('https://'))?.url;
+      if (u) return u;
+    }
+    return undefined;
+  };
   const art: Game['art'] = {};
-  const cover = url('DieselGameBoxTall'), box = url('DieselGameBox'), logo = url('DieselGameBoxLogo');
+  const cover = first(COVER_TYPES), wide = first(WIDE_TYPES), logo = first(LOGO_TYPES);
   if (cover) art.cover = cover;
-  if (box) { art.hero = box; art.header = box; }
+  if (wide) { art.hero = wide; art.header = wide; }
   if (logo) art.logo = logo;
   return art;
 }

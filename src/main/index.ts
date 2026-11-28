@@ -38,7 +38,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 function registerImageProtocol(getSteamPath: () => Promise<string | null>, customArt: CustomArtFiles): void {
-  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url) => net.fetch(url) });
+  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url, init) => net.fetch(url, init) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
     const u = new URL(request.url);

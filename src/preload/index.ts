@@ -36,6 +36,7 @@ const api: SteammmApi = {
   setCustomArt: invoke('setCustomArt'),
   uploadCustomArt: invoke('uploadCustomArt'),
   searchCustomArt: invoke('searchCustomArt'),
+  reportMissingArt: invoke('reportMissingArt'),
   renameCollection: invoke('renameCollection'),
   deleteCollection: invoke('deleteCollection'),
   editCollection: invoke('editCollection'),

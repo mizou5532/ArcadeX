@@ -781,3 +781,32 @@ describe('LibraryService — images personnalisées (n° 35)', () => {
     expect((await service.searchCustomArt('steam:1', 'cover')).error).toBe('network');
   });
 });
+
+describe('LibraryService — images de remplacement', () => {
+  it('finds a replacement on SteamGridDB once, remembers it and lets a custom image win', async () => {
+    const GRID = 'https://cdn2.steamgriddb.com/grid/9.png';
+    const searchArt = vi.fn(async () => [{ url: GRID, thumb: GRID }]);
+    const { storage, service } = setup({ searchArt });
+    await storage.writeCache({ games: [game('epic:A', { art: {} })], refreshedAt: null });
+    await storage.writeSecrets({ steamgriddb: { apiKey: 'K' } });
+    await service.reportMissingArt('epic:A', 'cover');
+    await service.reportMissingArt('epic:A', 'cover');
+    expect(searchArt).toHaveBeenCalledTimes(1);
+    expect((await service.snapshot()).games[0].art.cover).toBe(GRID);
+    expect((await service.snapshot()).games[0].customArt).toBeUndefined();
+    expect((await storage.readUserData()).autoArt).toEqual({ 'epic:A': { cover: GRID } });
+    await service.setCustomArt('epic:A', 'cover', 'https://cdn2.steamgriddb.com/grid/1.png');
+    expect((await service.snapshot()).games[0].art.cover).toBe('https://cdn2.steamgriddb.com/grid/1.png');
+  });
+
+  it('falls back to IGDB without a SteamGridDB key, and does nothing without any source', async () => {
+    const findGame = vi.fn(async () => ({ genres: [], tags: [], screenshots: [], art: { hero: 'https://images.igdb.com/igdb/image/upload/t_1080p/x.jpg' } }));
+    const { storage, service } = setup({ igdbFactory: () => ({ findGame }) as unknown as IgdbClient });
+    await storage.writeCache({ games: [game('steam:1'), game('steam:2')], refreshedAt: null });
+    await service.reportMissingArt('steam:1', 'hero');
+    expect((await service.snapshot()).games[0].art.hero).toBeUndefined();
+    await storage.writeSecrets({ igdb: { clientId: 'a', clientSecret: 'b' } });
+    await service.reportMissingArt('steam:2', 'hero');
+    expect((await service.snapshot()).games.find((g) => g.id === 'steam:2')!.art.hero).toBe('https://images.igdb.com/igdb/image/upload/t_1080p/x.jpg');
+  });
+});

@@ -66,10 +66,34 @@ describe('ImageCache (n° 9)', () => {
   });
 
   it("une erreur réseau n'est pas mémorisée : on réessaie plus tard", async () => {
-    const fetch = vi.fn().mockRejectedValueOnce(new Error('offline')).mockImplementation(okFetch());
-    const cache = new ImageCache({ dir, fetch });
+    const fetch = vi.fn().mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockImplementation(okFetch());
+    const cache = new ImageCache({ dir, fetch, retryDelayMs: 0 });
     expect((await cache.get(COVER)).status).toBe(502);
     expect((await cache.get(COVER)).status).toBe(200);
+  });
+
+  it('réessaie une fois un échec passager (réseau ou 5xx) avant d’abandonner', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(new Response('', { status: 503 })).mockImplementation(okFetch());
+    const cache = new ImageCache({ dir, fetch, retryDelayMs: 0 });
+    expect((await cache.get(COVER)).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('ne lance pas plus de téléchargements simultanés que la limite', async () => {
+    let active = 0;
+    let peak = 0;
+    const fetch = vi.fn(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 5));
+      active--;
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/jpeg' } });
+    });
+    const cache = new ImageCache({ dir, fetch, concurrency: 3 });
+    const urls = Array.from({ length: 10 }, (_, i) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${i}/header.jpg`);
+    const res = await Promise.all(urls.map((u) => cache.get(u)));
+    expect(res.every((r) => r.status === 200)).toBe(true);
+    expect(peak).toBe(3);
   });
 
   it('refuse les adresses non autorisées sans rien télécharger', async () => {

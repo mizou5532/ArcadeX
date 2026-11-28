@@ -88,6 +88,8 @@ export interface SteammmApi {
   /** N° 35 : image choisie sur le PC, envoyée en data URL (png, jpeg, webp, gif). */
   uploadCustomArt(id: string, kind: ArtKind, dataUrl: string): Promise<void>;
   searchCustomArt(id: string, kind: ArtKind): Promise<ArtSearchResult>;
+  /** Images introuvables (toutes les adresses ont échoué) : l'appli cherche une image de remplacement. */
+  reportMissingArt(id: string, kind: 'cover' | 'hero'): Promise<void>;
   /** N° 14 : gestion des collections. */
   renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
   editCollection(ids: string[], name: string, add: boolean): Promise<void>;

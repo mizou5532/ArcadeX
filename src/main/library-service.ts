@@ -145,6 +145,9 @@ export class LibraryService extends EventEmitter {
   private history: PlaytimeHistory = { lastSeen: {}, epicLastPlayed: {}, days: {} };
   /** N° 35 : images personnalisées du mode démo (en mémoire seulement). */
   private demoArt: Record<string, CustomArt> = {};
+  /** Images introuvables déjà signalées pendant cette session. */
+  private readonly missingArtTried = new Set<string>();
+  private artQueue: Promise<void> = Promise.resolve();
   private activeSession: LiveSession | null = null;
 
   private init(): Promise<void> {
@@ -196,17 +199,20 @@ export class LibraryService extends EventEmitter {
    * (et le cache) gardent les images d'origine, que l'actualisation et l'enrichissement complètent.
    */
   private present(g: Game): Game {
+    const auto = this.isDemo ? undefined : this.userData.autoArt?.[g.id];
     const custom = (this.isDemo ? this.demoArt : this.userData.customArt ?? {})[g.id];
-    if (!custom) return g;
-    const kinds = (Object.keys(custom) as ArtKind[]).filter((k) => custom[k]);
-    if (kinds.length === 0) return g;
-    return { ...g, art: { ...g.art, ...custom }, customArt: kinds };
+    if (!custom && !auto) return g;
+    const kinds = custom ? (Object.keys(custom) as ArtKind[]).filter((k) => custom[k]) : [];
+    const out: Game = { ...g, art: { ...g.art, ...auto, ...custom } };
+    if (kinds.length > 0) out.customArt = kinds;
+    return out;
   }
 
-  /** Même tableau s'il n'y a aucune image personnalisée. */
+  /** Même tableau s'il n'y a aucune image personnalisée ni de remplacement. */
   private presentAll(games: Game[]): Game[] {
     const custom = this.isDemo ? this.demoArt : this.userData.customArt ?? {};
-    return Object.keys(custom).length === 0 ? games : games.map((g) => this.present(g));
+    const auto = this.isDemo ? {} : this.userData.autoArt ?? {};
+    return Object.keys(custom).length === 0 && Object.keys(auto).length === 0 ? games : games.map((g) => this.present(g));
   }
 
   private activityList(): ActivityDay[] {
@@ -827,6 +833,40 @@ export class LibraryService extends EventEmitter {
     if (!this.rawGame(id)) throw new Error(`Jeu introuvable : ${id}`);
     const url = await files.save(dataUrl);
     await this.setCustomArt(id, kind, url);
+  }
+
+  /**
+   * Une image affichée a échoué partout (adresse absente du CDN, jeu retiré de la boutique…) :
+   * cherche une image de remplacement sur SteamGridDB (clé enregistrée), sinon sur IGDB, et la
+   * retient (`userData.autoArt`) pour ne plus jamais refaire la recherche. Une fois par session.
+   */
+  async reportMissingArt(id: string, kind: 'cover' | 'hero'): Promise<void> {
+    await this.init();
+    if (this.isDemo || (kind !== 'cover' && kind !== 'hero')) return;
+    const key = `${id}|${kind}`;
+    if (this.missingArtTried.has(key) || this.userData.autoArt?.[id]?.[kind]) return;
+    this.missingArtTried.add(key);
+    const g = this.rawGame(id);
+    if (!g) return;
+    this.artQueue = this.artQueue.then(async () => {
+      const secrets = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
+      let url: string | undefined;
+      if (secrets.steamgriddb?.apiKey) {
+        const found = await (this.deps.searchArt ?? searchSteamGridDb)(secrets.steamgriddb.apiKey, g, kind).catch(() => []);
+        url = found[0]?.url;
+      }
+      if (!url && secrets.igdb) {
+        const ig = await this.deps.igdbFactory(secrets.igdb).findGame(g.title).catch(() => null);
+        url = ig?.art[kind];
+      }
+      if (!url || !isValidCustomArtUrl(url) || url === g.art[kind]) return;
+      const autoArt = { ...(this.userData.autoArt ?? {}) };
+      autoArt[id] = { ...autoArt[id], [kind]: url };
+      this.userData = { ...this.userData, autoArt };
+      await this.persistUserData().catch(() => undefined);
+      this.emitChanged();
+    });
+    await this.artQueue;
   }
 
   async searchCustomArt(id: string, kind: ArtKind): Promise<ArtSearchResult> {

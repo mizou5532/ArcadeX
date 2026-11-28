@@ -16,6 +16,8 @@ export interface UserData {
   notes?: Record<string, GameUserNote>;
   /** N° 35 : images personnalisées par jeu (adresse https ou steammm-img://custom/…). */
   customArt?: Record<string, CustomArt>;
+  /** Images de remplacement trouvées automatiquement (SteamGridDB / IGDB) pour des images introuvables. */
+  autoArt?: Record<string, CustomArt>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -126,16 +128,21 @@ export class Storage {
       collectionStyles,
     };
     if (Object.keys(notes).length > 0) out.notes = notes;
-    const customArt: Record<string, CustomArt> = {};
-    if (isObject(o.customArt)) {
-      for (const [id, raw] of Object.entries(o.customArt)) {
+    const artMap = (v: unknown): Record<string, CustomArt> => {
+      const map: Record<string, CustomArt> = {};
+      if (!isObject(v)) return map;
+      for (const [id, raw] of Object.entries(v)) {
         if (!isObject(raw)) continue;
         const entry: CustomArt = {};
         for (const k of ['cover', 'hero', 'logo'] as const) if (typeof raw[k] === 'string' && raw[k]) entry[k] = raw[k] as string;
-        if (Object.keys(entry).length > 0) customArt[id] = entry;
+        if (Object.keys(entry).length > 0) map[id] = entry;
       }
-    }
+      return map;
+    };
+    const customArt = artMap(o.customArt);
     if (Object.keys(customArt).length > 0) out.customArt = customArt;
+    const autoArt = artMap(o.autoArt);
+    if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
     return out;
   }
 

@@ -105,6 +105,15 @@ describe('api', () => {
     const c = JSON.parse(api('catalog-nsA.json')).catA;
     expect(epicArt(c)).toEqual({ cover: 'https://img/alpha-tall.jpg', hero: 'https://img/alpha-wide.jpg', header: 'https://img/alpha-wide.jpg', logo: 'https://img/alpha-logo.png' });
   });
+  it('falls back to the store and thumbnail images when the launcher ones are missing', () => {
+    expect(epicArt({ title: 'X', keyImages: [
+      { type: 'Thumbnail', url: 'https://cdn1.epicgames.com/thumb.jpg' },
+      { type: 'OfferImageTall', url: 'https://cdn1.epicgames.com/tall.jpg' },
+      { type: 'OfferImageWide', url: 'https://cdn1.epicgames.com/wide.jpg' },
+      { type: 'DieselGameBoxLogo', url: 'http://insecure/logo.png' },
+    ] })).toEqual({ cover: 'https://cdn1.epicgames.com/tall.jpg', hero: 'https://cdn1.epicgames.com/wide.jpg', header: 'https://cdn1.epicgames.com/wide.jpg' });
+    expect(epicArt({ title: 'Y', keyImages: [{ type: 'Thumbnail', url: 'https://cdn1.epicgames.com/t.jpg' }] })).toEqual({ cover: 'https://cdn1.epicgames.com/t.jpg' });
+  });
   it('batches catalog item requests in chunks of 50 ids', async () => {
     const f = vi.fn(async (url: string) => {
       const ids = new URL(url).searchParams.getAll('id');

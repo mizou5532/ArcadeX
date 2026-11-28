@@ -13,12 +13,12 @@ export function PlatformIcon({ platform, size = 14, className = '' }: { platform
     return (
       <svg viewBox="0 0 24 24" width={size} height={size} className={className} aria-hidden>
         <mask id="steammm-steam-mask">
-          <circle cx="12" cy="12" r="11.5" fill="#fff" />
-          <circle cx="15.4" cy="8.8" r="4.4" fill="#000" />
-          <circle cx="15.4" cy="8.8" r="2.6" fill="#fff" />
-          <path d="M1 13.2 8.6 16.4l3.4-4.9 1.6 1.2-3.6 5.1Z" fill="#000" />
-          <circle cx="8.4" cy="16.6" r="3" fill="#000" />
-          <circle cx="8.4" cy="16.6" r="1.5" fill="#fff" />
+          <circle cx="12" cy="12" r="11.5" fill="white" />
+          <circle cx="15.4" cy="8.8" r="4.4" fill="black" />
+          <circle cx="15.4" cy="8.8" r="2.6" fill="white" />
+          <path d="M1 13.2 8.6 16.4l3.4-4.9 1.6 1.2-3.6 5.1Z" fill="black" />
+          <circle cx="8.4" cy="16.6" r="3" fill="black" />
+          <circle cx="8.4" cy="16.6" r="1.5" fill="white" />
         </mask>
         <circle cx="12" cy="12" r="11.5" fill="currentColor" mask="url(#steammm-steam-mask)" />
       </svg>

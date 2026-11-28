@@ -32,7 +32,13 @@ export interface CachedImage {
 
 export interface ImageCacheDeps {
   dir: string;
-  fetch: (url: string) => Promise<Response>;
+  fetch: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+  /** Téléchargements simultanés au plus (défaut 8). */
+  concurrency?: number;
+  /** Délai maximal d'un téléchargement (défaut 20 s). */
+  timeoutMs?: number;
+  /** Attente avant le nouvel essai après un échec réseau ou 5xx (défaut 1 s). */
+  retryDelayMs?: number;
   /** Taille maximale du dossier ; `prune()` supprime les fichiers les plus anciens au-delà. */
   maxBytes?: number;
 }
@@ -43,8 +49,39 @@ let tmpCounter = 0;
 export class ImageCache {
   private readonly missing = new Set<string>();
   private readonly inflight = new Map<string, Promise<CachedImage>>();
+  private active = 0;
+  private readonly waiting: (() => void)[] = [];
 
   constructor(private readonly deps: ImageCacheDeps) {}
+
+  /** File d'attente : une grande bibliothèque ne lance pas des centaines de téléchargements d'un coup. */
+  private async slot<T>(fn: () => Promise<T>): Promise<T> {
+    const max = this.deps.concurrency ?? 8;
+    if (this.active >= max) await new Promise<void>((r) => this.waiting.push(r));
+    this.active++;
+    try {
+      return await fn();
+    } finally {
+      this.active--;
+      this.waiting.shift()?.();
+    }
+  }
+
+  /** Un essai : null = échec réseau / délai dépassé. */
+  private async fetchOnce(url: string): Promise<Response | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs ?? 20_000);
+    try {
+      const res = await this.deps.fetch(url, { signal: controller.signal });
+      // Le corps est lu ici pour que le délai couvre aussi le téléchargement.
+      const body = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+      return new Response(body, { status: res.status, headers: res.headers });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   private file(url: string): string {
     return path.join(this.deps.dir, createHash('sha256').update(url).digest('hex'));
@@ -69,12 +106,14 @@ export class ImageCache {
     } catch {
       // pas encore en cache
     }
-    let res: Response;
-    try {
-      res = await this.deps.fetch(url);
-    } catch {
-      return { status: 502 };
-    }
+    // Un échec passager (réseau, délai, 5xx, 429) a droit à un second essai.
+    const res = await this.slot(async () => {
+      const first = await this.fetchOnce(url);
+      if (first && first.status < 500 && first.status !== 429) return first;
+      await new Promise((r) => setTimeout(r, this.deps.retryDelayMs ?? 1000));
+      return (await this.fetchOnce(url)) ?? first;
+    });
+    if (!res) return { status: 502 };
     if (res.status === 404 || res.status === 410) {
       this.missing.add(url);
       return { status: 404 };
