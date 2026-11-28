@@ -199,3 +199,33 @@ describe('getSteamReviews (n° 23)', () => {
     expect(await getSteamReviews('220')).toBeNull();
   });
 });
+
+describe('getStoreAssets (ticket #6)', () => {
+  it('builds hashed image addresses from the store asset list, in batches of 100', async () => {
+    const { getStoreAssets } = await import('../../../src/main/steam/api');
+    const urls: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      urls.push(url);
+      return {
+        response: {
+          store_items: [
+            { appid: 1030300, success: 1, assets: { asset_url_format: 'steam/apps/1030300/${FILENAME}?t=17', library_capsule_2x: 'aa11/library_capsule_2x.jpg', library_hero: 'bb22/library_hero.jpg', header: 'cc33/header.jpg' } },
+            { appid: 5, success: 0 },
+            { appid: 6, success: 1, assets: { asset_url_format: 'steam/apps/6/${FILENAME}', library_capsule: '../../evil"x.jpg' } },
+          ],
+        },
+      } as never;
+    });
+    const ids = ['1030300', 'epic', ...Array.from({ length: 150 }, (_, i) => String(i + 1))];
+    const map = await getStoreAssets(ids, fetch as never);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(decodeURIComponent(urls[0])).toContain('"appid":1030300');
+    expect(map.get('1030300')).toEqual({
+      cover: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/aa11/library_capsule_2x.jpg?t=17',
+      hero: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/bb22/library_hero.jpg?t=17',
+      header: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1030300/cc33/header.jpg?t=17',
+    });
+    expect(map.has('5')).toBe(false);
+    expect(map.has('6')).toBe(false);
+  });
+});

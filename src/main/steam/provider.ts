@@ -1,6 +1,6 @@
 import type { Game, SourceError } from '@shared/types';
 import { HttpError } from '../http';
-import { getOwnedGames, steamArt, type OwnedGame } from './api';
+import { getOwnedGames, getStoreAssets, steamArt, type OwnedGame } from './api';
 import { readInstalledSteamApps, type InstalledSteamApp } from './local';
 
 function toError(e: unknown): SourceError {
@@ -13,6 +13,7 @@ function toError(e: unknown): SourceError {
 export async function loadSteamGames(
   cfg: { apiKey: string; steamId: string } | null,
   steamPath: string | null,
+  opts: { storeAssets?: typeof getStoreAssets } = {},
 ): Promise<{ games: Game[]; errors: SourceError[] }> {
   const errors: SourceError[] = [];
   let owned: OwnedGame[] | null = null;
@@ -38,6 +39,8 @@ export async function loadSteamGames(
   const inst = new Map(installed.map((a) => [a.appId, a]));
   const ownedMap = new Map((owned ?? []).map((g) => [g.appId, g]));
   const ids = new Set([...ownedMap.keys(), ...inst.keys()]);
+  // Ticket #6 : vraies adresses des images (jeux récents) ; en cas d'échec, chemins fixes.
+  const assets = await (opts.storeAssets ?? getStoreAssets)([...ids]).catch(() => new Map<string, Partial<Game['art']>>());
   const games: Game[] = [...ids].map((appId) => {
     const o = ownedMap.get(appId);
     const i = inst.get(appId);
@@ -47,7 +50,7 @@ export async function loadSteamGames(
       installed: !!i,
       playtimeMinutes: o ? o.playtimeMinutes : null,
       lastPlayed: o?.lastPlayed ?? null,
-      achievements: null, art: steamArt(appId), meta: null, collections: [], favorite: false,
+      achievements: null, art: { ...steamArt(appId), ...assets.get(appId) }, meta: null, collections: [], favorite: false,
       update: i ? i.update : null,
     };
     if (i) { game.installPath = i.installPath; game.sizeOnDisk = i.sizeOnDisk; }

@@ -47,7 +47,7 @@ describe('loadSteamGames', () => {
   it('unconfigured: installed only with null playtime, no fetch', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
-    const { games, errors } = await loadSteamGames(null, '/steam');
+    const { games, errors } = await loadSteamGames(null, '/steam', { storeAssets: async () => new Map() });
     expect(f).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
     expect(games.every((g) => g.playtimeMinutes === null && g.installed)).toBe(true);
@@ -57,5 +57,17 @@ describe('loadSteamGames', () => {
     const { games } = await loadSteamGames(cfg, null);
     expect(games).toHaveLength(3);
     expect(games.every((g) => !g.installed)).toBe(true);
+  });
+  it('uses the official (hashed) image addresses when the store lists them (ticket #6)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(fx('GetOwnedGames.json'))));
+    const cover = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/220/abc/library_capsule_2x.jpg?t=1';
+    const storeAssets = vi.fn(async () => new Map([['220', { cover }]]));
+    const { games } = await loadSteamGames(cfg, '/steam', { storeAssets });
+    expect(storeAssets).toHaveBeenCalledWith(expect.arrayContaining(['220', '999']));
+    const hl = games.find((g) => g.id === 'steam:220')!;
+    expect(hl.art.cover).toBe(cover);
+    expect(hl.art.hero).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/220/library_hero.jpg');
+    const lo = await loadSteamGames(cfg, '/steam', { storeAssets: async () => { throw new Error('down'); } });
+    expect(lo.games.find((g) => g.id === 'steam:220')!.art.cover).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/220/library_600x900_2x.jpg');
   });
 });

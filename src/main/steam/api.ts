@@ -197,6 +197,55 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   return meta;
 }
 
+/**
+ * Ticket #6 : les jeux récents rangent leurs images sous des adresses « hachées »
+ * (`store_item_assets/steam/apps/<id>/<hash>/library_capsule_2x.jpg`) que les chemins fixes
+ * de `steamArt` ne trouvent pas. L'API publique de la boutique (sans clé) donne la vraie liste.
+ */
+const ASSETS_BASE = 'https://shared.akamai.steamstatic.com/store_item_assets/';
+const ASSET_BATCH = 100;
+
+interface StoreAssets {
+  asset_url_format?: string;
+  library_capsule?: string; library_capsule_2x?: string;
+  library_hero?: string; library_logo?: string; header?: string;
+}
+interface StoreItems { response?: { store_items?: { appid?: number; success?: number; assets?: StoreAssets }[] } }
+
+export async function getStoreAssets(
+  appIds: readonly string[],
+  fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url),
+): Promise<Map<string, Partial<Game['art']>>> {
+  const out = new Map<string, Partial<Game['art']>>();
+  const ids = [...new Set(appIds.filter((id) => /^\d+$/.test(id)))];
+  for (let i = 0; i < ids.length; i += ASSET_BATCH) {
+    const batch = ids.slice(i, i + ASSET_BATCH);
+    const input = { ids: batch.map((appid) => ({ appid: Number(appid) })), context: { language: 'french', country_code: 'FR' }, data_request: { include_assets: true } };
+    let r: StoreItems;
+    try {
+      r = await fetch<StoreItems>(`${API}/IStoreBrowseService/GetItems/v1?${qs({ input_json: JSON.stringify(input) })}`);
+    } catch {
+      continue; // les chemins fixes restent utilisés
+    }
+    for (const item of r.response?.store_items ?? []) {
+      const a = item.assets;
+      if (!item.appid || item.success !== 1 || !a?.asset_url_format?.includes('${FILENAME}')) continue;
+      const url = (file?: string) => (file && /^[\w./-]+$/.test(file) ? ASSETS_BASE + a.asset_url_format!.replace('${FILENAME}', file) : undefined);
+      const art: Partial<Game['art']> = {};
+      const cover = url(a.library_capsule_2x) ?? url(a.library_capsule);
+      if (cover) art.cover = cover;
+      const hero = url(a.library_hero);
+      if (hero) art.hero = hero;
+      const logo = url(a.library_logo);
+      if (logo) art.logo = logo;
+      const header = url(a.header);
+      if (header) art.header = header;
+      if (Object.keys(art).length > 0) out.set(String(item.appid), art);
+    }
+  }
+  return out;
+}
+
 export function steamArt(appId: string): Game['art'] {
   return {
     hero: `${CDN}/${appId}/library_hero.jpg`,
