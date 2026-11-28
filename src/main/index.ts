@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, Menu, net, protocol, safeStorage, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
 import { enrichGame } from './enrich';
@@ -116,6 +116,9 @@ app.whenReady().then(() => {
     currentVersion: app.getVersion(),
   });
   onWindowFocus = () => void service.refreshIfStale(5 * 60_000);
+  // N° 11 : les raccourcis sont gérés par l'interface ; le menu par défaut d'Electron (invisible dans
+  // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
+  if (app.isPackaged) Menu.setApplicationMenu(null);
   registerImageProtocol();
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();

@@ -14,6 +14,8 @@ export type GameAction = 'play' | 'install' | 'update';
 
 export interface GameCoverProps {
   game: Game;
+  /** Position dans la grille (navigation aux flèches, n° 11). */
+  index?: number;
   onOpen: (game: Game) => void;
   onAction: (action: GameAction, game: Game) => void;
   onMenu?: (e: MouseEvent, game: Game) => void;
@@ -37,7 +39,7 @@ export function formatCoverMeta(game: Game): string {
   return `${last} · ${playtime}`;
 }
 
-export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
+export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverProps) {
   const updatable = hasUpdate(game);
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
@@ -67,6 +69,7 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
   return (
     <article
       tabIndex={0}
+      data-index={index}
       onClick={() => {
         // N° 8 : la fiche fera grandir la jaquette depuis cette position.
         const r = frameRef.current?.getBoundingClientRect();
@@ -76,7 +79,10 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
       onMouseMove={tiltOn ? onTiltMove : undefined}
       onMouseLeave={tiltOn ? () => setTilt(0, 0, 50, 50) : undefined}
       onKeyDown={(e) => {
-        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.target === e.currentTarget && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          onAction(action, game);
+        } else if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onOpen(game);
         }

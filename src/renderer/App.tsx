@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig, motion } from 'framer-motion';
@@ -8,6 +8,8 @@ import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
 import { useLibrarySync, useSettings } from './hooks';
 import { rememberScroll, scrollTarget } from './scroll-memory';
+import { useGlobalShortcuts } from './shortcuts';
+import { ShortcutsHelp } from './components/ShortcutsHelp';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
@@ -46,16 +48,11 @@ export function Shell() {
     }
   }, [settings, location.pathname, navigate]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen(true);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  // N° 11 : raccourcis clavier (Ctrl+K, Ctrl+1/2/3, Alt+←, F5, zoom, « ? ») et boutons de la souris.
+  const [helpOpen, setHelpOpen] = useState(false);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const openHelp = useCallback(() => setHelpOpen(true), []);
+  useGlobalShortcuts({ openSearch, openHelp });
 
   const overlay = isOverlayRoute(location.pathname);
   const onMainScroll = (e: React.UIEvent<HTMLElement>) => {
@@ -113,6 +110,7 @@ export function Shell() {
           </motion.div>
         </main>
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
+        {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
         <Toasts />
       </div>
     </MotionConfig>

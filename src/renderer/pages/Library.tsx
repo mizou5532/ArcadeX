@@ -180,6 +180,25 @@ export default function Library() {
     setMenu({ game, position: { x: e.clientX, y: e.clientY } });
   };
 
+  // N° 11 : flèches entre les jaquettes (la ligne visée est d'abord amenée à l'écran si besoin).
+  const onGridKeyDown = (e: React.KeyboardEvent) => {
+    const from = Number((e.target as HTMLElement).getAttribute?.('data-index'));
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key];
+    if (!step || Number.isNaN(from) || e.altKey || e.ctrlKey) return;
+    const to = from + step;
+    if (to < 0 || to >= visible.length) return;
+    e.preventDefault();
+    const focus = () => {
+      const el = gridRef.current?.querySelector<HTMLElement>(`[data-index="${to}"]`);
+      el?.focus({ preventScroll: false });
+      return !!el;
+    };
+    if (!focus()) {
+      virtualizer.scrollToIndex(Math.floor(to / columns), { align: 'auto' });
+      requestAnimationFrame(() => requestAnimationFrame(focus));
+    }
+  };
+
   const countText = `${numberFmt.format(visible.length)} ${visible.length <= 1 ? 'jeu' : 'jeux'}`;
 
   return (
@@ -290,7 +309,7 @@ export default function Library() {
         )}
       </div>
 
-      <div ref={gridRef} className="relative w-full">
+      <div ref={gridRef} className="relative w-full" onKeyDown={onGridKeyDown}>
         {visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface/60 px-6 py-16 text-center">
             <p className="m-0 text-base font-semibold text-text">Aucun jeu dans ce filtre</p>
@@ -328,6 +347,7 @@ export default function Library() {
                       <GameCover
                         key={game.id}
                         game={game}
+                        index={globalIndex}
                         onOpen={handleOpen}
                         onAction={handleAction}
                         onMenu={handleMenu}
