@@ -21,6 +21,7 @@ const api: SteammmApi = {
   play: invoke('play'),
   install: invoke('install'),
   update: invoke('update'),
+  uninstall: invoke('uninstall'),
   startSteam: invoke('startSteam'),
   openSteamDownloads: invoke('openSteamDownloads'),
   openStorePage: invoke('openStorePage'),

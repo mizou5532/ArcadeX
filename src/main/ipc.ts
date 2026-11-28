@@ -85,6 +85,7 @@ export function registerIpc(
     },
     install: (id) => launch(str(id), 'install'),
     update: (id) => launch(str(id), 'update'),
+    uninstall: (id) => launch(str(id), 'uninstall'),
     startSteam: () => shell.openExternal(STEAM_MAIN_URL),
     openSteamDownloads: () => shell.openExternal(STEAM_DOWNLOADS_URL),
     openStorePage: async (id) => shell.openExternal(storeUrl(await service.game(str(id)))),

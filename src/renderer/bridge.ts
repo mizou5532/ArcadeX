@@ -93,6 +93,7 @@ export function createDemoApi(): SteammmApi {
     play: (id) => simulated('play', id),
     install: (id) => simulated('install', id),
     update: (id) => simulated('update', id),
+    uninstall: (id) => simulated('uninstall', id),
     startSteam: () => simulated('startSteam'),
     openSteamDownloads: () => simulated('openSteamDownloads'),
     openStorePage: (id) => simulated('openStorePage', id),

@@ -20,6 +20,7 @@ import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
 import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import { StoragePanel } from '../components/StoragePanel';
 import { YearRecapModal } from '../components/YearRecapModal';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
@@ -440,6 +441,9 @@ export default function Stats() {
           </div>
         )}
       </section>
+
+      <StoragePanel games={games} />
+
       {recapOpen && (
         <YearRecapModal
           games={games}

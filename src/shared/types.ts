@@ -62,7 +62,7 @@ export interface AppUpdateState {
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
-  play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>;
+  play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;

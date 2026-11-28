@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import type { Game } from '@shared/types';
 
-export type LaunchAction = 'play' | 'install' | 'update';
+export type LaunchAction = 'play' | 'install' | 'update' | 'uninstall';
 
 export const STEAM_MAIN_URL = 'steam://open/main';
 export const STEAM_DOWNLOADS_URL = 'steam://open/downloads';
@@ -11,8 +11,10 @@ export function launchUrl(g: Game, action: LaunchAction): string {
   if (g.platform === 'steam') {
     if (action === 'play') return `steam://rungameid/${g.platformId}`;
     if (action === 'install') return `steam://install/${g.platformId}`;
+    if (action === 'uninstall') return `steam://uninstall/${g.platformId}`;
     return STEAM_DOWNLOADS_URL;
   }
+  if (action === 'uninstall') return 'com.epicgames.launcher://store/library';
   if (!g.epic) throw new Error(`Identifiants Epic manquants pour ${g.id}`);
   const { namespace, catalogItemId, appName } = g.epic;
   const app = [namespace, catalogItemId, appName].map(encodeURIComponent).join('%3A');
