@@ -1,3 +1,2 @@
-- **Succès plus riches** : pourcentage mondial de rareté sur chaque succès Steam, mise en avant de « Ton succès le plus rare » sur la fiche, filtres (Tous, Débloqués, Verrouillés, Rares) et tri (Plus récents / Plus rares).
-- **Anti-spoil** : les succès cachés verrouillés sont masqués par défaut, avec un bouton pour les révéler un par un ou tous d'un coup.
-- **Toute la bibliothèque en arrière-plan** : les succès de tous tes jeux Steam se chargent progressivement en arrière-plan (les plus récents d'abord) pour des statistiques et un tri complets.
+- **Avis des joueurs Steam** : les fiches de jeux Steam affichent désormais la note et l'appréciation des joueurs (« Extrêmement positives », « Très positives », etc.) récupérées directement depuis Steam, sans configuration supplémentaire.
+- **Tri par avis Steam** : nouvelle option « Avis Steam » dans le menu de tri de la bibliothèque.
