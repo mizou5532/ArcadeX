@@ -1,6 +1,6 @@
 # Propositions d'amélioration — Steammm
 
-Date : 2026-11-28 · Statut : **propositions en attente du choix de l'utilisateur** (rien n'est implémenté).
+Date : 2026-11-28 · Statut : **retenues toutes** par l'utilisateur, à faire une par une. Suivi : `PASSATION.md` §8 bis et tickets GitHub (#1 = feuille de route, idée n° N = ticket #N+1).
 Contexte : l'utilisateur utilise l'appli installée avec Steam et Epic connectés, et demande « au moins 15 idées »
 sur l'esthétique, la fluidité, la navigation, l'affichage, les thèmes, etc.
 

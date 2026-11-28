@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, tag `v0.2.0` présent sur le dépôt). L'utilisateur utilise l'appli avec **Steam + Epic connectés**. Exploration complète et **49 propositions d'amélioration** rédigées (`docs/propositions/2026-11-28-ameliorations.md`), **en attente de son choix** : aucun code modifié depuis.
+Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, tag `v0.2.0` présent sur le dépôt). L'utilisateur utilise l'appli avec **Steam + Epic connectés**. Exploration complète et **49 propositions d'amélioration** rédigées (`docs/propositions/2026-11-28-ameliorations.md`), l'utilisateur veut **toutes** les faire, une par une : feuille de route en section 8 bis et tickets GitHub #1 (suivi) à #50.
 
 ---
 
@@ -190,7 +190,73 @@ Elles complètent le plan. Les respecter.
 4. Corriger ce que ce test révèle. Les URL exactes de protocole pour « Mettre à jour » sont à confirmer sous Windows.
 5. **Mise à jour de l'appli** : l'utilisateur rend le dépôt public, installe la 0.2.0 depuis la première release (tag `v0.2.0` à pousser), puis une 0.2.1 de test doit faire apparaître la pastille. Non testable sous Linux (appli empaquetée Windows uniquement).
    - 2026-11-28 : le tag `v0.2.0` existe sur le dépôt et l'utilisateur dit avoir connecté Steam et Epic dans l'appli.
-6. **Propositions d'amélioration** : l'utilisateur choisit parmi les 49 idées numérotées de `docs/propositions/2026-11-28-ameliorations.md`. Ensuite, pour chaque lot retenu : design court validé, puis plan, puis code (méthode superpowers, TDD). Ordre conseillé : correctifs 1 à 7, puis Apparence (28 → 29, 30, 31, 34), puis grande bibliothèque (13, 14, 18).
+6. **Propositions d'amélioration** : l'utilisateur a décidé de **toutes** les faire, une par une (feuille de route : section 8 bis, tickets GitHub #1 à #50). Ensuite, pour chaque lot retenu : design court validé, puis plan, puis code (méthode superpowers, TDD). Ordre conseillé : correctifs 1 à 7, puis Apparence (28 → 29, 30, 31, 34), puis grande bibliothèque (13, 14, 18).
+
+## 8 bis. Feuille de route des 49 améliorations
+
+L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, constats et emplacements dans le code :
+`docs/propositions/2026-11-28-ameliorations.md`. Sur GitHub : ticket « feuille de route »
+[#1](https://github.com/mizou5532/steammm/issues/1), avec un sous-ticket par idée (**idée n° N = ticket #N+1**).
+
+**Ordre** : lot 1 (n° 1 à 7) → lot 2 apparence (28, puis 29, 30, 31, 34, puis le reste de E) →
+lot 3 grosse bibliothèque (13, 14, 18, 46) → lot 4 coups de cœur (8, 41, 22) → le reste, section par section.
+
+**Règles** : une idée = un commit (ou une petite série) avec tests d'abord ; à la livraison, cocher ici (✅ + commit),
+mettre le journal à jour, commenter puis fermer le ticket GitHub correspondant.
+
+Sections : A correctifs · B fluidité · C navigation · D affichage · E thèmes · F Windows · G nouvelles fonctions.
+
+| N° | Section | Idée | Lot | Effort | Ticket | État |
+|---|---|---|---|---|---|---|
+| 1 | A | La page s'ouvre déjà défilée | 1 | petit | [#2](https://github.com/mizou5532/steammm/issues/2) | ⬜ à faire |
+| 2 | A | « Retour » perd la position dans la bibliothèque | 1 | petit | [#3](https://github.com/mizou5532/steammm/issues/3) | ⬜ à faire |
+| 3 | A | Les jaquettes re-clignotent à chaque retour | 1 | petit | [#4](https://github.com/mizou5532/steammm/issues/4) | ⬜ à faire |
+| 4 | A | Infobulles des graphiques illisibles (Stats) | 1 | petit | [#5](https://github.com/mizou5532/steammm/issues/5) | ⬜ à faire |
+| 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | ⬜ à faire |
+| 6 | A | Rangée « Mieux notés, jamais lancés » sans limite (+ pastille « Bibliothèque » sur l'accueil) | 1 | petit | [#7](https://github.com/mizou5532/steammm/issues/7) | ⬜ à faire |
+| 7 | B | Changements de page trois fois plus rapides (fondu croisé) | 1 | petit | [#8](https://github.com/mizou5532/steammm/issues/8) | ⬜ à faire |
+| 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ⬜ à faire |
+| 9 | B | Cache d'images sur le disque + couleur dominante en attente | — | moyen | [#10](https://github.com/mizou5532/steammm/issues/10) | ⬜ à faire |
+| 10 | B | Actualisation automatique au focus, « Actualisé il y a… », avancement de l'enrichissement | — | petit | [#11](https://github.com/mizou5532/steammm/issues/11) | ⬜ à faire |
+| 11 | C | Boutons latéraux de la souris et raccourcis clavier (+ aide « ? ») | — | moyen | [#12](https://github.com/mizou5532/steammm/issues/12) | ⬜ à faire |
+| 12 | C | Ctrl+K en vraie palette de commandes | — | moyen | [#13](https://github.com/mizou5532/steammm/issues/13) | ⬜ à faire |
+| 13 | C | Filtres combinables et compacts, vues enregistrées | 3 | moyen | [#14](https://github.com/mizou5532/steammm/issues/14) | ⬜ à faire |
+| 14 | C | Gérer les collections (renommer, supprimer, sélection multiple) | 3 | moyen | [#15](https://github.com/mizou5532/steammm/issues/15) | ⬜ à faire |
+| 15 | C | Fiche précédente / suivante | — | petit | [#16](https://github.com/mizou5532/steammm/issues/16) | ⬜ à faire |
+| 16 | C | Rangées de l'accueil : flèches, fondu au bord, molette | — | petit | [#17](https://github.com/mizou5532/steammm/issues/17) | ⬜ à faire |
+| 17 | D | Modes d'affichage : grille réglable, liste, regroupements | — | moyen à gros | [#18](https://github.com/mizou5532/steammm/issues/18) | ⬜ à faire |
+| 18 | D | Catégories automatiques pertinentes (genres, tags populaires) | 3 | petit à moyen | [#19](https://github.com/mizou5532/steammm/issues/19) | ⬜ à faire |
+| 19 | D | Fiche Epic moins vide | — | petit à moyen | [#20](https://github.com/mizou5532/steammm/issues/20) | ⬜ à faire |
+| 20 | D | Panneau « Infos » et « Dans ta bibliothèque aussi » | — | petit | [#21](https://github.com/mizou5532/steammm/issues/21) | ⬜ à faire |
+| 21 | D | « Mes captures » (captures Steam locales) | — | moyen | [#22](https://github.com/mizou5532/steammm/issues/22) | ⬜ à faire |
+| 22 | D | Succès plus riches (rareté, anti-spoil, toute la bibliothèque) | 4 | moyen | [#23](https://github.com/mizou5532/steammm/issues/23) | ⬜ à faire |
+| 23 | D | Avis des joueurs Steam | — | petit à moyen | [#24](https://github.com/mizou5532/steammm/issues/24) | ⬜ à faire |
+| 24 | D | Bande-annonce en fond de fiche | — | moyen | [#25](https://github.com/mizou5532/steammm/issues/25) | ⬜ à faire |
+| 25 | D | Accueil plus vivant (bannière tournante, nouvelles rangées) | — | moyen | [#26](https://github.com/mizou5532/steammm/issues/26) | ⬜ à faire |
+| 26 | D | Vrai avatar Steam | — | petit | [#27](https://github.com/mizou5532/steammm/issues/27) | ⬜ à faire |
+| 27 | D | Stats plus parlantes | — | petit à moyen | [#28](https://github.com/mizou5532/steammm/issues/28) | ⬜ à faire |
+| 28 | E | Préalable aux thèmes : centraliser les couleurs (174 en dur) | 2 | moyen | [#29](https://github.com/mizou5532/steammm/issues/29) | ⬜ à faire |
+| 29 | E | Couleur d'accent au choix | 2 | petit | [#30](https://github.com/mizou5532/steammm/issues/30) | ⬜ à faire |
+| 30 | E | Thèmes prêts à l'emploi + section « Apparence » | 2 | moyen | [#31](https://github.com/mizou5532/steammm/issues/31) | ⬜ à faire |
+| 31 | E | Ambiance dynamique | 2 | moyen | [#32](https://github.com/mizou5532/steammm/issues/32) | ⬜ à faire |
+| 32 | E | Fond ambiant | — | petit | [#33](https://github.com/mizou5532/steammm/issues/33) | ⬜ à faire |
+| 33 | E | Effets au survol et réglage des animations | — | petit à moyen | [#34](https://github.com/mizou5532/steammm/issues/34) | ⬜ à faire |
+| 34 | E | Taille de l'interface et densité | 2 | petit | [#35](https://github.com/mizou5532/steammm/issues/35) | ⬜ à faire |
+| 35 | E | Images personnalisées par jeu | — | moyen | [#36](https://github.com/mizou5532/steammm/issues/36) | ⬜ à faire |
+| 36 | F | Vrais boutons de fenêtre Windows 11 (Snap) | — | petit | [#37](https://github.com/mizou5532/steammm/issues/37) | ⬜ à faire |
+| 37 | F | Mémoriser taille, position et état de la fenêtre | — | petit | [#38](https://github.com/mizou5532/steammm/issues/38) | ⬜ à faire |
+| 38 | F | Barre des tâches, zone de notification, démarrage, notifications | — | moyen | [#39](https://github.com/mizou5532/steammm/issues/39) | ⬜ à faire |
+| 39 | F | Effet de verre Windows 11 (Mica / Acrylic) | — | petit à moyen | [#40](https://github.com/mizou5532/steammm/issues/40) | ⬜ à faire |
+| 40 | G | Statut par jeu, note perso et notes | — | moyen | [#41](https://github.com/mizou5532/steammm/issues/41) | ⬜ à faire |
+| 41 | G | Historique, calendrier d'activité, jeux Epic dans « Reprendre » | 4 | moyen à gros | [#42](https://github.com/mizou5532/steammm/issues/42) | ⬜ à faire |
+| 42 | G | « En jeu » en direct et durée des sessions | — | moyen | [#43](https://github.com/mizou5532/steammm/issues/43) | ⬜ à faire |
+| 43 | G | « Je ne sais pas à quoi jouer » | — | petit | [#44](https://github.com/mizou5532/steammm/issues/44) | ⬜ à faire |
+| 44 | G | Récap annuel « Ton année 2026 » | — | moyen | [#45](https://github.com/mizou5532/steammm/issues/45) | ⬜ à faire |
+| 45 | G | Gestion du stockage | — | moyen | [#46](https://github.com/mizou5532/steammm/issues/46) | ⬜ à faire |
+| 46 | G | Masquer des jeux et regrouper les doublons | 3 | moyen | [#47](https://github.com/mizou5532/steammm/issues/47) | ⬜ à faire |
+| 47 | G | Badge « Nouveau » | — | petit | [#48](https://github.com/mizou5532/steammm/issues/48) | ⬜ à faire |
+| 48 | G | Jeux gratuits Epic de la semaine | — | petit | [#49](https://github.com/mizou5532/steammm/issues/49) | ⬜ à faire |
+| 49 | G | Mode salon (manette) | — | gros | [#50](https://github.com/mizou5532/steammm/issues/50) | ⬜ à faire |
 
 ## 9. Journal
 
