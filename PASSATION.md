@@ -154,6 +154,7 @@ Elles complètent le plan. Les respecter.
 - **Thèmes (n° 30)** : `appearance.ts` (`THEMES`, `loadAppearance` / `saveAppearance` / `applyAppearance`, clé localStorage `steammm.appearance`) pose `data-theme` sur `<html>` avant le premier rendu (`main.tsx`). Chaque thème est un bloc `[data-theme="…"]` de `styles.css` qui ne redéfinit que des jetons (« Nuit » = `:root`). Les aperçus de la section Apparence posent `data-theme` sur un élément. Les bannières (`Hero`) ont la classe `.on-scrim` : jetons sombres sur le thème Clair (logos lisibles) puis fondu vers `--page-bg`. Texte sur illustration de secours : `text-on-art`. Accent (n° 29) : `Appearance.accent` (`'theme'` = accent du thème) pose `data-accent` sur `<html>` ; blocs `[data-accent="…"]` placés **après** les thèmes dans `styles.css`. Zoom et densité (n° 34) : `Appearance.zoom` (0,9 / 1 / 1,1 / 1,25) passe par `SteammmApi.setZoom` (preload : `webFrame.setZoomFactor`) dans l'appli, par `style.zoom` ailleurs ; `Appearance.density` → `gridColumns()` dans `Library`. Animations, effet 3D, flou (n° 33) : `Appearance.motion` / `tilt` / `blur` → `data-motion` / `data-blur` sur `<html>`. **Toujours lire l'apparence avec `useAppearance()` et la changer avec `setAppearance()`** (magasin réactif). **Ne plus importer `useReducedMotion` de framer-motion** : utiliser `useReducedMotionPref()` (Windows + réglage Steammm).
 - **Ambiance (n° 31)** : `ambient.ts` : `useAmbientColor(srcs, enabled)` lit l'illustration via `imageSrc` dans un canvas 32×32 (CORS : le protocole `steammm-img` renvoie `access-control-allow-origin: *`), `pickAmbientColor` / `toAccent` / `ambientStyle` sont purs et testés. `Hero` et `GameDetail` posent `--ambient` (et `--accent` / `--on-accent` si l'accent vaut `'auto'` « Couleur du jeu ») en style local. Couleurs écrites `color(srgb …)` (pas de `rgb(` : le test des couleurs l'interdit).
 - **Fond ambiant (n° 32)** : `AmbientBackdrop` dans `Library` et `Stats` (parent `relative isolate`, fond en `-z-10`), seulement si `ambient` et `blur` sont actifs.
+- **Transition jaquette → fiche (n° 8)** : `GameCover` enregistre sa position au clic (`recordCoverTransition`), `CoverZoom` (dans `GameDetail`) la lit avec `peekCoverTransition` puis la consomme dans un effet. Pour l'ajouter à d'autres cartes (accueil), appeler `recordCoverTransition(id, rect, image)` avant de naviguer.
 - **Couleurs (n° 28)** : **aucune couleur en dur** dans `src/renderer` (test `color-tokens.test.ts`). Tout passe par les jetons de `styles.css` : classes `bg-surface`, `text-subtle`, `text-soft`, `bg-popover/96`, `border-fg/10`… ou `var(--…)` / `color-mix(…)` dans les styles en ligne. `--fg` = couleur de contraste (blanc sur thème sombre) pour voiles, filets et survols ; seul le noir (ombres, voiles de fond) reste écrit en dur. Un thème = redéfinir les variables de `:root`.
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
@@ -210,7 +211,8 @@ L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, consta
 1. ✅ Lot 1 — correctifs : 1 → 7.
    - ✅ 28, ✅ 9, ✅ 30, ✅ 29, ✅ 34, ✅ 33, ✅ 31 faits. Suivant : 32.
 2. Fondations et apparence : 28 → 9 → 30 → 29 → 34 → 33 → 31 → 32.
-3. **Prochaine étape** — Fluidité et navigation : 8 → 10 → 11 → 12 → 13 → 14 → 15 → 16.
+3. **En cours** — Fluidité et navigation : 8 → 10 → 11 → 12 → 13 → 14 → 15 → 16.
+   - ✅ 8 fait. Suivant : 10.
 4. Bibliothèque et fiches : 17 → 18 → 46 → 19 → 20 → 21 → 22 → 23 → 24 → 26.
 5. Suivi du jeu : 40 → 41 → 42 → 25 → 27 → 43 → 44 → 45 → 47 → 48.
 6. Finitions : 35 → 36 → 37 → 38 → 39 → 49.
@@ -236,7 +238,7 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 | 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | 🟡 jaquette composée ✅ `c468222` ; reste : adresses d\'images « hachées » des jeux récents (ticket #6 ouvert) |
 | 6 | A | Rangée « Mieux notés, jamais lancés » sans limite (+ pastille « Bibliothèque » sur l'accueil) | 1 | petit | [#7](https://github.com/mizou5532/steammm/issues/7) | ✅ `c468222` |
 | 7 | B | Changements de page trois fois plus rapides (fondu croisé) | 1 | petit | [#8](https://github.com/mizou5532/steammm/issues/8) | ✅ `c468222` |
-| 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ⬜ à faire |
+| 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ✅ `70b4be5` |
 | 9 | B | Cache d'images sur le disque + couleur dominante en attente | — | moyen | [#10](https://github.com/mizou5532/steammm/issues/10) | ✅ `17e95cd` |
 | 10 | B | Actualisation automatique au focus, « Actualisé il y a… », avancement de l'enrichissement | — | petit | [#11](https://github.com/mizou5532/steammm/issues/11) | ⬜ à faire |
 | 11 | C | Boutons latéraux de la souris et raccourcis clavier (+ aide « ? ») | — | moyen | [#12](https://github.com/mizou5532/steammm/issues/12) | ⬜ à faire |
@@ -309,3 +311,4 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 - 2026-11-28 — **N° 33 fait** (`400b44c`) : animations Complètes / Réduites / Aucune, effet 3D au survol des jaquettes (option), flou et transparence désactivables ; magasin réactif d'apparence. Version 0.3.2 (avec le n° 31). 263 tests OK.
 - 2026-11-28 — **N° 31 fait** (`b944ca6`) : ambiance aux couleurs du jeu (halo, teinte de la fiche) et accent « Couleur du jeu » ; vérifié en captures. Version **0.3.2** = n° 33 + 31. 268 tests OK.
 - 2026-11-28 — **N° 32 fait** (`f05ed27`) : fond ambiant (dernier jeu flouté) derrière Bibliothèque et Stats. **Étape « Fondations et apparence » terminée** (28, 9, 30, 29, 34, 33, 31, 32). Version **0.3.3**. 271 tests OK. Suivant : étape 3, n° 8 (transition jaquette → fiche).
+- 2026-11-28 — 0.3.2 publiée ; 0.3.3 lancée. **N° 8 fait** (`70b4be5`) : la jaquette cliquée grandit jusqu'à la bannière de la fiche puis s'efface. Version **0.3.4**. 274 tests OK.

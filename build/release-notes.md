@@ -1,3 +1,3 @@
-Fond ambiant :
-- la Bibliothèque et les Stats affichent maintenant, très discrètement en fond, l'image floutée de ton dernier jeu ;
-- il suit le réglage « Ambiance aux couleurs du jeu » et disparaît si tu désactives « Flou et transparence ».
+Plus fluide :
+- quand tu ouvres un jeu depuis la bibliothèque, sa jaquette s'agrandit jusqu'à devenir la bannière de la fiche ;
+- l'effet est coupé si tu as réduit les animations (Réglages → Apparence, ou réglage de Windows).
