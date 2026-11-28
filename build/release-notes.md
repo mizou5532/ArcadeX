@@ -1,2 +1,2 @@
-- **Mon suivi par jeu** : définis sur chaque fiche un statut personnel (À jouer, En cours, Terminé, 100 %, Abandonné), une note personnelle sur 5 étoiles et tes propres notes libres.
-- **Filtre « Suivi » et rangée « En cours »** : filtre ta bibliothèque par statut personnel depuis le menu « Suivi », et retrouve tes jeux « En cours » directement sur l'accueil.
+- **Calendrier d'activité** : nouveau calendrier façon « contributions » sur les 6 derniers mois dans Tes stats (jours actifs, série en cours et record), alimenté par tes sessions quotidiennes, tes dernières parties et tes succès débloqués.
+- **Jeux Epic dans « Reprendre »** : Steammm mémorise désormais la date de dernière session de tes jeux Epic (au lancement ou dès que leur temps de jeu augmente) pour les faire apparaître dans « Reprendre » sur l'accueil.

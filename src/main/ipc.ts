@@ -81,7 +81,7 @@ export function registerIpc(
     play: async (id) => {
       const gid = str(id);
       await launch(gid, 'play');
-      await service.markLaunched(gid);
+      await service.markLaunched?.(gid);
     },
     install: (id) => launch(str(id), 'install'),
     update: (id) => launch(str(id), 'update'),
