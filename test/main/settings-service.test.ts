@@ -84,6 +84,30 @@ describe('SettingsService', () => {
     expect(await storage.readSecrets()).toEqual({});
   });
 
+  it("saveSteam maps any other HTTP failure (5xx, 429, offline) to 'network'", async () => {
+    const resolveSteamId = vi.fn<NonNullable<SettingsDeps['resolveSteamId']>>()
+      .mockRejectedValueOnce(new HttpError(500, 'HTTP 500'))
+      .mockRejectedValueOnce(new HttpError(429, 'HTTP 429'))
+      .mockRejectedValueOnce(new HttpError(0, 'Network error (timeout)'));
+    const { storage, settings } = setup({ resolveSteamId });
+    for (let i = 0; i < 3; i++) await expect(settings.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^network$/);
+    expect(await storage.readSecrets()).toEqual({});
+  });
+
+  it("epicLoginWithCode maps a 4xx exchange to 'invalid-code' and 5xx / offline to 'network'", async () => {
+    const exchangeAuthCode = vi.fn<NonNullable<SettingsDeps['exchangeAuthCode']>>()
+      .mockRejectedValueOnce(new HttpError(400, 'HTTP 400'))
+      .mockRejectedValueOnce(new HttpError(404, 'HTTP 404'))
+      .mockRejectedValueOnce(new HttpError(503, 'HTTP 503'))
+      .mockRejectedValueOnce(new HttpError(0, 'Network error (timeout)'));
+    const { storage, settings } = setup({ exchangeAuthCode });
+    await expect(settings.epicLoginWithCode('abc')).rejects.toThrow(/^invalid-code$/);
+    await expect(settings.epicLoginWithCode('abc')).rejects.toThrow(/^invalid-code$/);
+    await expect(settings.epicLoginWithCode('abc')).rejects.toThrow(/^network$/);
+    await expect(settings.epicLoginWithCode('abc')).rejects.toThrow(/^network$/);
+    expect(await storage.readSecrets()).toEqual({});
+  });
+
   it('logs in to Epic with a pasted code and logs out', async () => {
     const exchangeAuthCode = vi.fn<NonNullable<SettingsDeps['exchangeAuthCode']>>(async () => session(1));
     const { storage, settings } = setup({ exchangeAuthCode });
