@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { GLASS_MATERIALS, type GlassMaterial } from '@shared/window';
 
 // Apparence de l'appli (n° 30, puis 29, 33, 34) : réglages purement visuels, gardés sur ce PC
 // (localStorage de l'appli) et appliqués avant le premier rendu (main.tsx).
@@ -76,11 +77,20 @@ export interface Appearance {
   ambient: boolean;
   /** N° 24 : bande-annonce Steam muette en boucle en fond de fiche (après 2 s). */
   trailers: boolean;
+  /** N° 39 : effet de verre Windows 11 (Mica / Acrylic) derrière l'appli. */
+  glass: GlassMaterial;
 }
+
+/** N° 39 : choix proposés dans la section Apparence (Windows 11 22H2+ seulement). */
+export const GLASSES: { id: GlassMaterial; label: string }[] = [
+  { id: 'off', label: 'Désactivé' },
+  { id: 'mica', label: 'Mica' },
+  { id: 'acrylic', label: 'Acrylique' },
+];
 
 export const APPEARANCE_KEY = 'steammm.appearance';
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true,
+  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off',
 };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
@@ -104,6 +114,7 @@ export function loadAppearance(): Appearance {
       blur: bool(parsed.blur, DEFAULT_APPEARANCE.blur),
       ambient: bool(parsed.ambient, DEFAULT_APPEARANCE.ambient),
       trailers: bool(parsed.trailers, DEFAULT_APPEARANCE.trailers),
+      glass: GLASS_MATERIALS.includes(parsed.glass as GlassMaterial) ? (parsed.glass as GlassMaterial) : DEFAULT_APPEARANCE.glass,
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -129,7 +140,19 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   else root.dataset.blur = 'off';
   // Dans l'appli : zoom natif d'Electron (tout est recalculé, comme le zoom d'un navigateur).
   // Ailleurs (aperçu web, tests) : propriété CSS zoom.
-  const app = (window as { steammm?: { setZoom?: (f: number) => void; setTitleBarSymbolColor?: (c: string) => void } }).steammm;
+  const app = (window as {
+    steammm?: {
+      setZoom?: (f: number) => void;
+      setTitleBarSymbolColor?: (c: string) => void;
+      windowMaterialSupported?: () => boolean;
+      setWindowMaterial?: (m: GlassMaterial, dark: boolean) => void;
+    };
+  }).steammm;
+  // N° 39 : Mica / Acrylic seulement là où Windows les propose ; le fond de page devient translucide.
+  const glass = a.glass !== 'off' && app?.windowMaterialSupported?.() ? a.glass : 'off';
+  if (glass === 'off') delete root.dataset.glass;
+  else root.dataset.glass = glass;
+  if (app?.windowMaterialSupported?.()) app.setWindowMaterial?.(glass, a.theme !== 'clair');
   // N° 36 : symboles des boutons de fenêtre natifs dans la couleur du texte du thème.
   if (app?.setTitleBarSymbolColor && typeof getComputedStyle === 'function') {
     const text = getComputedStyle(root).getPropertyValue('--text').trim();

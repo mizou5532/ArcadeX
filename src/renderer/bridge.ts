@@ -261,6 +261,8 @@ export function createDemoApi(): SteammmApi {
     },
     windowControl: (action) => console.info('[demo] windowControl', action),
     nativeWindowControls: () => false,
+    windowMaterialSupported: () => false,
+    setWindowMaterial: () => undefined,
     setTitleBarSymbolColor: () => undefined,
     getWindowState: async () => ({ maximized: false }),
     onWindowState: () => () => undefined,

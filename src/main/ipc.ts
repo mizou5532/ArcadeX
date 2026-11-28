@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, shell } from 'electron';
+import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import type { AppUpdateState, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -8,7 +8,7 @@ import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAc
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
-import { sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
+import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
 
@@ -191,6 +191,11 @@ export function registerIpc(
     } catch {
       /* fenêtre sans titleBarOverlay */
     }
+  });
+
+  ipcMain.on('steammm:windowMaterial', (e, material: unknown, dark: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (win) applyWindowMaterial(win, material, dark === true, nativeTheme);
   });
 
   const send = (channel: string, payload: unknown) => {

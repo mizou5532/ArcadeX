@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-rea
 import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
-import { ACCENTS, DENSITIES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
+import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -397,6 +397,22 @@ export default function Settings() {
           })}
         </div>
       </div>
+      {api.windowMaterialSupported() && (
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-semibold text-text">Effet de verre Windows 11</span>
+          <div role="radiogroup" aria-label="Effet de verre Windows 11" className="flex flex-wrap gap-2">
+            {GLASSES.map((g) => {
+              const on = appearance.glass === g.id;
+              return (
+                <button key={g.id} type="button" role="radio" aria-checked={on} onClick={() => updateAppearance({ glass: g.id })} className={PILL(on)}>
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="text-xs text-subtle">Le fond de Windows (fond d’écran teinté) transparaît derrière Steammm. Mica est discret, Acrylique plus flou et plus transparent.</span>
+        </div>
+      )}
       <div className="flex flex-col gap-3">
         <AppearanceSwitch
           label="Ambiance aux couleurs du jeu"

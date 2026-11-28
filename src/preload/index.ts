@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron';
 import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
+import { supportsBackgroundMaterial } from '@shared/window';
 
 type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
 
@@ -77,6 +78,10 @@ const api: SteammmApi = {
     };
   },
   nativeWindowControls: () => process.platform === 'win32',
+  windowMaterialSupported: () => supportsBackgroundMaterial(process.platform, process.getSystemVersion?.() ?? ''),
+  setWindowMaterial(material, dark) {
+    ipcRenderer.send('steammm:windowMaterial', material, dark === true);
+  },
   setTitleBarSymbolColor(color) {
     ipcRenderer.send('steammm:titleBarSymbolColor', color);
   },

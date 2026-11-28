@@ -113,6 +113,10 @@ export interface SteammmApi {
   setTitleBarSymbolColor(color: string): void;
   /** N° 36 : fenêtre agrandie ou non (boutons dessinés par l'appli). */
   getWindowState(): Promise<{ maximized: boolean }>;
+  /** N° 39 : Mica / Acrylic disponibles (Windows 11 22H2+). */
+  windowMaterialSupported(): boolean;
+  /** N° 39 : matière de fond de la fenêtre ; `dark` = teinte sombre (thème). */
+  setWindowMaterial(material: 'off' | 'mica' | 'acrylic', dark: boolean): void;
   onWindowState(cb: (s: { maximized: boolean }) => void): () => void;
   /** N° 34 : zoom de toute l'interface (1 = 100 %). */
   setZoom(factor: number): void;

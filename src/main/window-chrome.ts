@@ -1,4 +1,6 @@
+import { release } from 'node:os';
 import type { BrowserWindowConstructorOptions } from 'electron';
+import { GLASS_MATERIALS, supportsBackgroundMaterial, type GlassMaterial } from '@shared/window';
 
 /**
  * N° 36 : sous Windows, vrais boutons de fenêtre (Réduire / Agrandir-Restaurer / Fermer) dessinés par
@@ -26,4 +28,42 @@ export function windowChromeOptions(platform: NodeJS.Platform): BrowserWindowCon
 /** Couleur des symboles envoyée par le rendu (couleur du texte du thème) : #rgb, #rrggbb ou #rrggbbaa. */
 export function sanitizeSymbolColor(v: unknown): string | null {
   return typeof v === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v.trim()) ? v.trim() : null;
+}
+
+/** Fond opaque d'origine de la fenêtre (thème « Nuit »), rétabli quand l'effet de verre est coupé. */
+export const OPAQUE_BACKGROUND = '#07080c';
+
+interface MaterialWindow {
+  setBackgroundMaterial(m: 'none' | 'mica' | 'acrylic'): void;
+  setBackgroundColor(c: string): void;
+}
+
+/**
+ * N° 39 : Mica / Acrylic (Windows 11 22H2+). Le fond de la fenêtre devient transparent pour laisser
+ * voir la matière ; sa teinte claire ou sombre suit le thème (`nativeTheme.themeSource`).
+ */
+export function applyWindowMaterial(
+  win: MaterialWindow,
+  material: unknown,
+  dark: boolean,
+  theme: { themeSource: 'system' | 'light' | 'dark' },
+  platform: NodeJS.Platform = process.platform,
+  osRelease: string = release(),
+): GlassMaterial {
+  const m: GlassMaterial = GLASS_MATERIALS.includes(material as GlassMaterial) ? (material as GlassMaterial) : 'off';
+  if (!supportsBackgroundMaterial(platform, osRelease)) return 'off';
+  try {
+    if (m === 'off') {
+      win.setBackgroundMaterial('none');
+      win.setBackgroundColor(OPAQUE_BACKGROUND);
+      theme.themeSource = 'system';
+    } else {
+      theme.themeSource = dark ? 'dark' : 'light';
+      win.setBackgroundColor('#00000000');
+      win.setBackgroundMaterial(m);
+    }
+  } catch {
+    return 'off';
+  }
+  return m;
 }

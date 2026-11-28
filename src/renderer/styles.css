@@ -210,6 +210,13 @@
 [data-blur="off"] *, [data-blur="off"] *::before, [data-blur="off"] *::after { backdrop-filter: none !important; }
 [data-blur="off"] .glass { background: var(--surface); }
 
+/* N° 39 : effet de verre Windows 11 : la matière (Mica / Acrylic) se voit à travers le fond de page. */
+[data-glass] { --page-bg: transparent; }
+[data-glass] body { background: color-mix(in srgb, var(--bg) 58%, transparent); }
+[data-glass="acrylic"] body { background: color-mix(in srgb, var(--bg) 45%, transparent); }
+/* Les bannières se fondent dans le verre au lieu de s'arrêter net sur leur fond opaque. */
+[data-glass] .on-scrim { mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

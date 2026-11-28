@@ -12,7 +12,7 @@ import { DEMO_GAMES } from '@shared/demo';
 import { GameCover } from '../../src/renderer/components/GameCover';
 import Settings from '../../src/renderer/pages/Settings';
 
-const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true };
+const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off' };
 
 afterEach(() => {
   cleanup();
