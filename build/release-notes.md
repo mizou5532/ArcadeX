@@ -1,2 +1,2 @@
-- **Avis des joueurs Steam** : les fiches de jeux Steam affichent désormais la note et l'appréciation des joueurs (« Extrêmement positives », « Très positives », etc.) récupérées directement depuis Steam, sans configuration supplémentaire.
-- **Tri par avis Steam** : nouvelle option « Avis Steam » dans le menu de tri de la bibliothèque.
+- **Bande-annonce en fond de fiche** : après 2 secondes sur une fiche de jeu Steam, la vidéo officielle du jeu démarre en douceur, muette et en boucle, avec boutons pause / son en bas à droite et option pour la désactiver dans Réglages → Apparence.
+- **Vrai avatar Steam** : ton avatar de profil Steam s'affiche dans la barre du haut à côté de ton pseudo (avec repli automatique sur l'initiale si indisponible).
