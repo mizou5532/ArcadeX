@@ -1,0 +1,52 @@
+name: Release (GitHub Releases)
+
+# Publie une version quand on pousse un tag vX.Y.Z : l'appli installée la voit (pastille « Nouvelle version »).
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check tag matches package.json version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Le tag v$tag ne correspond pas à la version $version de package.json."
+            exit 1
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build and publish the Windows installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-vite build && npx electron-builder --win --publish always
+
+      - name: Check update files (.exe, .exe.blockmap, latest.yml)
+        shell: bash
+        run: ls -l dist/*.exe dist/*.exe.blockmap dist/latest.yml
