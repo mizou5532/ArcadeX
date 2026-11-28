@@ -35,12 +35,13 @@ const SORT_LABELS: Record<SortKey, string> = {
   playtime: 'Temps de jeu',
   name: 'Nom',
   critic: 'Note de la critique',
+  reviews: 'Avis Steam',
   release: 'Année de sortie',
   achievements: 'Progression des succès',
   size: 'Taille sur le disque',
 };
 
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements', 'size'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size'];
 
 const GROUP_LABELS: Record<GroupBy, string> = {
   none: 'Aucun regroupement',

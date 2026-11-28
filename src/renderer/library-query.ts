@@ -80,7 +80,7 @@ export function saveViews(views: SavedView[]): void {
 }
 
 const SORT_KEY = 'steammm.library.sort';
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements', 'size'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size'];
 
 export function loadSort(): SortKey {
   try {

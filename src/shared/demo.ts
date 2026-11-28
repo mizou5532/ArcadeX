@@ -126,6 +126,11 @@ function toGame(r: Row): Game {
     game.meta!.criticScore = r.critic;
     game.meta!.criticSource = r.platform === 'steam' ? 'metacritic' : 'igdb';
   }
+  if (r.platform === 'steam') {
+    const score = r.critic !== null ? Math.min(98, Math.max(68, r.critic + 4)) : 88;
+    const label = score >= 95 ? 'Extrêmement positives' : score >= 80 ? 'Très positives' : 'Plutôt positives';
+    game.meta!.steamReviews = { score, label, total: 12400 + (Number(r.id) % 90) * 1300 };
+  }
   if (installed) {
     game.sizeOnDisk = Math.round(r.sizeGb! * GB);
     game.installPath = r.platform === 'steam'

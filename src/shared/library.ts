@@ -1,6 +1,6 @@
 import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
 
-export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'release' | 'achievements' | 'size';
+export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'reviews' | 'release' | 'achievements' | 'size';
 export type SortDir = 'asc' | 'desc';
 export type Filter =
   | { kind: 'all' | 'installed' | 'steam' | 'epic' | 'favorites' | 'updates' }
@@ -55,6 +55,8 @@ function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
       return g.playtimeMinutes;
     case 'critic':
       return g.meta?.criticScore ?? null;
+    case 'reviews':
+      return g.meta?.steamReviews?.score ?? null;
     case 'release':
       return g.meta?.releaseYear ?? null;
     case 'achievements':

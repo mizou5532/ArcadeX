@@ -191,4 +191,10 @@ describe('page Fiche de jeu', () => {
     await user.click(within(dialog).getByRole('button', { name: /Rares/ }));
     expect(within(dialog).getAllByText(/% des joueurs|,\d %/).length).toBeGreaterThan(0);
   });
+
+  it('affiche les avis des joueurs Steam sur la fiche (n° 23)', async () => {
+    setup('steam:1030300');
+    expect(await screen.findByText('AVIS STEAM')).toBeInTheDocument();
+    expect(screen.getByText(/Extrêmement positives|Très positives/)).toBeInTheDocument();
+  });
 });

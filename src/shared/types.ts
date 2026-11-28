@@ -8,9 +8,11 @@ export interface Achievement {
 }
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
 export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
+export interface SteamReviews { score: number; label: string; total: number }
 export interface GameMeta {
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
   releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
+  steamReviews?: SteamReviews;
   fetchedAt: string;
 }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }

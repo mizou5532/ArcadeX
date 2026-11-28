@@ -113,13 +113,55 @@ export async function getNews(appId: string, count = 10): Promise<NewsItem[]> {
   });
 }
 
+const REVIEW_LABELS_FR: Record<string, string> = {
+  'overwhelmingly positive': 'Extrêmement positives',
+  'very positive': 'Très positives',
+  'mostly positive': 'Plutôt positives',
+  positive: 'Positives',
+  mixed: 'Variables',
+  'mostly negative': 'Plutôt négatives',
+  negative: 'Négatives',
+  'very negative': 'Très négatives',
+  'overwhelmingly negative': 'Extrêmement négatives',
+};
+
+/** N° 23 : traduit le libellé anglais des avis Steam en français. */
+export function translateReviewDesc(desc: string): string {
+  const key = desc.trim().toLowerCase();
+  return REVIEW_LABELS_FR[key] ?? desc;
+}
+
+/** N° 23 : récupère le résumé des avis joueurs Steam (API publique, sans clé). */
+export async function getSteamReviews(appId: string): Promise<GameMeta['steamReviews'] | null> {
+  type ReviewResp = {
+    success?: number;
+    query_summary?: { review_score_desc?: string; total_positive?: number; total_reviews?: number };
+  };
+  try {
+    const r = await fetchJson<ReviewResp>(
+      `https://store.steampowered.com/appreviews/${encodeURIComponent(appId)}?${qs({ json: 1, language: 'all', purchase_type: 'all', num_per_page: 0 })}`,
+    );
+    const q = r.query_summary;
+    const total = q?.total_reviews ?? 0;
+    if (!q || total <= 0) return null;
+    const score = Math.round(((q.total_positive ?? 0) / total) * 100);
+    const label = translateReviewDesc(q.review_score_desc ?? '');
+    return { score, label, total };
+  } catch {
+    return null;
+  }
+}
+
 export async function getAppDetails(appId: string, limiter: RateLimiter = storeLimiter): Promise<GameMeta | null> {
   type Entry = { success: boolean; data?: {
     short_description?: string; genres?: { description: string }[]; categories?: { description: string }[];
     metacritic?: { score: number }; developers?: string[]; publishers?: string[];
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
   } };
-  const r = await limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`));
+  const [r, reviews] = await Promise.all([
+    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`)),
+    getSteamReviews(appId).catch(() => null),
+  ]);
   const e = r[appId];
   if (!e?.success || !e.data) return null;
   const d = e.data;
@@ -135,6 +177,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   const year = /\b(\d{4})\b/.exec(d.release_date?.date ?? '');
   if (year) meta.releaseYear = Number(year[1]);
   if (d.metacritic?.score !== undefined) { meta.criticScore = d.metacritic.score; meta.criticSource = 'metacritic'; }
+  if (reviews) meta.steamReviews = reviews;
   return meta;
 }
 

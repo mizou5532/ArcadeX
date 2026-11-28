@@ -123,22 +123,42 @@ export function StatTiles({ game }: { game: Game }) {
         )}
       </div>
 
-      <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
-        <span className={labelCls}>NOTE CRITIQUE</span>
-        {critic != null ? (
+      {game.meta?.steamReviews && (
+        <div
+          className={tileCls}
+          title={`${game.meta.steamReviews.total.toLocaleString('fr-FR')} avis sur Steam`}
+        >
+          <span className={labelCls}>AVIS STEAM</span>
           <span className="flex items-center gap-2 text-lg font-bold">
             <span
               className="rounded-lg px-2 py-[1px] font-display font-extrabold"
-              style={criticBadgeStyle(critic)}
+              style={criticBadgeStyle(game.meta.steamReviews.score)}
             >
-              {Math.round(critic)}
+              {game.meta.steamReviews.score} %
             </span>
-            {criticSource && <span className="text-[13px] font-medium text-subtle">{criticSource}</span>}
+            <span className="text-[13px] font-medium text-subtle">{game.meta.steamReviews.label}</span>
           </span>
-        ) : (
-          <span className="text-lg font-bold text-text">—</span>
-        )}
-      </div>
+        </div>
+      )}
+
+      {(critic != null || !game.meta?.steamReviews) && (
+        <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
+          <span className={labelCls}>NOTE CRITIQUE</span>
+          {critic != null ? (
+            <span className="flex items-center gap-2 text-lg font-bold">
+              <span
+                className="rounded-lg px-2 py-[1px] font-display font-extrabold"
+                style={criticBadgeStyle(critic)}
+              >
+                {Math.round(critic)}
+              </span>
+              {criticSource && <span className="text-[13px] font-medium text-subtle">{criticSource}</span>}
+            </span>
+          ) : (
+            <span className="text-lg font-bold text-text">—</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

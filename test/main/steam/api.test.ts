@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RateLimiter } from '../../../src/main/http';
-import { getAchievements, getAppDetails, getNews, getOwnedGames, resolveSteamId, steamArt } from '../../../src/main/steam/api';
+import { getAchievements, getAppDetails, getNews, getOwnedGames, getSteamReviews, resolveSteamId, steamArt, translateReviewDesc } from '../../../src/main/steam/api';
 
 const fx = (n: string) => readFileSync(path.join(__dirname, '../../fixtures/steam/api', n), 'utf8');
 function stub(routes: Record<string, string | number>) {
@@ -146,5 +146,28 @@ describe('steamArt', () => {
       cover: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/library_600x900_2x.jpg',
       header: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/header.jpg',
     });
+  });
+});
+
+describe('getSteamReviews (n° 23)', () => {
+  it('translates Steam review labels to French and parses appreviews summary', async () => {
+    expect(translateReviewDesc('Overwhelmingly Positive')).toBe('Extrêmement positives');
+    expect(translateReviewDesc('Very Positive')).toBe('Très positives');
+    expect(translateReviewDesc('Mixed')).toBe('Variables');
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      success: 1,
+      query_summary: { review_score_desc: 'Very Positive', total_positive: 9600, total_reviews: 10000 },
+    }), { status: 200 })));
+
+    expect(await getSteamReviews('220')).toEqual({ score: 96, label: 'Très positives', total: 10000 });
+  });
+
+  it('returns null when there are no reviews or on network error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      success: 1,
+      query_summary: { review_score_desc: 'No user reviews', total_positive: 0, total_reviews: 0 },
+    }), { status: 200 })));
+    expect(await getSteamReviews('220')).toBeNull();
   });
 });
