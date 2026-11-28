@@ -1,7 +1,9 @@
 # Bibliothèque de jeux unifiée (Steam + Epic) — Design
 
 Date : 2026-11-28
-Statut : brouillon, en attente d'approbation
+Statut : en attente d'approbation
+
+**Usage : personnel uniquement** (l'appli n'est pas destinée à être partagée).
 
 ## 1. Intention
 
@@ -19,6 +21,7 @@ Ce qui compte pour lui, dans ses mots :
 - « plein de détails avec de beaux graphiques »
 - un **classement / tri** et des **catégories**
 - pouvoir **installer** un jeu possédé mais pas installé (et le lancer)
+- pouvoir **gérer les mises à jour des jeux** (voir lesquels en ont une, la lancer)
 
 Plateforme : **Windows uniquement**. Launchers : **Steam et Epic uniquement**.
 
@@ -31,7 +34,8 @@ Plateforme : **Windows uniquement**. Launchers : **Steam et Epic uniquement**.
 4. Fiche de jeu riche : bannière plein écran + logo, barre de stats (dernière session,
    temps de jeu, succès x/y avec barre, note critique), captures d'écran en carrousel,
    description, genres, actus (Steam), anneau de progression des succès + derniers débloqués.
-5. Boutons **Jouer** / **Installer** qui délèguent au launcher concerné.
+5. Boutons **Jouer** / **Installer** / **Mettre à jour** qui délèguent au launcher concerné.
+5b. Gestion des mises à jour de jeux (voir §7.6).
 6. Page **Stats** avec graphiques : heures par plateforme, par genre, top jeux, activité
    par année (date de dernière session), répartition installé / non installé, taux de
    complétion des succès.
@@ -40,8 +44,10 @@ Plateforme : **Windows uniquement**. Launchers : **Steam et Epic uniquement**.
 
 ## 3. Non-objectifs (v1)
 
-- Télécharger / installer nous-mêmes les fichiers d'un jeu : on **ouvre** le launcher
-  officiel sur la bonne action, c'est lui qui installe.
+- Télécharger / installer / mettre à jour nous-mêmes les fichiers d'un jeu : on **ouvre** le
+  launcher officiel sur la bonne action, c'est lui qui télécharge.
+- Mise à jour automatique de l'appli elle-même (l'utilisateur parlait des jeux).
+- Import des collections Steam existantes.
 - Liste d'amis, chat, social, boutique intégrée (les liens « Boutique » ouvrent le site).
 - Sauvegardes cloud (affichées dans la vidéo, mais pas accessibles par API : on ne les
   affiche pas).
@@ -70,7 +76,11 @@ Plateforme : **Windows uniquement**. Launchers : **Steam et Epic uniquement**.
   d'exemple, pour pouvoir développer et vérifier l'interface ici.
 - Les identifiants sont ceux **de l'utilisateur** (sa clé Steam, son compte Epic, ses
   identifiants Twitch/IGDB), saisis dans l'écran Réglages, chiffrés avec `safeStorage`
-  d'Electron. Aucun secret dans le dépôt.
+  d'Electron. Aucun secret de l'utilisateur dans le dépôt.
+- **Exception assumée** : l'identifiant client public du launcher Epic (celui que
+  Legendary et Heroic intègrent dans leur code source) est intégré dans le code, dans un
+  seul fichier de config. L'utilisateur a accepté ce choix en connaissance de cause
+  (contraire aux conditions d'Epic, risque faible, usage personnel uniquement).
 - Les appels réseau se font depuis le processus principal (Node), jamais depuis le rendu
   (pas de CORS, pas de clé exposée au front).
 - Respect des limites de débit : Steam store `appdetails` ≈ 200 requêtes / 5 min, IGDB
@@ -133,6 +143,12 @@ interface Game {
   };
   collections: string[];            // catégories perso de l'utilisateur
   favorite: boolean;
+  update: UpdateState | null;       // null = inconnu / non installé
+}
+
+interface UpdateState {
+  status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused';
+  bytesDone?: number; bytesTotal?: number;   // Steam uniquement
 }
 ```
 
@@ -175,6 +191,7 @@ Si un même jeu existe sur les deux plateformes, il apparaît **deux fois** avec
     `null` (affiché « — »).
   - Filtrer les entrées qui ne sont pas des jeux (DLC, Unreal Engine, actifs du
     marketplace).
+- **Choix de l'utilisateur : bibliothèque Epic complète** via cette méthode (usage perso).
 - Ces API sont **non officielles** : le fournisseur Epic doit échouer proprement
   (message dans Réglages, repli sur les jeux installés) si Epic change quelque chose.
 - Dernière session Epic : pas de source fiable connue → `null` ; à défaut, le
@@ -202,6 +219,38 @@ Si un même jeu existe sur les deux plateformes, il apparaît **deux fois** avec
   à chaque démarrage et via un bouton « Actualiser ».
 - Images : cache HTTP de Chromium (suffisant en v1).
 
+### 7.6 Mises à jour des jeux
+
+- **Steam (sans connexion, local)** : lire chaque `appmanifest_<appid>.acf`.
+  `StateFlags` indique l'état (bit `2` = mise à jour requise, `4` = installé,
+  `256`/`1024` = mise à jour en cours/démarrée, `512` = en pause, `1048576` =
+  téléchargement) ; `BytesToDownload` / `BytesDownloaded` donnent la progression.
+  Surveiller les dossiers `steamapps` (fs watch, avec un intervalle de secours ~5 s pendant
+  une mise à jour) pour rafraîchir en direct.
+- **Epic (avec connexion)** : comparer `AppVersionString` du manifest local à la dernière
+  version publiée renvoyée par le service « assets » du launcher Epic (même méthode que
+  Legendary). Pas de progression : seulement « disponible » / « à jour ».
+- **Action « Mettre à jour »** : déléguer au launcher. Steam : ouvrir la page
+  Téléchargements de Steam (protocole `steam://`) ; Epic : lancer le jeu via l'URL du
+  launcher (Epic applique la mise à jour avant de lancer) ou ouvrir la bibliothèque Epic.
+  Le constructeur choisit et vérifie l'URL exacte sous Windows ; si un lancement est
+  nécessaire pour déclencher la MAJ, le libellé le dit (« Mettre à jour et jouer »).
+- **Interface** :
+  - badge « Mise à jour » sur la jaquette, et le bouton principal de la fiche devient
+    « Mettre à jour » ;
+  - puce de filtre « Mises à jour (N) » dans la bibliothèque ;
+  - icône téléchargement dans la barre du haut avec un compteur ; au clic, un panneau liste
+    les jeux à mettre à jour et ceux en cours (barre de progression pour Steam), chacun
+    avec son bouton, + « Ouvrir les téléchargements Steam ».
+- Si l'état est inconnu (Epic non connecté, manifest illisible), on n'affiche rien plutôt
+  qu'un faux « à jour ».
+
+### 7.7 Catégories personnelles
+
+- Créées **dans l'appli** uniquement (pas d'import des collections Steam).
+- Stockées dans `%APPDATA%/<app>/user-data.json` (collections, favoris), **séparé du
+  cache** : « Vider le cache » ne les efface pas.
+
 ## 8. Écrans
 
 ### 8.1 Barre du haut (toutes les pages)
@@ -221,6 +270,7 @@ frappe avec jaquette), bouton Actualiser, Réglages, contrôles de fenêtre Wind
 - Titre « Ta bibliothèque », sous-titre « N jeux · triés par … ».
 - Puces de filtre : Tous, Installés, Steam, Epic, Favoris, puis catégories
   (genres/tags les plus fréquents automatiquement + collections perso).
+- (puce supplémentaire) « Mises à jour (N) » si au moins un jeu en a une.
 - Tri : récemment joué, temps de jeu, nom, note critique, année de sortie,
   progression des succès.
 - Grille de jaquettes verticales : titre, « ● Joué hier · 40,1 h » (point vert = joué
@@ -272,7 +322,8 @@ le cache.
 ## 11. Tests et vérification
 
 - Tests unitaires : fusion / tri / filtres, parseurs VDF/ACF et manifests Epic (avec
-  fichiers d'exemple), mapping des réponses API vers `Game`.
+  fichiers d'exemple), décodage des `StateFlags` et calcul de progression, comparaison
+  des versions Epic, mapping des réponses API vers `Game`.
 - Fournisseurs testés contre des réponses API enregistrées (fixtures), pas contre le réseau.
 - Vérification visuelle en mode démo avec Playwright (captures d'écran des écrans
   principaux) dans le cloud.
@@ -285,4 +336,6 @@ le cache.
 - Typographies exactes, palette fine, icônes.
 - Rangées supplémentaires de l'accueil, graphiques exacts de la page Stats.
 - Nom de l'application (nom de travail : **Steammm**, d'après le dépôt).
-- Contenu du jeu de données démo (titres connus avec leurs vraies images Steam CDN).
+- URL exactes de protocole pour « Mettre à jour » (à vérifier sous Windows).
+- Contenu du jeu de données démo (avec quelques jeux « mise à jour disponible » et un
+  « en cours » pour tester l'interface) — titres connus avec leurs vraies images Steam CDN.
