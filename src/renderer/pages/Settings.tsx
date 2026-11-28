@@ -5,6 +5,7 @@ import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-rea
 import type { AppUpdateState, SettingsView } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
+import { THEMES, applyAppearance, loadAppearance, saveAppearance, type ThemeId } from '../appearance';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -63,6 +64,15 @@ export default function Settings() {
   const [igdbSecret, setIgdbSecret] = useState('');
   const [igdbBusy, setIgdbBusy] = useState(false);
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
+
+  // Apparence (n° 30) : appliquée et retenue immédiatement
+  const [appearance, setAppearance] = useState(loadAppearance);
+  const chooseTheme = (theme: ThemeId) => {
+    const next = { ...appearance, theme };
+    setAppearance(next);
+    saveAppearance(next);
+    applyAppearance(next);
+  };
 
   // Cache confirmation
   const [confirmClear, setConfirmClear] = useState(false);
@@ -219,6 +229,51 @@ export default function Settings() {
 
   const canEnterLibrary = Boolean(settings?.steam.configured || settings?.epic.loggedIn || settings?.demo);
 
+  const appearanceSection = (
+    <section aria-label="Apparence" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="m-0 font-display text-xl font-extrabold">Apparence</h2>
+        <p className="m-0 text-xs text-subtle">Le thème s'applique tout de suite à toute l'appli.</p>
+      </div>
+      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {THEMES.map((t) => {
+          const selected = appearance.theme === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={`${t.label} : ${t.description}`}
+              onClick={() => chooseTheme(t.id)}
+              className={`flex cursor-pointer flex-col gap-2 rounded-[18px] border p-2 text-left transition-colors ${
+                selected ? 'border-accent ring-2 ring-accent/40' : 'border-fg/10 hover:border-fg/25'
+              }`}
+            >
+              {/* Aperçu dessiné avec les vrais jetons du thème */}
+              <div data-theme={t.id} className="flex h-[92px] flex-col gap-2 overflow-hidden rounded-[12px] bg-bg p-2.5" aria-hidden>
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-10 rounded-full bg-text" />
+                  <span className="ml-auto h-2 w-6 rounded-full bg-fg/15" />
+                </div>
+                <div className="flex flex-1 gap-1.5">
+                  <div className="flex flex-1 flex-col gap-1 rounded-md bg-surface p-1.5">
+                    <span className="h-1.5 w-3/4 rounded-full bg-subtle" />
+                    <span className="h-1.5 w-1/2 rounded-full bg-muted" />
+                  </div>
+                  <div className="w-[34%] rounded-md bg-surface-2" />
+                </div>
+                <span className="h-3 w-12 rounded-full bg-accent" />
+              </div>
+              <span className="px-1 text-sm font-semibold text-text">{t.label}</span>
+              <span className="px-1 pb-1 text-xs leading-snug text-subtle">{t.description}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-7 px-8 pb-20 pt-9">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -257,6 +312,8 @@ export default function Settings() {
           </div>
         )}
       </div>
+
+      {!isWelcome && appearanceSection}
 
       {/* Step 1: Steam */}
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
@@ -544,6 +601,8 @@ export default function Settings() {
           </div>
         </form>
       </section>
+
+      {isWelcome && appearanceSection}
 
       {/* Bottom section: Demo mode + Clear cache */}
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">

@@ -89,7 +89,7 @@ export function CoverFallback({ title, className = '' }: { title: string; classN
       style={{ background: titleGradient(title) }}
       className={`flex h-full w-full items-end p-3.5 ${className}`}
     >
-      <span className="line-clamp-3 font-display text-base font-extrabold leading-tight tracking-tight text-text drop-shadow">
+      <span className="line-clamp-3 font-display text-base font-extrabold leading-tight tracking-tight text-on-art drop-shadow">
         {title}
       </span>
     </div>
@@ -141,7 +141,7 @@ function HeaderCover({ game, className, compact }: { game: Game; className: stri
         className="relative w-full object-contain shadow-[0_10px_30px_rgba(0,0,0,.55)]"
       />
       {!compact && (
-        <span className="absolute inset-x-3 bottom-3 line-clamp-2 text-center font-display text-sm font-extrabold leading-tight text-text drop-shadow">
+        <span className="absolute inset-x-3 bottom-3 line-clamp-2 text-center font-display text-sm font-extrabold leading-tight text-on-art drop-shadow">
           {game.title}
         </span>
       )}

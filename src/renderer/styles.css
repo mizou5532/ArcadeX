@@ -11,7 +11,8 @@
  * (classes bg-surface, text-subtle, border-fg/10… ou var(--…) dans les styles en ligne).
  * Un thème n'a qu'à redéfinir ces variables. Un test interdit les couleurs en dur dans les .tsx.
  */
-:root {
+:root,
+[data-theme="nuit"] {
   /* Fonds */
   --bg: #07080c;
   --surface: #12141b;
@@ -41,8 +42,99 @@
   --score-low: #e0546e;
   --on-score-low: #ffffff;
   --on-danger: #ffffff; /* texte des boutons rouges (confirmer une suppression) */
+  /* Fond de page, même à l'intérieur d'une zone .on-scrim (fondu sous la bannière) */
+  --page-bg: var(--bg);
+  /* Texte posé sur une illustration (jaquettes de secours) : clair quel que soit le thème */
+  --on-art: #f4f5f7;
   --radius: 14px;
   --radius-lg: 22px;
+}
+
+/*
+ * Thèmes (n° 30). Chaque bloc s'applique à <html> (toute l'appli) ou à un élément
+ * (aperçus de la section Apparence). Les jetons non redéfinis gardent la valeur de « Nuit ».
+ */
+[data-theme="oled"] {
+  --bg: #000000;
+  --surface: #0c0c0f;
+  --surface-2: #16161b;
+  --surface-3: #26272e;
+  --popover: #121216;
+  --text: #f4f5f7;
+  --subtle: #a3a8b8;
+  --fg: #ffffff;
+  --accent: #f5c542;
+}
+
+[data-theme="ardoise"] {
+  --bg: #121820;
+  --surface: #1a222d;
+  --surface-2: #232d3a;
+  --surface-3: #33404f;
+  --popover: #1e2733;
+  --text: #f1f4f8;
+  --soft: #d5dde8;
+  --subtle: #a3afc0;
+  --muted: #8592a5;
+  --fg: #ffffff;
+  --accent: #63b3ff;
+  --on-accent: #061221;
+}
+
+[data-theme="neon"] {
+  --bg: #0d0716;
+  --surface: #170e26;
+  --surface-2: #211436;
+  --surface-3: #33204f;
+  --popover: #1b1030;
+  --text: #f6f1ff;
+  --soft: #e0d6f5;
+  --subtle: #b3a6cc;
+  --muted: #8f82a8;
+  --fg: #ffffff;
+  --accent: #ff5bd1;
+  --on-accent: #1a0614;
+  --recent: #39f0c0;
+  --steam: #6fd3ff;
+}
+
+[data-theme="clair"] {
+  --bg: #eef0f4;
+  --surface: #ffffff;
+  --surface-2: #e6e9ef;
+  --surface-3: #d5d9e2;
+  --popover: #ffffff;
+  --text: #15171d;
+  --soft: #2f3440;
+  --subtle: #5a6070;
+  --muted: #7b8191;
+  --on-light: #f4f5f7;
+  --fg: #000000;
+  --accent: #f2b705;
+  --on-accent: #1a1300;
+  --recent: #17a35a;
+  --steam: #1781c9;
+  --epic: #3a3a3a;
+  --border: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+/*
+ * Bannières (accueil, fiche) : les logos des jeux sont faits pour un fond sombre. Sur un thème
+ * clair, la bannière garde donc des jetons sombres ; son bas se fond ensuite dans --page-bg.
+ */
+[data-theme="clair"] .on-scrim {
+  --bg: #0d0f14;
+  --surface: #12141b;
+  --surface-2: #1a1d26;
+  --text: #f4f5f7;
+  --soft: #d4d7e0;
+  --subtle: #a3a8b8;
+  --muted: #8b90a0;
+  --on-light: #0b0c10;
+  --fg: #ffffff;
+  --border: color-mix(in srgb, var(--fg) 8%, transparent);
+  --steam: #66c0f4;
+  --epic: #e8e8e8;
 }
 
 @theme inline {
@@ -64,6 +156,7 @@
   --color-steam: var(--steam);
   --color-epic: var(--epic);
   --color-on-danger: var(--on-danger);
+  --color-on-art: var(--on-art);
   --font-sans: Inter, system-ui, sans-serif;
   --font-display: Manrope, Inter, system-ui, sans-serif;
 }

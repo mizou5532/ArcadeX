@@ -70,7 +70,7 @@ export function Hero({
     <section
       ref={sectionRef}
       data-testid="hero"
-      className={`relative overflow-hidden ${isDetail ? 'h-[700px]' : 'h-[660px]'}`}
+      className={`on-scrim relative overflow-hidden ${isDetail ? 'h-[700px]' : 'h-[660px]'}`}
     >
       <div
         className="absolute inset-0 will-change-transform"
@@ -92,6 +92,12 @@ export function Hero({
       <div
         className="pointer-events-none absolute inset-0"
         style={{ background: `linear-gradient(0deg, var(--bg) 0%, ${fadeBg(40)} 30%, ${fadeBg(0)} 56%)` }}
+      />
+
+      {/* Fondu final vers le fond de la page (utile quand la page est claire, invisible sinon). */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
+        style={{ background: 'linear-gradient(0deg, var(--page-bg), transparent)' }}
       />
 
       {topBanner && <div className="relative z-10 px-6 pt-[88px]">{topBanner}</div>}

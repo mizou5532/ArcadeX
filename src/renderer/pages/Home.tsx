@@ -60,7 +60,7 @@ function LandscapeCard({
                 style={{ background: titleGradient(game.title) }}
                 className="flex h-full w-full items-end p-4"
               >
-                <span className="truncate font-display text-base font-extrabold text-text">{game.title}</span>
+                <span className="truncate font-display text-base font-extrabold text-on-art">{game.title}</span>
               </div>
             }
             className="block h-full w-full object-cover"
