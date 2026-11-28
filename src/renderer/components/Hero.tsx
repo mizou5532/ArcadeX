@@ -1,0 +1,180 @@
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Download, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { useReducedMotion } from 'framer-motion';
+import { formatLastPlayed, formatPlaytime } from '@shared/format';
+import type { Game } from '@shared/types';
+import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
+import { PlatformBadge } from './PlatformBadge';
+import { primaryGameAction, type GameAction } from './GameCover';
+
+export interface HeroProps {
+  game: Game;
+  variant: 'home' | 'detail';
+  onAction: (action: GameAction, game: Game) => void;
+  onOpenDetail?: (game: Game) => void;
+  onOpenMenu?: (e: MouseEvent, game: Game) => void;
+  topBanner?: ReactNode;
+  rightContent?: ReactNode;
+}
+
+export function Hero({
+  game,
+  variant,
+  onAction,
+  onOpenDetail,
+  onOpenMenu,
+  topBanner,
+  rightContent,
+}: HeroProps) {
+  const reduced = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+  const [parallaxY, setParallaxY] = useState(0);
+
+  useEffect(() => {
+    if (reduced) {
+      setParallaxY(0);
+      return;
+    }
+    const scroller = sectionRef.current?.closest('main');
+    if (!scroller) return;
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        setParallaxY(Math.min(scroller.scrollTop * 0.16, 90));
+      });
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      scroller.removeEventListener('scroll', onScroll);
+    };
+  }, [reduced]);
+
+  const { action, label } = primaryGameAction(game);
+  const lastPlayedLabel = formatLastPlayed(game.lastPlayed, game.playtimeMinutes);
+  const playtimeLabel = formatPlaytime(game.playtimeMinutes);
+  const isDetail = variant === 'detail';
+  const detailMeta = [
+    ...(game.meta?.genres.slice(0, 2) ?? []),
+    game.meta?.developer,
+    game.meta?.releaseYear ? String(game.meta.releaseYear) : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <section
+      ref={sectionRef}
+      data-testid="hero"
+      className={`relative overflow-hidden ${isDetail ? 'h-[700px]' : 'h-[660px]'}`}
+    >
+      <div
+        className="absolute inset-0 will-change-transform"
+        style={reduced ? undefined : { transform: `translate3d(0, ${parallaxY}px, 0) scale(1.04)` }}
+      >
+        <ArtImage
+          srcs={heroSrcs(game)}
+          alt=""
+          loading="eager"
+          fallback={<div className="h-full w-full" style={{ background: titleGradient(game.title) }} />}
+          className="h-full w-full object-cover object-[60%_30%]"
+        />
+      </div>
+
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'linear-gradient(90deg, rgba(7,8,12,.94) 0%, rgba(7,8,12,.58) 36%, rgba(7,8,12,0) 64%)' }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'linear-gradient(0deg, #07080c 0%, rgba(7,8,12,.4) 30%, rgba(7,8,12,0) 56%)' }}
+      />
+
+      {topBanner && <div className="relative z-10 px-6 pt-[88px]">{topBanner}</div>}
+
+      <div
+        className={`absolute inset-x-14 flex flex-col gap-[22px] ${
+          isDetail ? 'bottom-14' : 'bottom-16 max-w-[600px]'
+        }`}
+      >
+        {!isDetail && (
+          <div className="flex items-center gap-2.5 text-[13px] font-bold tracking-[0.12em] text-text">
+            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+            <span>
+              REPRENDRE{lastPlayedLabel !== '—' ? ` · ${lastPlayedLabel.toUpperCase()}` : ''}
+            </span>
+          </div>
+        )}
+
+        <div className="max-w-[420px]">
+          <ArtImage
+            srcs={logoSrcs(game)}
+            alt={game.title}
+            loading="eager"
+            fallback={<LogoFallback title={game.title} />}
+            className="max-h-[150px] w-auto max-w-full object-contain object-left drop-shadow-[0_8px_24px_rgba(0,0,0,.6)]"
+          />
+        </div>
+
+        {isDetail ? (
+          <div className="flex flex-wrap items-center gap-3 text-[15px] text-[#d4d7e0]">
+            {detailMeta && <span>{detailMeta}</span>}
+            <PlatformBadge platform={game.platform} />
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3 text-[15px] text-[#d4d7e0]">
+            <span>
+              <strong className="text-white">{playtimeLabel}</strong>
+              {playtimeLabel !== '—' ? ' au total' : ''}
+            </span>
+            <span aria-hidden>•</span>
+            <span>{game.installed ? 'Installé' : 'Non installé'}</span>
+            <span aria-hidden>•</span>
+            <PlatformBadge platform={game.platform} />
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => onAction(action, game)}
+            className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_rgba(245,197,66,.25)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
+              isDetail ? 'h-[60px] px-[34px] text-lg' : 'h-[56px] px-[30px] text-[17px]'
+            }`}
+          >
+            {action === 'play' && <Play size={17} fill="currentColor" aria-hidden />}
+            {action === 'install' && <Download size={18} aria-hidden />}
+            {action === 'update' && <RefreshCw size={17} aria-hidden />}
+            {label}
+          </button>
+
+          {!isDetail && onOpenDetail && (
+            <button
+              type="button"
+              onClick={() => onOpenDetail(game)}
+              className="ghost inline-flex h-[56px] cursor-pointer items-center rounded-full border border-white/18 bg-surface/45 px-[26px] text-base font-semibold text-text backdrop-blur-md"
+            >
+              Fiche du jeu
+            </button>
+          )}
+
+          {onOpenMenu && (
+            <button
+              type="button"
+              aria-label="Options"
+              onClick={(e) => onOpenMenu(e, game)}
+              className={`ghost flex cursor-pointer items-center justify-center rounded-full border border-white/18 bg-surface/45 text-text backdrop-blur-md ${
+                isDetail ? 'h-[60px] w-[60px]' : 'h-[56px] w-[56px]'
+              }`}
+            >
+              <SlidersHorizontal size={20} aria-hidden />
+            </button>
+          )}
+
+          {rightContent}
+        </div>
+      </div>
+    </section>
+  );
+}
