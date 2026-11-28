@@ -32,7 +32,7 @@ function appUpdateText(s: AppUpdateState): string {
 }
 
 const INPUT_CLS =
-  'h-11 w-full rounded-[12px] border border-white/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent';
+  'h-11 w-full rounded-[12px] border border-fg/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent';
 
 export default function Settings() {
   const navigate = useNavigate();
@@ -226,7 +226,7 @@ export default function Settings() {
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
             {isWelcome ? 'Bienvenue dans Steammm' : 'Réglages'}
           </h1>
-          <p className="m-0 text-[15px] text-[#a3a8b8]">
+          <p className="m-0 text-[15px] text-subtle">
             {isWelcome
               ? 'Connecte tes comptes Steam et Epic en quelques instants, ou explore directement avec le mode démo.'
               : 'Comptes connectés, enrichissement des notes et gestion du cache.'}
@@ -248,7 +248,7 @@ export default function Settings() {
                 type="button"
                 disabled={demoBusy}
                 onClick={() => void handleToggleDemo(true)}
-                className="ghost inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-surface px-5 text-sm font-semibold text-text"
+                className="ghost inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface px-5 text-sm font-semibold text-text"
               >
                 <Sparkles size={16} className="text-accent" aria-hidden />
                 Essayer en mode démo
@@ -259,7 +259,7 @@ export default function Settings() {
       </div>
 
       {/* Step 1: Steam */}
-      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+      <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent font-display text-base font-extrabold text-on-accent">
@@ -267,7 +267,7 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">Steam</h2>
-              <p className="m-0 text-xs text-[#a3a8b8]">Jeux possédés, temps de jeu, succès et actus</p>
+              <p className="m-0 text-xs text-subtle">Jeux possédés, temps de jeu, succès et actus</p>
             </div>
           </div>
 
@@ -334,7 +334,7 @@ export default function Settings() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-            <div className="flex flex-col gap-1 text-xs text-[#a3a8b8]">
+            <div className="flex flex-col gap-1 text-xs text-subtle">
               <a
                 href="https://steamcommunity.com/dev/apikey"
                 target="_blank"
@@ -359,7 +359,7 @@ export default function Settings() {
       </section>
 
       {/* Step 2: Epic */}
-      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+      <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 font-display text-base font-extrabold text-text">
@@ -367,9 +367,9 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">
-                Epic Games <span className="text-sm font-medium text-[#a3a8b8]">(facultatif)</span>
+                Epic Games <span className="text-sm font-medium text-subtle">(facultatif)</span>
               </h2>
-              <p className="m-0 text-xs text-[#a3a8b8]">
+              <p className="m-0 text-xs text-subtle">
                 Bibliothèque complète et détection des mises à jour (les jeux installés sont déjà détectés sans connexion)
               </p>
             </div>
@@ -385,14 +385,14 @@ export default function Settings() {
 
         {settings?.epic.loggedIn ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-[#d4d7e0]">
+            <span className="text-sm text-soft">
               Synchronisation complète de ta bibliothèque Epic activée.
             </span>
             <button
               type="button"
               disabled={epicBusy}
               onClick={() => void handleEpicLogout()}
-              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
             >
               <LogOut size={15} aria-hidden />
               Se déconnecter
@@ -405,14 +405,14 @@ export default function Settings() {
                 type="button"
                 disabled={epicBusy}
                 onClick={() => void handleEpicLogin()}
-                className="h-11 cursor-pointer rounded-full bg-text px-5 text-sm font-bold text-[#0b0c10] transition-opacity hover:opacity-90 disabled:opacity-60"
+                className="h-11 cursor-pointer rounded-full bg-text px-5 text-sm font-bold text-on-light transition-opacity hover:opacity-90 disabled:opacity-60"
               >
                 {epicBusy ? 'Connexion…' : 'Se connecter à Epic'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowEpicCode((v) => !v)}
-                className="ghost h-11 cursor-pointer rounded-full border border-white/12 px-5 text-sm font-semibold text-text"
+                className="ghost h-11 cursor-pointer rounded-full border border-fg/12 px-5 text-sm font-semibold text-text"
               >
                 Coller le code
               </button>
@@ -456,7 +456,7 @@ export default function Settings() {
       </section>
 
       {/* Step 3: IGDB */}
-      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+      <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 font-display text-base font-extrabold text-text">
@@ -464,9 +464,9 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">
-                Notes de la critique <span className="text-sm font-medium text-[#a3a8b8]">(facultatif)</span>
+                Notes de la critique <span className="text-sm font-medium text-subtle">(facultatif)</span>
               </h2>
-              <p className="m-0 text-xs text-[#a3a8b8]">
+              <p className="m-0 text-xs text-subtle">
                 IGDB complète les notes critiques absentes de Metacritic (notamment pour les jeux Epic)
               </p>
             </div>
@@ -537,7 +537,7 @@ export default function Settings() {
             <button
               type="submit"
               disabled={igdbBusy}
-              className="ghost h-11 cursor-pointer rounded-full border border-white/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
+              className="ghost h-11 cursor-pointer rounded-full border border-fg/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
             >
               {igdbBusy ? 'Enregistrement…' : 'Enregistrer IGDB'}
             </button>
@@ -546,11 +546,11 @@ export default function Settings() {
       </section>
 
       {/* Bottom section: Demo mode + Clear cache */}
-      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+      <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <span className="text-base font-bold text-text">Mode démo</span>
-            <span className="text-xs text-[#a3a8b8]">
+            <span className="text-xs text-subtle">
               Affiche une bibliothèque d’exemple de 30 jeux sans utiliser tes comptes
             </span>
           </div>
@@ -562,23 +562,23 @@ export default function Settings() {
             disabled={demoBusy}
             onClick={() => void handleToggleDemo(!settings?.demo)}
             className={`relative h-7 w-12 cursor-pointer rounded-full transition-colors ${
-              settings?.demo ? 'bg-accent' : 'bg-white/15'
+              settings?.demo ? 'bg-accent' : 'bg-fg/15'
             }`}
           >
             <span
-              className={`block h-5 w-5 rounded-full bg-[#0b0c10] transition-transform ${
+              className={`block h-5 w-5 rounded-full bg-on-light transition-transform ${
                 settings?.demo ? 'translate-x-6' : 'translate-x-1'
               }`}
             />
           </button>
         </div>
 
-        <div className="h-px bg-white/[.08]" />
+        <div className="h-px bg-fg/[.08]" />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <span className="text-base font-bold text-text">Cache de la bibliothèque</span>
-            <span className="text-xs text-[#a3a8b8]">
+            <span className="text-xs text-subtle">
               Force le rechargement complet des métadonnées. Tes favoris et collections personnelles sont conservés.
             </span>
           </div>
@@ -588,14 +588,14 @@ export default function Settings() {
               <button
                 type="button"
                 onClick={() => void handleClearCache()}
-                className="h-10 cursor-pointer rounded-full bg-red-500/90 px-4 text-sm font-bold text-white hover:bg-red-500"
+                className="h-10 cursor-pointer rounded-full bg-red-500/90 px-4 text-sm font-bold text-on-danger hover:bg-red-500"
               >
                 Confirmer
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
-                className="ghost h-10 cursor-pointer rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+                className="ghost h-10 cursor-pointer rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
               >
                 Annuler
               </button>
@@ -604,7 +604,7 @@ export default function Settings() {
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
             >
               <Trash2 size={15} aria-hidden />
               Vider le cache
@@ -613,11 +613,11 @@ export default function Settings() {
         </div>
       </section>
 
-      <section className="flex flex-col gap-4 rounded-[22px] border border-white/[.08] bg-surface p-7">
+      <section className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <h2 className="m-0 font-display text-xl font-extrabold">Application</h2>
-            {appUpdate && <span className="text-xs text-[#a3a8b8]">Version actuelle : {appUpdate.currentVersion}</span>}
+            {appUpdate && <span className="text-xs text-subtle">Version actuelle : {appUpdate.currentVersion}</span>}
           </div>
           {appUpdate && appUpdate.status !== 'unsupported' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -634,7 +634,7 @@ export default function Settings() {
                 type="button"
                 disabled={appUpdate.status === 'checking' || appUpdate.status === 'downloading'}
                 onClick={() => void handleCheckAppUpdate()}
-                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text disabled:opacity-60"
+                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text disabled:opacity-60"
               >
                 Rechercher des mises à jour
               </button>
@@ -644,7 +644,7 @@ export default function Settings() {
         {appUpdate && (
           <p
             role="status"
-            className={`m-0 text-sm ${appUpdate.status === 'error' ? 'font-medium text-red-400' : 'text-[#d4d7e0]'}`}
+            className={`m-0 text-sm ${appUpdate.status === 'error' ? 'font-medium text-red-400' : 'text-soft'}`}
           >
             {appUpdateText(appUpdate)}
           </p>

@@ -52,7 +52,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
         aria-label="Recherche"
         aria-modal="true"
         onKeyDown={onKeyDown}
-        className="w-full max-w-xl overflow-hidden rounded-[22px] border border-white/10 bg-[rgba(22,24,32,.96)] shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
+        className="w-full max-w-xl overflow-hidden rounded-[22px] border border-fg/10 bg-popover/96 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
       >
         <div className="flex items-center gap-3 border-b border-border px-5 py-4 text-muted">
           <Search size={18} aria-hidden />
@@ -70,7 +70,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
             }}
             className="flex-1 bg-transparent text-base text-text outline-none placeholder:text-muted"
           />
-          <kbd className="rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Échap</kbd>
+          <kbd className="rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Échap</kbd>
         </div>
         <ul id="palette-results" role="listbox" aria-label="Résultats" className="max-h-[420px] overflow-y-auto p-2">
           {results.map((g, i) => (
@@ -81,7 +81,7 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
               aria-label={g.title}
               onMouseMove={() => setActive(i)}
               onClick={() => open(i)}
-              className={`flex cursor-pointer items-center gap-3 rounded-[14px] p-2 ${i === active ? 'bg-white/[.08]' : ''}`}
+              className={`flex cursor-pointer items-center gap-3 rounded-[14px] p-2 ${i === active ? 'bg-fg/[.08]' : ''}`}
             >
               <div className="h-14 w-[37px] shrink-0 overflow-hidden rounded-md bg-surface-2">
                 <CoverArt game={g} compact />

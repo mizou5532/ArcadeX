@@ -50,7 +50,7 @@ export function TopBar({
 
   const pill = (active: boolean) =>
     `rounded-full px-[18px] py-2.5 text-sm no-drag ${
-      active ? 'bg-text font-semibold text-[#0b0c10]' : 'ghost font-medium text-text'
+      active ? 'bg-text font-semibold text-on-light' : 'ghost font-medium text-text'
     }`;
 
   return (
@@ -58,10 +58,10 @@ export function TopBar({
       // Toujours sur une ligne (82 px) : le bandeau d'erreur se place juste dessous en mode flottant.
       data-scrolled={scrolled}
       className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 py-4 transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
-        overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-white/[.06] bg-bg'
+        overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-fg/[.06] bg-bg'
       } ${
         scrolled
-          ? 'bg-[#07080c]/85 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] backdrop-blur-xl'
+          ? 'bg-bg/85 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--fg)_6%,transparent)] backdrop-blur-xl'
           : ''
       }`}
     >
@@ -85,11 +85,11 @@ export function TopBar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`no-drag mx-auto flex h-11 min-w-0 max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-[#a3a8b8] ${glass}`}
+        className={`no-drag mx-auto flex h-11 min-w-0 max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">Rechercher parmi tes {count} jeux</span>
-        <kbd className="shrink-0 rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
+        <kbd className="shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
       </button>
       <div className="flex shrink-0 items-center gap-2">
         <AppUpdatePill />
@@ -124,7 +124,7 @@ export function TopBar({
           onClick={() => navigate('/settings')}
           className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2a2e3b] text-[13px]">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[13px]">
             {persona.charAt(0).toUpperCase()}
           </span>
           <span className="max-w-[160px] truncate">{persona}</span>

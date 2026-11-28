@@ -10,7 +10,7 @@ export function PlatformBadge({ platform }: { platform: Platform }) {
   return (
     <span
       className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
-      style={{ color, background: 'rgba(255,255,255,.08)' }}
+      style={{ color, background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }}
     >
       {label}
     </span>

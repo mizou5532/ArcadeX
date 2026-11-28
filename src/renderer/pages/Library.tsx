@@ -185,7 +185,7 @@ export default function Library() {
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
             Ta bibliothèque
           </h1>
-          <span className="text-[15px] text-[#a3a8b8]">
+          <span className="text-[15px] text-subtle">
             {countText} · triés par {SORT_LABELS[sort].toLowerCase()}
           </span>
         </div>
@@ -197,7 +197,7 @@ export default function Library() {
             aria-haspopup="menu"
             aria-expanded={sortOpen}
             onClick={() => setSortOpen((o) => !o)}
-            className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-white/10 bg-surface px-[18px] text-sm font-semibold text-text"
+            className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-fg/10 bg-surface px-[18px] text-sm font-semibold text-text"
           >
             {SORT_LABELS[sort]}
             <ChevronDown size={15} className={`transition-transform ${sortOpen ? 'rotate-180' : ''}`} aria-hidden />
@@ -206,7 +206,7 @@ export default function Library() {
             <div
               role="menu"
               aria-label="Tri"
-              className="absolute right-0 top-[calc(100%+8px)] z-40 w-[230px] rounded-[16px] border border-white/10 bg-[rgba(22,24,32,.97)] p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+              className="absolute right-0 top-[calc(100%+8px)] z-40 w-[230px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
             >
               {SORT_KEYS.map((key) => {
                 const selected = key === sort;
@@ -220,7 +220,7 @@ export default function Library() {
                       setSort(key);
                       setSortOpen(false);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-white/[.08]"
+                    className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
                   >
                     <span>{SORT_LABELS[key]}</span>
                     {selected && <Check size={15} className="text-accent" aria-hidden />}
@@ -256,7 +256,7 @@ export default function Library() {
 
         {categories.length > 0 && (
           <>
-            <span aria-hidden className="mx-1 h-6 w-px bg-white/12" />
+            <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
             {categories.map((cat) => (
               <Chip
                 key={`cat:${cat}`}
@@ -271,7 +271,7 @@ export default function Library() {
 
         {userCollections.length > 0 && (
           <>
-            <span aria-hidden className="mx-1 h-6 w-px bg-white/12" />
+            <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
             {userCollections.map((col) => (
               <Chip
                 key={`col:${col}`}
@@ -292,7 +292,7 @@ export default function Library() {
             <button
               type="button"
               onClick={() => setFilter({ kind: 'all' })}
-              className="ghost cursor-pointer rounded-full border border-white/15 px-4 py-2 text-sm font-medium text-text"
+              className="ghost cursor-pointer rounded-full border border-fg/15 px-4 py-2 text-sm font-medium text-text"
             >
               Afficher tous les jeux
             </button>

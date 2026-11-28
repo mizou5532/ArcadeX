@@ -64,7 +64,7 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
         <CoverArt game={game} className={game.installed ? '' : 'grayscale-[30%] brightness-[0.82]'} />
 
         <span
-          className="absolute left-2 top-2 rounded-full bg-[#07080c]/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
+          className="absolute left-2 top-2 rounded-full bg-bg/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
           style={{ color: platformColor }}
         >
           {platformLabel}
@@ -84,7 +84,7 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
               e.stopPropagation();
               onMenu(e, game);
             }}
-            className="absolute bottom-2.5 left-2.5 flex h-9 w-9 translate-y-1.5 items-center justify-center rounded-full border border-white/15 bg-[#07080c]/80 text-text opacity-0 backdrop-blur-sm transition-all duration-200 hover:bg-[#1a1d26] group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 cursor-pointer"
+            className="absolute bottom-2.5 left-2.5 flex h-9 w-9 translate-y-1.5 items-center justify-center rounded-full border border-fg/15 bg-bg/80 text-text opacity-0 backdrop-blur-sm transition-all duration-200 hover:bg-surface-2 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100 cursor-pointer"
           >
             <MoreHorizontal size={16} aria-hidden />
           </button>
@@ -107,7 +107,7 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
 
       <div className="flex min-w-0 flex-col gap-[3px] px-0.5">
         <span className="truncate text-sm font-semibold text-text">{game.title}</span>
-        <span className="flex items-center gap-1.5 truncate text-xs text-[#a3a8b8]">
+        <span className="flex items-center gap-1.5 truncate text-xs text-subtle">
           {recent && <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-recent" aria-hidden />}
           <span className="truncate">{meta}</span>
         </span>

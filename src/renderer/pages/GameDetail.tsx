@@ -77,7 +77,7 @@ export default function GameDetail() {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-6 pt-28 text-center">
         <h1 className="m-0 font-display text-3xl font-extrabold">Jeu introuvable</h1>
-        <p className="m-0 text-sm text-[#a3a8b8]">Ce jeu n'existe pas dans ta bibliothèque.</p>
+        <p className="m-0 text-sm text-subtle">Ce jeu n'existe pas dans ta bibliothèque.</p>
         <Link to="/library" className="rounded-full bg-accent px-6 py-3 text-sm font-bold text-on-accent">
           Retour à la bibliothèque
         </Link>
@@ -103,15 +103,15 @@ export default function GameDetail() {
   };
 
   const steamBanner = showSteamBanner ? (
-    <div className="inline-flex items-center gap-3 rounded-full border border-white/[.08] bg-surface/70 py-1.5 pl-4 pr-1.5 text-sm text-[#d4d7e0] backdrop-blur-md">
-      <span className="h-[7px] w-[7px] rounded-full bg-[#a3a8b8]" aria-hidden />
+    <div className="inline-flex items-center gap-3 rounded-full border border-fg/[.08] bg-surface/70 py-1.5 pl-4 pr-1.5 text-sm text-soft backdrop-blur-md">
+      <span className="h-[7px] w-[7px] rounded-full bg-subtle" aria-hidden />
       <span>Steam n'est pas lancé — Jouer le démarre</span>
       <button
         type="button"
         onClick={() =>
           void api.startSteam().catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
         }
-        className="h-8 cursor-pointer rounded-full bg-text px-3.5 text-[13px] font-semibold text-[#0b0c10] transition-opacity hover:opacity-90"
+        className="h-8 cursor-pointer rounded-full bg-text px-3.5 text-[13px] font-semibold text-on-light transition-opacity hover:opacity-90"
       >
         Lancer Steam
       </button>
@@ -119,13 +119,13 @@ export default function GameDetail() {
   ) : undefined;
 
   const linkCls =
-    'ghost inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-transparent px-4 text-sm font-semibold text-text';
+    'ghost inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-transparent px-4 text-sm font-semibold text-text';
 
   const newsPill = (active: boolean) =>
     `h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
       active
-        ? 'border-text bg-text text-[#0b0c10]'
-        : 'border-white/10 bg-surface text-[#d4d7e0] hover:bg-white/10'
+        ? 'border-text bg-text text-on-light'
+        : 'border-fg/10 bg-surface text-soft hover:bg-fg/10'
     }`;
 
   return (
@@ -185,7 +185,7 @@ export default function GameDetail() {
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-10">
           <section className="flex flex-col gap-[18px]">
             <h2 className="m-0 font-display text-[26px] font-extrabold">À propos</h2>
-            <p className="m-0 max-w-[760px] text-base leading-relaxed text-[#d4d7e0]">
+            <p className="m-0 max-w-[760px] text-base leading-relaxed text-soft">
               {game.meta?.description || 'Aucune description disponible pour ce jeu.'}
             </p>
             {tags.length > 0 && (
@@ -193,7 +193,7 @@ export default function GameDetail() {
                 {tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-[#d4d7e0]"
+                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-soft"
                   >
                     {tag}
                   </span>
@@ -208,7 +208,7 @@ export default function GameDetail() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-col gap-1">
                   <h2 className="m-0 font-display text-[26px] font-extrabold">Actus</h2>
-                  <span className="text-sm text-[#a3a8b8]">
+                  <span className="text-sm text-subtle">
                     {game.meta?.developer
                       ? `De ${game.meta.developer}, les plus récentes d'abord`
                       : "Les plus récentes d'abord"}
@@ -236,7 +236,7 @@ export default function GameDetail() {
               </div>
 
               {filteredNews.length === 0 ? (
-                <p className="m-0 rounded-[20px] border border-white/[.06] bg-surface p-6 text-sm text-[#a3a8b8]">
+                <p className="m-0 rounded-[20px] border border-fg/[.06] bg-surface p-6 text-sm text-subtle">
                   Aucune actualité dans cette catégorie.
                 </p>
               ) : (
@@ -247,7 +247,7 @@ export default function GameDetail() {
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex flex-wrap gap-5 rounded-[20px] border border-white/[.06] bg-surface p-4 transition-colors hover:border-white/15"
+                      className="flex flex-wrap gap-5 rounded-[20px] border border-fg/[.06] bg-surface p-4 transition-colors hover:border-fg/15"
                     >
                       {item.image && (
                         <img
@@ -258,7 +258,7 @@ export default function GameDetail() {
                         />
                       )}
                       <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5 py-1">
-                        <div className="flex items-center gap-2.5 text-[13px] text-[#a3a8b8]">
+                        <div className="flex items-center gap-2.5 text-[13px] text-subtle">
                           <span
                             className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] ${
                               item.kind === 'patch'
@@ -274,7 +274,7 @@ export default function GameDetail() {
                           {item.title}
                         </h3>
                         {item.excerpt && (
-                          <p className="m-0 line-clamp-3 text-sm leading-relaxed text-[#a3a8b8]">{item.excerpt}</p>
+                          <p className="m-0 line-clamp-3 text-sm leading-relaxed text-subtle">{item.excerpt}</p>
                         )}
                       </div>
                     </a>
@@ -283,7 +283,7 @@ export default function GameDetail() {
               )}
             </section>
           ) : (
-            <p className="m-0 rounded-[18px] border border-white/[.06] bg-surface/60 px-5 py-4 text-sm text-[#a3a8b8]">
+            <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
               Actus et succès : Non disponible pour les jeux Epic.
             </p>
           )}
@@ -293,9 +293,9 @@ export default function GameDetail() {
           (game.achievements && game.achievements.total > 0 ? (
             <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
           ) : (
-            <aside className="flex min-w-0 flex-1 basis-[360px] flex-col gap-2 rounded-[24px] border border-white/[.06] bg-surface p-[26px]">
+            <aside className="flex min-w-0 flex-1 basis-[360px] flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
               <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
-              <p className="m-0 text-sm text-[#a3a8b8]">Aucun succès disponible pour ce jeu.</p>
+              <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
             </aside>
           ))}
       </div>

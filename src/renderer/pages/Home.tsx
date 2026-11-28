@@ -66,7 +66,7 @@ function LandscapeCard({
             className="block h-full w-full object-cover"
           />
           <span
-            className="absolute left-2.5 top-2.5 rounded-full bg-[#07080c]/75 px-2.5 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
+            className="absolute left-2.5 top-2.5 rounded-full bg-bg/75 px-2.5 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
             style={{ color: platformColor }}
           >
             {game.platform === 'steam' ? 'Steam' : 'Epic'}
@@ -79,7 +79,7 @@ function LandscapeCard({
         </div>
         <div className="flex min-w-0 flex-col gap-1 px-1">
           <span className="truncate text-[15px] font-semibold text-text">{game.title}</span>
-          <span className="flex items-center gap-1.5 truncate text-[13px] text-[#a3a8b8]">
+          <span className="flex items-center gap-1.5 truncate text-[13px] text-subtle">
             {recent && <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-recent" aria-hidden />}
             <span className="truncate">{meta}</span>
           </span>
@@ -157,7 +157,7 @@ export default function Home() {
           <h1 className="m-0 font-display text-3xl font-extrabold">
             {unconfigured ? 'Connecte Steam ou essaie le mode démo' : 'Ta bibliothèque est vide'}
           </h1>
-          <p className="m-0 text-sm leading-relaxed text-[#a3a8b8]">
+          <p className="m-0 text-sm leading-relaxed text-subtle">
             Configure ton compte Steam ou Epic dans les réglages, ou active le mode démo pour explorer Steammm immédiatement.
           </p>
           <Link
@@ -185,7 +185,7 @@ export default function Home() {
         <RowSection
           title="Reprendre"
           right={
-            <Link to="/library" className="text-[15px] font-semibold text-[#d4d7e0] hover:text-white">
+            <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
               Tous les {games.length} jeux →
             </Link>
           }
@@ -199,7 +199,7 @@ export default function Home() {
       {updates.length > 0 && (
         <RowSection
           title="Mises à jour disponibles"
-          right={<span className="text-sm text-[#a3a8b8]">{updates.length} en attente</span>}
+          right={<span className="text-sm text-subtle">{updates.length} en attente</span>}
         >
           {updates.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
@@ -215,12 +215,12 @@ export default function Home() {
               <Link
                 to="/library"
                 state={{ sort: 'critic' }}
-                className="text-[15px] font-semibold text-[#d4d7e0] hover:text-white"
+                className="text-[15px] font-semibold text-soft hover:text-fg"
               >
                 Tout voir ({topUnplayedTotal}) →
               </Link>
             ) : (
-              <span className="text-sm text-[#a3a8b8]">Note de la critique ≥ 80</span>
+              <span className="text-sm text-subtle">Note de la critique ≥ 80</span>
             )
           }
         >
@@ -255,7 +255,7 @@ export default function Home() {
         <RowSection
           title="Installés"
           right={
-            <Link to="/library" className="text-sm font-semibold text-[#d4d7e0] hover:text-white">
+            <Link to="/library" className="text-sm font-semibold text-soft hover:text-fg">
               Voir dans la bibliothèque →
             </Link>
           }

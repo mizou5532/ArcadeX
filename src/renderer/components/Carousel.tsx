@@ -85,7 +85,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
             type="button"
             aria-label="Captures précédentes"
             onClick={() => scrollBy(-1)}
-            className="glass ghost absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 text-text"
+            className="glass ghost absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-fg/15 text-text"
           >
             <ChevronLeft size={18} />
           </button>
@@ -93,7 +93,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
             type="button"
             aria-label="Captures suivantes"
             onClick={() => scrollBy(1)}
-            className="glass ghost absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 text-text"
+            className="glass ghost absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-fg/15 text-text"
           >
             <ChevronRight size={18} />
           </button>
@@ -112,7 +112,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
             type="button"
             aria-label="Fermer"
             onClick={() => setLightboxIndex(null)}
-            className="ghost absolute right-6 top-6 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-surface/80 text-text"
+            className="ghost absolute right-6 top-6 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
           >
             <X size={20} />
           </button>
@@ -122,7 +122,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
               type="button"
               aria-label="Capture précédente"
               onClick={() => setLightboxIndex((lightboxIndex - 1 + screenshots.length) % screenshots.length)}
-              className="ghost absolute left-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-surface/80 text-text"
+              className="ghost absolute left-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
             >
               <ChevronLeft size={22} />
             </button>
@@ -139,13 +139,13 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
               type="button"
               aria-label="Capture suivante"
               onClick={() => setLightboxIndex((lightboxIndex + 1) % screenshots.length)}
-              className="ghost absolute right-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-surface/80 text-text"
+              className="ghost absolute right-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
             >
               <ChevronRight size={22} />
             </button>
           )}
 
-          <span className="absolute bottom-6 rounded-full bg-surface/80 px-4 py-1.5 text-sm font-medium text-[#d4d7e0]">
+          <span className="absolute bottom-6 rounded-full bg-surface/80 px-4 py-1.5 text-sm font-medium text-soft">
             {lightboxIndex + 1} / {screenshots.length}
           </span>
         </div>

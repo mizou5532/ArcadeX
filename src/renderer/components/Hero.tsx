@@ -7,6 +7,9 @@ import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './Art
 import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
 
+/** Fond de page à `pct` % d'opacité : fond la bannière dans la page, quel que soit le thème. */
+const fadeBg = (pct: number) => `color-mix(in srgb, var(--bg) ${pct}%, transparent)`;
+
 export interface HeroProps {
   game: Game;
   variant: 'home' | 'detail';
@@ -84,11 +87,11 @@ export function Hero({
 
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'linear-gradient(90deg, rgba(7,8,12,.94) 0%, rgba(7,8,12,.58) 36%, rgba(7,8,12,0) 64%)' }}
+        style={{ background: `linear-gradient(90deg, ${fadeBg(94)} 0%, ${fadeBg(58)} 36%, ${fadeBg(0)} 64%)` }}
       />
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'linear-gradient(0deg, #07080c 0%, rgba(7,8,12,.4) 30%, rgba(7,8,12,0) 56%)' }}
+        style={{ background: `linear-gradient(0deg, var(--bg) 0%, ${fadeBg(40)} 30%, ${fadeBg(0)} 56%)` }}
       />
 
       {topBanner && <div className="relative z-10 px-6 pt-[88px]">{topBanner}</div>}
@@ -118,14 +121,14 @@ export function Hero({
         </div>
 
         {isDetail ? (
-          <div className="flex flex-wrap items-center gap-3 text-[15px] text-[#d4d7e0]">
+          <div className="flex flex-wrap items-center gap-3 text-[15px] text-soft">
             {detailMeta && <span>{detailMeta}</span>}
             <PlatformBadge platform={game.platform} />
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-3 text-[15px] text-[#d4d7e0]">
+          <div className="flex flex-wrap items-center gap-3 text-[15px] text-soft">
             <span>
-              <strong className="text-white">{playtimeLabel}</strong>
+              <strong className="text-fg">{playtimeLabel}</strong>
               {playtimeLabel !== '—' ? ' au total' : ''}
             </span>
             <span aria-hidden>•</span>
@@ -139,7 +142,7 @@ export function Hero({
           <button
             type="button"
             onClick={() => onAction(action, game)}
-            className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_rgba(245,197,66,.25)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
+            className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
               isDetail ? 'h-[60px] px-[34px] text-lg' : 'h-[56px] px-[30px] text-[17px]'
             }`}
           >
@@ -153,7 +156,7 @@ export function Hero({
             <button
               type="button"
               onClick={() => onOpenDetail(game)}
-              className="ghost inline-flex h-[56px] cursor-pointer items-center rounded-full border border-white/18 bg-surface/45 px-[26px] text-base font-semibold text-text backdrop-blur-md"
+              className="ghost inline-flex h-[56px] cursor-pointer items-center rounded-full border border-fg/18 bg-surface/45 px-[26px] text-base font-semibold text-text backdrop-blur-md"
             >
               Fiche du jeu
             </button>
@@ -164,7 +167,7 @@ export function Hero({
               type="button"
               aria-label="Options"
               onClick={(e) => onOpenMenu(e, game)}
-              className={`ghost flex cursor-pointer items-center justify-center rounded-full border border-white/18 bg-surface/45 text-text backdrop-blur-md ${
+              className={`ghost flex cursor-pointer items-center justify-center rounded-full border border-fg/18 bg-surface/45 text-text backdrop-blur-md ${
                 isDetail ? 'h-[60px] w-[60px]' : 'h-[56px] w-[56px]'
               }`}
             >

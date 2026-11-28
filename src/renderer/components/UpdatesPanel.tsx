@@ -42,19 +42,19 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.16 }}
-      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[400px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-white/10 bg-[rgba(22,24,32,.96)] p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
+      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[400px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
       <div className="font-display text-lg font-extrabold text-text">Mises à jour</div>
 
       {updatable.length === 0 ? (
-        <div className="rounded-[14px] border border-white/[.06] bg-white/[.03] px-4 py-6 text-center text-sm font-medium text-[#d4d7e0]">
+        <div className="rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-4 py-6 text-center text-sm font-medium text-soft">
           Tous tes jeux sont à jour ✓
         </div>
       ) : (
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
           {inProgress.length > 0 && (
             <div className="flex flex-col gap-3">
-              <div className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">EN COURS</div>
+              <div className="text-xs font-bold tracking-[0.1em] text-subtle">EN COURS</div>
               {inProgress.map((g) => {
                 const status = g.update!.status;
                 const pct = progressPercent(g);
@@ -76,7 +76,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                         <span className="truncate text-text">{g.title}</span>
-                        <span className="shrink-0 font-medium text-[#a3a8b8]">{statusText}</span>
+                        <span className="shrink-0 font-medium text-subtle">{statusText}</span>
                       </div>
                       <div
                         role="progressbar"
@@ -84,16 +84,16 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                         aria-valuemin={0}
                         aria-valuemax={100}
                         aria-valuenow={pct}
-                        className="h-1.5 overflow-hidden rounded-full bg-white/10"
+                        className="h-1.5 overflow-hidden rounded-full bg-fg/10"
                       >
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            status === 'paused' ? 'bg-[#a3a8b8]' : 'bg-accent'
+                            status === 'paused' ? 'bg-subtle' : 'bg-accent'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="text-xs text-[#a3a8b8]">
+                      <div className="text-xs text-subtle">
                         {hasBytes
                           ? `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)} · ${platformLabel}`
                           : platformLabel}
@@ -107,7 +107,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
 
           {available.length > 0 && (
             <div className="flex flex-col gap-3">
-              <div className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">DISPONIBLES</div>
+              <div className="text-xs font-bold tracking-[0.1em] text-subtle">DISPONIBLES</div>
               {available.map((g) => {
                 const platformLabel = g.platform === 'steam' ? 'Steam' : 'Epic';
                 const btnLabel = g.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour';
@@ -118,7 +118,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-semibold text-text">{g.title}</span>
-                      <span className="text-xs text-[#a3a8b8]">
+                      <span className="text-xs text-subtle">
                         {platformLabel}
                         {g.sizeOnDisk ? ` · ${formatBytes(g.sizeOnDisk)}` : ''}
                       </span>
@@ -144,7 +144,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
           void run(api.openSteamDownloads());
           onClose();
         }}
-        className="ghost h-10 cursor-pointer rounded-xl border border-white/10 bg-transparent text-[13px] font-semibold text-[#d4d7e0]"
+        className="ghost h-10 cursor-pointer rounded-xl border border-fg/10 bg-transparent text-[13px] font-semibold text-soft"
       >
         Ouvrir les téléchargements Steam
       </button>

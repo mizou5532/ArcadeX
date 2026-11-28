@@ -32,16 +32,16 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.16 }}
-      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[360px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-white/10 bg-[rgba(22,24,32,.96)] p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
+      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[360px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
       <div className="flex flex-col gap-1">
         <div className="font-display text-lg font-extrabold text-text">Steammm {state.version} est disponible</div>
-        <div className="text-xs text-[#a3a8b8]">Version actuelle : {state.currentVersion}</div>
+        <div className="text-xs text-subtle">Version actuelle : {state.currentVersion}</div>
       </div>
 
-      {state.notes && <p className="m-0 line-clamp-5 text-sm leading-relaxed text-[#d4d7e0]">{state.notes}</p>}
+      {state.notes && <p className="m-0 line-clamp-5 text-sm leading-relaxed text-soft">{state.notes}</p>}
 
-      {state.status === 'checking' && <div className="text-sm text-[#a3a8b8]">Recherche de mises à jour…</div>}
+      {state.status === 'checking' && <div className="text-sm text-subtle">Recherche de mises à jour…</div>}
 
       {state.status === 'available' && (
         <button type="button" className={PRIMARY_BTN} onClick={() => run(api.downloadAppUpdate())}>
@@ -53,7 +53,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-sm font-semibold">
             <span className="text-text">Téléchargement…</span>
-            <span className="font-medium text-[#a3a8b8]">{percent} %</span>
+            <span className="font-medium text-subtle">{percent} %</span>
           </div>
           <div
             role="progressbar"
@@ -61,7 +61,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            className="h-1.5 overflow-hidden rounded-full bg-white/10"
+            className="h-1.5 overflow-hidden rounded-full bg-fg/10"
           >
             <div className="h-full rounded-full bg-accent transition-all duration-300" style={{ width: `${percent}%` }} />
           </div>
@@ -81,7 +81,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
           </span>
           <button
             type="button"
-            className="ghost h-10 cursor-pointer rounded-full border border-white/12 px-5 text-sm font-semibold text-text"
+            className="ghost h-10 cursor-pointer rounded-full border border-fg/12 px-5 text-sm font-semibold text-text"
             onClick={() => run(state.failedAction === 'check' ? api.checkAppUpdate().then(() => undefined) : api.downloadAppUpdate())}
           >
             Réessayer

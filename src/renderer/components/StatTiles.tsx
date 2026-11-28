@@ -11,9 +11,9 @@ function shortLastPlayed(iso: string | null, playtime: number | null): string {
 }
 
 function criticBadgeStyle(score: number): { background: string; color: string } {
-  if (score >= 75) return { background: '#3ddc84', color: '#06210f' };
-  if (score >= 50) return { background: '#f5c542', color: '#14110a' };
-  return { background: '#e0546e', color: '#ffffff' };
+  if (score >= 75) return { background: 'var(--score-high)', color: 'var(--on-score-high)' };
+  if (score >= 50) return { background: 'var(--score-mid)', color: 'var(--on-score-mid)' };
+  return { background: 'var(--score-low)', color: 'var(--on-score-low)' };
 }
 
 export function StatTiles({ game }: { game: Game }) {
@@ -30,28 +30,28 @@ export function StatTiles({ game }: { game: Game }) {
         : undefined;
 
   return (
-    <div className="flex flex-wrap overflow-hidden rounded-[18px] border border-white/[.08] bg-surface/72 backdrop-blur-md">
-      <div className="flex flex-col gap-1 border-r border-white/[.07] px-[22px] py-3">
-        <span className="text-[11px] font-bold tracking-[0.1em] text-[#a3a8b8]">DERNIÈRE SESSION</span>
+    <div className="flex flex-wrap overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
+      <div className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3">
+        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">DERNIÈRE SESSION</span>
         <span className="text-lg font-bold text-text">{last}</span>
       </div>
 
-      <div className="flex flex-col gap-1 border-r border-white/[.07] px-[22px] py-3">
-        <span className="text-[11px] font-bold tracking-[0.1em] text-[#a3a8b8]">TEMPS DE JEU</span>
+      <div className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3">
+        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">TEMPS DE JEU</span>
         <span className="text-lg font-bold text-text">{playtime}</span>
       </div>
 
       <div
         data-testid="stat-achievements"
-        className="flex flex-col gap-1 border-r border-white/[.07] px-[22px] py-3"
+        className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3"
       >
-        <span className="text-[11px] font-bold tracking-[0.1em] text-[#a3a8b8]">SUCCÈS</span>
+        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">SUCCÈS</span>
         {ach ? (
           <div className="flex items-center gap-3">
             <span className="text-lg font-bold text-text">
               {ach.unlocked}/{ach.total}
             </span>
-            <span className="h-1.5 w-[110px] overflow-hidden rounded-full bg-white/12">
+            <span className="h-1.5 w-[110px] overflow-hidden rounded-full bg-fg/12">
               <span
                 className="block h-full rounded-full bg-accent transition-all duration-300"
                 style={{ width: `${achPct}%` }}
@@ -67,7 +67,7 @@ export function StatTiles({ game }: { game: Game }) {
         className="flex flex-col gap-1 px-[22px] py-3"
         title={criticSource ? `Source : ${criticSource}` : undefined}
       >
-        <span className="text-[11px] font-bold tracking-[0.1em] text-[#a3a8b8]">NOTE CRITIQUE</span>
+        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">NOTE CRITIQUE</span>
         {critic != null ? (
           <span className="flex items-center gap-2 text-lg font-bold">
             <span
@@ -76,7 +76,7 @@ export function StatTiles({ game }: { game: Game }) {
             >
               {Math.round(critic)}
             </span>
-            {criticSource && <span className="text-[13px] font-medium text-[#a3a8b8]">{criticSource}</span>}
+            {criticSource && <span className="text-[13px] font-medium text-subtle">{criticSource}</span>}
           </span>
         ) : (
           <span className="text-lg font-bold text-text">—</span>

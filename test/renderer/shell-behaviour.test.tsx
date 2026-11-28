@@ -32,7 +32,7 @@ describe('barre du haut au défilement', () => {
       main.scrollTop = 200;
       fireEvent.scroll(main);
       expect(header).toHaveAttribute('data-scrolled', 'true');
-      expect(header).toHaveClass('bg-[#07080c]/85', 'backdrop-blur-xl');
+      expect(header).toHaveClass('bg-bg/85', 'backdrop-blur-xl');
       main.scrollTop = 0;
       fireEvent.scroll(main);
       expect(header).toHaveAttribute('data-scrolled', 'false');

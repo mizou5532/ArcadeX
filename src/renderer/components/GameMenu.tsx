@@ -69,7 +69,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
   };
 
   const btnCls =
-    'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-white/[.08]';
+    'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]';
 
   return (
     <div
@@ -77,7 +77,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
       role="menu"
       aria-label={`Options pour ${game.title}`}
       style={{ left, top }}
-      className="fixed z-50 w-[248px] rounded-[16px] border border-white/10 bg-[rgba(22,24,32,.97)] p-1.5 shadow-[0_24px_64px_rgba(0,0,0,.65)] backdrop-blur-xl"
+      className="fixed z-50 w-[248px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_24px_64px_rgba(0,0,0,.65)] backdrop-blur-xl"
     >
       {!hideOpenDetail && (
         <button
@@ -89,7 +89,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           }}
           className={btnCls}
         >
-          <BookOpen size={15} className="text-[#a3a8b8]" aria-hidden />
+          <BookOpen size={15} className="text-subtle" aria-hidden />
           Ouvrir la fiche
         </button>
       )}
@@ -97,13 +97,13 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
       <button type="button" role="menuitem" onClick={toggleFavorite} className={btnCls}>
         <Star
           size={15}
-          className={game.favorite ? 'fill-accent text-accent' : 'text-[#a3a8b8]'}
+          className={game.favorite ? 'fill-accent text-accent' : 'text-subtle'}
           aria-hidden
         />
         {game.favorite ? 'Retirer des favoris' : 'Favori'}
       </button>
 
-      <div className="my-1.5 h-px bg-white/[.08]" />
+      <div className="my-1.5 h-px bg-fg/[.08]" />
 
       <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
         Collections
@@ -120,7 +120,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
             onClick={() => toggleCollection(name)}
             className={btnCls}
           >
-            <span className="flex h-4 w-4 items-center justify-center rounded border border-white/20">
+            <span className="flex h-4 w-4 items-center justify-center rounded border border-fg/20">
               {checked && <Check size={12} className="text-accent" aria-hidden />}
             </span>
             <span className="flex-1 truncate">{name}</span>
@@ -137,7 +137,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
             placeholder="Nom…"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-white/15 bg-bg px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
+            className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-bg px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
           />
           <button
             type="submit"
@@ -149,12 +149,12 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
         </form>
       ) : (
         <button type="button" role="menuitem" onClick={() => setCreating(true)} className={btnCls}>
-          <FolderPlus size={15} className="text-[#a3a8b8]" aria-hidden />
+          <FolderPlus size={15} className="text-subtle" aria-hidden />
           Nouvelle collection…
         </button>
       )}
 
-      <div className="my-1.5 h-px bg-white/[.08]" />
+      <div className="my-1.5 h-px bg-fg/[.08]" />
 
       {game.installed && (
         <button
@@ -166,7 +166,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           }}
           className={btnCls}
         >
-          <FolderOpen size={15} className="text-[#a3a8b8]" aria-hidden />
+          <FolderOpen size={15} className="text-subtle" aria-hidden />
           Ouvrir le dossier
         </button>
       )}
@@ -180,7 +180,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
         }}
         className={btnCls}
       >
-        <ExternalLink size={15} className="text-[#a3a8b8]" aria-hidden />
+        <ExternalLink size={15} className="text-subtle" aria-hidden />
         Voir sur la boutique
       </button>
     </div>

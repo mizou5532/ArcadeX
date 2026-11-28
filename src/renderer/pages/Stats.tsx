@@ -19,14 +19,14 @@ import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
 import { gamePath, useLibrary } from '../hooks';
-import { BAR_CURSOR, TOOLTIP_PROPS } from '../chart-theme';
+import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
 
 const intFmt = new Intl.NumberFormat('fr-FR');
 const decFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 const PLATFORM_COLOR: Record<'steam' | 'epic', string> = {
-  steam: '#66c0f4',
-  epic: '#e8e8e8',
+  steam: 'var(--steam)',
+  epic: 'var(--epic)',
 };
 
 const PLATFORM_LABEL: Record<'steam' | 'epic', string> = {
@@ -34,7 +34,8 @@ const PLATFORM_LABEL: Record<'steam' | 'epic', string> = {
   epic: 'Epic',
 };
 
-const GENRE_COLORS = ['#f5c542', '#eab338', '#dfa22e', '#d19026', '#c27e1f', '#b06d1a', '#9c5d16', '#864e13', '#6e4010'];
+/** De l'accent pur vers un accent fondu dans la surface : suit la couleur d'accent du thème. */
+const GENRE_COLORS = Array.from({ length: 9 }, (_, i) => `color-mix(in srgb, var(--accent) ${100 - i * 7}%, var(--surface))`);
 
 const TOOLTIP_STYLE = TOOLTIP_PROPS.contentStyle;
 
@@ -96,55 +97,55 @@ export default function Stats() {
   const anim = !reduced;
 
   if (isLoading && !library) {
-    return <div className="px-14 pt-9 text-sm text-[#a3a8b8]">Chargement des statistiques…</div>;
+    return <div className="px-14 pt-9 text-sm text-subtle">Chargement des statistiques…</div>;
   }
 
   return (
     <div className="flex flex-col gap-7 px-14 pb-16 pt-9">
       <div className="flex flex-col gap-1.5">
         <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
-        <span className="text-[15px] text-[#a3a8b8]">Steam et Epic réunis</span>
+        <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
       </div>
 
       {/* KPI cards */}
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
         <div
           data-testid="kpi-games"
-          className="flex flex-col gap-2 rounded-[20px] border border-white/[.06] bg-surface p-[22px]"
+          className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]"
         >
-          <span className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">JEUX</span>
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">JEUX</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {intFmt.format(stats.totalGames)}
           </span>
-          <span className="text-[13px] text-[#a3a8b8]">
+          <span className="text-[13px] text-subtle">
             {intFmt.format(steamEntry?.games ?? 0)} Steam · {intFmt.format(epicEntry?.games ?? 0)} Epic
           </span>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-[20px] border border-white/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">HEURES JOUÉES</span>
+        <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">HEURES JOUÉES</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {formatHoursWhole(stats.totalMinutes)}
           </span>
-          <span className="text-[13px] text-[#a3a8b8]">{formatDaysSubtitle(stats.totalMinutes)}</span>
+          <span className="text-[13px] text-subtle">{formatDaysSubtitle(stats.totalMinutes)}</span>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-[20px] border border-white/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">INSTALLÉS</span>
+        <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">INSTALLÉS</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {intFmt.format(stats.installedCount)}
           </span>
-          <span className="text-[13px] text-[#a3a8b8]">
+          <span className="text-[13px] text-subtle">
             {installedPct} % de la bibliothèque{totalDiskBytes > 0 ? ` · ${formatBytes(totalDiskBytes)}` : ''}
           </span>
         </div>
 
-        <div className="flex flex-col gap-2 rounded-[20px] border border-white/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-[#a3a8b8]">SUCCÈS DÉBLOQUÉS</span>
+        <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">SUCCÈS DÉBLOQUÉS</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {achPct !== null ? `${achPct} %` : '—'}
           </span>
-          <span className="text-[13px] text-[#a3a8b8]">
+          <span className="text-[13px] text-subtle">
             {stats.achievements.total > 0
               ? `${intFmt.format(stats.achievements.unlocked)} sur ${intFmt.format(stats.achievements.total)} (jeux chargés)`
               : 'Aucune donnée chargée'}
@@ -156,11 +157,11 @@ export default function Stats() {
       <div className="flex flex-wrap gap-[18px]">
         <section
           aria-label="Heures par plateforme"
-          className="flex flex-[1_1_340px] flex-col gap-[22px] rounded-[22px] border border-white/[.06] bg-surface p-[26px]"
+          className="flex flex-[1_1_340px] flex-col gap-[22px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Heures par plateforme</h2>
           {platformChart.length === 0 || stats.totalMinutes === 0 ? (
-            <p className="m-0 text-sm text-[#a3a8b8]">Pas encore de temps de jeu enregistré.</p>
+            <p className="m-0 text-sm text-subtle">Pas encore de temps de jeu enregistré.</p>
           ) : (
             <div className="flex flex-wrap items-center gap-7">
               <div className="relative h-[180px] w-[180px] shrink-0">
@@ -191,7 +192,7 @@ export default function Stats() {
                   <span className="font-display text-[26px] font-extrabold leading-tight">
                     {formatHoursWhole(stats.totalMinutes)}
                   </span>
-                  <span className="text-xs text-[#a3a8b8]">au total</span>
+                  <span className="text-xs text-subtle">au total</span>
                 </div>
               </div>
 
@@ -200,7 +201,7 @@ export default function Stats() {
                   <div key={p.platform} className="flex items-center gap-2.5">
                     <span className="h-3 w-3 rounded-[4px]" style={{ background: p.color }} />
                     <span className="text-[15px] font-semibold text-text">{p.name}</span>
-                    <span className="text-sm text-[#a3a8b8]">
+                    <span className="text-sm text-subtle">
                       {formatHoursWhole(p.minutes)} · {p.pct} %
                     </span>
                   </div>
@@ -212,22 +213,22 @@ export default function Stats() {
 
         <section
           aria-label="Heures par genre"
-          className="flex flex-[2_1_520px] flex-col gap-[18px] rounded-[22px] border border-white/[.06] bg-surface p-[26px]"
+          className="flex flex-[2_1_520px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Heures par genre</h2>
           {genreChart.length === 0 ? (
-            <p className="m-0 text-sm text-[#a3a8b8]">Aucun genre renseigné pour le moment.</p>
+            <p className="m-0 text-sm text-subtle">Aucun genre renseigné pour le moment.</p>
           ) : (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 520, height: 260 }}>
                 <BarChart data={genreChart} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 16 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,.06)" horizontal={false} />
-                  <XAxis type="number" stroke="#8b90a0" fontSize={12} unit=" h" tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke={AXIS.grid} horizontal={false} />
+                  <XAxis type="number" stroke={AXIS.muted} fontSize={12} unit=" h" tickLine={false} axisLine={false} />
                   <YAxis
                     type="category"
                     dataKey="genre"
                     width={110}
-                    stroke="#d4d7e0"
+                    stroke={AXIS.soft}
                     fontSize={13}
                     tickLine={false}
                     axisLine={false}
@@ -253,11 +254,11 @@ export default function Stats() {
       <div className="flex flex-wrap gap-[18px]">
         <section
           aria-label="Tes 10 jeux les plus joués"
-          className="flex flex-[2_1_560px] flex-col gap-[18px] rounded-[22px] border border-white/[.06] bg-surface p-[26px]"
+          className="flex flex-[2_1_560px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Tes 10 jeux les plus joués</h2>
           {stats.topGames.length === 0 ? (
-            <p className="m-0 text-sm text-[#a3a8b8]">Aucun jeu lancé pour le moment.</p>
+            <p className="m-0 text-sm text-subtle">Aucun jeu lancé pour le moment.</p>
           ) : (
             <div className="flex flex-col gap-2.5">
               {stats.topGames.map((g, idx) => {
@@ -267,21 +268,21 @@ export default function Stats() {
                   <Link
                     key={g.id}
                     to={gamePath(g.id)}
-                    className="group grid grid-cols-[26px_30px_minmax(120px,190px)_minmax(0,1fr)_74px] items-center gap-3 rounded-xl px-1.5 py-1 transition-colors hover:bg-white/[.04]"
+                    className="group grid grid-cols-[26px_30px_minmax(120px,190px)_minmax(0,1fr)_74px] items-center gap-3 rounded-xl px-1.5 py-1 transition-colors hover:bg-fg/[.04]"
                   >
-                    <span className="text-right text-[13px] text-[#a3a8b8]">{idx + 1}</span>
+                    <span className="text-right text-[13px] text-subtle">{idx + 1}</span>
                     <div className="h-[45px] w-[30px] overflow-hidden rounded-md bg-surface-2">
                       {full ? (
                         <CoverArt game={full} compact />
                       ) : null}
                     </div>
                     <span className="truncate text-sm font-semibold text-text">{g.title}</span>
-                    <div className="h-3 overflow-hidden rounded-full bg-white/[.06]">
+                    <div className="h-3 overflow-hidden rounded-full bg-fg/[.06]">
                       <div
                         className="h-full rounded-full transition-all duration-300 group-hover:brightness-110"
                         style={{
                           width: `${widthPct}%`,
-                          background: 'linear-gradient(90deg, #b88a1c, #f5c542)',
+                          background: 'linear-gradient(90deg, color-mix(in srgb, var(--accent) 75%, black), var(--accent))',
                         }}
                       />
                     </div>
@@ -295,18 +296,18 @@ export default function Stats() {
 
         <section
           aria-label="Jeux par année de dernière session"
-          className="flex flex-[1_1_360px] flex-col gap-[18px] rounded-[22px] border border-white/[.06] bg-surface p-[26px]"
+          className="flex flex-[1_1_360px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Jeux par année de dernière session</h2>
           {stats.byLastPlayedYear.length === 0 ? (
-            <p className="m-0 text-sm text-[#a3a8b8]">Aucune date de session disponible.</p>
+            <p className="m-0 text-sm text-subtle">Aucune date de session disponible.</p>
           ) : (
             <div className="h-[320px] w-full flex-1">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 360, height: 320 }}>
                 <BarChart data={stats.byLastPlayedYear} margin={{ top: 12, right: 12, bottom: 8, left: -12 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
-                  <XAxis dataKey="year" stroke="#a3a8b8" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} stroke="#8b90a0" fontSize={12} tickLine={false} axisLine={false} />
+                  <CartesianGrid stroke={AXIS.grid} vertical={false} />
+                  <XAxis dataKey="year" stroke={AXIS.subtle} fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} stroke={AXIS.muted} fontSize={12} tickLine={false} axisLine={false} />
                   <Tooltip
                     cursor={BAR_CURSOR}
                     {...TOOLTIP_PROPS}
@@ -316,7 +317,7 @@ export default function Stats() {
                     {stats.byLastPlayedYear.map((entry) => (
                       <Cell
                         key={entry.year}
-                        fill={entry.year === latestYear ? '#f5c542' : 'rgba(245,197,66,.4)'}
+                        fill={entry.year === latestYear ? 'var(--accent)' : tint('--accent', 40)}
                       />
                     ))}
                   </Bar>
@@ -330,25 +331,25 @@ export default function Stats() {
       {/* Row 3: Critic score vs Playtime scatter plot */}
       <section
         aria-label="Note critique vs temps de jeu"
-        className="flex flex-col gap-[18px] rounded-[22px] border border-white/[.06] bg-surface p-[26px]"
+        className="flex flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="m-0 font-display text-xl font-extrabold">Note critique vs temps de jeu</h2>
-          <span className="text-xs text-[#a3a8b8]">Clique sur un point pour ouvrir la fiche du jeu</span>
+          <span className="text-xs text-subtle">Clique sur un point pour ouvrir la fiche du jeu</span>
         </div>
         {scatterData.length === 0 ? (
-          <p className="m-0 text-sm text-[#a3a8b8]">Pas assez de jeux notés pour afficher le nuage de points.</p>
+          <p className="m-0 text-sm text-subtle">Pas assez de jeux notés pour afficher le nuage de points.</p>
         ) : (
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 900, height: 300 }}>
               <ScatterChart margin={{ top: 12, right: 24, bottom: 12, left: 4 }}>
-                <CartesianGrid stroke="rgba(255,255,255,.06)" />
+                <CartesianGrid stroke={AXIS.grid} />
                 <XAxis
                   type="number"
                   dataKey="critic"
                   name="Note critique"
                   domain={[0, 100]}
-                  stroke="#a3a8b8"
+                  stroke={AXIS.subtle}
                   fontSize={12}
                   tickLine={false}
                 />
@@ -357,19 +358,19 @@ export default function Stats() {
                   dataKey="hours"
                   name="Heures"
                   unit=" h"
-                  stroke="#a3a8b8"
+                  stroke={AXIS.subtle}
                   fontSize={12}
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ strokeDasharray: '3 3', stroke: 'rgba(255,255,255,.2)' }}
+                  cursor={{ strokeDasharray: '3 3', stroke: tint('--fg', 20) }}
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const item = payload[0].payload as (typeof scatterData)[number];
                     return (
                       <div style={TOOLTIP_STYLE} className="px-3 py-2 shadow-lg">
                         <div className="font-semibold text-text">{item.title}</div>
-                        <div className="text-xs text-[#a3a8b8]">
+                        <div className="text-xs text-subtle">
                           Note : <strong className="text-accent">{item.critic}</strong> · {decFmt.format(item.hours)} h
                         </div>
                       </div>
@@ -378,7 +379,7 @@ export default function Stats() {
                 />
                 <Scatter
                   data={scatterData}
-                  fill="#f5c542"
+                  fill="var(--accent)"
                   fillOpacity={0.85}
                   className="cursor-pointer"
                   isAnimationActive={anim}
