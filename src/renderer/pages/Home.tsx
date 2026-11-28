@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { isRecentlyPlayed } from '@shared/format';
@@ -7,6 +7,7 @@ import type { Game } from '@shared/types';
 import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
 import { ArtImage, CoverFallback, coverSrcs, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
+import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
 
 const UPDATE_LABEL: Record<string, string> = {
@@ -103,8 +104,14 @@ export default function Home() {
   const { data: library, isLoading } = useLibrary();
   const { data: settings } = useSettings();
   const actions = useAction();
+  const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 
   const games = library?.games ?? [];
+  const userCollections = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of games) for (const c of g.collections) set.add(c);
+    return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [games]);
 
   const { hero, resume, updates, topUnplayed, installed } = useMemo(() => {
     const byRecent = sortGames(games, 'recent');
@@ -131,6 +138,8 @@ export default function Home() {
   };
 
   const openGame = (game: Game) => navigate(gamePath(game.id));
+  const openMenu = (e: MouseEvent, game: Game) => setMenu({ game, position: { x: e.clientX, y: e.clientY } });
+  const activeMenuGame = menu ? games.find((g) => g.id === menu.game.id) ?? menu.game : null;
 
   if (isLoading && !library) {
     return <div className="h-[660px] animate-pulse bg-surface/40" />;
@@ -167,7 +176,7 @@ export default function Home() {
         variant="home"
         onAction={handleAction}
         onOpenDetail={openGame}
-        onOpenMenu={(_e, g) => openGame(g)}
+        onOpenMenu={openMenu}
       />
 
       {resume.length > 0 && (
@@ -246,6 +255,14 @@ export default function Home() {
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
         </RowSection>
+      )}
+      {activeMenuGame && menu && (
+        <GameMenu
+          game={activeMenuGame}
+          allCollections={userCollections}
+          position={menu.position}
+          onClose={() => setMenu(null)}
+        />
       )}
     </div>
   );
