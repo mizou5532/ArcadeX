@@ -129,7 +129,12 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   else root.dataset.blur = 'off';
   // Dans l'appli : zoom natif d'Electron (tout est recalculé, comme le zoom d'un navigateur).
   // Ailleurs (aperçu web, tests) : propriété CSS zoom.
-  const app = (window as { steammm?: { setZoom?: (f: number) => void } }).steammm;
+  const app = (window as { steammm?: { setZoom?: (f: number) => void; setTitleBarSymbolColor?: (c: string) => void } }).steammm;
+  // N° 36 : symboles des boutons de fenêtre natifs dans la couleur du texte du thème.
+  if (app?.setTitleBarSymbolColor && typeof getComputedStyle === 'function') {
+    const text = getComputedStyle(root).getPropertyValue('--text').trim();
+    if (text) app.setTitleBarSymbolColor(text);
+  }
   if (app?.setZoom) {
     app.setZoom(a.zoom);
     root.style.zoom = '';

@@ -254,6 +254,10 @@ export function createDemoApi(): SteammmApi {
       };
     },
     windowControl: (action) => console.info('[demo] windowControl', action),
+    nativeWindowControls: () => false,
+    setTitleBarSymbolColor: () => undefined,
+    getWindowState: async () => ({ maximized: false }),
+    onWindowState: () => () => undefined,
     // Hors Electron : le zoom passe par la propriété CSS (appearance.ts) ; window.steammm est absent.
     setZoom: () => undefined,
   };

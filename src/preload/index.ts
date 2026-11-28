@@ -66,6 +66,18 @@ const api: SteammmApi = {
       ipcRenderer.removeListener('steammm:libraryChanged', listener);
     };
   },
+  getWindowState: invoke('getWindowState'),
+  onWindowState(cb) {
+    const listener = (_e: IpcRendererEvent, s: { maximized: boolean }) => cb(s);
+    ipcRenderer.on('steammm:windowState', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:windowState', listener);
+    };
+  },
+  nativeWindowControls: () => process.platform === 'win32',
+  setTitleBarSymbolColor(color) {
+    ipcRenderer.send('steammm:titleBarSymbolColor', color);
+  },
   windowControl(action) {
     ipcRenderer.send('steammm:windowControl', action);
   },

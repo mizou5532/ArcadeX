@@ -15,6 +15,7 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
+import { windowChromeOptions } from './window-chrome';
 
 let mainWindow: BrowserWindow | null = null;
 /** N° 10 : appelé quand la fenêtre reprend le focus (retour après une session de jeu). */
@@ -71,7 +72,7 @@ function createWindow(): void {
     height: 900,
     minWidth: 1100,
     minHeight: 700,
-    frame: false,
+    ...windowChromeOptions(process.platform),
     show: false,
     backgroundColor: '#07080c',
     webPreferences: {
@@ -87,6 +88,12 @@ function createWindow(): void {
   });
   win.once('ready-to-show', () => win.show());
   win.on('focus', () => onWindowFocus?.());
+  // N° 36 : icône « Agrandir » / « Restaurer » des boutons dessinés par l'appli (hors Windows).
+  const sendState = () => {
+    if (!win.isDestroyed()) win.webContents.send('steammm:windowState', { maximized: win.isMaximized() });
+  };
+  win.on('maximize', sendState);
+  win.on('unmaximize', sendState);
   // External links open in the browser, never inside the app window (nor in a new one).
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isExternalUrl(url)) void shell.openExternal(url);

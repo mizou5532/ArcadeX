@@ -102,6 +102,13 @@ export interface SteammmApi {
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  /** N° 36 : boutons de fenêtre natifs (Windows) : l'appli ne dessine pas les siens. */
+  nativeWindowControls(): boolean;
+  /** N° 36 : couleur des symboles des boutons natifs (texte du thème). */
+  setTitleBarSymbolColor(color: string): void;
+  /** N° 36 : fenêtre agrandie ou non (boutons dessinés par l'appli). */
+  getWindowState(): Promise<{ maximized: boolean }>;
+  onWindowState(cb: (s: { maximized: boolean }) => void): () => void;
   /** N° 34 : zoom de toute l'interface (1 = 100 %). */
   setZoom(factor: number): void;
 }

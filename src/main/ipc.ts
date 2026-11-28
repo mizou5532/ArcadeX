@@ -8,6 +8,7 @@ import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAc
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
+import { sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
 
@@ -154,6 +155,7 @@ export function registerIpc(
     checkAppUpdate: () => appUpdate.check(),
     downloadAppUpdate: () => appUpdate.download(),
     installAppUpdate: () => appUpdate.install(),
+    getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
   };
 
   for (const [name, fn] of Object.entries(handlers) as [string, (...args: unknown[]) => Promise<unknown>][]) {
@@ -168,6 +170,17 @@ export function registerIpc(
       if (win.isMaximized()) win.unmaximize();
       else win.maximize();
     } else if (action === 'close') win.close();
+  });
+
+  ipcMain.on('steammm:titleBarSymbolColor', (e, color: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const symbolColor = sanitizeSymbolColor(color);
+    if (!win || !symbolColor || !usesNativeWindowControls(process.platform)) return;
+    try {
+      win.setTitleBarOverlay({ color: '#00000000', symbolColor });
+    } catch {
+      /* fenêtre sans titleBarOverlay */
+    }
   });
 
   const send = (channel: string, payload: unknown) => {
