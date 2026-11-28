@@ -1,0 +1,8 @@
+[
+  {"id":1,"name":"Other Game","aggregated_rating":10.2},
+  {"id":2,"name":"Hades","aggregated_rating":74.6,"summary":"Defy the god of the dead.","first_release_date":1600128000,
+   "genres":[{"name":"Role-playing (RPG)"},{"name":"Indie"}],
+   "themes":[{"name":"Fantasy"}],"game_modes":[{"name":"Single player"}],
+   "cover":{"image_id":"co1"},"screenshots":[{"image_id":"sc1"},{"image_id":"sc2"}],"artworks":[{"image_id":"ar1"}],
+   "involved_companies":[{"developer":false,"company":{"name":"Pub"}},{"developer":true,"company":{"name":"Supergiant Games"}}]}
+]

@@ -1,0 +1,63 @@
+import type { Game, GameMeta } from '@shared/types';
+import { HttpError } from './http';
+import type { IgdbClient } from './igdb/client';
+
+const WEEK = 7 * 24 * 3600 * 1000;
+
+export function needsEnrichment(g: Game, now: Date = new Date()): boolean {
+  if (!g.meta) return true;
+  const t = Date.parse(g.meta.fetchedAt);
+  return !Number.isFinite(t) || now.getTime() - t > WEEK;
+}
+
+function union(a: string[], b: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const s of [...a, ...b]) {
+    const k = s.toLowerCase();
+    if (!seen.has(k)) { seen.add(k); out.push(s); }
+  }
+  return out;
+}
+
+export async function enrichGame(
+  g: Game,
+  deps: { steamDetails: (appId: string) => Promise<GameMeta | null>; igdb: IgdbClient | null },
+  now: Date = new Date(),
+): Promise<Game> {
+  try {
+    let meta: GameMeta | null = null;
+    if (g.platform === 'steam') meta = await deps.steamDetails(g.platformId);
+
+    let art: Game['art'] = g.art;
+    if (deps.igdb && (g.platform !== 'steam' || !meta?.criticScore)) {
+      const ig = await deps.igdb.findGame(g.title);
+      if (ig) {
+        const { art: igArt, ...igMeta } = ig;
+        if (!meta) {
+          meta = { ...igMeta, fetchedAt: now.toISOString() };
+        } else {
+          const m: GameMeta = { ...meta };
+          m.description ??= igMeta.description;
+          m.developer ??= igMeta.developer;
+          m.releaseYear ??= igMeta.releaseYear;
+          if (!m.screenshots.length) m.screenshots = igMeta.screenshots;
+          m.genres = union(m.genres, igMeta.genres);
+          m.tags = union(m.tags, igMeta.tags);
+          if (m.criticScore == null && igMeta.criticScore != null) {
+            m.criticScore = igMeta.criticScore;
+            m.criticSource = igMeta.criticSource;
+          }
+          meta = m;
+        }
+        art = { ...g.art };
+        for (const k of ['hero', 'cover'] as const) if (!art[k] && igArt[k]) art[k] = igArt[k];
+      }
+    }
+    if (!meta) return g;
+    return { ...g, meta: { ...meta, fetchedAt: now.toISOString() }, art };
+  } catch (e) {
+    if (e instanceof HttpError) return g;
+    throw e;
+  }
+}

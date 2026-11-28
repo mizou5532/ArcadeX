@@ -1,0 +1,79 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanTitle, IgdbClient } from '../../src/main/igdb/client';
+import { RateLimiter } from '../../src/main/http';
+
+const games = readFileSync(path.join(__dirname, '../fixtures/igdb/games.json'), 'utf8');
+afterEach(() => vi.unstubAllGlobals());
+const creds = { clientId: 'CID', clientSecret: 'SECRET' };
+const mk = () => new IgdbClient(creds, new RateLimiter(0));
+const tok = (n = 'T1', expires = 3600) => new Response(JSON.stringify({ access_token: n, expires_in: expires }), { status: 200 });
+
+describe('cleanTitle', () => {
+  it('strips marks and edition suffixes', () => {
+    expect(cleanTitle('DARK SOULS™ III - Deluxe Edition')).toBe('DARK SOULS III');
+    expect(cleanTitle('Witcher 3: Game of the Year Edition')).toBe('Witcher 3');
+    expect(cleanTitle('Doom Definitive Edition')).toBe('Doom');
+    expect(cleanTitle('Foo®©')).toBe('Foo');
+  });
+});
+
+describe('IgdbClient', () => {
+  it('maps a result to GameMeta + art', async () => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) => (url.includes('twitch') ? tok() : new Response(games, { status: 200 })));
+    vi.stubGlobal('fetch', f);
+    const r = await mk().findGame('Hades');
+    expect(r).toMatchObject({
+      criticScore: 75, criticSource: 'igdb', genres: ['Role-playing (RPG)', 'Indie'], tags: ['Fantasy', 'Single player'],
+      description: 'Defy the god of the dead.', developer: 'Supergiant Games', releaseYear: 2020,
+      screenshots: ['https://images.igdb.com/igdb/image/upload/t_1080p/sc1.jpg', 'https://images.igdb.com/igdb/image/upload/t_1080p/sc2.jpg'],
+      art: { cover: 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co1.jpg', hero: 'https://images.igdb.com/igdb/image/upload/t_1080p/ar1.jpg' },
+    });
+    expect(typeof r!.fetchedAt).toBe('string');
+    const call = f.mock.calls.find((c) => String(c[0]).includes('api.igdb.com'))!;
+    expect(String(call[0])).toBe('https://api.igdb.com/v4/games');
+    const init = call[1] as RequestInit;
+    expect(String(init.body)).toContain('search "Hades";');
+    expect(String(init.body)).toContain('limit 5');
+    expect((init.headers as Record<string, string>)['Client-ID']).toBe('CID');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer T1');
+  });
+
+  it('prefers the normalised title match over the first result and escapes quotes', async () => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) => (url.includes('twitch') ? tok() : new Response(games, { status: 200 })));
+    vi.stubGlobal('fetch', f);
+    const r = await mk().findGame('hades');
+    expect(r!.criticScore).toBe(75);
+    await mk().findGame('Say "hi"');
+    const bodies = f.mock.calls.filter((c) => String(c[0]).includes('igdb.com')).map((c) => String((c[1] as RequestInit).body));
+    expect(bodies[1]).toContain('search "Say \\"hi\\"";');
+  });
+
+  it('returns null on empty results', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('twitch') ? tok() : new Response('[]', { status: 200 }))));
+    expect(await mk().findGame('Nope')).toBeNull();
+  });
+
+  it('caches the token and refreshes once on 401', async () => {
+    let igdbCalls = 0;
+    let tokens = 0;
+    const f = vi.fn(async (url: string) => {
+      if (url.includes('twitch')) return tok(`T${++tokens}`);
+      return ++igdbCalls === 1 ? new Response('x', { status: 401 }) : new Response(games, { status: 200 });
+    });
+    vi.stubGlobal('fetch', f);
+    const c = mk();
+    expect(await c.findGame('Hades')).not.toBeNull();
+    expect(tokens).toBe(2);
+    await c.findGame('Hades');
+    expect(tokens).toBe(2);
+  });
+
+  it('does not leak secrets in errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 403 })));
+    const e = await mk().findGame('Hades').catch((x) => x);
+    expect(String(e.message)).not.toContain('SECRET');
+    expect(e.status).toBe(403);
+  });
+});
