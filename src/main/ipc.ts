@@ -4,6 +4,7 @@ import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { LibraryService } from './library-service';
+import type { SettingsService } from './settings-service';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
 
@@ -59,7 +60,7 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 }
 
 /** Binds every SteammmApi method to the `steammm:<name>` channel. */
-export function registerIpc(service: LibraryService, getWindow: () => BrowserWindow | null): void {
+export function registerIpc(service: LibraryService, settings: SettingsService, getWindow: () => BrowserWindow | null): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
@@ -88,13 +89,13 @@ export function registerIpc(service: LibraryService, getWindow: () => BrowserWin
       if (!Array.isArray(collections)) throw new Error('Argument invalide');
       return service.setCollections(str(id), collections.map(str));
     },
-    getSettings: () => service.getSettings(),
-    saveSteam: (input) => service.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) }),
-    epicLogin: async () => service.epicLoginWithCode(await captureEpicCode(getWindow())),
-    epicLoginWithCode: (code) => service.epicLoginWithCode(str(code)),
-    epicLogout: () => service.epicLogout(),
-    saveIgdb: (input) => service.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
-    setDemo: (on) => service.setDemo(on === true),
+    getSettings: () => settings.getSettings(),
+    saveSteam: (input) => settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) }),
+    epicLogin: async () => settings.epicLoginWithCode(await captureEpicCode(getWindow())),
+    epicLoginWithCode: (code) => settings.epicLoginWithCode(str(code)),
+    epicLogout: () => settings.epicLogout(),
+    saveIgdb: (input) => settings.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
+    setDemo: (on) => settings.setDemo(on === true),
     clearCache: () => service.clearCache(),
   };
 

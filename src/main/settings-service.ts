@@ -1,0 +1,91 @@
+import type { SettingsView } from '@shared/types';
+import { exchangeAuthCode, extractAuthCode } from './epic/auth';
+import { HttpError } from './http';
+import type { LibraryService } from './library-service';
+import { resolveSteamId } from './steam/api';
+import { detectLocalSteamId } from './steam/local';
+import type { Storage } from './storage';
+
+export interface SettingsDeps {
+  storage: Storage;
+  /** Owns the library state and serialises every secrets write with its own. */
+  library: LibraryService;
+  steamPath: () => Promise<string | null>;
+  // Overridable for tests; default to the real Steam / Epic helpers.
+  detectSteamId?: (steamPath: string) => Promise<string | null>;
+  resolveSteamId?: typeof resolveSteamId;
+  exchangeAuthCode?: typeof exchangeAuthCode;
+}
+
+/**
+ * Settings screen operations: Steam account, Epic login, IGDB credentials and demo mode.
+ * Every change is stored through the library (secrets / user data), which then refreshes.
+ */
+export class SettingsService {
+  constructor(private readonly deps: SettingsDeps) {}
+
+  async getSettings(): Promise<SettingsView> {
+    const { storage, library } = this.deps;
+    const [s, { demo }] = await Promise.all([storage.readSecrets(), library.snapshot()]);
+    const steam: SettingsView['steam'] = s.steam
+      ? { configured: true, steamId: s.steam.steamId, personaName: s.steam.personaName }
+      : { configured: false };
+    if (!s.steam) {
+      const p = await this.deps.steamPath().catch(() => null);
+      const detected = p ? await (this.deps.detectSteamId ?? detectLocalSteamId)(p).catch(() => null) : null;
+      if (detected) steam.detectedSteamId = detected;
+    }
+    const epic: SettingsView['epic'] = { loggedIn: !!s.epic };
+    if (s.epic?.displayName) epic.displayName = s.epic.displayName;
+    return { steam, epic, igdb: { configured: !!s.igdb }, demo };
+  }
+
+  /** Rejects with Error('bad-key' | 'profile-not-found' | 'network'). */
+  async saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView> {
+    const apiKey = input.apiKey.trim();
+    let profile: { steamId: string; personaName: string };
+    try {
+      profile = await (this.deps.resolveSteamId ?? resolveSteamId)(apiKey, input.profile.trim());
+    } catch (e) {
+      if (e instanceof HttpError) throw new Error(e.status === 401 || e.status === 403 ? 'bad-key' : 'network');
+      throw new Error('profile-not-found');
+    }
+    await this.deps.library.updateSecrets((s) => ({ ...s, steam: { apiKey, ...profile } }));
+    this.deps.library.refreshSoon();
+    return this.getSettings();
+  }
+
+  /** Accepts the raw code or the pasted redirect JSON; rejects with Error('invalid-code' | 'network'). */
+  async epicLoginWithCode(input: string): Promise<SettingsView> {
+    const code = extractAuthCode(input);
+    if (!code) throw new Error('invalid-code');
+    let session;
+    try {
+      session = await (this.deps.exchangeAuthCode ?? exchangeAuthCode)(code);
+    } catch (e) {
+      if (e instanceof HttpError) throw new Error(e.status >= 400 && e.status < 500 ? 'invalid-code' : 'network');
+      throw e;
+    }
+    await this.deps.library.updateSecrets(({ epicExpired: _x, ...s }) => ({ ...s, epic: session }));
+    this.deps.library.refreshSoon();
+    return this.getSettings();
+  }
+
+  async epicLogout(): Promise<SettingsView> {
+    await this.deps.library.updateSecrets(({ epic: _e, epicExpired: _x, ...s }) => s);
+    this.deps.library.refreshSoon();
+    return this.getSettings();
+  }
+
+  async saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView> {
+    const igdb = { clientId: input.clientId.trim(), clientSecret: input.clientSecret.trim() };
+    await this.deps.library.updateSecrets((s) => ({ ...s, igdb }));
+    this.deps.library.retryEnrichment(); // games left without metadata get a second chance with IGDB
+    return this.getSettings();
+  }
+
+  async setDemo(on: boolean): Promise<SettingsView> {
+    await this.deps.library.setDemoMode(on);
+    return this.getSettings();
+  }
+}

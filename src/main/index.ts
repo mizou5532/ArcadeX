@@ -7,6 +7,7 @@ import { registerIpc } from './ipc';
 import { isSteamRunning } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
+import { SettingsService } from './settings-service';
 import { findSteamPath } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
@@ -63,17 +64,19 @@ app.whenReady().then(() => {
     encrypt: (s) => safeStorage.encryptString(s),
     decrypt: (b) => safeStorage.decryptString(b),
   });
+  const steamPath = cachedSteamPath();
   const service = new LibraryService({
     storage,
     loadSteam: loadSteamGames,
     loadEpic: loadEpicGames,
     enrich: enrichGame,
     igdbFactory: (creds) => new IgdbClient(creds),
-    steamPath: cachedSteamPath(),
+    steamPath,
     isSteamRunning: () => isSteamRunning(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
-  registerIpc(service, () => mainWindow);
+  const settings = new SettingsService({ storage, library: service, steamPath });
+  registerIpc(service, settings, () => mainWindow);
   createWindow();
 
   void service.snapshot().then(() => service.refresh());

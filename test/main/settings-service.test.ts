@@ -1,0 +1,121 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEMO_GAMES } from '@shared/demo';
+import type { EpicSession } from '../../src/main/epic/auth';
+import { HttpError } from '../../src/main/http';
+import type { IgdbClient } from '../../src/main/igdb/client';
+import { LibraryService, type LibraryDeps } from '../../src/main/library-service';
+import { SettingsService, type SettingsDeps } from '../../src/main/settings-service';
+import { Storage } from '../../src/main/storage';
+
+const crypto = { encrypt: (s: string) => Buffer.from(s, 'utf8'), decrypt: (b: Buffer) => b.toString('utf8') };
+const STEAM = { apiKey: 'KEY', steamId: '76561198000000001', personaName: 'Benj' };
+const session = (n: number): EpicSession => ({
+  accessToken: `ACC${n}`, refreshToken: `REF${n}`, expiresAt: '2030-01-01T00:00:00.000Z',
+  refreshExpiresAt: '2030-02-01T00:00:00.000Z', accountId: 'acct', displayName: 'Joueur',
+});
+
+let dir: string;
+let libraries: LibraryService[] = [];
+
+beforeEach(async () => { dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-')); });
+afterEach(async () => {
+  for (const l of libraries) { l.stopWatching(); await l.idle(); }
+  libraries = [];
+  await rm(dir, { recursive: true, force: true });
+});
+
+function setup(over: Partial<Omit<SettingsDeps, 'storage' | 'library'>> = {}, libraryOver: Partial<LibraryDeps> = {}) {
+  const storage = new Storage(dir, crypto);
+  const steamPath = over.steamPath ?? (async () => null);
+  const deps = {
+    storage,
+    loadSteam: vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [], errors: [] })),
+    loadEpic: vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [], errors: [], session: null })),
+    enrich: vi.fn<LibraryDeps['enrich']>(async (g) => g),
+    igdbFactory: vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient),
+    steamPath,
+    isSteamRunning: async () => false,
+    now: () => new Date('2026-11-28T12:00:00.000Z'),
+    ...libraryOver,
+  } satisfies LibraryDeps;
+  const library = new LibraryService(deps);
+  libraries.push(library);
+  const settings = new SettingsService({ storage, library, ...over, steamPath });
+  return { storage, deps, library, settings };
+}
+
+describe('SettingsService', () => {
+  it('getSettings reflects secrets and the locally detected Steam account', async () => {
+    const detectSteamId = vi.fn<NonNullable<SettingsDeps['detectSteamId']>>(async () => '76561198000000009');
+    const { storage, settings } = setup({ detectSteamId, steamPath: async () => '/steam' });
+    expect(await settings.getSettings()).toEqual({
+      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, demo: false,
+    });
+    expect(detectSteamId).toHaveBeenCalledWith('/steam');
+    await storage.writeSecrets({ steam: STEAM, epic: session(1), igdb: { clientId: 'a', clientSecret: 'b' } });
+    expect(await settings.getSettings()).toEqual({
+      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, demo: false,
+    });
+  });
+
+  it('saveSteam resolves the profile, stores it and refreshes', async () => {
+    const resolveSteamId = vi.fn<NonNullable<SettingsDeps['resolveSteamId']>>(async () => ({ steamId: STEAM.steamId, personaName: 'Benj' }));
+    const { storage, deps, library, settings } = setup({ resolveSteamId });
+    const v = await settings.saveSteam({ apiKey: ' KEY ', profile: 'https://steamcommunity.com/id/benj/' });
+    expect(resolveSteamId).toHaveBeenCalledWith('KEY', 'https://steamcommunity.com/id/benj/');
+    expect(v.steam).toEqual({ configured: true, steamId: STEAM.steamId, personaName: 'Benj' });
+    expect((await storage.readSecrets()).steam).toEqual(STEAM);
+    await library.idle();
+    expect(deps.loadSteam).toHaveBeenCalledWith({ apiKey: 'KEY', steamId: STEAM.steamId }, null);
+  });
+
+  it('saveSteam maps a refused key and an unknown profile', async () => {
+    const resolveSteamId = vi.fn<NonNullable<SettingsDeps['resolveSteamId']>>()
+      .mockRejectedValueOnce(new HttpError(403, 'HTTP 403'))
+      .mockRejectedValueOnce(new HttpError(401, 'HTTP 401'))
+      .mockRejectedValueOnce(new Error('Profil Steam introuvable.'));
+    const { storage, settings } = setup({ resolveSteamId });
+    await expect(settings.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
+    await expect(settings.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
+    await expect(settings.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^profile-not-found$/);
+    expect(await storage.readSecrets()).toEqual({});
+  });
+
+  it('logs in to Epic with a pasted code and logs out', async () => {
+    const exchangeAuthCode = vi.fn<NonNullable<SettingsDeps['exchangeAuthCode']>>(async () => session(1));
+    const { storage, settings } = setup({ exchangeAuthCode });
+    await expect(settings.epicLoginWithCode('not a code!')).rejects.toThrow(/^invalid-code$/);
+    const v = await settings.epicLoginWithCode('{"authorizationCode":"abc"}');
+    expect(exchangeAuthCode).toHaveBeenCalledWith('abc');
+    expect(v.epic).toEqual({ loggedIn: true, displayName: 'Joueur' });
+    expect((await storage.readSecrets()).epic).toEqual(session(1));
+    expect((await settings.epicLogout()).epic).toEqual({ loggedIn: false });
+    expect((await storage.readSecrets()).epic).toBeUndefined();
+  });
+
+  it('saveIgdb stores the credentials and retries enrichment with them', async () => {
+    const igdbFactory = vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient);
+    const { storage, library, settings } = setup({}, { igdbFactory });
+    expect((await settings.saveIgdb({ clientId: ' id ', clientSecret: ' s ' })).igdb).toEqual({ configured: true });
+    expect((await storage.readSecrets()).igdb).toEqual({ clientId: 'id', clientSecret: 's' });
+    await library.idle();
+    expect(igdbFactory).toHaveBeenCalledWith({ clientId: 'id', clientSecret: 's' });
+  });
+
+  it('forceDemo (STEAMMM_DEMO=1) wins over user data, setDemo toggles otherwise', async () => {
+    const forced = setup({}, { forceDemo: true });
+    expect((await forced.library.snapshot()).demo).toBe(true);
+    expect((await forced.settings.getSettings()).demo).toBe(true);
+
+    const { storage, library, settings } = setup();
+    expect((await settings.setDemo(true)).demo).toBe(true);
+    expect((await library.snapshot()).games).toBe(DEMO_GAMES);
+    expect((await storage.readUserData()).demo).toBe(true);
+    expect((await settings.setDemo(false)).demo).toBe(false);
+    await library.idle();
+    expect((await library.snapshot()).demo).toBe(false);
+  });
+});

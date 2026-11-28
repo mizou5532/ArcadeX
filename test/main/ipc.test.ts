@@ -17,6 +17,7 @@ vi.mock('electron', () => ({
 
 const { registerIpc } = await import('../../src/main/ipc');
 type Service = Parameters<typeof registerIpc>[0];
+type Settings = Parameters<typeof registerIpc>[1];
 
 const steamGame: Game = {
   id: 'steam:367520', platform: 'steam', platformId: '367520', title: 'Hollow Knight', installed: true,
@@ -37,7 +38,7 @@ beforeEach(() => {
 
 describe('registerIpc — play / install / update', () => {
   it('hands the action to the launcher outside demo mode', async () => {
-    registerIpc(fakeService(false), () => null);
+    registerIpc(fakeService(false), {} as Settings, () => null);
     await call('play', 'steam:367520');
     await call('install', 'steam:367520');
     expect(electron.openExternal).toHaveBeenNthCalledWith(1, 'steam://rungameid/367520');
@@ -45,7 +46,7 @@ describe('registerIpc — play / install / update', () => {
   });
 
   it("rejects with Error('demo') in demo mode instead of silently doing nothing", async () => {
-    registerIpc(fakeService(true), () => null);
+    registerIpc(fakeService(true), {} as Settings, () => null);
     for (const action of ['play', 'install', 'update']) {
       await expect(call(action, 'steam:367520')).rejects.toThrow(/^demo$/);
     }

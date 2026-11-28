@@ -271,20 +271,6 @@ describe('LibraryService — demo', () => {
     const d = await service.details('steam:1030300');
     expect(d.achievements!.filter((a) => a.unlocked)).toHaveLength(16);
   });
-
-  it('forceDemo (STEAMMM_DEMO=1) wins over user data, setDemo toggles otherwise', async () => {
-    const forced = setup({ forceDemo: true });
-    expect((await forced.service.snapshot()).demo).toBe(true);
-    expect((await forced.service.getSettings()).demo).toBe(true);
-
-    const { storage, service } = setup();
-    expect((await service.setDemo(true)).demo).toBe(true);
-    expect((await service.snapshot()).games).toBe(DEMO_GAMES);
-    expect((await storage.readUserData()).demo).toBe(true);
-    expect((await service.setDemo(false)).demo).toBe(false);
-    await service.idle();
-    expect((await service.snapshot()).demo).toBe(false);
-  });
 });
 
 describe('LibraryService — details', () => {
@@ -403,62 +389,6 @@ describe('LibraryService — update states and watching', () => {
     await service.pollSteamRunning();
     await service.pollSteamRunning();
     expect(seen).toEqual([true]);
-  });
-});
-
-describe('LibraryService — settings', () => {
-  it('getSettings reflects secrets and the locally detected Steam account', async () => {
-    const detectSteamId = vi.fn<NonNullable<LibraryDeps['detectSteamId']>>(async () => '76561198000000009');
-    const { storage, service } = setup({ detectSteamId, steamPath: async () => '/steam' });
-    expect(await service.getSettings()).toEqual({
-      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, demo: false,
-    });
-    expect(detectSteamId).toHaveBeenCalledWith('/steam');
-    await storage.writeSecrets({ steam: STEAM, epic: session(1), igdb: { clientId: 'a', clientSecret: 'b' } });
-    expect(await service.getSettings()).toEqual({
-      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, demo: false,
-    });
-  });
-
-  it('saveSteam resolves the profile, stores it and refreshes', async () => {
-    const resolveSteamId = vi.fn<NonNullable<LibraryDeps['resolveSteamId']>>(async () => ({ steamId: STEAM.steamId, personaName: 'Benj' }));
-    const { storage, deps, service } = setup({ resolveSteamId });
-    const v = await service.saveSteam({ apiKey: ' KEY ', profile: 'https://steamcommunity.com/id/benj/' });
-    expect(resolveSteamId).toHaveBeenCalledWith('KEY', 'https://steamcommunity.com/id/benj/');
-    expect(v.steam).toEqual({ configured: true, steamId: STEAM.steamId, personaName: 'Benj' });
-    expect((await storage.readSecrets()).steam).toEqual(STEAM);
-    await service.idle();
-    expect(deps.loadSteam).toHaveBeenCalledWith({ apiKey: 'KEY', steamId: STEAM.steamId }, null);
-  });
-
-  it('saveSteam maps a refused key and an unknown profile', async () => {
-    const resolveSteamId = vi.fn<NonNullable<LibraryDeps['resolveSteamId']>>()
-      .mockRejectedValueOnce(new HttpError(403, 'HTTP 403'))
-      .mockRejectedValueOnce(new HttpError(401, 'HTTP 401'))
-      .mockRejectedValueOnce(new Error('Profil Steam introuvable.'));
-    const { storage, service } = setup({ resolveSteamId });
-    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
-    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
-    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^profile-not-found$/);
-    expect(await storage.readSecrets()).toEqual({});
-  });
-
-  it('logs in to Epic with a pasted code and logs out', async () => {
-    const exchangeAuthCode = vi.fn<NonNullable<LibraryDeps['exchangeAuthCode']>>(async () => session(1));
-    const { storage, service } = setup({ exchangeAuthCode });
-    await expect(service.epicLoginWithCode('not a code!')).rejects.toThrow(/^invalid-code$/);
-    const v = await service.epicLoginWithCode('{"authorizationCode":"abc"}');
-    expect(exchangeAuthCode).toHaveBeenCalledWith('abc');
-    expect(v.epic).toEqual({ loggedIn: true, displayName: 'Joueur' });
-    expect((await storage.readSecrets()).epic).toEqual(session(1));
-    expect((await service.epicLogout()).epic).toEqual({ loggedIn: false });
-    expect((await storage.readSecrets()).epic).toBeUndefined();
-  });
-
-  it('saveIgdb stores the credentials', async () => {
-    const { storage, service } = setup();
-    expect((await service.saveIgdb({ clientId: ' id ', clientSecret: ' s ' })).igdb).toEqual({ configured: true });
-    expect((await storage.readSecrets()).igdb).toEqual({ clientId: 'id', clientSecret: 's' });
   });
 });
 

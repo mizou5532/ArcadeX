@@ -1,15 +1,14 @@
 import { EventEmitter } from 'node:events';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  Achievement, AchievementSummary, Game, GameDetails, GameMeta, LibrarySnapshot, NewsItem, Platform, SettingsView, SourceError,
+  Achievement, AchievementSummary, Game, GameDetails, GameMeta, LibrarySnapshot, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { needsEnrichment, type enrichGame } from './enrich';
-import { exchangeAuthCode, extractAuthCode } from './epic/auth';
 import type { loadEpicGames } from './epic/provider';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
-import { getAchievements, getAppDetails, getNews, resolveSteamId, steamArt } from './steam/api';
-import { detectLocalSteamId, readInstalledSteamApps, readLibraryFolders, watchSteamApps } from './steam/local';
+import { getAchievements, getAppDetails, getNews, steamArt } from './steam/api';
+import { readInstalledSteamApps, readLibraryFolders, watchSteamApps } from './steam/local';
 import type { loadSteamGames } from './steam/provider';
 import type { Secrets, Storage, UserData } from './storage';
 
@@ -31,9 +30,6 @@ export interface LibraryDeps {
   readSteamApps?: typeof readInstalledSteamApps;
   libraryFolders?: (steamPath: string) => Promise<string[]>;
   watch?: (steamPath: string, onChange: () => void) => () => void;
-  detectSteamId?: (steamPath: string) => Promise<string | null>;
-  resolveSteamId?: typeof resolveSteamId;
-  exchangeAuthCode?: typeof exchangeAuthCode;
 }
 
 const ENRICH_BATCH = 10;
@@ -97,8 +93,8 @@ const installKey = (g: Game) => JSON.stringify([g.installed, g.installPath, g.si
 
 /**
  * Cache-first library: serves the cache immediately, refreshes Steam + Epic in parallel,
- * enriches metadata in the background and owns the settings that drive the providers.
- * Emits 'changed' (LibrarySnapshot) whenever the visible library changes.
+ * enriches metadata in the background and owns the stored state (secrets, user data) that
+ * SettingsService changes. Emits 'changed' (LibrarySnapshot) whenever the visible library changes.
  */
 export class LibraryService extends EventEmitter {
   private readonly now: () => Date;
@@ -179,7 +175,8 @@ export class LibraryService extends EventEmitter {
     return this.queue(() => this.deps.storage.writeUserData(this.userData));
   }
 
-  private updateSecrets(fn: (s: Secrets) => Secrets): Promise<void> {
+  /** Read-modify-write of the secrets, serialised with every other storage write. */
+  updateSecrets(fn: (s: Secrets) => Secrets): Promise<void> {
     const { storage } = this.deps;
     return this.queue(async () => storage.writeSecrets(fn(await storage.readSecrets())));
   }
@@ -239,7 +236,7 @@ export class LibraryService extends EventEmitter {
   }
 
   /** Refresh after a settings change: never reuse a refresh started with the old settings. */
-  private refreshSoon(): void {
+  refreshSoon(): void {
     if (this.inflight) this.refreshQueued = true;
     else void this.refresh();
   }
@@ -293,6 +290,12 @@ export class LibraryService extends EventEmitter {
   }
 
   // ---- enrichment --------------------------------------------------------------------------
+
+  /** New metadata sources (IGDB credentials): games already tried get another chance. */
+  retryEnrichment(): void {
+    this.tried.clear();
+    this.startEnrichment();
+  }
 
   private startEnrichment(): void {
     if (this.isDemo) return;
@@ -499,75 +502,12 @@ export class LibraryService extends EventEmitter {
     this.refreshSoon();
   }
 
-  // ---- settings ----------------------------------------------------------------------------
-
-  async getSettings(): Promise<SettingsView> {
-    await this.init();
-    const s = await this.deps.storage.readSecrets();
-    const steam: SettingsView['steam'] = s.steam
-      ? { configured: true, steamId: s.steam.steamId, personaName: s.steam.personaName }
-      : { configured: false };
-    if (!s.steam) {
-      const p = await this.steamPath();
-      const detected = p ? await (this.deps.detectSteamId ?? detectLocalSteamId)(p).catch(() => null) : null;
-      if (detected) steam.detectedSteamId = detected;
-    }
-    const epic: SettingsView['epic'] = { loggedIn: !!s.epic };
-    if (s.epic?.displayName) epic.displayName = s.epic.displayName;
-    return { steam, epic, igdb: { configured: !!s.igdb }, demo: this.isDemo };
-  }
-
-  /** Rejects with Error('bad-key' | 'profile-not-found' | 'network'). */
-  async saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView> {
-    const apiKey = input.apiKey.trim();
-    let profile: { steamId: string; personaName: string };
-    try {
-      profile = await (this.deps.resolveSteamId ?? resolveSteamId)(apiKey, input.profile.trim());
-    } catch (e) {
-      if (e instanceof HttpError) throw new Error(e.status === 401 || e.status === 403 ? 'bad-key' : 'network');
-      throw new Error('profile-not-found');
-    }
-    await this.updateSecrets((s) => ({ ...s, steam: { apiKey, ...profile } }));
-    this.refreshSoon();
-    return this.getSettings();
-  }
-
-  /** Accepts the raw code or the pasted redirect JSON; rejects with Error('invalid-code' | 'network'). */
-  async epicLoginWithCode(input: string): Promise<SettingsView> {
-    const code = extractAuthCode(input);
-    if (!code) throw new Error('invalid-code');
-    let session;
-    try {
-      session = await (this.deps.exchangeAuthCode ?? exchangeAuthCode)(code);
-    } catch (e) {
-      if (e instanceof HttpError) throw new Error(e.status >= 400 && e.status < 500 ? 'invalid-code' : 'network');
-      throw e;
-    }
-    await this.updateSecrets(({ epicExpired: _x, ...s }) => ({ ...s, epic: session }));
-    this.refreshSoon();
-    return this.getSettings();
-  }
-
-  async epicLogout(): Promise<SettingsView> {
-    await this.updateSecrets(({ epic: _e, epicExpired: _x, ...s }) => s);
-    this.refreshSoon();
-    return this.getSettings();
-  }
-
-  async saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView> {
-    const igdb = { clientId: input.clientId.trim(), clientSecret: input.clientSecret.trim() };
-    await this.updateSecrets((s) => ({ ...s, igdb }));
-    this.tried.clear(); // games left without metadata get a second chance with IGDB
-    this.startEnrichment();
-    return this.getSettings();
-  }
-
-  async setDemo(on: boolean): Promise<SettingsView> {
+  /** Demo mode as chosen in the settings (STEAMMM_DEMO=1 still forces it). */
+  async setDemoMode(on: boolean): Promise<void> {
     await this.init();
     this.userData = { ...this.userData, demo: on };
     await this.persistUserData();
     this.emitChanged();
     if (!this.isDemo) this.refreshSoon();
-    return this.getSettings();
   }
 }
