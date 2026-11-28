@@ -1,1 +1,3 @@
-- **Mes captures (Steam)** : les captures d'écran enregistrées sur ton PC par Steam apparaissent directement sur la fiche du jeu dans un onglet « Mes captures », triées des plus récentes aux plus anciennes et affichables en plein écran.
+- **Succès plus riches** : pourcentage mondial de rareté sur chaque succès Steam, mise en avant de « Ton succès le plus rare » sur la fiche, filtres (Tous, Débloqués, Verrouillés, Rares) et tri (Plus récents / Plus rares).
+- **Anti-spoil** : les succès cachés verrouillés sont masqués par défaut, avec un bouton pour les révéler un par un ou tous d'un coup.
+- **Toute la bibliothèque en arrière-plan** : les succès de tous tes jeux Steam se chargent progressivement en arrière-plan (les plus récents d'abord) pour des statistiques et un tri complets.
