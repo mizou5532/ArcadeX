@@ -260,6 +260,7 @@ export class LibraryService extends EventEmitter {
     }
 
     let epicGames = prevEpic;
+    let storeEpicSession: (() => Promise<void>) | null = null;
     if (epicRes.status === 'rejected') errors.push(rejectionError('epic', epicRes.reason));
     else {
       const { games, session } = epicRes.value;
@@ -268,13 +269,15 @@ export class LibraryService extends EventEmitter {
       const epicErrors = expectLogin ? epicRes.value.errors : epicRes.value.errors.filter((e) => e.code !== 'auth');
       errors.push(...epicErrors);
       epicGames = mergeSource(prevEpic, games, epicErrors.length > 0);
-      if (usedEpic) await this.persistEpicSession(usedEpic, session);
+      if (usedEpic) storeEpicSession = () => this.persistEpicSession(usedEpic, session);
     }
 
+    // Assign before any await: background enrichment may patch this.games meanwhile.
     this.games = this.withUserData([...steamGames, ...epicGames]);
     this.errors = errors;
     this.refreshedAt = this.now().toISOString();
     if (running.status === 'fulfilled') this.steamRunning = running.value;
+    if (storeEpicSession) await storeEpicSession();
     await this.persistCache();
   }
 

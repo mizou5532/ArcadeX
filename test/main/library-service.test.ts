@@ -170,6 +170,38 @@ describe('LibraryService — refresh', () => {
     expect((await storage.readSecrets()).epic).toEqual(session(2));
   });
 
+  it('keeps a metadata patch made by background enrichment while the Epic session is being stored', async () => {
+    let releaseEnrich!: () => void;
+    const enrich = vi.fn<LibraryDeps['enrich']>((g) => new Promise((r) => { releaseEnrich = () => r({ ...g, meta: meta() }); }));
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1')], errors: [] }));
+    let n = 1;
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [], errors: [], session: session(++n) }));
+    const { storage, service } = setup({ enrich, loadSteam, loadEpic });
+    await storage.writeSecrets({ epic: session(1) });
+
+    await service.refresh(); // stores session(2), then enrichment of steam:1 starts and waits
+    await vi.waitFor(() => expect(enrich).toHaveBeenCalledTimes(1));
+
+    let releaseWrite!: () => void;
+    let writeGated = false;
+    const write = storage.writeSecrets.bind(storage);
+    vi.spyOn(storage, 'writeSecrets').mockImplementation(async (s) => {
+      writeGated = true;
+      await new Promise<void>((r) => { releaseWrite = r; });
+      return write(s);
+    });
+    const second = service.refresh(); // will store session(3)
+    await vi.waitFor(() => expect(writeGated).toBe(true));
+    releaseEnrich(); // enrichment patches steam:1 while the session write is pending
+    await vi.waitFor(async () => expect((await service.snapshot()).games[0].meta).not.toBeNull());
+    releaseWrite();
+    await second;
+    await service.idle();
+
+    expect((await service.snapshot()).games[0].meta).toEqual(meta());
+    expect((await storage.readSecrets()).epic).toEqual(session(3));
+  });
+
   it('ignores the Epic "auth" error when Epic was never connected', async () => {
     const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({
       games: [game('epic:A', { installed: true })],
