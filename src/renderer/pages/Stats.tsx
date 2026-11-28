@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -19,6 +20,7 @@ import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
 import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import { YearRecapModal } from '../components/YearRecapModal';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
 import { useReducedMotionPref } from '../appearance';
@@ -103,6 +105,9 @@ export default function Stats() {
     return Math.max(0, Math.floor((min - 5) / 10) * 10);
   }, [scatterData]);
 
+  const [recapOpen, setRecapOpen] = useState(false);
+  const recapYear = stats.byLastPlayedYear.at(-1)?.year ?? new Date().getFullYear();
+
   const anim = !reduced;
 
   if (isLoading && !library) {
@@ -112,9 +117,19 @@ export default function Stats() {
   return (
     <div className="relative isolate flex flex-col gap-7 px-14 pb-16 pt-9">
       <AmbientBackdrop games={games} />
-      <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
-        <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
+          <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setRecapOpen(true)}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
+        >
+          <Sparkles size={16} aria-hidden />
+          Ton année {recapYear}
+        </button>
       </div>
 
       {/* KPI cards */}
@@ -425,6 +440,14 @@ export default function Stats() {
           </div>
         )}
       </section>
+      {recapOpen && (
+        <YearRecapModal
+          games={games}
+          activity={library?.activity ?? []}
+          initialYear={recapYear}
+          onClose={() => setRecapOpen(false)}
+        />
+      )}
     </div>
   );
 }

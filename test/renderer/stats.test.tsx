@@ -53,4 +53,13 @@ describe('page Stats', () => {
     expect(gamesCard).toHaveTextContent(/jamais lancé/i);
     expect(screen.getByText(/pépites à lancer/i)).toBeInTheDocument();
   });
+
+  it('ouvre le récap annuel « Ton année » depuis Stats (n° 44)', async () => {
+    const user = userEvent.setup();
+    setup();
+    const btn = await screen.findByRole('button', { name: /ton année/i });
+    await user.click(btn);
+    const dialog = await screen.findByRole('dialog', { name: /ton année/i });
+    expect(within(dialog).getByText(/jeux lancés/i)).toBeInTheDocument();
+  });
 });
