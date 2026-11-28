@@ -6,6 +6,7 @@ import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
 import { useLibrary, useSettings } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
+import { AppUpdatePill } from './AppUpdatePill';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 
@@ -90,6 +91,7 @@ export function TopBar({
         <kbd className="shrink-0 rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
       </button>
       <div className="flex shrink-0 items-center gap-2">
+        <AppUpdatePill />
         <div ref={updatesWrapRef} className="relative">
           <button
             type="button"

@@ -1,6 +1,12 @@
 appId: com.steammm.app
 productName: Steammm
-publish: null
+# Mises à jour de l'appli (electron-updater) : GitHub Releases du dépôt public, sans jeton.
+# Génère app-update.yml dans l'appli installée ; seul release.yml (tags v*) publie (--publish always).
+publish:
+  provider: github
+  owner: mizou5532
+  repo: steammm
+  releaseType: release
 directories:
   buildResources: build
   output: dist

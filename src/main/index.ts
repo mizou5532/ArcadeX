@@ -1,4 +1,5 @@
 import { app, BrowserWindow, safeStorage, shell } from 'electron';
+import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
@@ -11,6 +12,7 @@ import { SettingsService } from './settings-service';
 import { findSteamPath } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
+import { AppUpdateService } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -83,7 +85,10 @@ app.whenReady().then(() => {
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   const settings = new SettingsService({ storage, library: service, steamPath });
-  registerIpc(service, settings, () => mainWindow);
+  // Self-update from GitHub Releases (public repo, no token): only the installed app has an
+  // app-update.yml; in dev, autoUpdater is never even created.
+  const appUpdate = new AppUpdateService({ updater: app.isPackaged ? autoUpdater : null, currentVersion: app.getVersion() });
+  registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
 
   void service.snapshot().then(() => service.refresh());
@@ -91,6 +96,7 @@ app.whenReady().then(() => {
   void service.pollSteamRunning();
   setInterval(() => void service.pollSteamRunning(), 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
+  appUpdate.schedule(10_000, 6 * 60 * 60_000);
   app.on('before-quit', () => service.stopWatching());
 
   app.on('activate', () => {

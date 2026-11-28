@@ -1,10 +1,11 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
-import type { LibrarySnapshot, SteammmApi } from '@shared/types';
+import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
+import type { AppUpdateService } from './updater';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
 
@@ -60,7 +61,12 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 }
 
 /** Binds every SteammmApi method to the `steammm:<name>` channel. */
-export function registerIpc(service: LibraryService, settings: SettingsService, getWindow: () => BrowserWindow | null): void {
+export function registerIpc(
+  service: LibraryService,
+  settings: SettingsService,
+  appUpdate: AppUpdateService,
+  getWindow: () => BrowserWindow | null,
+): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
@@ -97,6 +103,10 @@ export function registerIpc(service: LibraryService, settings: SettingsService, 
     saveIgdb: (input) => settings.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
     setDemo: (on) => settings.setDemo(on === true),
     clearCache: () => service.clearCache(),
+    getAppUpdate: async () => appUpdate.state(),
+    checkAppUpdate: () => appUpdate.check(),
+    downloadAppUpdate: () => appUpdate.download(),
+    installAppUpdate: () => appUpdate.install(),
   };
 
   for (const [name, fn] of Object.entries(handlers) as [string, (...args: unknown[]) => Promise<unknown>][]) {
@@ -113,8 +123,10 @@ export function registerIpc(service: LibraryService, settings: SettingsService, 
     } else if (action === 'close') win.close();
   });
 
-  service.on('changed', (s: LibrarySnapshot) => {
+  const send = (channel: string, payload: unknown) => {
     const win = getWindow();
-    if (win && !win.isDestroyed()) win.webContents.send('steammm:libraryChanged', s);
-  });
+    if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+  };
+  service.on('changed', (s: LibrarySnapshot) => send('steammm:libraryChanged', s));
+  appUpdate.on('changed', (s: AppUpdateState) => send('steammm:appUpdate', s));
 }

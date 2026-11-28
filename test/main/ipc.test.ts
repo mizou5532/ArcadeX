@@ -16,6 +16,7 @@ vi.mock('electron', () => ({
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
+const { AppUpdateService } = await import('../../src/main/updater');
 type Service = Parameters<typeof registerIpc>[0];
 type Settings = Parameters<typeof registerIpc>[1];
 
@@ -29,6 +30,8 @@ function fakeService(demo: boolean): Service {
   return { game: async () => steamGame, snapshot: async () => snap, on: () => undefined } as unknown as Service;
 }
 
+const noUpdates = () => new AppUpdateService({ updater: null, currentVersion: '0.2.0' });
+
 const call = (name: string, ...args: unknown[]) => electron.handlers.get(`steammm:${name}`)!({}, ...args);
 
 beforeEach(() => {
@@ -38,7 +41,7 @@ beforeEach(() => {
 
 describe('registerIpc — play / install / update', () => {
   it('hands the action to the launcher outside demo mode', async () => {
-    registerIpc(fakeService(false), {} as Settings, () => null);
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);
     await call('play', 'steam:367520');
     await call('install', 'steam:367520');
     expect(electron.openExternal).toHaveBeenNthCalledWith(1, 'steam://rungameid/367520');
@@ -46,10 +49,33 @@ describe('registerIpc — play / install / update', () => {
   });
 
   it("rejects with Error('demo') in demo mode instead of silently doing nothing", async () => {
-    registerIpc(fakeService(true), {} as Settings, () => null);
+    registerIpc(fakeService(true), {} as Settings, noUpdates(), () => null);
     for (const action of ['play', 'install', 'update']) {
       await expect(call(action, 'steam:367520')).rejects.toThrow(/^demo$/);
     }
     expect(electron.openExternal).not.toHaveBeenCalled();
+  });
+});
+
+describe('registerIpc — app self-update', () => {
+  it('delegates to the update service and forwards its changes to the window', async () => {
+    const appUpdate = noUpdates();
+    const check = vi.spyOn(appUpdate, 'check');
+    const download = vi.spyOn(appUpdate, 'download');
+    const install = vi.spyOn(appUpdate, 'install');
+    const send = vi.fn();
+    const win = { isDestroyed: () => false, webContents: { send } };
+    registerIpc(fakeService(false), {} as Settings, appUpdate, () => win as never);
+
+    expect(await call('getAppUpdate')).toEqual({ status: 'unsupported', currentVersion: '0.2.0' });
+    expect(await call('checkAppUpdate')).toEqual({ status: 'unsupported', currentVersion: '0.2.0' });
+    await call('downloadAppUpdate');
+    await call('installAppUpdate');
+    expect(check).toHaveBeenCalled();
+    expect(download).toHaveBeenCalled();
+    expect(install).toHaveBeenCalled();
+
+    appUpdate.emit('changed', { status: 'checking', currentVersion: '0.2.0' });
+    expect(send).toHaveBeenCalledWith('steammm:appUpdate', { status: 'checking', currentVersion: '0.2.0' });
   });
 });

@@ -2,12 +2,33 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
-import type { SettingsView } from '@shared/types';
+import type { AppUpdateState, SettingsView } from '@shared/types';
 import { api } from '../bridge';
-import { useSettings, useToast } from '../hooks';
+import { useAppUpdate, useSettings, useToast } from '../hooks';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+function appUpdateText(s: AppUpdateState): string {
+  switch (s.status) {
+    case 'unsupported':
+      return "Mises à jour automatiques disponibles dans l'appli installée";
+    case 'idle':
+      return 'Steammm recherche les nouvelles versions au démarrage, puis toutes les 6 heures.';
+    case 'checking':
+      return 'Recherche de mises à jour…';
+    case 'not-available':
+      return 'Steammm est à jour';
+    case 'available':
+      return `Steammm ${s.version} est disponible : clique sur « Nouvelle version » en haut pour l'installer.`;
+    case 'downloading':
+      return `Téléchargement de Steammm ${s.version}… ${Math.round(s.percent ?? 0)} %`;
+    case 'downloaded':
+      return `Steammm ${s.version} est prêt : redémarre pour l'installer.`;
+    case 'error':
+      return s.error ?? 'La mise à jour a échoué.';
+  }
 }
 
 const INPUT_CLS =
@@ -20,6 +41,7 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data: settings } = useSettings();
+  const { data: appUpdate } = useAppUpdate();
 
   // Steam state
   const [steamProfile, setSteamProfile] = useState('');
@@ -182,6 +204,14 @@ export default function Settings() {
       await api.clearCache();
       setConfirmClear(false);
       toast('Cache vidé (favoris et collections conservés)');
+    } catch (err) {
+      toast(errMsg(err));
+    }
+  };
+
+  const handleCheckAppUpdate = async () => {
+    try {
+      queryClient.setQueryData(['appUpdate'], await api.checkAppUpdate());
     } catch (err) {
       toast(errMsg(err));
     }
@@ -581,6 +611,44 @@ export default function Settings() {
             </button>
           )}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-[22px] border border-white/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="m-0 font-display text-xl font-extrabold">Application</h2>
+            {appUpdate && <span className="text-xs text-[#a3a8b8]">Version actuelle : {appUpdate.currentVersion}</span>}
+          </div>
+          {appUpdate && appUpdate.status !== 'unsupported' && (
+            <div className="flex flex-wrap items-center gap-2">
+              {appUpdate.status === 'downloaded' && (
+                <button
+                  type="button"
+                  onClick={() => void api.installAppUpdate().catch((e: unknown) => toast(errMsg(e)))}
+                  className="h-10 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent"
+                >
+                  Redémarrer pour installer
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={appUpdate.status === 'checking' || appUpdate.status === 'downloading'}
+                onClick={() => void handleCheckAppUpdate()}
+                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text disabled:opacity-60"
+              >
+                Rechercher des mises à jour
+              </button>
+            </div>
+          )}
+        </div>
+        {appUpdate && (
+          <p
+            role="status"
+            className={`m-0 text-sm ${appUpdate.status === 'error' ? 'font-medium text-red-400' : 'text-[#d4d7e0]'}`}
+          >
+            {appUpdateText(appUpdate)}
+          </p>
+        )}
       </section>
     </div>
   );

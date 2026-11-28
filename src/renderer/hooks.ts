@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { GameDetails, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, GameDetails, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -36,6 +36,19 @@ export function useGameDetails(id: string) {
 
 export function useSettings() {
   return useQuery({ queryKey: ['settings'], queryFn: () => api.getSettings() });
+}
+
+/** État de la mise à jour de Steammm, tenu à jour par les événements du processus principal. */
+export function useAppUpdate() {
+  const client = useQueryClient();
+  useEffect(() => api.onAppUpdate((s) => client.setQueryData<AppUpdateState>(['appUpdate'], s)), [client]);
+  return useQuery({ queryKey: ['appUpdate'], queryFn: () => api.getAppUpdate() });
+}
+
+/** Une mise à jour est connue (disponible, en cours, prête ou en échec de téléchargement) : on montre la pastille. */
+export function appUpdatePending(s: AppUpdateState | undefined): boolean {
+  if (!s) return false;
+  return s.status === 'available' || s.status === 'downloading' || s.status === 'downloaded' || (s.status === 'error' && !!s.version);
 }
 
 export function useToast(): (msg: string) => void {

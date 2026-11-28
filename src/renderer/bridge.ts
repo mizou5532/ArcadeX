@@ -1,6 +1,18 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
-import type { Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
+import type { AppUpdateState, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
+import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
+
+/** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
+export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
+
+function demoAppUpdateWanted(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(DEMO_APP_UPDATE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
@@ -29,6 +41,38 @@ export function createDemoApi(): SteammmApi {
     igdb: { configured: false },
     demo: true,
   };
+  // Mise à jour de l'appli : non prise en charge hors de l'appli installée, sauf simulation QA.
+  let appUpdate: AppUpdateState | null = null;
+  const appUpdateListeners = new Set<(s: AppUpdateState) => void>();
+  const appUpdateState = (): AppUpdateState =>
+    (appUpdate ??= demoAppUpdateWanted()
+      ? {
+          status: 'available',
+          currentVersion: version,
+          version: '0.9.9',
+          notes: 'Version de démonstration : pastille de mise à jour, téléchargement simulé.',
+        }
+      : { status: 'unsupported', currentVersion: version });
+  const setAppUpdate = (next: AppUpdateState) => {
+    appUpdate = next;
+    appUpdateListeners.forEach((l) => l({ ...next }));
+  };
+  const simulateDownload = () =>
+    new Promise<void>((resolve) => {
+      let percent = 0;
+      setAppUpdate({ ...appUpdateState(), status: 'downloading', percent });
+      const timer = setInterval(() => {
+        percent += 20;
+        if (percent < 100) {
+          setAppUpdate({ ...appUpdateState(), percent });
+          return;
+        }
+        clearInterval(timer);
+        setAppUpdate({ ...appUpdateState(), status: 'downloaded', percent: 100 });
+        resolve();
+      }, 400);
+    });
+
   const simulated = async (name: string, id?: string) => {
     console.info(`[demo] ${name}`, id ?? '');
     emitToast(DEMO_MESSAGE);
@@ -83,6 +127,18 @@ export function createDemoApi(): SteammmApi {
       return { ...state };
     },
     clearCache: async () => undefined,
+    getAppUpdate: async () => ({ ...appUpdateState() }),
+    checkAppUpdate: async () => ({ ...appUpdateState() }),
+    downloadAppUpdate: async () => {
+      if (appUpdateState().status === 'available') await simulateDownload();
+    },
+    installAppUpdate: () => simulated('installAppUpdate'),
+    onAppUpdate(cb) {
+      appUpdateListeners.add(cb);
+      return () => {
+        appUpdateListeners.delete(cb);
+      };
+    },
     onLibraryChanged(cb) {
       listeners.add(cb);
       return () => {

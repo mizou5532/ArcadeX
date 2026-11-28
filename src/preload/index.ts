@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { LibrarySnapshot, SteammmApi } from '@shared/types';
+import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
 
 type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
 
@@ -35,6 +35,17 @@ const api: SteammmApi = {
   saveIgdb: invoke('saveIgdb'),
   setDemo: invoke('setDemo'),
   clearCache: invoke('clearCache'),
+  getAppUpdate: invoke('getAppUpdate'),
+  checkAppUpdate: invoke('checkAppUpdate'),
+  downloadAppUpdate: invoke('downloadAppUpdate'),
+  installAppUpdate: invoke('installAppUpdate'),
+  onAppUpdate(cb) {
+    const listener = (_e: IpcRendererEvent, s: AppUpdateState) => cb(s);
+    ipcRenderer.on('steammm:appUpdate', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:appUpdate', listener);
+    };
+  },
   onLibraryChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: LibrarySnapshot) => cb(s);
     ipcRenderer.on('steammm:libraryChanged', listener);

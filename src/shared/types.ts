@@ -22,6 +22,11 @@ export interface GameDetails { game: Game; achievements: Achievement[] | null; n
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
 export interface LibrarySnapshot { games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean }
 export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
+/** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
+export interface AppUpdateState {
+  status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
+  currentVersion: string; version?: string; notes?: string; percent?: number; error?: string;
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
@@ -34,6 +39,9 @@ export interface SteammmApi {
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;
   saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView>;
   setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
+  getAppUpdate(): Promise<AppUpdateState>; checkAppUpdate(): Promise<AppUpdateState>;
+  downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;
+  onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
 }
