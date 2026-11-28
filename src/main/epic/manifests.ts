@@ -18,6 +18,8 @@ export async function readEpicInstalled(dir: string = epicManifestsDir()): Promi
     try {
       const m = JSON.parse(await readFile(path.join(dir, name), 'utf8')) as Record<string, unknown>;
       if (m.bIsIncompleteInstall === true || typeof m.AppName !== 'string' || !m.AppName) continue;
+      if (m.CatalogNamespace === 'ue') continue;
+      if (typeof m.MainGameAppName === 'string' && m.MainGameAppName && m.MainGameAppName !== m.AppName) continue;
       out.push({
         appName: m.AppName,
         displayName: typeof m.DisplayName === 'string' && m.DisplayName ? m.DisplayName : m.AppName,

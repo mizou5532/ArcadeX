@@ -1,9 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readEpicInstalled } from '../../../src/main/epic/manifests';
 import { ensureFresh, exchangeAuthCode, extractAuthCode, type EpicSession } from '../../../src/main/epic/auth';
-import { epicArt, getLatestVersions, getPlaytime, listLibraryItems } from '../../../src/main/epic/api';
+import { epicArt, getCatalogItems, getLatestVersions, getPlaytime, listLibraryItems } from '../../../src/main/epic/api';
 import { loadEpicGames } from '../../../src/main/epic/provider';
 
 const FX = path.join(__dirname, '../../fixtures/epic');
@@ -25,6 +26,18 @@ describe('readEpicInstalled', () => {
   });
   it('returns [] for a missing dir', async () => {
     expect(await readEpicInstalled(path.join(FX, 'nope'))).toEqual([]);
+  });
+  it('excludes Unreal Engine (ue) and DLC manifests', async () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'steammm-epic-'));
+    try {
+      writeFileSync(path.join(tmp, '1.item'), JSON.stringify({ AppName: 'RealGame', DisplayName: 'Real Game', CatalogNamespace: 'ns1', CatalogItemId: 'c1', MainGameAppName: 'RealGame', InstallLocation: 'C:\\G', AppVersionString: '1.0', InstallSize: 100 }));
+      writeFileSync(path.join(tmp, '2.item'), JSON.stringify({ AppName: 'UE_5.4', DisplayName: 'Unreal Engine', CatalogNamespace: 'ue', CatalogItemId: 'u1', InstallLocation: 'C:\\UE', AppVersionString: '5.4', InstallSize: 200 }));
+      writeFileSync(path.join(tmp, '3.item'), JSON.stringify({ AppName: 'RealGameDLC', DisplayName: 'DLC Pack', CatalogNamespace: 'ns1', CatalogItemId: 'c2', MainGameAppName: 'RealGame', InstallLocation: 'C:\\G\\DLC', AppVersionString: '1.0', InstallSize: 50 }));
+      const r = await readEpicInstalled(tmp);
+      expect(r.map((g) => g.appName)).toEqual(['RealGame']);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 
@@ -91,6 +104,21 @@ describe('api', () => {
   it('maps key images to art', () => {
     const c = JSON.parse(api('catalog-nsA.json')).catA;
     expect(epicArt(c)).toEqual({ cover: 'https://img/alpha-tall.jpg', hero: 'https://img/alpha-wide.jpg', header: 'https://img/alpha-wide.jpg', logo: 'https://img/alpha-logo.png' });
+  });
+  it('batches catalog item requests in chunks of 50 ids', async () => {
+    const f = vi.fn(async (url: string) => {
+      const ids = new URL(url).searchParams.getAll('id');
+      const body: Record<string, { title: string }> = {};
+      for (const id of ids) body[id] = { title: `Game ${id}` };
+      return json(JSON.stringify(body));
+    });
+    vi.stubGlobal('fetch', f);
+    const ids = Array.from({ length: 65 }, (_, i) => `id${i}`);
+    const res = await getCatalogItems(session, 'nsA', ids);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(Object.keys(res)).toHaveLength(65);
+    expect(res.id0.title).toBe('Game id0');
+    expect(res.id64.title).toBe('Game id64');
   });
 });
 

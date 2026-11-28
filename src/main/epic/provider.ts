@@ -45,7 +45,10 @@ export async function loadEpicGames(
           try {
             const res = await getCatalogItems(fresh, ns, ids);
             for (const [id, c] of Object.entries(res)) catalog.set(`${ns}/${id}`, c);
-          } catch { failedNs.add(ns); }
+          } catch (err) {
+            console.warn(`[epic] catalog load failed for namespace ${ns}:`, err instanceof Error ? err.message : String(err));
+            failedNs.add(ns);
+          }
         }
         if (failedNs.size) errors.push({ source: 'epic', code: 'network', message: "Certains jeux Epic n'ont pas pu être chargés." });
         const seen = new Set<string>();

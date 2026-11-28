@@ -102,13 +102,13 @@ export async function getNews(appId: string, count = 10): Promise<NewsItem[]> {
   });
 }
 
-export async function getAppDetails(appId: string): Promise<GameMeta | null> {
+export async function getAppDetails(appId: string, limiter: RateLimiter = storeLimiter): Promise<GameMeta | null> {
   type Entry = { success: boolean; data?: {
     short_description?: string; genres?: { description: string }[]; categories?: { description: string }[];
     metacritic?: { score: number }; developers?: string[]; publishers?: string[];
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
   } };
-  const r = await storeLimiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`));
+  const r = await limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`));
   const e = r[appId];
   if (!e?.success || !e.data) return null;
   const d = e.data;

@@ -12,7 +12,8 @@ import { loadSteamGames } from '../../../src/main/steam/provider';
 
 const fx = (n: string) => readFileSync(path.join(__dirname, '../../fixtures/steam/api', n), 'utf8');
 afterEach(() => vi.unstubAllGlobals());
-const cfg = { apiKey: 'K', steamId: '1' };
+const SECRET_KEY = 'DEADBEEF1234567890ABCDEF12345678';
+const cfg = { apiKey: SECRET_KEY, steamId: '1' };
 
 describe('loadSteamGames', () => {
   it('merges owned and installed', async () => {
@@ -32,11 +33,11 @@ describe('loadSteamGames', () => {
     expect(errors).toEqual([{ source: 'steam', code: 'private-profile', message: "Ton profil Steam est privé : passe « Détails du jeu » en public pour voir tes jeux." }]);
     expect(games).toHaveLength(2);
   });
-  it('maps 401/403 to bad-key', async () => {
+  it('maps 401/403 to bad-key without leaking the API key', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 403 })));
     const { games, errors } = await loadSteamGames(cfg, '/steam');
     expect(errors[0].code).toBe('bad-key');
-    expect(errors[0].message).not.toContain('K');
+    expect(errors[0].message).not.toContain(SECRET_KEY);
     expect(games).toHaveLength(2);
   });
   it('maps network failures to network', async () => {

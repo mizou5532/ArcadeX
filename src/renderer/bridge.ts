@@ -25,12 +25,12 @@ export function createDemoApi(): SteammmApi {
     const g = DEMO_GAMES.find((x) => x.id === id);
     return overrides.get(id) ?? { favorite: g?.favorite ?? false, collections: g?.collections ?? [] };
   };
-  const settings = (): SettingsView => ({
+  let state: SettingsView = {
     steam: { configured: true, personaName: 'Démo' },
     epic: { loggedIn: true, displayName: 'Démo' },
     igdb: { configured: false },
     demo: true,
-  });
+  };
   const simulated = async (name: string, id?: string) => {
     console.info(`[demo] ${name}`, id ?? '');
     emitToast(DEMO_MESSAGE);
@@ -58,13 +58,32 @@ export function createDemoApi(): SteammmApi {
       overrides.set(id, { ...current(id), collections });
       emit();
     },
-    getSettings: async () => settings(),
-    saveSteam: async () => settings(),
-    epicLogin: async () => settings(),
-    epicLoginWithCode: async () => settings(),
-    epicLogout: async () => settings(),
-    saveIgdb: async () => settings(),
-    setDemo: async () => settings(),
+    getSettings: async () => ({ ...state }),
+    saveSteam: async ({ profile }) => {
+      state = { ...state, steam: { configured: true, steamId: profile, personaName: profile || 'Démo' } };
+      return { ...state };
+    },
+    epicLogin: async () => {
+      state = { ...state, epic: { loggedIn: true, displayName: 'Démo' } };
+      return { ...state };
+    },
+    epicLoginWithCode: async () => {
+      state = { ...state, epic: { loggedIn: true, displayName: 'Démo' } };
+      return { ...state };
+    },
+    epicLogout: async () => {
+      state = { ...state, epic: { loggedIn: false } };
+      return { ...state };
+    },
+    saveIgdb: async () => {
+      state = { ...state, igdb: { configured: true } };
+      return { ...state };
+    },
+    setDemo: async (on) => {
+      state = { ...state, demo: on };
+      emit();
+      return { ...state };
+    },
     clearCache: async () => undefined,
     onLibraryChanged(cb) {
       listeners.add(cb);

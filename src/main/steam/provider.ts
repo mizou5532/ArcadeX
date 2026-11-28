@@ -28,7 +28,12 @@ export async function loadSteamGames(
   }
   let installed: InstalledSteamApp[] = [];
   if (steamPath) {
-    try { installed = await readInstalledSteamApps(steamPath); } catch { installed = []; }
+    try {
+      installed = await readInstalledSteamApps(steamPath);
+    } catch (err) {
+      console.warn('[steam] failed to read local manifests:', err instanceof Error ? err.message : String(err));
+      installed = [];
+    }
   }
   const inst = new Map(installed.map((a) => [a.appId, a]));
   const ownedMap = new Map((owned ?? []).map((g) => [g.appId, g]));

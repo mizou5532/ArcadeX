@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RateLimiter } from '../../../src/main/http';
 import { getAchievements, getAppDetails, getNews, getOwnedGames, resolveSteamId, steamArt } from '../../../src/main/steam/api';
 
 const fx = (n: string) => readFileSync(path.join(__dirname, '../../fixtures/steam/api', n), 'utf8');
@@ -79,9 +80,10 @@ describe('getNews', () => {
 });
 
 describe('getAppDetails', () => {
+  const fast = new RateLimiter(0);
   it('maps details', async () => {
     stub({ appdetails: 'appdetails.json' });
-    const m = await getAppDetails('220');
+    const m = await getAppDetails('220', fast);
     expect(m).toMatchObject({
       criticScore: 87, criticSource: 'metacritic', genres: ['Action'], developer: 'Valve', publisher: 'Valve',
       screenshots: ['https://s/0.jpg'], releaseYear: 2004, description: 'Un jeu "culte" & fun.',
@@ -91,14 +93,14 @@ describe('getAppDetails', () => {
   });
   it('handles missing metacritic', async () => {
     stub({ appdetails: 'appdetails.nometacritic.json' });
-    const m = await getAppDetails('220');
+    const m = await getAppDetails('220', fast);
     expect(m!.criticScore).toBeUndefined();
     expect(m!.criticSource).toBeUndefined();
     expect(m!.releaseYear).toBeUndefined();
   });
   it('returns null when success is false', async () => {
     stub({ appdetails: 'appdetails.fail.json' });
-    expect(await getAppDetails('220')).toBeNull();
+    expect(await getAppDetails('220', fast)).toBeNull();
   });
 });
 

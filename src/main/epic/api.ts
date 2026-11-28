@@ -37,14 +37,26 @@ export async function listLibraryItems(s: EpicSession): Promise<EpicLibraryItem[
   return out;
 }
 
+const CATALOG_BATCH_SIZE = 50;
+
 export async function getCatalogItems(s: EpicSession, namespace: string, ids: string[]): Promise<Record<string, CatalogItem>> {
-  if (!ids.length) return {};
-  const q = new URLSearchParams();
-  for (const id of ids) q.append('id', id);
-  q.set('includeMainGameDetails', 'true');
-  q.set('country', 'FR');
-  q.set('locale', 'fr');
-  return fetchJson<Record<string, CatalogItem>>(`${CATALOG}/${encodeURIComponent(namespace)}/bulk/items?${q}`, auth(s));
+  const unique = [...new Set(ids)];
+  if (!unique.length) return {};
+  const merged: Record<string, CatalogItem> = {};
+  for (let i = 0; i < unique.length; i += CATALOG_BATCH_SIZE) {
+    const chunk = unique.slice(i, i + CATALOG_BATCH_SIZE);
+    const q = new URLSearchParams();
+    for (const id of chunk) q.append('id', id);
+    q.set('includeMainGameDetails', 'true');
+    q.set('country', 'FR');
+    q.set('locale', 'fr');
+    const res = await fetchJson<Record<string, CatalogItem>>(
+      `${CATALOG}/${encodeURIComponent(namespace)}/bulk/items?${q}`,
+      auth(s),
+    );
+    Object.assign(merged, res);
+  }
+  return merged;
 }
 
 export async function getPlaytime(s: EpicSession): Promise<Record<string, number>> {

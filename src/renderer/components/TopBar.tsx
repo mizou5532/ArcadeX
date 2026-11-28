@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Download, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, Download, Home, RefreshCw, Search } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
@@ -48,9 +48,19 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
         overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-white/[.06] bg-bg'
       }`}
     >
-      <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
-        <ArrowLeft size={18} />
-      </button>
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
+          <ArrowLeft size={18} />
+        </button>
+        <button
+          type="button"
+          aria-label="Accueil"
+          className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent' : ''}`}
+          onClick={() => navigate('/')}
+        >
+          <Home size={18} />
+        </button>
+      </div>
       <nav aria-label="Navigation" className={`no-drag flex gap-1 rounded-full border border-border p-1 ${glass}`}>
         <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
         <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
