@@ -385,6 +385,12 @@ export default function Settings() {
           on={appearance.blur}
           onChange={(blur) => updateAppearance({ blur })}
         />
+        <AppearanceSwitch
+          label="Bande-annonce en fond de fiche"
+          hint="Lance la vidéo Steam muette en boucle après 2 secondes quand tu ouvres la fiche d'un jeu."
+          on={appearance.trailers}
+          onChange={(trailers) => updateAppearance({ trailers })}
+        />
       </div>
     </section>
   );

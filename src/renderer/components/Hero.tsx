@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { Download, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
+import { Download, Pause, Play, RefreshCw, SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import type { Game } from '@shared/types';
 import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
@@ -10,6 +10,7 @@ import { AMBIENT_GLOW, ambientStyle, useAmbientColor } from '../ambient';
 
 /** Fond de page à `pct` % d'opacité : fond la bannière dans la page, quel que soit le thème. */
 const fadeBg = (pct: number) => `color-mix(in srgb, var(--bg) ${pct}%, transparent)`;
+const TRAILER_DELAY_MS = 2000;
 
 export interface HeroProps {
   game: Game;
@@ -56,7 +57,7 @@ export function Hero({
   }, [reduced]);
 
   // N° 31 : halo et accent aux couleurs de l'illustration du jeu.
-  const { ambient, accent } = useAppearance();
+  const { ambient, accent, trailers } = useAppearance();
   const ambientColor = useAmbientColor([game.art.header, game.art.hero, game.art.cover], ambient || accent === 'auto');
   const ambientVars = ambientStyle(ambientColor, { ambient, accent });
 
@@ -64,6 +65,24 @@ export function Hero({
   const lastPlayedLabel = formatLastPlayed(game.lastPlayed, game.playtimeMinutes);
   const playtimeLabel = formatPlaytime(game.playtimeMinutes);
   const isDetail = variant === 'detail';
+  const trailerUrl = isDetail ? game.meta?.trailerUrl : undefined;
+
+  // N° 24 : bande-annonce Steam en fond de fiche après 2 s, muette et en boucle, désactivable.
+  const [trailerActive, setTrailerActive] = useState(false);
+  const [trailerReady, setTrailerReady] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [trailerFailed, setTrailerFailed] = useState(false);
+
+  useEffect(() => {
+    setTrailerActive(false);
+    setTrailerReady(false);
+    setTrailerMuted(true);
+    setTrailerFailed(false);
+    if (!trailerUrl || !trailers || reduced) return;
+    const id = window.setTimeout(() => setTrailerActive(true), TRAILER_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, [game.id, trailerUrl, trailers, reduced]);
+
   const detailMeta = [
     ...(game.meta?.genres.slice(0, 2) ?? []),
     game.meta?.developer,
@@ -90,6 +109,24 @@ export function Hero({
           fallback={<div className="h-full w-full" style={{ background: titleGradient(game.title) }} />}
           className="h-full w-full object-cover object-[60%_30%]"
         />
+        {trailerUrl && trailerActive && !trailerFailed && (
+          <video
+            key={trailerUrl}
+            src={trailerUrl}
+            autoPlay
+            muted={trailerMuted}
+            loop
+            playsInline
+            onCanPlay={() => setTrailerReady(true)}
+            onError={() => {
+              setTrailerFailed(true);
+              setTrailerActive(false);
+            }}
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
+              trailerReady ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        )}
       </div>
 
       <div
@@ -193,6 +230,34 @@ export function Hero({
           {rightContent}
         </div>
       </div>
+
+      {trailerUrl && !trailerFailed && (
+        <div className="absolute bottom-5 right-8 z-10 flex items-center gap-1.5 rounded-full border border-fg/15 bg-surface/65 p-1 backdrop-blur-md">
+          <button
+            type="button"
+            aria-label={trailerActive ? 'Mettre en pause la bande-annonce' : 'Lire la bande-annonce'}
+            title={trailerActive ? 'Mettre en pause la bande-annonce' : 'Lire la bande-annonce'}
+            onClick={() => {
+              setTrailerReady(false);
+              setTrailerActive((v) => !v);
+            }}
+            className="ghost flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-text"
+          >
+            {trailerActive ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+          </button>
+          {trailerActive && (
+            <button
+              type="button"
+              aria-label={trailerMuted ? 'Activer le son de la bande-annonce' : 'Couper le son de la bande-annonce'}
+              title={trailerMuted ? 'Activer le son' : 'Couper le son'}
+              onClick={() => setTrailerMuted((m) => !m)}
+              className="ghost flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-text"
+            >
+              {trailerMuted ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

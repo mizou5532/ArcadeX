@@ -74,11 +74,13 @@ export interface Appearance {
   blur: boolean;
   /** N° 31 : halo et teinte aux couleurs de l'illustration du jeu (bannières, fiche). */
   ambient: boolean;
+  /** N° 24 : bande-annonce Steam muette en boucle en fond de fiche (après 2 s). */
+  trailers: boolean;
 }
 
 export const APPEARANCE_KEY = 'steammm.appearance';
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true,
+  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true,
 };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
@@ -101,6 +103,7 @@ export function loadAppearance(): Appearance {
       tilt: bool(parsed.tilt, DEFAULT_APPEARANCE.tilt),
       blur: bool(parsed.blur, DEFAULT_APPEARANCE.blur),
       ambient: bool(parsed.ambient, DEFAULT_APPEARANCE.ambient),
+      trailers: bool(parsed.trailers, DEFAULT_APPEARANCE.trailers),
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };

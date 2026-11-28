@@ -153,10 +153,12 @@ export async function getSteamReviews(appId: string): Promise<GameMeta['steamRev
 }
 
 export async function getAppDetails(appId: string, limiter: RateLimiter = storeLimiter): Promise<GameMeta | null> {
+  type Movie = { mp4?: { '480'?: string; max?: string }; webm?: { '480'?: string; max?: string } };
   type Entry = { success: boolean; data?: {
     short_description?: string; genres?: { description: string }[]; categories?: { description: string }[];
     metacritic?: { score: number }; developers?: string[]; publishers?: string[];
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
+    movies?: Movie[];
   } };
   const [r, reviews] = await Promise.all([
     limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`)),
@@ -178,6 +180,9 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   if (year) meta.releaseYear = Number(year[1]);
   if (d.metacritic?.score !== undefined) { meta.criticScore = d.metacritic.score; meta.criticSource = 'metacritic'; }
   if (reviews) meta.steamReviews = reviews;
+  const rawMovie = d.movies?.find((m) => m.mp4?.['480'] || m.mp4?.max || m.webm?.['480'] || m.webm?.max);
+  const trailer = rawMovie?.mp4?.['480'] ?? rawMovie?.mp4?.max ?? rawMovie?.webm?.['480'] ?? rawMovie?.webm?.max;
+  if (trailer) meta.trailerUrl = trailer.replace(/^http:\/\//i, 'https://');
   return meta;
 }
 

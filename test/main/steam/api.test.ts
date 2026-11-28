@@ -136,6 +136,24 @@ describe('getAppDetails', () => {
     stub({ appdetails: 'appdetails.fail.json' });
     expect(await getAppDetails('220', fast)).toBeNull();
   });
+  it('extracts trailerUrl from movies and upgrades http to https (n° 24)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('appdetails')) {
+        return new Response(JSON.stringify({
+          '220': {
+            success: true,
+            data: {
+              genres: [{ description: 'Action' }],
+              movies: [{ mp4: { '480': 'http://video.akamai.steamstatic.com/store_trailers/220/movie480.mp4' } }],
+            },
+          },
+        }), { status: 200 });
+      }
+      return new Response('', { status: 404 });
+    }));
+    const m = await getAppDetails('220', fast);
+    expect(m?.trailerUrl).toBe('https://video.akamai.steamstatic.com/store_trailers/220/movie480.mp4');
+  });
 });
 
 describe('steamArt', () => {

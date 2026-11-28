@@ -13,6 +13,7 @@ export interface GameMeta {
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
   releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
   steamReviews?: SteamReviews;
+  trailerUrl?: string;
   fetchedAt: string;
 }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
