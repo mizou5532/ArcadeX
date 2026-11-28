@@ -1,46 +1,115 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
-import { searchGames } from '@shared/library';
-import { gamePath, useLibrary } from '../hooks';
+import { CornerDownLeft, Search, Sparkles } from 'lucide-react';
+import { normalize, paletteSearch, sortGames } from '@shared/library';
+import type { Game } from '@shared/types';
+import { THEMES, getAppearance, setAppearance } from '../appearance';
+import { api } from '../bridge';
+import { gamePath, useAction, useLibrary } from '../hooks';
+import { actionErrorMessage, emitToast } from '../toast';
 import { CoverArt } from './ArtImage';
+import { formatCoverMeta, primaryGameAction } from './GameCover';
 import { PlatformBadge } from './PlatformBadge';
 
-const MAX_RESULTS = 8;
+const MAX_GAMES = 8;
+const MAX_RECENT = 6;
+const MAX_COMMANDS = 6;
 
-export function SearchPalette({ onClose }: { onClose: () => void }) {
+interface Command {
+  id: string;
+  label: string;
+  keywords: string;
+  run: () => void;
+}
+
+type Item = { kind: 'game'; game: Game; reason?: string } | { kind: 'command'; command: Command };
+
+/**
+ * N° 12 : palette Ctrl+K. Champ vide : jeux joués récemment. Saisie : jeux (titre, puis studio,
+ * genre, catégorie, collection) et commandes (pages, actualiser, thèmes, aide). Entrée ouvre ou
+ * exécute, Ctrl+Entrée lance le jeu.
+ */
+export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; onOpenHelp?: () => void }) {
   const navigate = useNavigate();
   const { data } = useLibrary();
+  const actions = useAction();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const results = useMemo(
-    () => (query.trim() ? searchGames(data?.games ?? [], query).slice(0, MAX_RESULTS) : []),
-    [data, query],
+  const games = data?.games ?? [];
+
+  const commands = useMemo<Command[]>(
+    () => [
+      { id: 'home', label: "Aller à l'accueil", keywords: 'accueil maison reprendre', run: () => navigate('/') },
+      { id: 'library', label: 'Aller à la bibliothèque', keywords: 'bibliotheque jeux grille', run: () => navigate('/library') },
+      { id: 'stats', label: 'Aller aux Stats', keywords: 'statistiques graphiques heures', run: () => navigate('/stats') },
+      { id: 'settings', label: 'Ouvrir les réglages', keywords: 'reglages parametres options apparence comptes', run: () => navigate('/settings') },
+      {
+        id: 'refresh',
+        label: 'Actualiser la bibliothèque',
+        keywords: 'actualiser rafraichir recharger f5',
+        run: () => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e))),
+      },
+      ...(onOpenHelp ? [{ id: 'help', label: 'Afficher les raccourcis clavier', keywords: 'aide raccourcis clavier touches', run: onOpenHelp }] : []),
+      ...THEMES.map((t) => ({
+        id: `theme-${t.id}`,
+        label: `Thème : ${t.label}`,
+        keywords: `theme apparence couleur ${t.description}`,
+        run: () => setAppearance({ ...getAppearance(), theme: t.id }),
+      })),
+    ],
+    [navigate, onOpenHelp],
   );
+
+  const q = query.trim();
+  const items = useMemo<Item[]>(() => {
+    if (!q) {
+      return sortGames(games, 'recent')
+        .filter((g) => g.lastPlayed !== null)
+        .slice(0, MAX_RECENT)
+        .map((game) => ({ kind: 'game' as const, game }));
+    }
+    const nq = normalize(q);
+    return [
+      ...paletteSearch(games, q, MAX_GAMES).map((m) => ({ kind: 'game' as const, ...m })),
+      ...commands
+        .filter((c) => normalize(`${c.label} ${c.keywords}`).includes(nq))
+        .slice(0, MAX_COMMANDS)
+        .map((command) => ({ kind: 'command' as const, command })),
+    ];
+  }, [games, q, commands]);
 
   useEffect(() => input.current?.focus(), []);
 
-  const open = (index: number) => {
-    const game = results[index];
-    if (!game) return;
-    navigate(gamePath(game.id));
+  const run = (index: number, play = false) => {
+    const item = items[index];
+    if (!item) return;
     onClose();
+    if (item.kind === 'command') item.command.run();
+    else if (play) void actions[primaryGameAction(item.game).action](item.game.id);
+    else navigate(gamePath(item.game.id));
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') onClose();
     else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, results.length - 1));
+      setActive((a) => Math.min(a + 1, items.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      open(active);
+      run(active, e.ctrlKey || e.metaKey);
     }
   };
+
+  const firstCommand = items.findIndex((i) => i.kind === 'command');
+  const groupLabel = (label: string) => (
+    <li role="presentation" className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wider text-muted">
+      {label}
+    </li>
+  );
 
   return (
     <div
@@ -59,10 +128,10 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
           <input
             ref={input}
             role="combobox"
-            aria-expanded={results.length > 0}
+            aria-expanded={items.length > 0}
             aria-controls="palette-results"
             aria-label="Rechercher un jeu"
-            placeholder="Rechercher un jeu…"
+            placeholder="Un jeu, un studio, un genre, une commande…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -72,29 +141,74 @@ export function SearchPalette({ onClose }: { onClose: () => void }) {
           />
           <kbd className="rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Échap</kbd>
         </div>
-        <ul id="palette-results" role="listbox" aria-label="Résultats" className="max-h-[420px] overflow-y-auto p-2">
-          {results.map((g, i) => (
-            <li
-              key={g.id}
-              role="option"
-              aria-selected={i === active}
-              aria-label={g.title}
-              onMouseMove={() => setActive(i)}
-              onClick={() => open(i)}
-              className={`flex cursor-pointer items-center gap-3 rounded-[14px] p-2 ${i === active ? 'bg-fg/[.08]' : ''}`}
-            >
-              <div className="h-14 w-[37px] shrink-0 overflow-hidden rounded-md bg-surface-2">
-                <CoverArt game={g} compact />
-              </div>
-              <span className="flex-1 truncate text-sm font-semibold">{g.title}</span>
-              <PlatformBadge platform={g.platform} />
-            </li>
+        <ul id="palette-results" role="listbox" aria-label="Résultats" className="m-0 max-h-[440px] list-none overflow-y-auto p-2">
+          {!q && items.length > 0 && groupLabel('Joués récemment')}
+          {items.map((item, i) => (
+            <PaletteRow
+              key={item.kind === 'game' ? item.game.id : item.command.id}
+              item={item}
+              active={i === active}
+              header={i === firstCommand ? groupLabel('Commandes') : null}
+              onHover={() => setActive(i)}
+              onPick={() => run(i)}
+            />
           ))}
-          {query.trim() && results.length === 0 && (
-            <li className="px-3 py-6 text-center text-sm text-muted">Aucun jeu trouvé</li>
-          )}
+          {q && items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Aucun résultat</li>}
         </ul>
+        <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-[11px] text-muted">
+          <span className="inline-flex items-center gap-1">
+            <CornerDownLeft size={12} aria-hidden /> ouvrir
+          </span>
+          <span>Ctrl + Entrée : jouer</span>
+          <span>↑ ↓ : choisir</span>
+        </div>
       </div>
     </div>
+  );
+}
+
+function PaletteRow({
+  item,
+  active,
+  header,
+  onHover,
+  onPick,
+}: {
+  item: Item;
+  active: boolean;
+  header: React.ReactNode;
+  onHover: () => void;
+  onPick: () => void;
+}) {
+  const cls = `flex cursor-pointer items-center gap-3 rounded-[14px] p-2 ${active ? 'bg-fg/[.08]' : ''}`;
+  if (item.kind === 'command') {
+    return (
+      <>
+        {header}
+        <li role="option" aria-selected={active} aria-label={item.command.label} onMouseMove={onHover} onClick={onPick} className={cls}>
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-fg/[.08] text-accent">
+            <Sparkles size={16} aria-hidden />
+          </span>
+          <span className="flex-1 truncate text-sm font-semibold">{item.command.label}</span>
+        </li>
+      </>
+    );
+  }
+  const { game, reason } = item;
+  return (
+    <li role="option" aria-selected={active} aria-label={game.title} onMouseMove={onHover} onClick={onPick} className={cls}>
+      <div className="h-14 w-[37px] shrink-0 overflow-hidden rounded-md bg-surface-2">
+        <CoverArt game={game} compact />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm font-semibold">{game.title}</span>
+        <span className="truncate text-xs text-subtle">
+          {formatCoverMeta(game)}
+          {game.installed ? ' · Installé' : ''}
+        </span>
+        {reason && <span className="truncate text-xs font-medium text-accent">{reason}</span>}
+      </div>
+      <PlatformBadge platform={game.platform} />
+    </li>
   );
 }

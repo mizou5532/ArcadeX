@@ -109,7 +109,7 @@ export function Shell() {
             </Routes>
           </motion.div>
         </main>
-        {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
+        {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} onOpenHelp={openHelp} />}
         {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
         <Toasts />
       </div>

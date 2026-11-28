@@ -191,3 +191,42 @@ export function bestUnplayed(games: Game[], limit: number, minScore = 80): { lis
     .sort((a, b) => (b.meta?.criticScore ?? 0) - (a.meta?.criticScore ?? 0) || collator.compare(a.title, b.title));
   return { list: all.slice(0, limit), total: all.length };
 }
+
+export interface PaletteMatch {
+  game: Game;
+  /** Pourquoi le jeu sort quand le titre ne correspond pas (« Studio : Team Cherry »). */
+  reason?: string;
+}
+
+/**
+ * N° 12 : recherche de la palette Ctrl+K : d'abord les titres (même classement que searchGames),
+ * puis les jeux dont le studio, l'éditeur, un genre, une catégorie ou une collection correspond.
+ */
+export function paletteSearch(games: Game[], q: string, max = 12): PaletteMatch[] {
+  const query = normalize(q);
+  if (!query) return [];
+  const out: PaletteMatch[] = searchGames(games, q).map((game) => ({ game }));
+  const seen = new Set(out.map((m) => m.game.id));
+  const hit = (v: string | undefined) => !!v && normalize(v).includes(query);
+  for (const game of games) {
+    if (out.length >= max * 2) break;
+    if (seen.has(game.id)) continue;
+    const m = game.meta;
+    let reason: string | undefined;
+    if (hit(m?.developer)) reason = `Studio : ${m!.developer}`;
+    else if (hit(m?.publisher)) reason = `Éditeur : ${m!.publisher}`;
+    else {
+      const genre = m?.genres.find(hit);
+      const tag = genre ? undefined : m?.tags.find(hit);
+      const col = genre || tag ? undefined : game.collections.find(hit);
+      if (genre) reason = `Genre : ${genre}`;
+      else if (tag) reason = `Catégorie : ${tag}`;
+      else if (col) reason = `Collection : ${col}`;
+    }
+    if (reason) {
+      out.push({ game, reason });
+      seen.add(game.id);
+    }
+  }
+  return out.slice(0, max);
+}
