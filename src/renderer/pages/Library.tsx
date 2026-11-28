@@ -8,6 +8,7 @@ import type { Game } from '@shared/types';
 import { Chip } from '../components/Chip';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { gamePath, useAction, useLibrary } from '../hooks';
 import { gridColumns, useAppearance, useReducedMotionPref } from '../appearance';
 
@@ -182,7 +183,8 @@ export default function Library() {
   const countText = `${numberFmt.format(visible.length)} ${visible.length <= 1 ? 'jeu' : 'jeux'}`;
 
   return (
-    <div className="flex flex-col gap-[26px] px-14 pb-16 pt-9">
+    <div className="relative isolate flex flex-col gap-[26px] px-14 pb-16 pt-9">
+      <AmbientBackdrop games={games} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">

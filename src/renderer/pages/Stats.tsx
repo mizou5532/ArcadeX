@@ -17,6 +17,7 @@ import {
 import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
 import { useReducedMotionPref } from '../appearance';
@@ -101,7 +102,8 @@ export default function Stats() {
   }
 
   return (
-    <div className="flex flex-col gap-7 px-14 pb-16 pt-9">
+    <div className="relative isolate flex flex-col gap-7 px-14 pb-16 pt-9">
+      <AmbientBackdrop games={games} />
       <div className="flex flex-col gap-1.5">
         <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
         <span className="text-[15px] text-subtle">Steam et Epic réunis</span>

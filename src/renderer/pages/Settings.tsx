@@ -369,7 +369,7 @@ export default function Settings() {
       <div className="flex flex-col gap-3">
         <AppearanceSwitch
           label="Ambiance aux couleurs du jeu"
-          hint="Les bannières et les fiches prennent un halo de la couleur de l'illustration du jeu."
+          hint="Halo de la couleur du jeu sur les bannières et les fiches, et image floutée de ton dernier jeu en fond de la Bibliothèque et des Stats."
           on={appearance.ambient}
           onChange={(ambient) => updateAppearance({ ambient })}
         />
