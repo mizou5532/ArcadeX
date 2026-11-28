@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — étape 9 terminée.
+Dernière mise à jour : 2026-11-28 — étape 10 terminée.
 
 ---
 
@@ -92,7 +92,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 7 | Stockage, LibraryService, launcher, IPC, preload, données démo | ✅ fait | `adcbbe1` |
 | 8 | Pont rendu (`bridge.ts`), thème, barre du haut, recherche Ctrl+K | ✅ fait | `e3ec691` |
 | 9 | `ArtImage` (images de secours) + `GameCover` | ✅ fait, relu | `d537978` |
-| 10 | Accueil (bannière « Reprendre » + rangées) | à faire | |
+| 10 | Accueil (bannière « Reprendre » + rangées) | ✅ fait, relu | `a1ff76f` |
 | 11 | Bibliothèque (grille virtualisée, filtres, tri, collections) | à faire | |
 | 12 | Fiche de jeu (stats, captures, actus, anneau de succès) | à faire | |
 | 13 | Panneau des mises à jour | à faire | |
@@ -100,7 +100,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | à faire | |
 | 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | à faire | |
 
-État des tests au dernier point stable (`d537978`) : **143 tests OK**, typecheck propre.
+État des tests au dernier point stable (`a1ff76f`) : **145 tests OK**, typecheck propre.
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -151,3 +151,4 @@ Elles complètent le plan. Les respecter.
 
 - 2026-11-28 — Conception discutée et validée, plan en 16 étapes écrit, maquette (4 écrans) validée par l'utilisateur. Étapes 1 à 6 faites et relues. Étape 7 lancée.
 - 2026-11-28 — Étapes 7 et 8 déjà commitées (`adcbbe1`, `e3ec691`), vérifiées (139 tests OK). Étape 9 (`ArtImage` + `GameCover`, `d537978`) faite et testée (143 tests OK).
+- 2026-11-28 — Étape 10 (`Hero` + `Home`, `a1ff76f`) faite et testée (145 tests OK).
