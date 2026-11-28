@@ -6,6 +6,7 @@ import { IgdbClient } from './igdb/client';
 import { registerIpc } from './ipc';
 import { isSteamRunning } from './launcher';
 import { LibraryService } from './library-service';
+import { decideNavigation, isExternalUrl } from './navigation';
 import { findSteamPath } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
@@ -33,10 +34,16 @@ function createWindow(): void {
     if (mainWindow === win) mainWindow = null;
   });
   win.once('ready-to-show', () => win.show());
-  // External links open in the browser, never inside the app window.
+  // External links open in the browser, never inside the app window (nor in a new one).
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url);
+    if (isExternalUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e) => {
+    const decision = decideNavigation(win.webContents.getURL(), e.url);
+    if (decision === 'allow') return;
+    e.preventDefault();
+    if (decision === 'external') void shell.openExternal(e.url);
   });
   if (process.env['ELECTRON_RENDERER_URL']) {
     void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
