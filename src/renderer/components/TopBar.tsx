@@ -1,0 +1,82 @@
+import { ArrowLeft, Download, RefreshCw, Search } from 'lucide-react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { hasUpdate } from '@shared/library';
+import { api } from '../bridge';
+import { useLibrary, useSettings } from '../hooks';
+import { WindowControls } from './WindowControls';
+
+const ICON_BTN =
+  'ghost no-drag relative flex h-11 w-11 items-center justify-center rounded-full border border-border text-text cursor-pointer';
+
+export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSearch: () => void }) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { data } = useLibrary();
+  const { data: settings } = useSettings();
+  const count = data?.games.length ?? 0;
+  const updates = data?.games.filter(hasUpdate).length ?? 0;
+  const refreshing = data?.refreshing ?? false;
+  const glass = overlay ? 'glass' : 'bg-surface';
+  const libraryActive = !pathname.startsWith('/stats') && !pathname.startsWith('/settings');
+  const persona = settings?.steam.personaName || 'Mon profil';
+
+  const pill = (active: boolean) =>
+    `rounded-full px-[18px] py-2.5 text-sm no-drag ${
+      active ? 'bg-text font-semibold text-[#0b0c10]' : 'ghost font-medium text-text'
+    }`;
+
+  return (
+    <header
+      className={`drag z-20 flex flex-wrap items-center gap-4 px-6 py-4 ${
+        overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-white/[.06] bg-bg'
+      }`}
+    >
+      <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
+        <ArrowLeft size={18} />
+      </button>
+      <nav aria-label="Navigation" className={`no-drag flex gap-1 rounded-full border border-border p-1 ${glass}`}>
+        <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
+        <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
+      </nav>
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        className={`no-drag mx-auto flex h-11 min-w-[320px] max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-[#a3a8b8] ${glass}`}
+      >
+        <Search size={18} aria-hidden />
+        <span className="flex-1 text-left">Rechercher parmi tes {count} jeux</span>
+        <kbd className="rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
+      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Téléchargements : ${updates}`}
+          className={`${ICON_BTN} ${glass}`}
+          onClick={() => void api.openSteamDownloads()}
+        >
+          <Download size={18} />
+          {updates > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
+              {updates}
+            </span>
+          )}
+        </button>
+        <button type="button" aria-label="Actualiser" className={`${ICON_BTN} ${glass}`} onClick={() => void api.refresh()}>
+          <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
+        </button>
+        <button
+          type="button"
+          aria-label="Réglages"
+          onClick={() => navigate('/settings')}
+          className={`ghost no-drag flex h-11 items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2a2e3b] text-[13px]">
+            {persona.charAt(0).toUpperCase()}
+          </span>
+          {persona}
+        </button>
+        <WindowControls />
+      </div>
+    </header>
+  );
+}

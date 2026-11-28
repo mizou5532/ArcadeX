@@ -1,7 +1,79 @@
+import { useEffect, useState } from 'react';
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { TopBar } from './components/TopBar';
+import { SearchPalette } from './components/SearchPalette';
+import { ErrorBanner } from './components/ErrorBanner';
+import { Toasts } from './components/Toasts';
+import Home from './pages/Home';
+import Library from './pages/Library';
+import GameDetail from './pages/GameDetail';
+import Stats from './pages/Stats';
+import Settings from './pages/Settings';
+
+/** Pages dont la barre du haut flotte, translucide, sur une bannière. */
+const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/');
+
+export function Shell() {
+  const location = useLocation();
+  const reduced = useReducedMotion();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const overlay = isOverlayRoute(location.pathname);
+  const duration = reduced ? 0 : 0.2;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex h-full flex-col overflow-hidden">
+        <TopBar overlay={overlay} onOpenSearch={() => setSearchOpen(true)} />
+        <ErrorBanner />
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: reduced ? 0 : 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration }}
+              className="min-h-full"
+            >
+              <Routes location={location}>
+                <Route path="/" element={<Home />} />
+                <Route path="/library" element={<Library />} />
+                <Route path="/game/:id" element={<GameDetail />} />
+                <Route path="/stats" element={<Stats />} />
+                <Route path="/settings" element={<Settings />} />
+              </Routes>
+            </motion.div>
+          </AnimatePresence>
+        </main>
+        {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} />}
+        <Toasts />
+      </div>
+    </MotionConfig>
+  );
+}
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+
 export default function App() {
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-[#07080c] text-white">
-      <h1 className="text-4xl font-bold tracking-tight">Steammm</h1>
-    </div>
+    <QueryClientProvider client={queryClient}>
+      <HashRouter>
+        <Shell />
+      </HashRouter>
+    </QueryClientProvider>
   );
 }

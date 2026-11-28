@@ -13,5 +13,6 @@
     "resolveJsonModule": true,
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
+  "exclude": ["test/renderer"],
   "include": ["src/main", "src/preload", "src/shared", "test", "electron.vite.config.ts", "vite.web.config.ts", "vitest.config.mts"]
 }
