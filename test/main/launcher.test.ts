@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '@shared/types';
-import { isSteamRunning, launchUrl, storeUrl } from '../../src/main/launcher';
+import { detectRunningSteamAppId, isSteamRunning, launchUrl, parseRunningAppId, storeUrl } from '../../src/main/launcher';
 
 const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
   installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
@@ -47,5 +47,21 @@ describe('isSteamRunning', () => {
     expect(run).toHaveBeenCalledWith('tasklist', ['/FI', 'IMAGENAME eq steam.exe', '/NH']);
     expect(await isSteamRunning('win32', async () => 'INFO: Aucune tâche en service ne correspond aux critères spécifiés.')).toBe(false);
     expect(await isSteamRunning('win32', async () => { throw new Error('boom'); })).toBe(false);
+  });
+});
+
+describe('detectRunningSteamAppId (n° 42)', () => {
+  it('parses REG_DWORD hex or decimal RunningAppID and returns null for 0', () => {
+    expect(parseRunningAppId('    RunningAppID    REG_DWORD    0x59b68')).toBe('367464');
+    expect(parseRunningAppId('    RunningAppID    REG_DWORD    0x0')).toBeNull();
+    expect(parseRunningAppId('    RunningAppID    REG_DWORD    1245620')).toBe('1245620');
+    expect(parseRunningAppId('no match')).toBeNull();
+  });
+
+  it('queries Windows registry and returns null off Windows', async () => {
+    const run = vi.fn(async () => '    RunningAppID    REG_DWORD    0x1301f4');
+    expect(await detectRunningSteamAppId('linux', run)).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    expect(await detectRunningSteamAppId('win32', run)).toBe('1245684');
   });
 });

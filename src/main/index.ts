@@ -6,7 +6,7 @@ import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
-import { isSteamRunning } from './launcher';
+import { detectRunningSteamAppId, isSteamRunning } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
@@ -122,6 +122,7 @@ app.whenReady().then(() => {
     igdbFactory: (creds) => new IgdbClient(creds),
     steamPath,
     isSteamRunning: () => isSteamRunning(),
+    runningSteamAppId: () => detectRunningSteamAppId(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   const settings = new SettingsService({ storage, library: service, steamPath });
@@ -142,7 +143,11 @@ app.whenReady().then(() => {
   void service.snapshot().then(() => service.refresh());
   void service.startWatching();
   void service.pollSteamRunning();
-  setInterval(() => void service.pollSteamRunning(), 10_000);
+  void service.pollRunningGame();
+  setInterval(() => {
+    void service.pollSteamRunning();
+    void service.pollRunningGame();
+  }, 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
   const stopUpdateChecks = appUpdate.schedule(10_000, 6 * 60 * 60_000);
   app.on('before-quit', () => {

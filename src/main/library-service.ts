@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, NewsItem, Platform, SourceError,
+  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { needsEnrichment, type enrichGame } from './enrich';
@@ -22,6 +22,8 @@ export interface LibraryDeps {
   igdbFactory: (creds: { clientId: string; clientSecret: string }) => IgdbClient;
   steamPath: () => Promise<string | null>;
   isSteamRunning: () => Promise<boolean>;
+  /** N° 42 : AppID du jeu Steam actuellement lancé (null sinon). */
+  runningSteamAppId?: () => Promise<string | null>;
   now?: () => Date;
   /** STEAMMM_DEMO=1: demo mode regardless of the user setting. */
   forceDemo?: boolean;
@@ -135,6 +137,7 @@ export class LibraryService extends EventEmitter {
   }
 
   private history: PlaytimeHistory = { lastSeen: {}, epicLastPlayed: {}, days: {} };
+  private activeSession: LiveSession | null = null;
 
   private init(): Promise<void> {
     this.loaded ??= (async () => {
@@ -191,7 +194,38 @@ export class LibraryService extends EventEmitter {
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
       collections: this.collectionList(this.games),
       ...(activity.length > 0 ? { activity } : {}),
+      ...(this.activeSession ? { activeSession: this.activeSession } : {}),
     };
+  }
+
+  /** N° 42 : détecte le jeu Steam en cours d'exécution et chronomètre la session. */
+  async pollRunningGame(): Promise<void> {
+    if (!this.deps.runningSteamAppId) return;
+    await this.init();
+    if (this.isDemo) return;
+    const appId = await this.deps.runningSteamAppId().catch(() => null);
+    const nextId = appId ? `steam:${appId}` : null;
+    const known = nextId && this.games.some((g) => g.id === nextId) ? nextId : null;
+    if (known) {
+      if (this.activeSession?.gameId === known) return;
+      this.activeSession = { gameId: known, startedAt: this.now().toISOString() };
+      this.emitChanged();
+      return;
+    }
+    if (!this.activeSession) return;
+    const ended = this.activeSession;
+    this.activeSession = null;
+    const now = this.now();
+    const elapsedMin = Math.max(1, Math.round((now.getTime() - Date.parse(ended.startedAt)) / 60_000));
+    const today = dayKey(now);
+    if (today && Number.isFinite(elapsedMin)) {
+      const entry = this.history.days[today] ?? { minutes: 0, games: [] };
+      entry.minutes += elapsedMin;
+      if (!entry.games.includes(ended.gameId)) entry.games.push(ended.gameId);
+      this.history.days[today] = entry;
+      await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+    }
+    this.emitChanged();
   }
 
   private collectionList(games: Game[]) {

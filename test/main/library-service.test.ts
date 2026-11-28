@@ -670,4 +670,27 @@ describe('Storage', () => {
     expect(snap.games[0].lastPlayed).toBe('2026-11-28T12:00:00.000Z');
     expect(snap.activity).toEqual([{ date: '2026-11-28', minutes: 45, games: ['epic:A'] }]);
   });
+
+  it('tracks live running Steam game session and records elapsed minutes on stop (n° 42)', async () => {
+    let running: string | null = '1';
+    let clock = new Date('2026-11-28T14:00:00.000Z');
+    const { storage, service } = setup({
+      runningSteamAppId: async () => running,
+      now: () => clock,
+    });
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+
+    await service.pollRunningGame();
+    expect((await service.snapshot()).activeSession).toEqual({
+      gameId: 'steam:1',
+      startedAt: '2026-11-28T14:00:00.000Z',
+    });
+
+    clock = new Date('2026-11-28T14:35:00.000Z');
+    running = null;
+    await service.pollRunningGame();
+    const after = await service.snapshot();
+    expect(after.activeSession).toBeUndefined();
+    expect(after.activity).toEqual([{ date: '2026-11-28', minutes: 35, games: ['steam:1'] }]);
+  });
 });

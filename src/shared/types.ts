@@ -35,6 +35,8 @@ export interface GameDetails { game: Game; achievements: Achievement[] | null; n
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
 /** N° 41 : activité enregistrée pour une journée (YYYY-MM-DD). */
 export interface ActivityDay { date: string; minutes: number; games: string[] }
+/** N° 42 : jeu actuellement lancé en direct. */
+export interface LiveSession { gameId: string; startedAt: string }
 export interface LibrarySnapshot {
   games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean;
   /** N° 10 : récupération des infos des jeux en cours (genres, notes, captures), sinon null / absent. */
@@ -43,6 +45,8 @@ export interface LibrarySnapshot {
   collections?: CollectionInfo[];
   /** N° 41 : historique quotidien de jeu enregistré. */
   activity?: ActivityDay[];
+  /** N° 42 : session de jeu en cours en direct. */
+  activeSession?: LiveSession | null;
 }
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string }

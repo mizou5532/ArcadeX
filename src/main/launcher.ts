@@ -42,3 +42,22 @@ export async function isSteamRunning(platform: NodeJS.Platform = process.platfor
     return false;
   }
 }
+
+/** N° 42 : extrait RunningAppID (hexadécimal ou décimal) de la sortie `reg query`. */
+export function parseRunningAppId(stdout: string): string | null {
+  const m = /RunningAppID\s+REG_DWORD\s+(0x[0-9a-f]+|\d+)/i.exec(stdout);
+  if (!m) return null;
+  const n = m[1].toLowerCase().startsWith('0x') ? parseInt(m[1], 16) : parseInt(m[1], 10);
+  return Number.isFinite(n) && n > 0 ? String(n) : null;
+}
+
+/** N° 42 : lit l'AppID du jeu Steam actuellement lancé (Windows seulement). */
+export async function detectRunningSteamAppId(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<string | null> {
+  if (platform !== 'win32') return null;
+  try {
+    const out = await run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'RunningAppID']);
+    return parseRunningAppId(out);
+  } catch {
+    return null;
+  }
+}

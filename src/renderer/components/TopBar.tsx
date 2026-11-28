@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Download, Home, RefreshCw, Search } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { formatRefreshedAt } from '@shared/format';
+import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
-import { useLibrary, useSettings } from '../hooks';
+import { gamePath, useLibrary, useSettings } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
@@ -30,12 +30,21 @@ export function TopBar({
   const { data: settings } = useSettings();
   const [updatesOpen, setUpdatesOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [, setTick] = useState(0);
   const updatesWrapRef = useRef<HTMLDivElement>(null);
   const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
+  const activeSession = data?.activeSession ?? null;
+  const activeGame = activeSession ? data?.games.find((g) => g.id === activeSession.gameId) : undefined;
 
   useEffect(() => {
     setAvatarFailed(false);
   }, [avatarUrl]);
+
+  useEffect(() => {
+    if (!activeSession) return;
+    const id = window.setInterval(() => setTick((t) => t + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, [activeSession]);
 
   useEffect(() => {
     if (!updatesOpen) return;
@@ -104,6 +113,20 @@ export function TopBar({
         <kbd className="shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
       </button>
       <div className="flex shrink-0 items-center gap-2">
+        {activeSession && activeGame && (
+          <button
+            type="button"
+            onClick={() => navigate(gamePath(activeGame.id))}
+            title={`En jeu sur ${activeGame.title}`}
+            className={`no-drag inline-flex h-10 max-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-recent/35 bg-recent/15 px-3.5 text-xs font-semibold text-text ${glass}`}
+          >
+            <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-recent" aria-hidden />
+            <span className="truncate">
+              En jeu · {activeGame.title} ·{' '}
+              {formatPlaytime(Math.max(1, Math.round((Date.now() - Date.parse(activeSession.startedAt)) / 60_000)))}
+            </span>
+          </button>
+        )}
         <AppUpdatePill />
         <div ref={updatesWrapRef} className="relative">
           <button
