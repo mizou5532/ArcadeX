@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
@@ -13,6 +13,7 @@ import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
 import Stats from './pages/Stats';
 import Settings from './pages/Settings';
+import { useReducedMotionPref } from './appearance';
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
 const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/');
@@ -27,7 +28,7 @@ export function Shell() {
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const { data: settings } = useSettings();
   useLibrarySync();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -89,7 +90,7 @@ export function Shell() {
   const duration = reduced ? 0 : 0.15;
 
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
       <div className="relative flex h-full flex-col overflow-hidden">
         <TopBar overlay={overlay} scrolled={overlay && scrolled} onOpenSearch={() => setSearchOpen(true)} />
         <ErrorBanner overlay={overlay} />

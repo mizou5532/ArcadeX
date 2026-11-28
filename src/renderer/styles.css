@@ -185,6 +185,31 @@
 .ghost { transition: background 0.2s ease; }
 .ghost:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); }
 
+/* N° 33 : effet 3D des jaquettes (GameCover règle --rx, --ry, --mx, --my au mouvement de la souris). */
+.tilt-card {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.12s ease-out, box-shadow 0.2s ease;
+}
+.group:hover .tilt-card { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04); }
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--on-art) 28%, transparent), transparent 55%);
+  mix-blend-mode: soft-light;
+}
+.group:hover .tilt-glare { opacity: 1; }
+
+/* N° 33 : animations coupées (réglage « Aucune ») et flou désactivé. */
+[data-motion="none"] *, [data-motion="none"] *::before, [data-motion="none"] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+}
+[data-blur="off"] *, [data-blur="off"] *::before, [data-blur="off"] *::after { backdrop-filter: none !important; }
+[data-blur="off"] .glass { background: var(--surface); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

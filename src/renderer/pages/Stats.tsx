@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useReducedMotion } from 'framer-motion';
 import {
   Bar,
   BarChart,
@@ -20,6 +19,7 @@ import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
+import { useReducedMotionPref } from '../appearance';
 
 const intFmt = new Intl.NumberFormat('fr-FR');
 const decFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
@@ -52,7 +52,7 @@ function formatDaysSubtitle(minutes: number): string {
 
 export default function Stats() {
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const { data: library, isLoading } = useLibrary();
 
   const games = library?.games ?? [];

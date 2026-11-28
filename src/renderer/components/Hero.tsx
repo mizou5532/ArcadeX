@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Download, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
-import { useReducedMotion } from 'framer-motion';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import type { Game } from '@shared/types';
 import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
+import { useReducedMotionPref } from '../appearance';
 
 /** Fond de page à `pct` % d'opacité : fond la bannière dans la page, quel que soit le thème. */
 const fadeBg = (pct: number) => `color-mix(in srgb, var(--bg) ${pct}%, transparent)`;
@@ -29,7 +29,7 @@ export function Hero({
   topBanner,
   rightContent,
 }: HeroProps) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const sectionRef = useRef<HTMLElement>(null);
   const [parallaxY, setParallaxY] = useState(0);
 

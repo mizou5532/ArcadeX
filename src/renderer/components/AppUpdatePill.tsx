@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import type { AppUpdateState } from '@shared/types';
 import { api } from '../bridge';
 import { appUpdatePending, useAppUpdate } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
+import { useReducedMotionPref } from '../appearance';
 
 const PRIMARY_BTN =
   'h-10 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent transition-transform hover:scale-[1.02]';
@@ -12,7 +13,7 @@ const PRIMARY_BTN =
 const run = (p: Promise<void>) => void p.catch((e: unknown) => emitToast(actionErrorMessage(e)));
 
 function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () => void }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,6 +1,6 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { isRecentlyPlayed } from '@shared/format';
 import { bestUnplayed, hasUpdate, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -9,6 +9,7 @@ import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
+import { useReducedMotionPref } from '../appearance';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
@@ -103,7 +104,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
 
 export default function Home() {
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const { data: library, isLoading } = useLibrary();
   const { data: settings } = useSettings();
   const actions = useAction();

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Lock, Trophy, X } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
 import type { Achievement, AchievementSummary } from '@shared/types';
 import { imageSrc } from '../image-src';
+import { useReducedMotionPref } from '../appearance';
 
 const RADIUS = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -27,7 +28,7 @@ export function AchievementRing({
   summary: AchievementSummary;
   all: Achievement[] | null;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const [modalOpen, setModalOpen] = useState(false);
 
   useEffect(() => {

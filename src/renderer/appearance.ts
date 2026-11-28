@@ -1,3 +1,6 @@
+import { useSyncExternalStore } from 'react';
+import { useReducedMotion } from 'framer-motion';
+
 // Apparence de l'appli (n° 30, puis 29, 33, 34) : réglages purement visuels, gardés sur ce PC
 // (localStorage de l'appli) et appliqués avant le premier rendu (main.tsx).
 
@@ -50,20 +53,37 @@ export function gridColumns(width: number, density: Density): number {
   return Math.max(2, Math.floor(width / min));
 }
 
+/** N° 33 : intensité des animations (Réduites/Aucune s'ajoutent au réglage « réduire les animations » de Windows). */
+export type Motion = 'full' | 'reduced' | 'none';
+export const MOTIONS: { id: Motion; label: string }[] = [
+  { id: 'full', label: 'Complètes' },
+  { id: 'reduced', label: 'Réduites' },
+  { id: 'none', label: 'Aucune' },
+];
+
 export interface Appearance {
   theme: ThemeId;
   accent: AccentId;
   zoom: Zoom;
   density: Density;
+  motion: Motion;
+  /** N° 33 : jaquette qui s'incline en 3D avec un reflet qui suit la souris. */
+  tilt: boolean;
+  /** N° 33 : flou et transparence (désactivables pour les PC modestes). */
+  blur: boolean;
 }
 
 export const APPEARANCE_KEY = 'steammm.appearance';
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal' };
+export const DEFAULT_APPEARANCE: Appearance = {
+  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true,
+};
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
 const isAccent = (v: unknown): v is AccentId => ACCENTS.some((a) => a.id === v);
 const isZoom = (v: unknown): v is Zoom => ZOOMS.includes(v as Zoom);
 const isDensity = (v: unknown): v is Density => DENSITIES.some((d) => d.id === v);
+const isMotion = (v: unknown): v is Motion => MOTIONS.some((m) => m.id === v);
+const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 
 export function loadAppearance(): Appearance {
   try {
@@ -74,6 +94,9 @@ export function loadAppearance(): Appearance {
       accent: isAccent(parsed.accent) ? parsed.accent : DEFAULT_APPEARANCE.accent,
       zoom: isZoom(parsed.zoom) ? parsed.zoom : DEFAULT_APPEARANCE.zoom,
       density: isDensity(parsed.density) ? parsed.density : DEFAULT_APPEARANCE.density,
+      motion: isMotion(parsed.motion) ? parsed.motion : DEFAULT_APPEARANCE.motion,
+      tilt: bool(parsed.tilt, DEFAULT_APPEARANCE.tilt),
+      blur: bool(parsed.blur, DEFAULT_APPEARANCE.blur),
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -92,6 +115,10 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   root.dataset.theme = a.theme;
   if (a.accent === 'theme') delete root.dataset.accent;
   else root.dataset.accent = a.accent;
+  if (a.motion === 'full') delete root.dataset.motion;
+  else root.dataset.motion = a.motion;
+  if (a.blur) delete root.dataset.blur;
+  else root.dataset.blur = 'off';
   // Dans l'appli : zoom natif d'Electron (tout est recalculé, comme le zoom d'un navigateur).
   // Ailleurs (aperçu web, tests) : propriété CSS zoom.
   const app = (window as { steammm?: { setZoom?: (f: number) => void } }).steammm;
@@ -101,4 +128,44 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   } else {
     root.style.zoom = a.zoom === 1 ? '' : String(a.zoom);
   }
+}
+
+// ---- Magasin réactif : les composants suivent les changements faits dans les Réglages ----------
+
+let current: Appearance | null = null;
+const listeners = new Set<() => void>();
+
+export function getAppearance(): Appearance {
+  return (current ??= loadAppearance());
+}
+
+/** Change l'apparence : retenue, appliquée à l'appli et annoncée aux composants abonnés. */
+export function setAppearance(next: Appearance): void {
+  current = next;
+  saveAppearance(next);
+  applyAppearance(next);
+  listeners.forEach((l) => l());
+}
+
+/** Tests seulement : relit l'apparence depuis le stockage au prochain accès. */
+export function resetAppearanceStore(): void {
+  current = null;
+}
+
+function subscribe(l: () => void): () => void {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+export function useAppearance(): Appearance {
+  return useSyncExternalStore(subscribe, getAppearance, getAppearance);
+}
+
+/** Animations à réduire : réglage de Windows (« réduire les animations ») OU réglage Animations de Steammm. */
+export function useReducedMotionPref(): boolean {
+  const os = useReducedMotion();
+  const { motion } = useAppearance();
+  return !!os || motion !== 'full';
 }

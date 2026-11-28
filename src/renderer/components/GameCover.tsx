@@ -1,9 +1,13 @@
-import type { MouseEvent } from 'react';
+import { useRef, type MouseEvent } from 'react';
 import { Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 import { CoverArt } from './ArtImage';
+import { useAppearance, useReducedMotionPref } from '../appearance';
+
+/** N° 33 : inclinaison maximale (degrés) de l'effet 3D. */
+const TILT_DEG = 12;
 
 export type GameAction = 'play' | 'install' | 'update';
 
@@ -39,11 +43,32 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
   const meta = formatCoverMeta(game);
   const platformLabel = game.platform === 'steam' ? 'Steam' : 'Epic';
   const platformColor = game.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+  const { tilt } = useAppearance();
+  const reduced = useReducedMotionPref();
+  const tiltOn = tilt && !reduced;
+  const frameRef = useRef<HTMLDivElement>(null);
+  const setTilt = (rx: number, ry: number, mx: number, my: number) => {
+    const el = frameRef.current;
+    if (!el) return;
+    el.style.setProperty('--rx', `${rx}deg`);
+    el.style.setProperty('--ry', `${ry}deg`);
+    el.style.setProperty('--mx', `${mx}%`);
+    el.style.setProperty('--my', `${my}%`);
+  };
+  const onTiltMove = (e: MouseEvent) => {
+    const r = frameRef.current?.getBoundingClientRect();
+    if (!r || r.width === 0 || r.height === 0) return;
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    setTilt((0.5 - y) * TILT_DEG, (x - 0.5) * TILT_DEG, x * 100, y * 100);
+  };
 
   return (
     <article
       tabIndex={0}
       onClick={() => onOpen(game)}
+      onMouseMove={tiltOn ? onTiltMove : undefined}
+      onMouseLeave={tiltOn ? () => setTilt(0, 0, 50, 50) : undefined}
       onKeyDown={(e) => {
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
@@ -60,8 +85,16 @@ export function GameCover({ game, onOpen, onAction, onMenu }: GameCoverProps) {
       }
       className="group flex cursor-pointer flex-col gap-2.5 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
-      <div className="relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-all duration-200 group-hover:scale-[1.03] group-hover:shadow-[0_18px_40px_rgba(0,0,0,.6)]">
+      <div
+        ref={frameRef}
+        data-tilt={tiltOn ? 'on' : undefined}
+        className={`relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-all duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.6)] ${
+          tiltOn ? 'tilt-card' : 'group-hover:scale-[1.03]'
+        }`}
+      >
         <CoverArt game={game} className={game.installed ? '' : 'grayscale-[30%] brightness-[0.82]'} />
+
+        {tiltOn && <span className="tilt-glare" aria-hidden />}
 
         <span
           className="absolute left-2 top-2 rounded-full bg-bg/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"

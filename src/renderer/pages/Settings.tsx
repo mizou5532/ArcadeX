@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-rea
 import type { AppUpdateState, SettingsView } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
-import { ACCENTS, DENSITIES, THEMES, ZOOMS, applyAppearance, loadAppearance, saveAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
+import { ACCENTS, DENSITIES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -34,6 +34,27 @@ function appUpdateText(s: AppUpdateState): string {
 
 const PILL = (on: boolean) =>
   `h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 text-soft hover:border-fg/25'}`;
+
+function AppearanceSwitch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-semibold text-text">{label}</span>
+        <span className="text-xs text-subtle">{hint}</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-label={label}
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors ${on ? 'bg-accent' : 'bg-fg/15'}`}
+      >
+        <span className={`block h-5 w-5 rounded-full bg-on-light transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`} />
+      </button>
+    </div>
+  );
+}
 
 const INPUT_CLS =
   'h-11 w-full rounded-[12px] border border-fg/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent';
@@ -69,13 +90,8 @@ export default function Settings() {
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
 
   // Apparence (n° 30) : appliquée et retenue immédiatement
-  const [appearance, setAppearance] = useState(loadAppearance);
-  const updateAppearance = (patch: Partial<Appearance>) => {
-    const next = { ...appearance, ...patch };
-    setAppearance(next);
-    saveAppearance(next);
-    applyAppearance(next);
-  };
+  const appearance = useAppearance();
+  const updateAppearance = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const chooseTheme = (theme: ThemeId) => updateAppearance({ theme });
   const chooseAccent = (accent: AccentId) => updateAppearance({ accent });
 
@@ -330,6 +346,33 @@ export default function Settings() {
             })}
           </div>
         </div>
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <span className="text-sm font-semibold text-text">Animations</span>
+        <div role="radiogroup" aria-label="Animations" className="flex flex-wrap gap-2">
+          {MOTIONS.map((m) => {
+            const on = appearance.motion === m.id;
+            return (
+              <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => updateAppearance({ motion: m.id })} className={PILL(on)}>
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        <AppearanceSwitch
+          label="Effet 3D au survol des jaquettes"
+          hint="La jaquette s'incline et un reflet suit la souris (sans effet si les animations sont réduites)."
+          on={appearance.tilt}
+          onChange={(tilt) => updateAppearance({ tilt })}
+        />
+        <AppearanceSwitch
+          label="Flou et transparence"
+          hint="Désactive-les si l'appli te semble lente : les panneaux deviennent opaques."
+          on={appearance.blur}
+          onChange={(blur) => updateAppearance({ blur })}
+        />
       </div>
     </section>
   );

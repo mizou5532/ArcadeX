@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
 import { autoCategories, filterGames, hasUpdate, sortGames, type Filter, type SortKey } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -9,7 +9,7 @@ import { Chip } from '../components/Chip';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { gamePath, useAction, useLibrary } from '../hooks';
-import { gridColumns, loadAppearance } from '../appearance';
+import { gridColumns, useAppearance, useReducedMotionPref } from '../appearance';
 
 const SORT_LABELS: Record<SortKey, string> = {
   recent: 'Récemment joué',
@@ -62,7 +62,7 @@ const DEFAULT_WIDTH = 1200;
 
 export default function Library() {
   const navigate = useNavigate();
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const { data: library } = useLibrary();
   const actions = useAction();
 
@@ -74,7 +74,7 @@ export default function Library() {
   const [filter, setFilter] = useState<Filter>(() => (sortRequested ? { kind: 'all' } : loadFilter()));
   const [sortOpen, setSortOpen] = useState(false);
   // Densité choisie dans Réglages → Apparence (n° 34).
-  const [density] = useState(() => loadAppearance().density);
+  const { density } = useAppearance();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 
   const sortMenuRef = useRef<HTMLDivElement>(null);

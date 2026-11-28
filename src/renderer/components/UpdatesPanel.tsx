@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { formatBytes } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -7,6 +7,7 @@ import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
 import { CoverArt } from './ArtImage';
+import { useReducedMotionPref } from '../appearance';
 
 function progressPercent(g: Game): number {
   const u = g.update;
@@ -15,7 +16,7 @@ function progressPercent(g: Game): number {
 }
 
 export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () => void }) {
-  const reduced = useReducedMotion();
+  const reduced = useReducedMotionPref();
   const toast = useToast();
 
   useEffect(() => {

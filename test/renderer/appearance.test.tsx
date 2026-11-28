@@ -3,18 +3,25 @@ import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, gridColumns, loadAppearance, saveAppearance } from '../../src/renderer/appearance';
+import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, gridColumns, loadAppearance, resetAppearanceStore, saveAppearance, setAppearance, type Appearance } from '../../src/renderer/appearance';
+import { DEMO_GAMES } from '@shared/demo';
+import { GameCover } from '../../src/renderer/components/GameCover';
 import Settings from '../../src/renderer/pages/Settings';
+
+const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true };
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  resetAppearanceStore();
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.accent;
+  delete document.documentElement.dataset.motion;
+  delete document.documentElement.dataset.blur;
 });
 
 describe('apparence : thèmes (n° 30)', () => {
@@ -24,7 +31,7 @@ describe('apparence : thèmes (n° 30)', () => {
   });
 
   it('mémorise le thème et ignore une valeur illisible', () => {
-    saveAppearance({ theme: 'oled', accent: 'theme', zoom: 1, density: 'normal' });
+    saveAppearance({ ...BASE, theme: 'oled' });
     expect(loadAppearance().theme).toBe('oled');
     localStorage.setItem(APPEARANCE_KEY, '{"theme":"inconnu"}');
     expect(loadAppearance().theme).toBe('nuit');
@@ -33,7 +40,7 @@ describe('apparence : thèmes (n° 30)', () => {
   });
 
   it("applique le thème sur toute l'appli", () => {
-    applyAppearance({ theme: 'clair', accent: 'theme', zoom: 1, density: 'normal' });
+    applyAppearance({ ...BASE, theme: 'clair' });
     expect(document.documentElement.dataset.theme).toBe('clair');
   });
 
@@ -72,16 +79,16 @@ describe("apparence : couleur d'accent (n° 29)", () => {
   it("par défaut, la couleur du thème ; sinon une des couleurs proposées", () => {
     expect(loadAppearance().accent).toBe('theme');
     expect(ACCENTS.map((a) => a.label)).toEqual(['Celle du thème', 'Or', 'Cyan', 'Violet', 'Menthe', 'Corail', 'Rouge', 'Rose']);
-    saveAppearance({ theme: 'nuit', accent: 'cyan', zoom: 1, density: 'normal' });
+    saveAppearance({ ...BASE, accent: 'cyan' });
     expect(loadAppearance()).toMatchObject({ theme: 'nuit', accent: 'cyan' });
     localStorage.setItem(APPEARANCE_KEY, '{"theme":"nuit","accent":"fuchsia"}');
     expect(loadAppearance().accent).toBe('theme');
   });
 
   it("pose data-accent sur l'appli, et le retire pour « Celle du thème »", () => {
-    applyAppearance({ theme: 'nuit', accent: 'violet', zoom: 1, density: 'normal' });
+    applyAppearance({ ...BASE, accent: 'violet' });
     expect(document.documentElement.dataset.accent).toBe('violet');
-    applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal' });
+    applyAppearance({ ...BASE });
     expect(document.documentElement.dataset.accent).toBeUndefined();
   });
 
@@ -121,17 +128,17 @@ describe("apparence : taille de l'interface et densité (n° 34)", () => {
     expect(loadAppearance()).toMatchObject({ zoom: 1, density: 'normal' });
     localStorage.setItem(APPEARANCE_KEY, '{"zoom":3,"density":"géante"}');
     expect(loadAppearance()).toMatchObject({ zoom: 1, density: 'normal' });
-    saveAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.25, density: 'compact' });
+    saveAppearance({ ...BASE, zoom: 1.25, density: 'compact' });
     expect(loadAppearance()).toMatchObject({ zoom: 1.25, density: 'compact' });
   });
 
   it("hors de l'appli, le zoom passe par CSS ; dans l'appli, par le zoom natif d'Electron", () => {
-    applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.1, density: 'normal' });
+    applyAppearance({ ...BASE, zoom: 1.1 });
     expect(document.documentElement.style.zoom).toBe('1.1');
     const setZoom = vi.fn();
     (window as unknown as { steammm?: unknown }).steammm = { setZoom };
     try {
-      applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.25, density: 'normal' });
+      applyAppearance({ ...BASE, zoom: 1.25 });
       expect(setZoom).toHaveBeenCalledWith(1.25);
       expect(document.documentElement.style.zoom).toBe('');
     } finally {
@@ -163,5 +170,63 @@ describe("apparence : taille de l'interface et densité (n° 34)", () => {
     await user.click(within(screen.getByRole('radiogroup', { name: 'Densité de la grille' })).getByRole('radio', { name: 'Compacte' }));
     expect(loadAppearance()).toMatchObject({ zoom: 1.1, density: 'compact' });
     document.documentElement.style.zoom = '';
+  });
+});
+
+describe('apparence : animations, effet 3D et flou (n° 33)', () => {
+  it('par défaut : animations complètes, effet 3D désactivé, flou activé', () => {
+    expect(loadAppearance()).toMatchObject({ motion: 'full', tilt: false, blur: true });
+  });
+
+  it('pose data-motion et data-blur sur l’appli', () => {
+    applyAppearance({ ...BASE, motion: 'none', blur: false });
+    expect(document.documentElement.dataset.motion).toBe('none');
+    expect(document.documentElement.dataset.blur).toBe('off');
+    applyAppearance(BASE);
+    expect(document.documentElement.dataset.motion).toBeUndefined();
+    expect(document.documentElement.dataset.blur).toBeUndefined();
+  });
+
+  it('styles.css coupe les transitions (aucune) et le flou (désactivé)', () => {
+    const css = readFileSync(join(__dirname, '../../src/renderer/styles.css'), 'utf8');
+    expect(css).toMatch(/\[data-motion="none"\][^{]*\{[^}]*transition-duration/);
+    expect(css).toMatch(/\[data-blur="off"\][^{]*\{[^}]*backdrop-filter:\s*none/);
+  });
+
+  it('effet 3D : la jaquette suit la souris seulement quand il est activé', () => {
+    const game = DEMO_GAMES[0];
+    const first = render(<GameCover game={game} onOpen={vi.fn()} onAction={vi.fn()} />);
+    expect(first.container.querySelector('[data-tilt]')).toBeNull();
+    first.unmount();
+
+    setAppearance({ ...BASE, tilt: true });
+    const { container } = render(<GameCover game={game} onOpen={vi.fn()} onAction={vi.fn()} />);
+    const frame = container.querySelector<HTMLElement>('[data-tilt]')!;
+    expect(frame).not.toBeNull();
+    frame.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 300, right: 200, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(container.querySelector('article')!, { clientX: 200, clientY: 0 });
+    expect(frame.style.getPropertyValue('--ry')).toBe('6deg');
+    expect(frame.style.getPropertyValue('--rx')).toBe('6deg');
+    fireEvent.mouseLeave(container.querySelector('article')!);
+    expect(frame.style.getPropertyValue('--ry')).toBe('0deg');
+  });
+
+  it('les réglages Animations, Effet 3D et Flou sont dans Apparence', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Settings />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const motion = await screen.findByRole('radiogroup', { name: 'Animations' });
+    await user.click(within(motion).getByRole('radio', { name: 'Réduites' }));
+    await user.click(screen.getByRole('switch', { name: 'Effet 3D au survol des jaquettes' }));
+    await user.click(screen.getByRole('switch', { name: 'Flou et transparence' }));
+    expect(loadAppearance()).toMatchObject({ motion: 'reduced', tilt: true, blur: false });
+    expect(document.documentElement.dataset.motion).toBe('reduced');
+    expect(document.documentElement.dataset.blur).toBe('off');
   });
 });
