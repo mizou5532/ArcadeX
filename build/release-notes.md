@@ -1,4 +1,3 @@
-Fiches des jeux Epic plus propres et plus utiles :
-- Les tuiles vides (« — ») sont remplacées par des infos réelles : état, taille sur le disque, version locale et note critique ;
-- Bouton « Ouvrir le dossier » directement accessible sous la bannière pour tout jeu installé ;
-- Le bloc vide « Non disponible pour les jeux Epic » est retiré (avec un lien discret vers les Réglages IGDB si les infos manquent).
+Fiches de jeu plus riches :
+- Nouveau panneau « Infos » à droite : plateforme, développeur, éditeur, année de sortie, taille sur le disque, version et dossier d'installation (avec lien « Ouvrir ») ;
+- Nouvelle section « Dans ta bibliothèque aussi » en bas de chaque fiche : jusqu'à 6 jeux proches par genres et studio.
