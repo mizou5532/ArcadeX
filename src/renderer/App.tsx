@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { HashRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
+import { useSettings } from './hooks';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
@@ -17,8 +18,20 @@ const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/
 
 export function Shell() {
   const location = useLocation();
+  const navigate = useNavigate();
   const reduced = useReducedMotion();
+  const { data: settings } = useSettings();
   const [searchOpen, setSearchOpen] = useState(false);
+  const redirectedRef = useRef(false);
+
+  useEffect(() => {
+    if (redirectedRef.current || !settings) return;
+    const configured = settings.demo || settings.steam.configured || settings.epic.loggedIn;
+    if (!configured && location.pathname !== '/settings') {
+      redirectedRef.current = true;
+      navigate('/settings?welcome=1', { replace: true });
+    }
+  }, [settings, location.pathname, navigate]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

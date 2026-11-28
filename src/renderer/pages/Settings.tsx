@@ -1,3 +1,587 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
+import type { SettingsView } from '@shared/types';
+import { api } from '../bridge';
+import { useSettings, useToast } from '../hooks';
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+const INPUT_CLS =
+  'h-11 w-full rounded-[12px] border border-white/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent';
+
 export default function Settings() {
-  return <h1 className="font-display text-3xl p-8 pt-28">Réglages</h1>;
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const isWelcome = params.get('welcome') === '1';
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const { data: settings } = useSettings();
+
+  // Steam state
+  const [steamProfile, setSteamProfile] = useState('');
+  const [steamProfileDirty, setSteamProfileDirty] = useState(false);
+  const [steamApiKey, setSteamApiKey] = useState('');
+  const [steamBusy, setSteamBusy] = useState(false);
+  const [steamProfileErr, setSteamProfileErr] = useState<string | null>(null);
+  const [steamKeyErr, setSteamKeyErr] = useState<string | null>(null);
+  const [steamGeneralErr, setSteamGeneralErr] = useState<string | null>(null);
+
+  // Epic state
+  const [epicBusy, setEpicBusy] = useState(false);
+  const [showEpicCode, setShowEpicCode] = useState(false);
+  const [epicCode, setEpicCode] = useState('');
+  const [epicErr, setEpicErr] = useState<string | null>(null);
+
+  // IGDB state
+  const [igdbId, setIgdbId] = useState('');
+  const [igdbSecret, setIgdbSecret] = useState('');
+  const [igdbBusy, setIgdbBusy] = useState(false);
+  const [igdbErr, setIgdbErr] = useState<string | null>(null);
+
+  // Cache confirmation
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+
+  useEffect(() => {
+    if (steamProfileDirty || !settings) return;
+    const initial = settings.steam.steamId ?? settings.steam.detectedSteamId ?? '';
+    if (initial) setSteamProfile(initial);
+  }, [settings, steamProfileDirty]);
+
+  const applySettings = (next: SettingsView) => {
+    queryClient.setQueryData(['settings'], next);
+    void queryClient.invalidateQueries({ queryKey: ['library'] });
+  };
+
+  const handleSaveSteam = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSteamProfileErr(null);
+    setSteamKeyErr(null);
+    setSteamGeneralErr(null);
+    if (!steamProfile.trim()) {
+      setSteamProfileErr('Indique ton lien de profil ou ton SteamID.');
+      return;
+    }
+    if (!steamApiKey.trim()) {
+      setSteamKeyErr('Indique ta clé API Steam.');
+      return;
+    }
+    setSteamBusy(true);
+    try {
+      const next = await api.saveSteam({ apiKey: steamApiKey.trim(), profile: steamProfile.trim() });
+      applySettings(next);
+      setSteamApiKey('');
+      toast('Compte Steam enregistré');
+    } catch (err) {
+      const m = errMsg(err);
+      if (m.includes('bad-key')) setSteamKeyErr('Clé API refusée par Steam');
+      else if (m.includes('profile-not-found')) setSteamProfileErr('Profil Steam introuvable');
+      else if (m.includes('network')) setSteamGeneralErr('Impossible de joindre Steam. Vérifie ta connexion.');
+      else setSteamGeneralErr(m);
+    } finally {
+      setSteamBusy(false);
+    }
+  };
+
+  const handleEpicLogin = async () => {
+    setEpicErr(null);
+    setEpicBusy(true);
+    try {
+      const next = await api.epicLogin();
+      applySettings(next);
+      toast('Compte Epic connecté');
+    } catch (err) {
+      const m = errMsg(err);
+      if (m.includes('Connexion annulée')) setEpicErr('Connexion annulée.');
+      else if (m.includes('invalid-code')) setEpicErr('Code Epic invalide ou expiré.');
+      else if (m.includes('network')) setEpicErr('Impossible de joindre Epic Games.');
+      else setEpicErr(m);
+    } finally {
+      setEpicBusy(false);
+    }
+  };
+
+  const handleEpicCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEpicErr(null);
+    if (!epicCode.trim()) {
+      setEpicErr('Colle le code ou le JSON renvoyé par Epic.');
+      return;
+    }
+    setEpicBusy(true);
+    try {
+      const next = await api.epicLoginWithCode(epicCode);
+      applySettings(next);
+      setEpicCode('');
+      setShowEpicCode(false);
+      toast('Compte Epic connecté');
+    } catch (err) {
+      const m = errMsg(err);
+      if (m.includes('invalid-code')) setEpicErr('Code Epic invalide ou expiré.');
+      else if (m.includes('network')) setEpicErr('Impossible de joindre Epic Games.');
+      else setEpicErr(m);
+    } finally {
+      setEpicBusy(false);
+    }
+  };
+
+  const handleEpicLogout = async () => {
+    setEpicErr(null);
+    setEpicBusy(true);
+    try {
+      const next = await api.epicLogout();
+      applySettings(next);
+      toast('Compte Epic déconnecté');
+    } catch (err) {
+      setEpicErr(errMsg(err));
+    } finally {
+      setEpicBusy(false);
+    }
+  };
+
+  const handleSaveIgdb = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIgdbErr(null);
+    if (!igdbId.trim() || !igdbSecret.trim()) {
+      setIgdbErr('Renseigne le Client ID et le Client Secret Twitch.');
+      return;
+    }
+    setIgdbBusy(true);
+    try {
+      const next = await api.saveIgdb({ clientId: igdbId.trim(), clientSecret: igdbSecret.trim() });
+      applySettings(next);
+      setIgdbSecret('');
+      toast('Identifiants IGDB enregistrés');
+    } catch (err) {
+      setIgdbErr(errMsg(err));
+    } finally {
+      setIgdbBusy(false);
+    }
+  };
+
+  const handleToggleDemo = async (on: boolean) => {
+    setDemoBusy(true);
+    try {
+      const next = await api.setDemo(on);
+      applySettings(next);
+      toast(on ? 'Mode démo activé' : 'Mode démo désactivé');
+      if (isWelcome && on) navigate('/');
+    } catch (err) {
+      toast(errMsg(err));
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+
+  const handleClearCache = async () => {
+    try {
+      await api.clearCache();
+      setConfirmClear(false);
+      toast('Cache vidé (favoris et collections conservés)');
+    } catch (err) {
+      toast(errMsg(err));
+    }
+  };
+
+  const canEnterLibrary = Boolean(settings?.steam.configured || settings?.epic.loggedIn || settings?.demo);
+
+  return (
+    <div className="mx-auto flex max-w-4xl flex-col gap-7 px-8 pb-20 pt-9">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
+            {isWelcome ? 'Bienvenue dans Steammm' : 'Réglages'}
+          </h1>
+          <p className="m-0 text-[15px] text-[#a3a8b8]">
+            {isWelcome
+              ? 'Connecte tes comptes Steam et Epic en quelques instants, ou explore directement avec le mode démo.'
+              : 'Comptes connectés, enrichissement des notes et gestion du cache.'}
+          </p>
+        </div>
+
+        {isWelcome && (
+          <div className="flex flex-wrap gap-3">
+            {canEnterLibrary ? (
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="h-11 cursor-pointer rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03]"
+              >
+                Accéder à ma bibliothèque →
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={demoBusy}
+                onClick={() => void handleToggleDemo(true)}
+                className="ghost inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-surface px-5 text-sm font-semibold text-text"
+              >
+                <Sparkles size={16} className="text-accent" aria-hidden />
+                Essayer en mode démo
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Step 1: Steam */}
+      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent font-display text-base font-extrabold text-on-accent">
+              1
+            </span>
+            <div>
+              <h2 className="m-0 font-display text-xl font-extrabold">Steam</h2>
+              <p className="m-0 text-xs text-[#a3a8b8]">Jeux possédés, temps de jeu, succès et actus</p>
+            </div>
+          </div>
+
+          {settings?.steam.configured && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              Connecté{settings.steam.personaName ? ` · ${settings.steam.personaName}` : ''}
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={(e) => void handleSaveSteam(e)} className="flex flex-col gap-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="steam-profile" className="text-sm font-semibold text-text">
+                Profil Steam (lien ou SteamID)
+              </label>
+              <input
+                id="steam-profile"
+                type="text"
+                value={steamProfile}
+                onChange={(e) => {
+                  setSteamProfile(e.target.value);
+                  setSteamProfileDirty(true);
+                  setSteamProfileErr(null);
+                }}
+                placeholder="https://steamcommunity.com/id/… ou 7656119…"
+                className={INPUT_CLS}
+              />
+              {steamProfileErr && (
+                <span role="alert" className="text-xs font-medium text-red-400">
+                  {steamProfileErr}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="steam-apikey" className="text-sm font-semibold text-text">
+                Clé API
+              </label>
+              <input
+                id="steam-apikey"
+                type="password"
+                value={steamApiKey}
+                onChange={(e) => {
+                  setSteamApiKey(e.target.value);
+                  setSteamKeyErr(null);
+                }}
+                placeholder={settings?.steam.configured ? '•••••••• (laisser vide pour conserver)' : 'Ta clé Steam Web API'}
+                className={INPUT_CLS}
+              />
+              {steamKeyErr && (
+                <span role="alert" className="text-xs font-medium text-red-400">
+                  {steamKeyErr}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {steamGeneralErr && (
+            <span role="alert" className="text-xs font-medium text-red-400">
+              {steamGeneralErr}
+            </span>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+            <div className="flex flex-col gap-1 text-xs text-[#a3a8b8]">
+              <a
+                href="https://steamcommunity.com/dev/apikey"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-steam hover:underline"
+              >
+                Créer une clé API Steam
+                <ExternalLink size={12} aria-hidden />
+              </a>
+              <span>Mets « Détails du jeu » en public dans tes paramètres de confidentialité Steam.</span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={steamBusy}
+              className="h-11 cursor-pointer rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-60"
+            >
+              {steamBusy ? 'Vérification…' : 'Enregistrer Steam'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Step 2: Epic */}
+      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 font-display text-base font-extrabold text-text">
+              2
+            </span>
+            <div>
+              <h2 className="m-0 font-display text-xl font-extrabold">
+                Epic Games <span className="text-sm font-medium text-[#a3a8b8]">(facultatif)</span>
+              </h2>
+              <p className="m-0 text-xs text-[#a3a8b8]">
+                Bibliothèque complète et détection des mises à jour (les jeux installés sont déjà détectés sans connexion)
+              </p>
+            </div>
+          </div>
+
+          {settings?.epic.loggedIn && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              Connecté en tant que {settings.epic.displayName || 'Epic'}
+            </span>
+          )}
+        </div>
+
+        {settings?.epic.loggedIn ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-[#d4d7e0]">
+              Connecté en tant que <strong>{settings.epic.displayName || 'Epic'}</strong>
+            </span>
+            <button
+              type="button"
+              disabled={epicBusy}
+              onClick={() => void handleEpicLogout()}
+              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+            >
+              <LogOut size={15} aria-hidden />
+              Se déconnecter
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={epicBusy}
+                onClick={() => void handleEpicLogin()}
+                className="h-11 cursor-pointer rounded-full bg-text px-5 text-sm font-bold text-[#0b0c10] transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {epicBusy ? 'Connexion…' : 'Se connecter à Epic'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEpicCode((v) => !v)}
+                className="ghost h-11 cursor-pointer rounded-full border border-white/12 px-5 text-sm font-semibold text-text"
+              >
+                Coller le code
+              </button>
+            </div>
+
+            {showEpicCode && (
+              <form onSubmit={(e) => void handleEpicCode(e)} className="flex flex-col gap-2.5 rounded-[16px] bg-bg/60 p-4">
+                <label htmlFor="epic-code" className="text-sm font-semibold text-text">
+                  Code d’autorisation Epic
+                </label>
+                <div className="flex flex-wrap gap-2.5">
+                  <input
+                    id="epic-code"
+                    type="text"
+                    value={epicCode}
+                    onChange={(e) => {
+                      setEpicCode(e.target.value);
+                      setEpicErr(null);
+                    }}
+                    placeholder='Colle le code brut ou le JSON {"authorizationCode":"…"}'
+                    className={`${INPUT_CLS} flex-1`}
+                  />
+                  <button
+                    type="submit"
+                    disabled={epicBusy}
+                    className="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:opacity-60"
+                  >
+                    Valider le code
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+
+        {epicErr && (
+          <span role="alert" className="text-xs font-medium text-red-400">
+            {epicErr}
+          </span>
+        )}
+      </section>
+
+      {/* Step 3: IGDB */}
+      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-2 font-display text-base font-extrabold text-text">
+              3
+            </span>
+            <div>
+              <h2 className="m-0 font-display text-xl font-extrabold">
+                Notes de la critique <span className="text-sm font-medium text-[#a3a8b8]">(facultatif)</span>
+              </h2>
+              <p className="m-0 text-xs text-[#a3a8b8]">
+                IGDB complète les notes critiques absentes de Metacritic (notamment pour les jeux Epic)
+              </p>
+            </div>
+          </div>
+
+          {settings?.igdb.configured && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              Configuré
+            </span>
+          )}
+        </div>
+
+        <form onSubmit={(e) => void handleSaveIgdb(e)} className="flex flex-col gap-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="igdb-id" className="text-sm font-semibold text-text">
+                Client ID Twitch
+              </label>
+              <input
+                id="igdb-id"
+                type="text"
+                value={igdbId}
+                onChange={(e) => {
+                  setIgdbId(e.target.value);
+                  setIgdbErr(null);
+                }}
+                placeholder="Client ID"
+                className={INPUT_CLS}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="igdb-secret" className="text-sm font-semibold text-text">
+                Client Secret Twitch
+              </label>
+              <input
+                id="igdb-secret"
+                type="password"
+                value={igdbSecret}
+                onChange={(e) => {
+                  setIgdbSecret(e.target.value);
+                  setIgdbErr(null);
+                }}
+                placeholder="Client Secret"
+                className={INPUT_CLS}
+              />
+            </div>
+          </div>
+
+          {igdbErr && (
+            <span role="alert" className="text-xs font-medium text-red-400">
+              {igdbErr}
+            </span>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <a
+              href="https://dev.twitch.tv/console/apps"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
+            >
+              Créer une appli sur la console Twitch
+              <ExternalLink size={12} aria-hidden />
+            </a>
+
+            <button
+              type="submit"
+              disabled={igdbBusy}
+              className="ghost h-11 cursor-pointer rounded-full border border-white/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
+            >
+              {igdbBusy ? 'Enregistrement…' : 'Enregistrer IGDB'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Bottom section: Demo mode + Clear cache */}
+      <section className="flex flex-col gap-5 rounded-[22px] border border-white/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-bold text-text">Mode démo</span>
+            <span className="text-xs text-[#a3a8b8]">
+              Affiche une bibliothèque d’exemple de 30 jeux sans utiliser tes comptes
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label="Mode démo"
+            aria-checked={Boolean(settings?.demo)}
+            disabled={demoBusy}
+            onClick={() => void handleToggleDemo(!settings?.demo)}
+            className={`relative h-7 w-12 cursor-pointer rounded-full transition-colors ${
+              settings?.demo ? 'bg-accent' : 'bg-white/15'
+            }`}
+          >
+            <span
+              className={`block h-5 w-5 rounded-full bg-[#0b0c10] transition-transform ${
+                settings?.demo ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="h-px bg-white/[.08]" />
+
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-base font-bold text-text">Cache de la bibliothèque</span>
+            <span className="text-xs text-[#a3a8b8]">
+              Force le rechargement complet des métadonnées. Tes favoris et collections personnelles sont conservés.
+            </span>
+          </div>
+
+          {confirmClear ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleClearCache()}
+                className="h-10 cursor-pointer rounded-full bg-red-500/90 px-4 text-sm font-bold text-white hover:bg-red-500"
+              >
+                Confirmer
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="ghost h-10 cursor-pointer rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+              >
+                Annuler
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmClear(true)}
+              className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-white/12 px-4 text-sm font-semibold text-text"
+            >
+              <Trash2 size={15} aria-hidden />
+              Vider le cache
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
+  );
 }
