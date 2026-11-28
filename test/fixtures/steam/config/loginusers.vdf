@@ -1,0 +1,13 @@
+"users"
+{
+	"76561198000000001"
+	{
+		"AccountName"		"old"
+		"MostRecent"		"0"
+	}
+	"76561198000000002"
+	{
+		"AccountName"		"recent"
+		"MostRecent"		"1"
+	}
+}

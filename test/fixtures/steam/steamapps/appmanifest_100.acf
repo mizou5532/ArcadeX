@@ -1,0 +1,10 @@
+"AppState"
+{
+	"appid"		"100"
+	"name"		"Alpha Game"
+	"StateFlags"		"4"
+	"installdir"		"Alpha"
+	"SizeOnDisk"		"1000"
+	"BytesToDownload"		"0"
+	"BytesDownloaded"		"0"
+}

@@ -1,0 +1,10 @@
+"AppState"
+{
+	"appid"		"400"
+	"name"		"Delta Paused"
+	"StateFlags"		"518"
+	"installdir"		"Delta"
+	"SizeOnDisk"		"4000"
+	"BytesToDownload"		"100"
+	"BytesDownloaded"		"10"
+}

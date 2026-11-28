@@ -1,0 +1,10 @@
+"AppState"
+{
+	"appid"		"200"
+	"name"		"Beta \"Quest\""
+	"StateFlags"		"6"
+	"installdir"		"Beta"
+	"SizeOnDisk"		"2000"
+	"BytesToDownload"		"0"
+	"BytesDownloaded"		"0"
+}

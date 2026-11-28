@@ -1,0 +1,18 @@
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"."
+		"label"		""
+		"apps"
+		{
+			"100"		"1000"
+			"200"		"2000"
+		}
+	}
+	"1"
+	{
+		"path"		"library2"
+		"label"		""
+	}
+}

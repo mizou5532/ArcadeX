@@ -1,0 +1,10 @@
+"AppState"
+{
+	"appid"		"300"
+	"name"		"Gamma Downloader"
+	"StateFlags"		"1048582"
+	"installdir"		"Gamma"
+	"SizeOnDisk"		"3000"
+	"BytesToDownload"		"100"
+	"BytesDownloaded"		"40"
+}
