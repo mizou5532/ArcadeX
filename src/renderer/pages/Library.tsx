@@ -8,7 +8,7 @@ import type { Game } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { CollectionsManager } from '../components/CollectionsManager';
 import { SelectionBar } from '../components/SelectionBar';
-import { loadQuery, saveQuery } from '../library-query';
+import { loadQuery, loadSort, saveQuery, saveSort } from '../library-query';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
@@ -26,20 +26,8 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements'];
 
-const SORT_STORAGE_KEY = 'steammm.library.sort';
-
 const numberFmt = new Intl.NumberFormat('fr-FR');
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
-
-function loadSort(): SortKey {
-  try {
-    const raw = localStorage.getItem(SORT_STORAGE_KEY) as SortKey | null;
-    if (raw && raw in SORT_LABELS) return raw;
-  } catch {
-    // ignore storage errors
-  }
-  return 'recent';
-}
 
 
 const GAP_X = 22;
@@ -74,13 +62,7 @@ export default function Library() {
 
   useEffect(() => saveQuery(query), [query]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(SORT_STORAGE_KEY, sort);
-    } catch {
-      // ignore storage errors
-    }
-  }, [sort]);
+  useEffect(() => saveSort(sort), [sort]);
 
   useEffect(() => {
     if (!sortOpen) return;
@@ -155,7 +137,8 @@ export default function Library() {
   // Keep menu game object fresh after favorite/collection edits
   const activeMenuGame = menu ? games.find((g) => g.id === menu.game.id) ?? menu.game : null;
 
-  const handleOpen = (game: Game) => navigate(gamePath(game.id));
+  const handleOpen = (game: Game) =>
+    navigate(gamePath(game.id), { state: { list: visible.map((g) => g.id) } });
   const handleAction = (action: GameAction, game: Game) => {
     void actions[action](game.id);
   };

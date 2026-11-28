@@ -78,3 +78,24 @@ export function saveViews(views: SavedView[]): void {
     // ignoré
   }
 }
+
+const SORT_KEY = 'steammm.library.sort';
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements'];
+
+export function loadSort(): SortKey {
+  try {
+    const raw = localStorage.getItem(SORT_KEY) as SortKey | null;
+    if (raw && SORT_KEYS.includes(raw)) return raw;
+  } catch {
+    // ignoré
+  }
+  return 'recent';
+}
+
+export function saveSort(sort: SortKey): void {
+  try {
+    localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // ignoré
+  }
+}

@@ -13,6 +13,7 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'F5', label: 'Actualiser la bibliothèque' },
   { keys: 'Ctrl + · Ctrl − · Ctrl 0', label: "Agrandir · réduire · taille normale de l'interface" },
   { keys: '← ↑ → ↓', label: 'Se déplacer entre les jaquettes' },
+  { keys: '← · →', label: 'Fiche précédente · suivante (sur une fiche)' },
   { keys: 'Entrée · Ctrl Entrée', label: 'Ouvrir la fiche · Jouer (ou installer)' },
   { keys: 'Échap', label: 'Fermer un menu ou une fenêtre' },
   { keys: '?', label: 'Afficher cette aide' },

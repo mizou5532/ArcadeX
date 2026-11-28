@@ -1,12 +1,15 @@
-import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
+import { queryGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
 import { imageSrc } from '../image-src';
 import { useAppearance } from '../appearance';
 import { ambientStyle, useAmbientColor } from '../ambient';
-import { useAction, useGameDetails, useLibrary, useToast } from '../hooks';
+import { loadQuery, loadSort } from '../library-query';
+import { gamePath, useAction, useGameDetails, useLibrary, useToast } from '../hooks';
 import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
 import type { GameAction } from '../components/GameCover';
@@ -37,9 +40,14 @@ function formatNewsDate(iso: string): string {
   return dateFmt.format(new Date(ts));
 }
 
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+
 export default function GameDetail() {
   const { id: rawId } = useParams();
   const id = rawId ? decodeURIComponent(rawId) : '';
+  const location = useLocation();
+  const navigate = useNavigate();
   const { data: library } = useLibrary();
   const { data: details, isLoading, error } = useGameDetails(id);
   const actions = useAction();
@@ -49,13 +57,57 @@ export default function GameDetail() {
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
 
   const games = library?.games ?? [];
+  const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of games) for (const c of g.collections) set.add(c);
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
   }, [games]);
 
-  const gameFromLibrary = games.find((g) => g.id === id);
+  // N° 15 : liste parcourue (celle de la bibliothèque filtrée si transmise, sinon tri courant).
+  const stateList = (location.state as { list?: unknown } | null)?.list;
+  const browseIds = useMemo(() => {
+    if (Array.isArray(stateList)) {
+      const valid = stateList.filter((x): x is string => typeof x === 'string' && byId.has(x));
+      if (valid.includes(id)) return valid;
+    }
+    if (games.length === 0) return [];
+    const sort = loadSort();
+    const filtered = sortGames(queryGames(games, loadQuery()), sort).map((g) => g.id);
+    if (filtered.includes(id)) return filtered;
+    return sortGames(games, sort).map((g) => g.id);
+  }, [stateList, byId, id, games]);
+
+  const browseIndex = browseIds.indexOf(id);
+  const prevGame = browseIndex > 0 ? byId.get(browseIds[browseIndex - 1]) : undefined;
+  const nextGame = browseIndex >= 0 && browseIndex < browseIds.length - 1 ? byId.get(browseIds[browseIndex + 1]) : undefined;
+
+  const goTo = useCallback(
+    (target: Game | undefined) => {
+      if (!target) return;
+      navigate(gamePath(target.id), { replace: true, state: { list: browseIds } });
+    },
+    [navigate, browseIds],
+  );
+
+  // N° 15 : ← → pour parcourir les fiches (sans conflit avec Alt+←/→ ni les modales/champs).
+  useEffect(() => {
+    if (browseIds.length <= 1) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (isTyping(e.target)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      const target = e.key === 'ArrowLeft' ? prevGame : nextGame;
+      if (!target) return;
+      e.preventDefault();
+      goTo(target);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [browseIds.length, prevGame, nextGame, goTo]);
+
+  const gameFromLibrary = byId.get(id);
   const game: Game | undefined = useMemo(() => {
     if (!details?.game) return gameFromLibrary;
     if (!gameFromLibrary) return details.game;
@@ -130,7 +182,49 @@ export default function GameDetail() {
         Lancer Steam
       </button>
     </div>
-  ) : undefined;
+  ) : null;
+
+  const navPill =
+    browseIds.length > 1 && browseIndex >= 0 ? (
+      <nav
+        aria-label="Navigation entre fiches"
+        className="ml-auto inline-flex items-center gap-1 rounded-full border border-fg/12 bg-surface/65 p-1 text-sm text-text backdrop-blur-md"
+      >
+        <button
+          type="button"
+          disabled={!prevGame}
+          onClick={() => goTo(prevGame)}
+          aria-label={prevGame ? `Fiche précédente : ${prevGame.title}` : 'Fiche précédente'}
+          title={prevGame ? `${prevGame.title} (←)` : undefined}
+          className="ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-text disabled:cursor-default disabled:opacity-35"
+        >
+          <ChevronLeft size={15} aria-hidden />
+          <span className="max-w-[140px] truncate">{prevGame ? prevGame.title : 'Précédent'}</span>
+        </button>
+        <span className="px-1.5 text-xs font-semibold tabular-nums text-subtle">
+          {browseIndex + 1} / {browseIds.length}
+        </span>
+        <button
+          type="button"
+          disabled={!nextGame}
+          onClick={() => goTo(nextGame)}
+          aria-label={nextGame ? `Fiche suivante : ${nextGame.title}` : 'Fiche suivante'}
+          title={nextGame ? `${nextGame.title} (→)` : undefined}
+          className="ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-text disabled:cursor-default disabled:opacity-35"
+        >
+          <span className="max-w-[140px] truncate">{nextGame ? nextGame.title : 'Suivant'}</span>
+          <ChevronRight size={15} aria-hidden />
+        </button>
+      </nav>
+    ) : null;
+
+  const topBanner =
+    steamBanner || navPill ? (
+      <div className="flex flex-wrap items-center justify-between gap-3 px-8">
+        {steamBanner}
+        {navPill}
+      </div>
+    ) : undefined;
 
   const linkCls =
     'ghost inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-transparent px-4 text-sm font-semibold text-text';
@@ -150,7 +244,7 @@ export default function GameDetail() {
         variant="detail"
         onAction={handleAction}
         onOpenMenu={handleOpenMenu}
-        topBanner={steamBanner}
+        topBanner={topBanner}
         rightContent={<StatTiles game={game} />}
       />
 

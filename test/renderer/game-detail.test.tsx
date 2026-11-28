@@ -73,4 +73,69 @@ describe('page Fiche de jeu', () => {
     await user.click(screen.getByRole('button', { name: 'Lancer Steam' }));
     expect(startSpy).toHaveBeenCalled();
   });
+
+  it('parcourt les fiches avec les boutons et les flèches ← → dans l’ordre de la liste filtrée (n° 15)', async () => {
+    const user = userEvent.setup();
+    const list = ['epic:Calluna', 'steam:1030300', 'steam:753640'];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[{ pathname: `/game/${encodeURIComponent(list[0])}`, state: { list } }]}>
+          <Routes>
+            <Route path="/game/:id" element={<GameDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('1 / 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fiche précédente/ })).toBeDisabled();
+
+    // Bouton « Fiche suivante » → Silksong (2 / 3)
+    await user.click(screen.getByRole('button', { name: /Fiche suivante/ }));
+    expect(await screen.findByText('2 / 3')).toBeInTheDocument();
+    expect(await screen.findByText('16/52')).toBeInTheDocument();
+
+    // Flèche → → Outer Wilds (3 / 3)
+    await user.keyboard('{ArrowRight}');
+    expect(await screen.findByText('3 / 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fiche suivante/ })).toBeDisabled();
+
+    // Flèche ← → retour sur Silksong (2 / 3)
+    await user.keyboard('{ArrowLeft}');
+    expect(await screen.findByText('2 / 3')).toBeInTheDocument();
+
+    // Quand une fenêtre modale (succès) est ouverte, → ne change pas de fiche
+    await user.click(screen.getByRole('button', { name: /Tous les 52/ }));
+    expect(await screen.findByRole('dialog', { name: /Succès/ })).toBeInTheDocument();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByText('2 / 3')).toBeInTheDocument();
+  });
+
+  it('ouvre une fiche depuis la bibliothèque filtrée et conserve l’ordre filtré (n° 15)', async () => {
+    const user = userEvent.setup();
+    const { default: Library } = await import('../../src/renderer/pages/Library');
+    localStorage.clear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/library']}>
+          <Routes>
+            <Route path="/library" element={<Library />} />
+            <Route path="/game/:id" element={<GameDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    // Filtre Epic (6 jeux en démo)
+    await user.click(await screen.findByRole('button', { name: 'Epic' }));
+    const cards = await screen.findAllByRole('article');
+    expect(cards.length).toBeGreaterThan(1);
+    await user.click(cards[0]);
+
+    expect(await screen.findByText(`1 / ${cards.length}`)).toBeInTheDocument();
+    await user.keyboard('{ArrowRight}');
+    expect(await screen.findByText(`2 / ${cards.length}`)).toBeInTheDocument();
+  });
 });
