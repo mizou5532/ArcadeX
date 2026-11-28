@@ -1,8 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Download, RefreshCw, Search } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
 import { useLibrary, useSettings } from '../hooks';
+import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 
 const ICON_BTN =
@@ -13,6 +16,20 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
   const { pathname } = useLocation();
   const { data } = useLibrary();
   const { data: settings } = useSettings();
+  const [updatesOpen, setUpdatesOpen] = useState(false);
+  const updatesWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!updatesOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (updatesWrapRef.current && !updatesWrapRef.current.contains(e.target as Node)) {
+        setUpdatesOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [updatesOpen]);
+
   const count = data?.games.length ?? 0;
   const updates = data?.games.filter(hasUpdate).length ?? 0;
   const refreshing = data?.refreshing ?? false;
@@ -48,19 +65,28 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
         <kbd className="rounded-md bg-white/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
       </button>
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={`Téléchargements : ${updates}`}
-          className={`${ICON_BTN} ${glass}`}
-          onClick={() => void api.openSteamDownloads()}
-        >
-          <Download size={18} />
-          {updates > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
-              {updates}
-            </span>
-          )}
-        </button>
+        <div ref={updatesWrapRef} className="relative">
+          <button
+            type="button"
+            aria-label={`Mises à jour : ${updates}`}
+            aria-expanded={updatesOpen}
+            aria-haspopup="dialog"
+            className={`${ICON_BTN} ${glass}`}
+            onClick={() => setUpdatesOpen((o) => !o)}
+          >
+            <Download size={18} />
+            {updates > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
+                {updates}
+              </span>
+            )}
+          </button>
+          <AnimatePresence>
+            {updatesOpen && (
+              <UpdatesPanel games={data?.games ?? []} onClose={() => setUpdatesOpen(false)} />
+            )}
+          </AnimatePresence>
+        </div>
         <button type="button" aria-label="Actualiser" className={`${ICON_BTN} ${glass}`} onClick={() => void api.refresh()}>
           <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
         </button>
@@ -68,7 +94,7 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
           type="button"
           aria-label="Réglages"
           onClick={() => navigate('/settings')}
-          className={`ghost no-drag flex h-11 items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
+          className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2a2e3b] text-[13px]">
             {persona.charAt(0).toUpperCase()}
