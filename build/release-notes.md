@@ -1,6 +1,6 @@
-Souris et clavier :
-- les boutons Précédent / Suivant sur le côté de ta souris fonctionnent ;
-- Ctrl+1, Ctrl+2, Ctrl+3 : Accueil, Bibliothèque, Stats · Ctrl+, : Réglages · Alt+← / Alt+→ : page précédente / suivante ;
-- F5 : actualiser · Ctrl++ / Ctrl+- / Ctrl+0 : taille de l'interface ;
-- dans la bibliothèque, les flèches passent d'une jaquette à l'autre, Entrée ouvre la fiche, Ctrl+Entrée lance le jeu ;
-- appuie sur « ? » pour voir tous les raccourcis.
+Recherche Ctrl+K plus puissante :
+- sans rien taper : tes jeux joués récemment ;
+- cherche aussi par studio, éditeur, genre ou collection (« team cherry », « roguelite »…) ;
+- chaque résultat montre ta dernière session, ton temps de jeu et s'il est installé ;
+- Ctrl+Entrée lance directement le jeu ;
+- des commandes : aller aux Stats, aux Réglages, actualiser, changer de thème, voir les raccourcis.
