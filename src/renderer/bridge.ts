@@ -1,6 +1,6 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import { collectionInfos, renameInList } from '@shared/library';
-import type { AppUpdateState, CollectionStyles, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -22,7 +22,14 @@ export function createDemoApi(): SteammmApi {
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
 
-  const demoGames = () => DEMO_GAMES.map((g) => ({ ...g, ...overrides.get(g.id) }));
+  // N° 35 : images personnalisées (en mémoire).
+  const customArt = new Map<string, CustomArt>();
+  const withArt = (g: Game): Game => {
+    const c = customArt.get(g.id);
+    const kinds = c ? (Object.keys(c) as ArtKind[]) : [];
+    return kinds.length ? { ...g, art: { ...g.art, ...c }, customArt: kinds } : g;
+  };
+  const demoGames = () => DEMO_GAMES.map((g) => withArt({ ...g, ...overrides.get(g.id) }));
   const snapshot = (): LibrarySnapshot => ({
     games: demoGames(),
     collections: collectionInfos(demoGames(), collectionOrder, collectionStyles),
@@ -44,6 +51,7 @@ export function createDemoApi(): SteammmApi {
     steam: { configured: true, personaName: 'Démo' },
     epic: { loggedIn: true, displayName: 'Démo' },
     igdb: { configured: false },
+    steamgriddb: { configured: true },
     demo: true,
   };
   // Mise à jour de l'appli : non prise en charge hors de l'appli installée, sauf simulation QA.
@@ -88,7 +96,7 @@ export function createDemoApi(): SteammmApi {
     refresh: async () => snapshot(),
     getGameDetails: async (id) => {
       const d = demoDetails(id);
-      return { ...d, game: { ...d.game, ...overrides.get(id) } };
+      return { ...d, game: withArt({ ...d.game, ...overrides.get(id) }) };
     },
     getEpicFreeGames: async () => [
       {
@@ -142,6 +150,29 @@ export function createDemoApi(): SteammmApi {
       overrides.set(id, next);
       emit();
     },
+    setCustomArt: async (id, kind, url) => {
+      const { [kind]: _old, ...rest } = customArt.get(id) ?? {};
+      const next: CustomArt = url ? { ...rest, [kind]: url } : rest;
+      if (Object.keys(next).length) customArt.set(id, next);
+      else customArt.delete(id);
+      emit();
+    },
+    uploadCustomArt: async (id, kind, dataUrl) => {
+      if (!/^data:image\/(png|jpe?g|webp|gif);base64,/.test(dataUrl)) throw new Error('bad-image');
+      const { [kind]: _old, ...rest } = customArt.get(id) ?? {};
+      customArt.set(id, { ...rest, [kind]: dataUrl });
+      emit();
+    },
+    // Démo : propose les images des autres jeux de la bibliothèque d'exemple (sans réseau).
+    searchCustomArt: async (id, kind) => {
+      if (!state.steamgriddb?.configured) return { candidates: [], error: 'no-key' };
+      const candidates: ArtCandidate[] = DEMO_GAMES.filter((g) => g.id !== id)
+        .map((g) => g.art[kind])
+        .filter((u): u is string => Boolean(u))
+        .slice(0, 12)
+        .map((u) => ({ url: u, thumb: u }));
+      return candidates.length ? { candidates } : { candidates: [], error: 'not-found' };
+    },
     renameCollection: async (from, to) => {
       const name = to.trim();
       if (!name || name === from) return;
@@ -192,6 +223,10 @@ export function createDemoApi(): SteammmApi {
     },
     saveIgdb: async () => {
       state = { ...state, igdb: { configured: true } };
+      return { ...state };
+    },
+    saveSteamGridDb: async (apiKey) => {
+      state = { ...state, steamgriddb: { configured: apiKey.trim() !== '' } };
       return { ...state };
     },
     setDemo: async (on) => {

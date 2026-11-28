@@ -53,12 +53,12 @@ describe('SettingsService', () => {
     const detectSteamId = vi.fn<NonNullable<SettingsDeps['detectSteamId']>>(async () => '76561198000000009');
     const { storage, settings } = setup({ detectSteamId, steamPath: async () => '/steam' });
     expect(await settings.getSettings()).toEqual({
-      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, demo: false,
+      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, steamgriddb: { configured: false }, demo: false,
     });
     expect(detectSteamId).toHaveBeenCalledWith('/steam');
     await storage.writeSecrets({ steam: STEAM, epic: session(1), igdb: { clientId: 'a', clientSecret: 'b' } });
     expect(await settings.getSettings()).toEqual({
-      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, demo: false,
+      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, steamgriddb: { configured: false }, demo: false,
     });
   });
 
@@ -142,5 +142,29 @@ describe('SettingsService', () => {
     expect((await settings.setDemo(false)).demo).toBe(false);
     await library.idle();
     expect((await library.snapshot()).demo).toBe(false);
+  });
+});
+
+describe('SettingsService — SteamGridDB (n° 35)', () => {
+  it('stores, reports and removes the key', async () => {
+    const { Storage } = await import('../../src/main/storage');
+    const { LibraryService } = await import('../../src/main/library-service');
+    const os = await import('node:os');
+    const fs = await import('node:fs/promises');
+    const p = await import('node:path');
+    const d = await fs.mkdtemp(p.join(os.tmpdir(), 'steammm-sgdb-'));
+    const storage = new Storage(d, { encrypt: (s: string) => Buffer.from(s), decrypt: (b: Buffer) => b.toString() });
+    const library = new LibraryService({
+      storage, loadSteam: async () => ({ games: [], errors: [] }), loadEpic: async () => ({ games: [], errors: [], session: null }),
+      enrich: async (g) => g, igdbFactory: () => ({}) as never, steamPath: async () => null, isSteamRunning: async () => false,
+    });
+    const { SettingsService } = await import('../../src/main/settings-service');
+    const settings = new SettingsService({ storage, library, steamPath: async () => null });
+    expect((await settings.saveSteamGridDb('  abc  ')).steamgriddb).toEqual({ configured: true });
+    expect((await storage.readSecrets()).steamgriddb).toEqual({ apiKey: 'abc' });
+    expect((await settings.saveSteamGridDb('')).steamgriddb).toEqual({ configured: false });
+    expect((await storage.readSecrets()).steamgriddb).toBeUndefined();
+    await library.idle();
+    await fs.rm(d, { recursive: true, force: true });
   });
 });

@@ -42,7 +42,7 @@ export class SettingsService {
     }
     const epic: SettingsView['epic'] = { loggedIn: !!s.epic };
     if (s.epic?.displayName) epic.displayName = s.epic.displayName;
-    return { steam, epic, igdb: { configured: !!s.igdb }, demo };
+    return { steam, epic, igdb: { configured: !!s.igdb }, steamgriddb: { configured: !!s.steamgriddb?.apiKey }, demo };
   }
 
   /** Rejects with Error('bad-key' | 'profile-not-found' | 'network'). */
@@ -86,6 +86,13 @@ export class SettingsService {
     const igdb = { clientId: input.clientId.trim(), clientSecret: input.clientSecret.trim() };
     await this.deps.library.updateSecrets((s) => ({ ...s, igdb }));
     this.deps.library.retryEnrichment(); // games left without metadata get a second chance with IGDB
+    return this.getSettings();
+  }
+
+  /** N° 35 : clé SteamGridDB (images personnalisées) ; vide = supprimer. */
+  async saveSteamGridDb(apiKey: string): Promise<SettingsView> {
+    const key = apiKey.trim();
+    await this.deps.library.updateSecrets(({ steamgriddb: _old, ...s }) => (key ? { ...s, steamgriddb: { apiKey: key } } : s));
     return this.getSettings();
   }
 

@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, net, protocol, safeStorage, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
+import { CustomArtFiles } from './custom-art';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
@@ -25,11 +26,20 @@ protocol.registerSchemesAsPrivileged([
   { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-function registerImageProtocol(getSteamPath: () => Promise<string | null>): void {
+function registerImageProtocol(getSteamPath: () => Promise<string | null>, customArt: CustomArtFiles): void {
   const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url) => net.fetch(url) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
     const u = new URL(request.url);
+    if (u.hostname === 'custom') {
+      // N° 35 : image personnalisée choisie sur le PC.
+      const file = await customArt.read(u.pathname.replace(/^\/+/, ''));
+      if (!file) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array(file.body), {
+        status: 200,
+        headers: { 'content-type': file.contentType, 'access-control-allow-origin': '*', 'cache-control': 'no-cache' },
+      });
+    }
     if (u.hostname === 'screenshot') {
       const sp = await getSteamPath().catch(() => null);
       if (!sp) return new Response(null, { status: 404 });
@@ -114,7 +124,9 @@ app.whenReady().then(() => {
     decrypt: (b) => safeStorage.decryptString(b),
   });
   const steamPath = cachedSteamPath();
+  const customArt = new CustomArtFiles(join(app.getPath('userData'), 'custom-art'));
   const service = new LibraryService({
+    customArtFiles: customArt,
     storage,
     loadSteam: loadSteamGames,
     loadEpic: loadEpicGames,
@@ -136,7 +148,7 @@ app.whenReady().then(() => {
   // N° 11 : les raccourcis sont gérés par l'interface ; le menu par défaut d'Electron (invisible dans
   // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
   if (app.isPackaged) Menu.setApplicationMenu(null);
-  registerImageProtocol(steamPath);
+  registerImageProtocol(steamPath, customArt);
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
 

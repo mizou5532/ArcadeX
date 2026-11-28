@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, Game, GameStatus, GameUserNote } from '@shared/types';
+import type { CollectionStyles, CustomArt, Game, GameStatus, GameUserNote } from '@shared/types';
 import type { EpicSession } from './epic/auth';
 
 export interface UserData {
@@ -14,6 +14,8 @@ export interface UserData {
   collectionStyles: CollectionStyles;
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   notes?: Record<string, GameUserNote>;
+  /** N° 35 : images personnalisées par jeu (adresse https ou steammm-img://custom/…). */
+  customArt?: Record<string, CustomArt>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -21,6 +23,8 @@ export interface Secrets {
   /** Set when Epic refused to refresh the stored login: keeps "Reconnecte-toi à Epic" until login/logout. */
   epicExpired?: boolean;
   igdb?: { clientId: string; clientSecret: string };
+  /** N° 35 : clé API SteamGridDB (facultative). */
+  steamgriddb?: { apiKey: string };
 }
 export interface CachedLibrary { games: Game[]; refreshedAt: string | null }
 /** N° 41 : historique quotidien du temps de jeu et dernière session Epic déduite. */
@@ -122,6 +126,16 @@ export class Storage {
       collectionStyles,
     };
     if (Object.keys(notes).length > 0) out.notes = notes;
+    const customArt: Record<string, CustomArt> = {};
+    if (isObject(o.customArt)) {
+      for (const [id, raw] of Object.entries(o.customArt)) {
+        if (!isObject(raw)) continue;
+        const entry: CustomArt = {};
+        for (const k of ['cover', 'hero', 'logo'] as const) if (typeof raw[k] === 'string' && raw[k]) entry[k] = raw[k] as string;
+        if (Object.keys(entry).length > 0) customArt[id] = entry;
+      }
+    }
+    if (Object.keys(customArt).length > 0) out.customArt = customArt;
     return out;
   }
 

@@ -19,6 +19,12 @@ export interface GameMeta {
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
+/** N° 35 : images remplaçables par jeu. */
+export type ArtKind = 'cover' | 'hero' | 'logo';
+export type CustomArt = Partial<Record<ArtKind, string>>;
+/** N° 35 : image proposée par SteamGridDB. */
+export interface ArtCandidate { url: string; thumb: string; width?: number; height?: number }
+export interface ArtSearchResult { candidates: ArtCandidate[]; error?: 'no-key' | 'bad-key' | 'not-found' | 'network' }
 export interface Game {
   id: string; platform: Platform; platformId: string; title: string;
   installed: boolean; installPath?: string; sizeOnDisk?: number; version?: string;
@@ -30,6 +36,8 @@ export interface Game {
   status?: GameStatus; userRating?: number; userNote?: string;
   /** N° 47 : jeu nouvellement détecté dans la bibliothèque (< 7 jours). */
   isNew?: boolean;
+  /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
+  customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
@@ -53,7 +61,7 @@ export interface LibrarySnapshot {
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string }
 export type CollectionStyles = Record<string, { color?: string }>;
-export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
+export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; steamgriddb?: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
 export interface AppUpdateState {
   status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
@@ -73,6 +81,11 @@ export interface SteammmApi {
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   setGameNote(id: string, patch: GameUserNote): Promise<void>;
+  /** N° 35 : images personnalisées (url null = image d'origine). */
+  setCustomArt(id: string, kind: ArtKind, url: string | null): Promise<void>;
+  /** N° 35 : image choisie sur le PC, envoyée en data URL (png, jpeg, webp, gif). */
+  uploadCustomArt(id: string, kind: ArtKind, dataUrl: string): Promise<void>;
+  searchCustomArt(id: string, kind: ArtKind): Promise<ArtSearchResult>;
   /** N° 14 : gestion des collections. */
   renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
   editCollection(ids: string[], name: string, add: boolean): Promise<void>;
@@ -81,6 +94,8 @@ export interface SteammmApi {
   saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;
   saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView>;
+  /** N° 35 : clé API SteamGridDB (vide = supprimer). */
+  saveSteamGridDb(apiKey: string): Promise<SettingsView>;
   setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
   getAppUpdate(): Promise<AppUpdateState>; checkAppUpdate(): Promise<AppUpdateState>;
   downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;

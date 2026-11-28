@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
 import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
+import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
@@ -12,6 +13,11 @@ type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Pr
 
 const str = (v: unknown): string => {
   if (typeof v !== 'string') throw new Error('Argument invalide');
+  return v;
+};
+
+const artKind = (v: unknown) => {
+  if (!isArtKind(v)) throw new Error('Argument invalide');
   return v;
 };
 
@@ -117,6 +123,9 @@ export function registerIpc(
       if ('note' in p) clean.note = typeof p.note === 'string' ? p.note : null;
       return service.setGameNote(str(id), clean);
     },
+    setCustomArt: (id, kind, url) => service.setCustomArt(str(id), artKind(kind), url === null ? null : str(url)),
+    uploadCustomArt: (id, kind, dataUrl) => service.uploadCustomArt(str(id), artKind(kind), str(dataUrl)),
+    searchCustomArt: (id, kind) => service.searchCustomArt(str(id), artKind(kind)),
     renameCollection: (from, to) => service.renameCollection(str(from), str(to)),
     deleteCollection: (name) => service.deleteCollection(str(name)),
     editCollection: (ids, name, add) => {
@@ -138,6 +147,7 @@ export function registerIpc(
     epicLoginWithCode: (code) => settings.epicLoginWithCode(str(code)),
     epicLogout: () => settings.epicLogout(),
     saveIgdb: (input) => settings.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
+    saveSteamGridDb: (apiKey) => settings.saveSteamGridDb(str(apiKey)),
     setDemo: (on) => settings.setDemo(on === true),
     clearCache: () => service.clearCache(),
     getAppUpdate: async () => appUpdate.state(),

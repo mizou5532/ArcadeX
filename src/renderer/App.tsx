@@ -6,7 +6,8 @@ import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
-import { useLibrarySync, useSettings } from './hooks';
+import { useLibrary, useLibrarySync, useSettings } from './hooks';
+import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
 import { useGlobalShortcuts } from './shortcuts';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
@@ -33,6 +34,7 @@ export function Shell() {
   const reduced = useReducedMotionPref();
   const { data: settings } = useSettings();
   useLibrarySync();
+  const { data: library } = useLibrary();
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const redirectedRef = useRef(false);
@@ -111,6 +113,7 @@ export function Shell() {
         </main>
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} onOpenHelp={openHelp} />}
         {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
+        <CustomArtHost games={library?.games} />
         <Toasts />
       </div>
     </MotionConfig>

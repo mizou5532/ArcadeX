@@ -2,9 +2,11 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
+  ArtKind, ArtSearchResult, CustomArt,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
+import { isArtKind, isValidCustomArtUrl, type CustomArtFiles } from './custom-art';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
 import { HttpError } from './http';
@@ -12,6 +14,7 @@ import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getNews, steamArt } from './steam/api';
 import { readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import type { loadSteamGames } from './steam/provider';
+import { searchSteamGridDb } from './steamgriddb';
 import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
 
 export interface LibraryDeps {
@@ -35,6 +38,9 @@ export interface LibraryDeps {
   readSteamScreenshots?: typeof readLocalSteamScreenshots;
   libraryFolders?: (steamPath: string) => Promise<string[]>;
   watch?: (steamPath: string, onChange: () => void) => () => void;
+  /** N° 35 : dossier des images personnalisées choisies sur le PC (absent : envoi impossible). */
+  customArtFiles?: CustomArtFiles;
+  searchArt?: typeof searchSteamGridDb;
 }
 
 const ENRICH_BATCH = 10;
@@ -137,6 +143,8 @@ export class LibraryService extends EventEmitter {
   }
 
   private history: PlaytimeHistory = { lastSeen: {}, epicLastPlayed: {}, days: {} };
+  /** N° 35 : images personnalisées du mode démo (en mémoire seulement). */
+  private demoArt: Record<string, CustomArt> = {};
   private activeSession: LiveSession | null = null;
 
   private init(): Promise<void> {
@@ -183,6 +191,24 @@ export class LibraryService extends EventEmitter {
     });
   }
 
+  /**
+   * N° 35 : applique les images personnalisées au moment de l'envoi au rendu seulement : `this.games`
+   * (et le cache) gardent les images d'origine, que l'actualisation et l'enrichissement complètent.
+   */
+  private present(g: Game): Game {
+    const custom = (this.isDemo ? this.demoArt : this.userData.customArt ?? {})[g.id];
+    if (!custom) return g;
+    const kinds = (Object.keys(custom) as ArtKind[]).filter((k) => custom[k]);
+    if (kinds.length === 0) return g;
+    return { ...g, art: { ...g.art, ...custom }, customArt: kinds };
+  }
+
+  /** Même tableau s'il n'y a aucune image personnalisée. */
+  private presentAll(games: Game[]): Game[] {
+    const custom = this.isDemo ? this.demoArt : this.userData.customArt ?? {};
+    return Object.keys(custom).length === 0 ? games : games.map((g) => this.present(g));
+  }
+
   private activityList(): ActivityDay[] {
     return Object.entries(this.history.days)
       .map(([date, d]) => ({ date, minutes: d.minutes, games: d.games }))
@@ -192,13 +218,13 @@ export class LibraryService extends EventEmitter {
   private view(): LibrarySnapshot {
     if (this.isDemo) {
       return {
-        games: this.demoGames, refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
+        games: this.presentAll(this.demoGames), refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
         collections: this.collectionList(this.demoGames),
       };
     }
     const activity = this.activityList();
     return {
-      games: this.games, refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
+      games: this.presentAll(this.games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
       collections: this.collectionList(this.games),
       ...(activity.length > 0 ? { activity } : {}),
@@ -290,7 +316,11 @@ export class LibraryService extends EventEmitter {
     await this.init();
     const g = (this.isDemo ? this.demoGames : this.games).find((x) => x.id === id);
     if (!g) throw new Error(`Jeu introuvable : ${id}`);
-    return g;
+    return this.present(g);
+  }
+
+  private rawGame(id: string): Game | undefined {
+    return (this.isDemo ? this.demoGames : this.games).find((x) => x.id === id);
   }
 
   async refresh(): Promise<LibrarySnapshot> {
@@ -566,10 +596,11 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) {
       const d = demoDetails(id);
-      return { ...d, game: this.demoGames.find((g) => g.id === id) ?? d.game };
+      return { ...d, game: this.present(this.demoGames.find((g) => g.id === id) ?? d.game) };
     }
-    const g = await this.game(id);
-    if (g.platform !== 'steam') return { game: g, achievements: null, news: null };
+    const g = this.rawGame(id);
+    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    if (g.platform !== 'steam') return { game: this.present(g), achievements: null, news: null };
     const { steam } = await this.deps.storage.readSecrets();
     const loadAchievements = this.deps.steamAchievements ?? getAchievements;
     const loadNews = this.deps.steamNews ?? ((appId: string) => getNews(appId));
@@ -593,7 +624,7 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
       }
     }
-    const out: GameDetails = { game, achievements, news };
+    const out: GameDetails = { game: this.present(game), achievements, news };
     if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
     return out;
   }
@@ -760,6 +791,58 @@ export class LibraryService extends EventEmitter {
       this.games = this.withUserData(this.games);
     }
     this.emitChanged();
+  }
+
+  // ---- images personnalisées (n° 35) --------------------------------------------------------
+
+  /** url null : image d'origine. Rejette avec Error('bad-image') si l'adresse n'est pas acceptée. */
+  async setCustomArt(id: string, kind: ArtKind, url: string | null): Promise<void> {
+    await this.init();
+    if (!isArtKind(kind)) throw new Error('Argument invalide');
+    if (url !== null && !isValidCustomArtUrl(url)) throw new Error('bad-image');
+    const apply = (all: Record<string, CustomArt>): { next: Record<string, CustomArt>; old?: string } => {
+      const { [kind]: old, ...others } = all[id] ?? {};
+      const entry: CustomArt = url ? { ...others, [kind]: url } : others;
+      const { [id]: _prev, ...rest } = all;
+      return { next: Object.keys(entry).length > 0 ? { ...rest, [id]: entry } : rest, old };
+    };
+    if (this.isDemo) {
+      this.demoArt = apply(this.demoArt).next;
+    } else {
+      const { next, old } = apply(this.userData.customArt ?? {});
+      const { customArt: _c, ...base } = this.userData;
+      this.userData = Object.keys(next).length > 0 ? { ...base, customArt: next } : base;
+      await this.persistUserData();
+      if (old && old !== url) await this.deps.customArtFiles?.remove(old).catch(() => undefined);
+    }
+    this.emitChanged();
+  }
+
+  /** Image choisie sur le PC (data URL). Rejette avec Error('bad-image'). */
+  async uploadCustomArt(id: string, kind: ArtKind, dataUrl: string): Promise<void> {
+    await this.init();
+    if (!isArtKind(kind)) throw new Error('Argument invalide');
+    const files = this.deps.customArtFiles;
+    if (!files) throw new Error('bad-image');
+    if (!this.rawGame(id)) throw new Error(`Jeu introuvable : ${id}`);
+    const url = await files.save(dataUrl);
+    await this.setCustomArt(id, kind, url);
+  }
+
+  async searchCustomArt(id: string, kind: ArtKind): Promise<ArtSearchResult> {
+    await this.init();
+    if (!isArtKind(kind)) throw new Error('Argument invalide');
+    const g = this.rawGame(id);
+    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    const { steamgriddb } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
+    if (!steamgriddb?.apiKey) return { candidates: [], error: 'no-key' };
+    try {
+      const candidates = await (this.deps.searchArt ?? searchSteamGridDb)(steamgriddb.apiKey, g, kind);
+      return candidates.length > 0 ? { candidates } : { candidates: [], error: 'not-found' };
+    } catch (e) {
+      if (e instanceof HttpError && (e.status === 401 || e.status === 403)) return { candidates: [], error: 'bad-key' };
+      return { candidates: [], error: 'network' };
+    }
   }
 
   // ---- collections (n° 14) ---------------------------------------------------------------------

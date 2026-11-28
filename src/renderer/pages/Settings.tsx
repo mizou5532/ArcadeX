@@ -88,6 +88,9 @@ export default function Settings() {
   const [igdbSecret, setIgdbSecret] = useState('');
   const [igdbBusy, setIgdbBusy] = useState(false);
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
+  // N° 35 : SteamGridDB
+  const [sgdbKey, setSgdbKey] = useState('');
+  const [sgdbBusy, setSgdbBusy] = useState(false);
 
   // Apparence (n° 30) : appliquée et retenue immédiatement
   const appearance = useAppearance();
@@ -213,6 +216,19 @@ export default function Settings() {
       setIgdbErr(errMsg(err));
     } finally {
       setIgdbBusy(false);
+    }
+  };
+
+  const handleSaveSgdb = async (key: string) => {
+    setSgdbBusy(true);
+    try {
+      applySettings(await api.saveSteamGridDb(key));
+      setSgdbKey('');
+      toast(key ? 'Clé SteamGridDB enregistrée' : 'Clé SteamGridDB retirée');
+    } catch (err) {
+      toast(errMsg(err));
+    } finally {
+      setSgdbBusy(false);
     }
   };
 
@@ -719,6 +735,77 @@ export default function Settings() {
             >
               {igdbBusy ? 'Enregistrement…' : 'Enregistrer IGDB'}
             </button>
+          </div>
+        </form>
+      </section>
+
+      {/* N° 35 : SteamGridDB (images personnalisées) */}
+      <section aria-labelledby="sgdb-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="sgdb-title" className="m-0 font-display text-xl font-extrabold">
+              Images personnalisées <span className="text-sm font-medium text-subtle">(facultatif)</span>
+            </h2>
+            <p className="m-0 text-xs text-subtle">
+              Une clé SteamGridDB permet de choisir d’autres jaquettes, bannières et logos (clic droit sur un jeu › « Personnaliser les images… »). Sans clé, tu peux toujours utiliser tes propres fichiers.
+            </p>
+          </div>
+          {settings?.steamgriddb?.configured && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              Configuré
+            </span>
+          )}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (sgdbKey.trim()) void handleSaveSgdb(sgdbKey.trim());
+          }}
+          className="flex flex-col gap-4"
+        >
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="sgdb-key" className="text-sm font-semibold text-text">
+              Clé SteamGridDB
+            </label>
+            <input
+              id="sgdb-key"
+              type="password"
+              value={sgdbKey}
+              onChange={(e) => setSgdbKey(e.target.value)}
+              placeholder={settings?.steamgriddb?.configured ? '•••••••• (enregistrée)' : 'Ta clé SteamGridDB'}
+              className={INPUT_CLS}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <a
+              href="https://www.steamgriddb.com/profile/preferences/api"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
+            >
+              Obtenir une clé sur SteamGridDB
+              <ExternalLink size={12} aria-hidden />
+            </a>
+            <div className="flex items-center gap-2">
+              {settings?.steamgriddb?.configured && (
+                <button
+                  type="button"
+                  disabled={sgdbBusy}
+                  onClick={() => void handleSaveSgdb('')}
+                  className="ghost h-11 cursor-pointer rounded-full px-4 text-sm font-semibold text-subtle disabled:opacity-60"
+                >
+                  Retirer la clé
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={sgdbBusy || !sgdbKey.trim()}
+                className="ghost h-11 cursor-pointer rounded-full border border-fg/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
+              >
+                {sgdbBusy ? 'Enregistrement…' : 'Enregistrer la clé'}
+              </button>
+            </div>
           </div>
         </form>
       </section>

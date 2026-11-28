@@ -722,3 +722,62 @@ describe('Storage', () => {
     expect((await service.snapshot()).games.find((g) => g.id === 'steam:2')?.isNew).toBeUndefined();
   });
 });
+
+describe('LibraryService — images personnalisées (n° 35)', () => {
+  const GRID = 'https://cdn2.steamgriddb.com/grid/1.png';
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(8, 2)]);
+
+  it('applies the custom cover on output only, keeps the original art in the cache and resets it', async () => {
+    const { storage, service } = setup();
+    await storage.writeCache({ games: [game('steam:1', { art: { cover: 'https://cdn.steamstatic.com/c.jpg', hero: 'https://cdn.steamstatic.com/h.jpg' } })], refreshedAt: null });
+    await service.setCustomArt('steam:1', 'cover', GRID);
+    let g = (await service.snapshot()).games[0];
+    expect(g.art).toEqual({ cover: GRID, hero: 'https://cdn.steamstatic.com/h.jpg' });
+    expect(g.customArt).toEqual(['cover']);
+    expect((await service.game('steam:1')).art.cover).toBe(GRID);
+    expect((await storage.readUserData()).customArt).toEqual({ 'steam:1': { cover: GRID } });
+    await service.idle();
+    expect((await storage.readCache())!.games[0].art.cover).toBe('https://cdn.steamstatic.com/c.jpg');
+    await service.setCustomArt('steam:1', 'cover', null);
+    g = (await service.snapshot()).games[0];
+    expect(g.art.cover).toBe('https://cdn.steamstatic.com/c.jpg');
+    expect(g.customArt).toBeUndefined();
+    expect((await storage.readUserData()).customArt).toBeUndefined();
+  });
+
+  it('refuses addresses outside the allowed image hosts', async () => {
+    const { service } = setup();
+    await expect(service.setCustomArt('steam:1', 'cover', 'https://evil.example.com/x.png')).rejects.toThrow('bad-image');
+    await expect(service.setCustomArt('steam:1', 'banner' as never, GRID)).rejects.toThrow('Argument invalide');
+  });
+
+  it('stores an uploaded file and deletes it once replaced', async () => {
+    const { CustomArtFiles } = await import('../../src/main/custom-art');
+    const files = new CustomArtFiles(path.join(dir, 'custom-art'));
+    const { storage, service } = setup({ customArtFiles: files });
+    await storage.writeCache({ games: [game('epic:A')], refreshedAt: null });
+    await service.uploadCustomArt('epic:A', 'logo', `data:image/png;base64,${PNG.toString('base64')}`);
+    const url = (await service.snapshot()).games[0].art.logo!;
+    expect(url).toMatch(/^steammm-img:\/\/custom\/[a-f0-9]{16}\.png$/);
+    const file = path.join(dir, 'custom-art', url.split('/').pop()!);
+    await access(file);
+    await service.setCustomArt('epic:A', 'logo', GRID);
+    await expect(access(file)).rejects.toThrow();
+  });
+
+  it('searches SteamGridDB only with a key and maps errors', async () => {
+    const searchArt = vi.fn(async () => [{ url: GRID, thumb: GRID }]);
+    const { storage, service } = setup({ searchArt });
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+    expect(await service.searchCustomArt('steam:1', 'cover')).toEqual({ candidates: [], error: 'no-key' });
+    await storage.writeSecrets({ steamgriddb: { apiKey: 'K' } });
+    expect(await service.searchCustomArt('steam:1', 'cover')).toEqual({ candidates: [{ url: GRID, thumb: GRID }] });
+    expect(searchArt).toHaveBeenCalledWith('K', expect.objectContaining({ id: 'steam:1' }), 'cover');
+    searchArt.mockResolvedValueOnce([]);
+    expect((await service.searchCustomArt('steam:1', 'cover')).error).toBe('not-found');
+    searchArt.mockRejectedValueOnce(new HttpError(401, 'x'));
+    expect((await service.searchCustomArt('steam:1', 'cover')).error).toBe('bad-key');
+    searchArt.mockRejectedValueOnce(new HttpError(0, 'x'));
+    expect((await service.searchCustomArt('steam:1', 'cover')).error).toBe('network');
+  });
+});

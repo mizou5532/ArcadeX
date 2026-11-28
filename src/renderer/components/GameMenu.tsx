@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ExternalLink, Eye, EyeOff, FolderOpen, FolderPlus, Plus, Star, BookOpen } from 'lucide-react';
+import { Check, ExternalLink, Eye, EyeOff, FolderOpen, FolderPlus, ImageIcon, Plus, Star, BookOpen } from 'lucide-react';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
+import { openArtEditor } from '../art-editor';
 import { gamePath, useToast } from '../hooks';
 
 export interface GameMenuProps {
@@ -115,6 +116,19 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           <EyeOff size={15} className="text-subtle" aria-hidden />
         )}
         {game.hidden ? 'Afficher à nouveau' : 'Masquer ce jeu'}
+      </button>
+
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          onClose();
+          openArtEditor(game.id);
+        }}
+        className={btnCls}
+      >
+        <ImageIcon size={15} className="text-subtle" aria-hidden />
+        Personnaliser les images…
       </button>
 
       <div className="my-1.5 h-px bg-fg/[.08]" />
