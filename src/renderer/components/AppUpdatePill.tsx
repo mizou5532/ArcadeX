@@ -41,6 +41,8 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
 
       {state.notes && <p className="m-0 line-clamp-5 text-sm leading-relaxed text-[#d4d7e0]">{state.notes}</p>}
 
+      {state.status === 'checking' && <div className="text-sm text-[#a3a8b8]">Recherche de mises à jour…</div>}
+
       {state.status === 'available' && (
         <button type="button" className={PRIMARY_BTN} onClick={() => run(api.downloadAppUpdate())}>
           Télécharger et installer
@@ -80,7 +82,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
           <button
             type="button"
             className="ghost h-10 cursor-pointer rounded-full border border-white/12 px-5 text-sm font-semibold text-text"
-            onClick={() => run(api.downloadAppUpdate())}
+            onClick={() => run(state.failedAction === 'check' ? api.checkAppUpdate().then(() => undefined) : api.downloadAppUpdate())}
           >
             Réessayer
           </button>
@@ -96,6 +98,11 @@ export function AppUpdatePill() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const pending = appUpdatePending(state);
+
+  // La pastille disparaît (ex. plus de mise à jour) : le popover ne doit pas se rouvrir tout seul ensuite.
+  useEffect(() => {
+    if (!pending) setOpen(false);
+  }, [pending]);
 
   useEffect(() => {
     if (!open) return;

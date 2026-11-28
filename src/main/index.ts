@@ -12,7 +12,7 @@ import { SettingsService } from './settings-service';
 import { findSteamPath } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
-import { AppUpdateService } from './updater';
+import { AppUpdateService, packagedUpdater } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -87,7 +87,10 @@ app.whenReady().then(() => {
   const settings = new SettingsService({ storage, library: service, steamPath });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
-  const appUpdate = new AppUpdateService({ updater: app.isPackaged ? autoUpdater : null, currentVersion: app.getVersion() });
+  const appUpdate = new AppUpdateService({
+    updater: packagedUpdater(app.isPackaged, () => autoUpdater),
+    currentVersion: app.getVersion(),
+  });
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
 
@@ -96,8 +99,11 @@ app.whenReady().then(() => {
   void service.pollSteamRunning();
   setInterval(() => void service.pollSteamRunning(), 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
-  appUpdate.schedule(10_000, 6 * 60 * 60_000);
-  app.on('before-quit', () => service.stopWatching());
+  const stopUpdateChecks = appUpdate.schedule(10_000, 6 * 60 * 60_000);
+  app.on('before-quit', () => {
+    service.stopWatching();
+    stopUpdateChecks();
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

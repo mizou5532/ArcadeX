@@ -39,14 +39,25 @@ export function releaseNotesText(notes: UpdateInfoLike['releaseNotes']): string 
     .replace(BLOCK_TAG, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, dec?: string, hex?: string, name?: string) => {
-      if (dec) return String.fromCodePoint(Number(dec));
-      if (hex) return String.fromCodePoint(parseInt(hex, 16));
+      if (dec || hex) {
+        const code = dec ? Number(dec) : parseInt(hex!, 16);
+        return Number.isInteger(code) && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+      }
       return ENTITIES[name!.toLowerCase()] ?? m;
     })
     .replace(/\s+/g, ' ')
     .trim();
   if (!text) return undefined;
   return text.length > MAX_NOTES ? `${text.slice(0, MAX_NOTES - 1).trimEnd()}…` : text;
+}
+
+function warn(e: unknown): void {
+  console.warn('[steammm] mise à jour de l’appli :', e instanceof Error ? e.message : String(e));
+}
+
+/** The real updater only exists in the installed app; `load` is not even called otherwise. */
+export function packagedUpdater(isPackaged: boolean, load: () => UpdaterLike): UpdaterLike | null {
+  return isPackaged ? load() : null;
 }
 
 /**
@@ -59,6 +70,8 @@ export class AppUpdateService extends EventEmitter {
   private current: AppUpdateState;
   private busy: 'check' | 'download' | null = null;
   private checking: Promise<AppUpdateState> | null = null;
+  /** State before the running check: a known update survives a failed re-check. */
+  private beforeCheck: AppUpdateState | null = null;
   private downloading: Promise<void> | null = null;
 
   constructor(deps: { updater: UpdaterLike | null; currentVersion: string }) {
@@ -73,7 +86,10 @@ export class AppUpdateService extends EventEmitter {
     return { ...this.current };
   }
 
-  /** Asks GitHub for a newer version. A downloading / downloaded update is kept as is. */
+  /**
+   * Asks GitHub for a newer version. A downloading / downloaded update is kept as is; an already
+   * known version stays visible while checking and is restored if the re-check fails.
+   */
   check(): Promise<AppUpdateState> {
     const updater = this.updater;
     if (!updater || this.current.status === 'downloading' || this.current.status === 'downloaded') {
@@ -81,19 +97,22 @@ export class AppUpdateService extends EventEmitter {
     }
     this.checking ??= (async () => {
       this.busy = 'check';
-      this.set({ status: 'checking' });
+      this.beforeCheck = this.state();
+      this.startChecking();
       try {
         const result = await updater.checkForUpdates();
         if (this.current.status === 'checking') {
-          if (!result) this.set({ status: 'idle' });
-          else if (result.isUpdateAvailable) this.setAvailable(result.updateInfo);
-          else this.set({ status: 'not-available' });
+          if (result?.isUpdateAvailable) this.setAvailable(result.updateInfo);
+          else if (result) this.set({ status: 'not-available' });
+          else if (this.beforeCheck.version) this.set(this.beforeCheck);
+          else this.set({ status: 'idle' });
         }
       } catch (e) {
-        this.fail(CHECK_ERROR, e);
+        this.failCheck(e);
       } finally {
         this.busy = null;
         this.checking = null;
+        this.beforeCheck = null;
       }
       return this.state();
     })();
@@ -109,12 +128,12 @@ export class AppUpdateService extends EventEmitter {
     }
     this.downloading ??= (async () => {
       this.busy = 'download';
-      this.set({ ...this.current, status: 'downloading', percent: 0, error: undefined });
+      this.set({ status: 'downloading', version: this.current.version, notes: this.current.notes, percent: 0 });
       try {
         await updater.downloadUpdate();
         if (this.current.status === 'downloading') this.set({ ...this.current, status: 'downloaded', percent: 100 });
       } catch (e) {
-        this.fail(DOWNLOAD_ERROR, e);
+        this.failDownload(e);
       } finally {
         this.busy = null;
         this.downloading = null;
@@ -147,7 +166,7 @@ export class AppUpdateService extends EventEmitter {
     updater.autoInstallOnAppQuit = true;
     updater.on('checking-for-update', () => {
       const { status } = this.current;
-      if (status !== 'checking' && status !== 'downloading' && status !== 'downloaded') this.set({ status: 'checking' });
+      if (status !== 'checking' && status !== 'downloading' && status !== 'downloaded') this.startChecking();
     });
     updater.on('update-available', (info) => {
       if (this.current.status === 'checking') this.setAvailable(info);
@@ -165,8 +184,9 @@ export class AppUpdateService extends EventEmitter {
     });
     updater.on('error', (e) => {
       // The failing operation (check / download) also rejects; outside of one, only log.
-      if (this.busy) this.fail(this.busy === 'check' ? CHECK_ERROR : DOWNLOAD_ERROR, e);
-      else console.warn('[steammm] mise à jour de l’appli :', e?.message ?? String(e));
+      if (this.busy === 'check') this.failCheck(e);
+      else if (this.busy === 'download') this.failDownload(e);
+      else warn(e);
     });
   }
 
@@ -174,11 +194,25 @@ export class AppUpdateService extends EventEmitter {
     this.set({ status: 'available', version: info.version, notes: releaseNotesText(info.releaseNotes) });
   }
 
-  private fail(message: string, e: unknown): void {
-    if (this.current.status === 'error' && this.current.error === message) return;
-    console.warn('[steammm] mise à jour de l’appli :', e instanceof Error ? e.message : String(e));
-    const keep = this.busy === 'download' ? { version: this.current.version, notes: this.current.notes } : {};
-    this.set({ status: 'error', ...keep, error: message });
+  /** 'checking' keeps the version / notes already known, so the pastille stays visible. */
+  private startChecking(): void {
+    this.set({ status: 'checking', version: this.current.version, notes: this.current.notes });
+  }
+
+  // The error event and the rejection both report the same failure: only the first one acts.
+  private failCheck(e: unknown): void {
+    if (this.current.status !== 'checking') return;
+    warn(e);
+    const before = this.beforeCheck;
+    if (before?.version) this.set(before);
+    else this.set({ status: 'error', error: CHECK_ERROR, failedAction: 'check' });
+  }
+
+  private failDownload(e: unknown): void {
+    if (this.current.status !== 'downloading') return;
+    warn(e);
+    const { version, notes } = this.current;
+    this.set({ status: 'error', version, notes, error: DOWNLOAD_ERROR, failedAction: 'download' });
   }
 
   private set(next: Omit<AppUpdateState, 'currentVersion'>): void {
@@ -187,6 +221,7 @@ export class AppUpdateService extends EventEmitter {
     if (next.notes !== undefined) state.notes = next.notes;
     if (next.percent !== undefined) state.percent = next.percent;
     if (next.error !== undefined) state.error = next.error;
+    if (next.failedAction !== undefined) state.failedAction = next.failedAction;
     this.current = state;
     this.emit('changed', this.state());
   }

@@ -26,6 +26,8 @@ export interface SettingsView { steam: { configured: boolean; steamId?: string; 
 export interface AppUpdateState {
   status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string; version?: string; notes?: string; percent?: number; error?: string;
+  /** Avec 'error' : l'opération à relancer (« Réessayer »). */
+  failedAction?: 'check' | 'download';
 }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;

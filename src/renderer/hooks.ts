@@ -45,10 +45,14 @@ export function useAppUpdate() {
   return useQuery({ queryKey: ['appUpdate'], queryFn: () => api.getAppUpdate() });
 }
 
-/** Une mise à jour est connue (disponible, en cours, prête ou en échec de téléchargement) : on montre la pastille. */
+/**
+ * Une nouvelle version est connue (disponible, nouvelle recherche en cours, téléchargement,
+ * prête ou en échec) : on montre la pastille.
+ */
 export function appUpdatePending(s: AppUpdateState | undefined): boolean {
   if (!s) return false;
-  return s.status === 'available' || s.status === 'downloading' || s.status === 'downloaded' || (s.status === 'error' && !!s.version);
+  if (s.status === 'available' || s.status === 'downloading' || s.status === 'downloaded') return true;
+  return (s.status === 'checking' || s.status === 'error') && !!s.version;
 }
 
 export function useToast(): (msg: string) => void {

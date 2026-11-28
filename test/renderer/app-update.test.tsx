@@ -90,10 +90,11 @@ describe('pastille « Nouvelle version »', () => {
     expect(install).toHaveBeenCalled();
   });
 
-  it('affiche une erreur courte et « Réessayer » relance le téléchargement', async () => {
+  it('erreur de téléchargement : « Réessayer » relance le téléchargement', async () => {
     const user = userEvent.setup();
-    mockAppUpdate({ ...AVAILABLE, status: 'error', error: 'Le téléchargement de la mise à jour a échoué.' });
+    mockAppUpdate({ ...AVAILABLE, status: 'error', failedAction: 'download', error: 'Le téléchargement de la mise à jour a échoué.' });
     const download = vi.spyOn(api, 'downloadAppUpdate').mockResolvedValue();
+    const check = vi.spyOn(api, 'checkAppUpdate').mockResolvedValue(AVAILABLE);
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
@@ -101,6 +102,43 @@ describe('pastille « Nouvelle version »', () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le téléchargement de la mise à jour a échoué.');
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
     expect(download).toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('erreur de vérification : « Réessayer » relance la recherche', async () => {
+    const user = userEvent.setup();
+    const error = 'Impossible de vérifier les mises à jour. Vérifie ta connexion.';
+    mockAppUpdate({ ...AVAILABLE, status: 'error', failedAction: 'check', error });
+    const download = vi.spyOn(api, 'downloadAppUpdate').mockResolvedValue();
+    const check = vi.spyOn(api, 'checkAppUpdate').mockResolvedValue(AVAILABLE);
+    renderTopBar();
+
+    await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(error);
+    await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
+    expect(check).toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('reste visible (popover ouvert) pendant une nouvelle recherche ; ne se rouvre pas toute seule', async () => {
+    const user = userEvent.setup();
+    const stream = mockAppUpdate(AVAILABLE);
+    renderTopBar();
+
+    await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    stream.push({ ...AVAILABLE, status: 'checking' });
+    // TanStack Query notifie les observateurs au tick suivant : on attend le rendu.
+    expect(await within(dialog).findByText(/Recherche de mises à jour/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Nouvelle version/ })).toBeInTheDocument();
+    expect(within(dialog).getByText('Steammm 0.3.0 est disponible')).toBeInTheDocument();
+
+    stream.push({ status: 'not-available', currentVersion: '0.2.0' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Nouvelle version/ })).not.toBeInTheDocument());
+    stream.push(AVAILABLE);
+    expect(await screen.findByRole('button', { name: /Nouvelle version/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: /Nouvelle version de Steammm/ })).not.toBeInTheDocument();
   });
 
   it('se ferme avec Échap', async () => {

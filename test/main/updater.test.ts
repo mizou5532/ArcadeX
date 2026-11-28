@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppUpdateState } from '@shared/types';
-import { AppUpdateService, releaseNotesText, type UpdaterLike } from '../../src/main/updater';
+import { AppUpdateService, packagedUpdater, releaseNotesText, type UpdateInfoLike, type UpdaterLike } from '../../src/main/updater';
 
 /** Fake electron-updater: tests drive its events and promise outcomes. */
 class FakeUpdater extends EventEmitter implements UpdaterLike {
   autoDownload = true;
   autoInstallOnAppQuit = false;
-  checkForUpdates = vi.fn(async (): Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null> => null);
+  checkForUpdates = vi.fn(async (): Promise<{ isUpdateAvailable: boolean; updateInfo: UpdateInfoLike } | null> => null);
   downloadUpdate = vi.fn(async (): Promise<unknown> => []);
   quitAndInstall = vi.fn();
 }
@@ -74,6 +74,7 @@ describe('AppUpdateService', () => {
     const state = await service.check();
     expect(state.status).toBe('error');
     expect(state.error).toBe('Impossible de vérifier les mises à jour. Vérifie ta connexion.');
+    expect(state.failedAction).toBe('check');
     expect(state.version).toBeUndefined();
   });
 
@@ -125,7 +126,12 @@ describe('AppUpdateService', () => {
     await service.check();
     fake.downloadUpdate.mockRejectedValueOnce(new Error('sha512 checksum mismatch'));
     await service.download();
-    expect(service.state()).toMatchObject({ status: 'error', version: '0.3.0', error: 'Le téléchargement de la mise à jour a échoué.' });
+    expect(service.state()).toMatchObject({
+      status: 'error',
+      version: '0.3.0',
+      error: 'Le téléchargement de la mise à jour a échoué.',
+      failedAction: 'download',
+    });
 
     fake.downloadUpdate.mockImplementation(async () => {
       fake.emit('update-downloaded', { version: '0.3.0' });
@@ -133,6 +139,48 @@ describe('AppUpdateService', () => {
     });
     await service.download();
     expect(service.state().status).toBe('downloaded');
+  });
+
+  it('a re-check keeps the known version visible while checking', async () => {
+    const { fake, service, changes } = setup();
+    fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.0', releaseNotes: 'Notes' } });
+    await service.check();
+    changes.length = 0;
+    fake.checkForUpdates.mockImplementation(async () => {
+      fake.emit('checking-for-update');
+      fake.emit('update-available', { version: '0.3.0', releaseNotes: 'Notes' });
+      return { isUpdateAvailable: true, updateInfo: { version: '0.3.0' } };
+    });
+    await service.check();
+    expect(changes[0]).toEqual({ status: 'checking', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes' });
+    expect(service.state()).toMatchObject({ status: 'available', version: '0.3.0' });
+  });
+
+  it('available → failed re-check → back to available (the update stays known)', async () => {
+    const { fake, service } = setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.0', releaseNotes: 'Notes' } });
+    await service.check();
+    fake.checkForUpdates.mockImplementation(async () => {
+      fake.emit('error', new Error('offline'));
+      throw new Error('offline');
+    });
+    expect(await service.check()).toEqual({ status: 'available', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes' });
+    expect(console.warn).toHaveBeenCalledTimes(1);
+
+    fake.checkForUpdates.mockResolvedValue(null);
+    expect((await service.check()).status).toBe('available');
+  });
+
+  it('a failed download survives a failed re-check (retry still downloads)', async () => {
+    const { fake, service } = setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.0' } });
+    await service.check();
+    fake.downloadUpdate.mockRejectedValueOnce(new Error('reset'));
+    await service.download();
+    fake.checkForUpdates.mockRejectedValue(new Error('offline'));
+    expect(await service.check()).toMatchObject({ status: 'error', version: '0.3.0', failedAction: 'download' });
   });
 
   it('download does nothing when no update is available', async () => {
@@ -180,12 +228,27 @@ describe('AppUpdateService', () => {
   });
 });
 
+describe('packagedUpdater', () => {
+  it('only loads the real updater in the installed app', () => {
+    const fake = new FakeUpdater();
+    const load = vi.fn(() => fake);
+    expect(packagedUpdater(false, load)).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    expect(packagedUpdater(true, load)).toBe(fake);
+  });
+});
+
 describe('releaseNotesText', () => {
   it('turns HTML into plain text and truncates', () => {
     expect(releaseNotesText('<h2>Nouveautés</h2><ul><li>A</li><li>B&nbsp;C</li></ul>')).toBe('Nouveautés A B C');
     const long = releaseNotesText('x'.repeat(500));
     expect(long!.length).toBe(300);
     expect(long!.endsWith('…')).toBe(true);
+  });
+
+  it('decodes valid numeric entities and leaves out-of-range ones untouched', () => {
+    expect(releaseNotesText('&#233;t&#xE9; &#99999999; &#x110000; &#x10FFFF;')).toBe('été &#99999999; &#x110000; \u{10FFFF}');
+    expect(releaseNotesText('&#1' + '0'.repeat(400) + ';')).toBe('&#1' + '0'.repeat(296) + '…');
   });
 
   it('joins the notes of a list and returns undefined when empty', () => {
