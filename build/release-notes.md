@@ -1,4 +1,4 @@
 ### Nouveautés
 
-- **Récap annuel « Ton année 2026 »** : un bouton dédié dans **Stats** ouvre une rétrospective complète de ton année (jeux lancés, temps joué, jours actifs, succès débloqués, genre de l'année, mois le plus actif et ton Top 5 cliquable), avec un sélecteur pour remonter aux années précédentes.
-- **Gestion du stockage** : une nouvelle section dans **Stats** classe tous tes jeux installés du plus lourd au plus léger, affiche la répartition Steam / Epic sur le disque, repère les jeux non lancés depuis plus de 6 mois pour libérer de l'espace facilement, et permet d'ouvrir le dossier ou de désinstaller un jeu en un clic (avec confirmation).
+- **Badge « Nouveau »** : les jeux nouvellement détectés dans ta bibliothèque affichent une pastille **Nouveau** pendant 7 jours sur leur jaquette (tes anciens jeux ne sont pas marqués).
+- **Gratuit sur Epic cette semaine** : une nouvelle rangée sur l'accueil affiche les jeux gratuits du moment sur l'Epic Games Store avec la date de fin d'offre et un accès direct à la page Epic pour les récupérer.
