@@ -42,13 +42,20 @@ describe('page Fiche de jeu', () => {
     expect(await screen.findByRole('dialog', { name: /Succès/ })).toBeInTheDocument();
   });
 
-  it('affiche — pour les succès et masque Actus/Succès pour un jeu Epic', async () => {
+  it('affiche des tuiles utiles (taille, état, note) et masque le bloc vide pour un jeu Epic (n° 19)', async () => {
+    const user = userEvent.setup();
+    const folderSpy = vi.spyOn(api, 'openFolder').mockResolvedValue();
     setup('epic:Calluna');
 
-    const achTile = await screen.findByTestId('stat-achievements');
-    expect(achTile).toHaveTextContent('—');
+    expect(await screen.findByText('85')).toBeInTheDocument();
+    expect(screen.getByText('TAILLE')).toBeInTheDocument();
+    expect(screen.getByText('ÉTAT')).toBeInTheDocument();
+    expect(screen.queryByTestId('stat-achievements')).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Actus' })).toBeNull();
-    expect(screen.getByText(/Non disponible pour les jeux Epic/)).toBeInTheDocument();
+    expect(screen.queryByText(/Non disponible pour les jeux Epic/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /Ouvrir le dossier/ }));
+    expect(folderSpy).toHaveBeenCalledWith('epic:Calluna');
   });
 
   it('affiche le bouton Installer pour un jeu non installé et appelle api.install', async () => {

@@ -1,4 +1,5 @@
-import { formatLastPlayed, formatPlaytime } from '@shared/format';
+import { formatBytes, formatLastPlayed, formatPlaytime } from '@shared/format';
+import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 
 function shortLastPlayed(iso: string | null, playtime: number | null): string {
@@ -17,6 +18,7 @@ function criticBadgeStyle(score: number): { background: string; color: string } 
 }
 
 export function StatTiles({ game }: { game: Game }) {
+  const isSteam = game.platform === 'steam';
   const last = shortLastPlayed(game.lastPlayed, game.playtimeMinutes);
   const playtime = formatPlaytime(game.playtimeMinutes);
   const ach = game.achievements && game.achievements.total > 0 ? game.achievements : null;
@@ -29,23 +31,81 @@ export function StatTiles({ game }: { game: Game }) {
         ? 'IGDB'
         : undefined;
 
+  const tileCls = 'flex flex-col gap-1 px-[22px] py-3';
+  const labelCls = 'text-[11px] font-bold tracking-[0.1em] text-subtle';
+
+  // N° 19 : pour Epic, on n'affiche que les tuiles utiles (état, taille, version, note, temps si connu).
+  if (!isSteam) {
+    const statusLabel = hasUpdate(game) ? 'Mise à jour' : game.installed ? 'Installé' : 'Non installé';
+    return (
+      <div className="flex flex-wrap divide-x divide-fg/[.07] overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
+        <div className={tileCls}>
+          <span className={labelCls}>ÉTAT</span>
+          <span className="text-lg font-bold text-text">{statusLabel}</span>
+        </div>
+
+        {game.sizeOnDisk != null && (
+          <div className={tileCls}>
+            <span className={labelCls}>TAILLE</span>
+            <span className="text-lg font-bold text-text">{formatBytes(game.sizeOnDisk)}</span>
+          </div>
+        )}
+
+        {game.playtimeMinutes !== null && (
+          <div className={tileCls}>
+            <span className={labelCls}>TEMPS DE JEU</span>
+            <span className="text-lg font-bold text-text">{playtime}</span>
+          </div>
+        )}
+
+        {game.lastPlayed && (
+          <div className={tileCls}>
+            <span className={labelCls}>DERNIÈRE SESSION</span>
+            <span className="text-lg font-bold text-text">{last}</span>
+          </div>
+        )}
+
+        {game.version && (
+          <div className={tileCls}>
+            <span className={labelCls}>VERSION</span>
+            <span className="max-w-[160px] truncate text-lg font-bold text-text" title={game.version}>
+              {game.version}
+            </span>
+          </div>
+        )}
+
+        {critic != null && (
+          <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
+            <span className={labelCls}>NOTE CRITIQUE</span>
+            <span className="flex items-center gap-2 text-lg font-bold">
+              <span
+                className="rounded-lg px-2 py-[1px] font-display font-extrabold"
+                style={criticBadgeStyle(critic)}
+              >
+                {Math.round(critic)}
+              </span>
+              {criticSource && <span className="text-[13px] font-medium text-subtle">{criticSource}</span>}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-wrap overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
-      <div className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3">
-        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">DERNIÈRE SESSION</span>
+    <div className="flex flex-wrap divide-x divide-fg/[.07] overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
+      <div className={tileCls}>
+        <span className={labelCls}>DERNIÈRE SESSION</span>
         <span className="text-lg font-bold text-text">{last}</span>
       </div>
 
-      <div className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3">
-        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">TEMPS DE JEU</span>
+      <div className={tileCls}>
+        <span className={labelCls}>TEMPS DE JEU</span>
         <span className="text-lg font-bold text-text">{playtime}</span>
       </div>
 
-      <div
-        data-testid="stat-achievements"
-        className="flex flex-col gap-1 border-r border-fg/[.07] px-[22px] py-3"
-      >
-        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">SUCCÈS</span>
+      <div data-testid="stat-achievements" className={tileCls}>
+        <span className={labelCls}>SUCCÈS</span>
         {ach ? (
           <div className="flex items-center gap-3">
             <span className="text-lg font-bold text-text">
@@ -63,11 +123,8 @@ export function StatTiles({ game }: { game: Game }) {
         )}
       </div>
 
-      <div
-        className="flex flex-col gap-1 px-[22px] py-3"
-        title={criticSource ? `Source : ${criticSource}` : undefined}
-      >
-        <span className="text-[11px] font-bold tracking-[0.1em] text-subtle">NOTE CRITIQUE</span>
+      <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
+        <span className={labelCls}>NOTE CRITIQUE</span>
         {critic != null ? (
           <span className="flex items-center gap-2 text-lg font-bold">
             <span

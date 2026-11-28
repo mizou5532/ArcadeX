@@ -93,7 +93,11 @@ export async function loadEpicGames(
       update: i ? updateFor(i.version, latest[appName]) : null,
       epic: { namespace, catalogItemId, appName },
     };
-    if (i) { game.installPath = i.installPath; game.sizeOnDisk = i.sizeOnDisk; }
+    if (i) {
+      game.installPath = i.installPath;
+      game.sizeOnDisk = i.sizeOnDisk;
+      if (i.version) game.version = i.version;
+    }
     return game;
   });
   return { games, errors, session: s };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderOpen } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
 import { isTechnicalCategory, queryGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
@@ -255,6 +255,18 @@ export default function GameDetail() {
         <button type="button" onClick={openStore} className={linkCls}>
           Boutique ↗
         </button>
+        {game.installPath && (
+          <button
+            type="button"
+            onClick={() =>
+              void api.openFolder(game.id).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+            }
+            className={linkCls}
+          >
+            <FolderOpen size={15} aria-hidden />
+            Ouvrir le dossier
+          </button>
+        )}
         {isSteam && (
           <>
             <a
@@ -395,9 +407,15 @@ export default function GameDetail() {
               )}
             </section>
           ) : (
-            <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
-              Actus et succès : Non disponible pour les jeux Epic.
-            </p>
+            !game.meta && (
+              <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
+                Connecte IGDB dans les{' '}
+                <Link to="/settings" className="font-semibold text-accent hover:underline">
+                  Réglages
+                </Link>{' '}
+                pour compléter automatiquement le résumé, la note et les captures de ce jeu Epic.
+              </p>
+            )
           )}
         </div>
 

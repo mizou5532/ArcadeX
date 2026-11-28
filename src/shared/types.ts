@@ -10,7 +10,7 @@ export interface GameMeta {
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export interface Game {
   id: string; platform: Platform; platformId: string; title: string;
-  installed: boolean; installPath?: string; sizeOnDisk?: number;
+  installed: boolean; installPath?: string; sizeOnDisk?: number; version?: string;
   playtimeMinutes: number | null; lastPlayed: string | null;
   achievements: AchievementSummary | null;
   art: { hero?: string; logo?: string; cover?: string; header?: string };
