@@ -19,7 +19,7 @@ export type IgdbResult = GameMeta & { art: Partial<Game['art']> };
 export function cleanTitle(t: string): string {
   return t
     .replace(/[™®©]/g, '')
-    .replace(/\s+-\s+[^-]*\b[eé]dition\b.*$/i, '')
+    .replace(/\s+-\s+[^-]*(?<![\p{L}\p{N}])[eé]dition(?![\p{L}\p{N}]).*$/iu, '')
     .replace(/\s*[-:–—]?\s*(?:game of the year|definitive)\s+edition\b.*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -45,19 +45,18 @@ export class IgdbClient {
   }
 
   private async query(body: string): Promise<IgdbGame[]> {
-    const call = async (force: boolean) => {
-      const token = await this.getToken(force);
-      return fetchJson<IgdbGame[]>(GAMES_URL, {
+    const call = (token: string) =>
+      fetchJson<IgdbGame[]>(GAMES_URL, {
         method: 'POST',
         headers: { 'Client-ID': this.creds.clientId, Authorization: `Bearer ${token}`, Accept: 'application/json' },
         body,
       });
-    };
     return this.limiter.schedule(async () => {
+      const token = await this.getToken();
       try {
-        return await call(false);
+        return await call(token);
       } catch (e) {
-        if (e instanceof HttpError && e.status === 401) return call(true);
+        if (e instanceof HttpError && e.status === 401) return call(await this.getToken(true));
         throw e;
       }
     });

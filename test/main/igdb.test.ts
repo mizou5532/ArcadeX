@@ -16,6 +16,8 @@ describe('cleanTitle', () => {
     expect(cleanTitle('Witcher 3: Game of the Year Edition')).toBe('Witcher 3');
     expect(cleanTitle('Doom Definitive Edition')).toBe('Doom');
     expect(cleanTitle('Foo®©')).toBe('Foo');
+    expect(cleanTitle('Foo - Édition Collector')).toBe('Foo');
+    expect(cleanTitle('Foo - Deluxe Édition')).toBe('Foo');
   });
 });
 
@@ -68,6 +70,31 @@ describe('IgdbClient', () => {
     expect(tokens).toBe(2);
     await c.findGame('Hades');
     expect(tokens).toBe(2);
+  });
+
+  it('re-fetches the token after expiry', async () => {
+    vi.useFakeTimers();
+    try {
+      let tokens = 0;
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('twitch') ? tok(`T${++tokens}`, 3600) : new Response(games, { status: 200 }))));
+      const c = mk();
+      await c.findGame('Hades');
+      vi.advanceTimersByTime(3500 * 1000);
+      await c.findGame('Hades');
+      expect(tokens).toBe(1);
+      vi.advanceTimersByTime(100 * 1000);
+      await c.findGame('Hades');
+      expect(tokens).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry when the token endpoint itself returns 401', async () => {
+    const f = vi.fn(async () => new Response('x', { status: 401 }));
+    vi.stubGlobal('fetch', f);
+    await expect(mk().findGame('Hades')).rejects.toMatchObject({ status: 401 });
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it('does not leak secrets in errors', async () => {

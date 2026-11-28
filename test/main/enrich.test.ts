@@ -22,7 +22,7 @@ describe('needsEnrichment', () => {
 });
 
 describe('enrichGame', () => {
-  it('Metacritic wins over IGDB (when steam has no score IGDB is still not asked if it has one)', async () => {
+  it('keeps the Metacritic score and skips IGDB when Steam already has one', async () => {
     const igdb = igdbWith(igdbMeta);
     const g = await enrichGame(game(), { steamDetails: async () => meta({ criticScore: 89, criticSource: 'metacritic' }), igdb }, now);
     expect(g.meta!.criticScore).toBe(89);
@@ -42,6 +42,7 @@ describe('enrichGame', () => {
   it('Epic without IGDB has no criticScore', async () => {
     const g = await enrichGame(game({ platform: 'epic', id: 'epic:x' }), { steamDetails: vi.fn(), igdb: null }, now);
     expect(g.meta?.criticScore).toBeUndefined();
+    expect(g.meta).toBeNull();
   });
 
   it('IGDB HttpError returns the game unchanged', async () => {
