@@ -21,11 +21,12 @@ export const THEMES: ThemeInfo[] = [
   { id: 'clair', label: 'Clair', description: 'Fond clair pour jouer en journée' },
 ];
 
-export type AccentId = 'theme' | 'or' | 'cyan' | 'violet' | 'menthe' | 'corail' | 'rouge' | 'rose';
+export type AccentId = 'theme' | 'auto' | 'or' | 'cyan' | 'violet' | 'menthe' | 'corail' | 'rouge' | 'rose';
 
 /** N° 29 : « Celle du thème » garde l'accent du thème ; les autres sont dans styles.css ([data-accent="…"]). */
 export const ACCENTS: { id: AccentId; label: string }[] = [
   { id: 'theme', label: 'Celle du thème' },
+  { id: 'auto', label: 'Couleur du jeu' },
   { id: 'or', label: 'Or' },
   { id: 'cyan', label: 'Cyan' },
   { id: 'violet', label: 'Violet' },
@@ -71,11 +72,13 @@ export interface Appearance {
   tilt: boolean;
   /** N° 33 : flou et transparence (désactivables pour les PC modestes). */
   blur: boolean;
+  /** N° 31 : halo et teinte aux couleurs de l'illustration du jeu (bannières, fiche). */
+  ambient: boolean;
 }
 
 export const APPEARANCE_KEY = 'steammm.appearance';
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true,
+  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true,
 };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
@@ -97,6 +100,7 @@ export function loadAppearance(): Appearance {
       motion: isMotion(parsed.motion) ? parsed.motion : DEFAULT_APPEARANCE.motion,
       tilt: bool(parsed.tilt, DEFAULT_APPEARANCE.tilt),
       blur: bool(parsed.blur, DEFAULT_APPEARANCE.blur),
+      ambient: bool(parsed.ambient, DEFAULT_APPEARANCE.ambient),
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -113,7 +117,8 @@ export function saveAppearance(a: Appearance): void {
 
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement): void {
   root.dataset.theme = a.theme;
-  if (a.accent === 'theme') delete root.dataset.accent;
+  // « Couleur du jeu » : accent du thème partout, sauf sur les bannières et la fiche (ambient.ts).
+  if (a.accent === 'theme' || a.accent === 'auto') delete root.dataset.accent;
   else root.dataset.accent = a.accent;
   if (a.motion === 'full') delete root.dataset.motion;
   else root.dataset.motion = a.motion;

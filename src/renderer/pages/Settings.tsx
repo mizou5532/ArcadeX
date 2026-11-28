@@ -298,7 +298,13 @@ export default function Settings() {
           {ACCENTS.map((a) => {
             const selected = appearance.accent === a.id;
             // La pastille montre la vraie couleur : celle du thème, ou celle du bloc [data-accent].
-            const scope = a.id === 'theme' ? { 'data-theme': appearance.theme } : { 'data-accent': a.id };
+            const scope =
+              a.id === 'theme' ? { 'data-theme': appearance.theme } : a.id === 'auto' ? {} : { 'data-accent': a.id };
+            // « Couleur du jeu » : pastille arc-en-ciel (la couleur dépend de chaque jeu).
+            const swatchStyle =
+              a.id === 'auto'
+                ? { background: 'conic-gradient(var(--score-low), var(--score-mid), var(--recent), var(--steam), var(--score-low))' }
+                : undefined;
             return (
               <button
                 key={a.id}
@@ -312,7 +318,7 @@ export default function Settings() {
                   selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 text-soft hover:border-fg/25'
                 }`}
               >
-                <span {...scope} className="h-7 w-7 rounded-full bg-accent" aria-hidden />
+                <span {...scope} style={swatchStyle} className="h-7 w-7 rounded-full bg-accent" aria-hidden />
                 {a.label}
               </button>
             );
@@ -361,6 +367,12 @@ export default function Settings() {
         </div>
       </div>
       <div className="flex flex-col gap-3">
+        <AppearanceSwitch
+          label="Ambiance aux couleurs du jeu"
+          hint="Les bannières et les fiches prennent un halo de la couleur de l'illustration du jeu."
+          on={appearance.ambient}
+          onChange={(ambient) => updateAppearance({ ambient })}
+        />
         <AppearanceSwitch
           label="Effet 3D au survol des jaquettes"
           hint="La jaquette s'incline et un reflet suit la souris (sans effet si les animations sont réduites)."

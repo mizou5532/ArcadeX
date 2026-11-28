@@ -1,9 +1,11 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatLastPlayed } from '@shared/format';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
 import { imageSrc } from '../image-src';
+import { useAppearance } from '../appearance';
+import { ambientStyle, useAmbientColor } from '../ambient';
 import { useAction, useGameDetails, useLibrary, useToast } from '../hooks';
 import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
@@ -63,6 +65,16 @@ export default function GameDetail() {
       update: gameFromLibrary.update,
     };
   }, [details, gameFromLibrary]);
+
+  // N° 31 : la fiche entière prend la teinte (et, en mode « Couleur du jeu », l'accent) de l'illustration.
+  const { ambient, accent } = useAppearance();
+  const ambientColor = useAmbientColor([game?.art.header, game?.art.hero, game?.art.cover], ambient || accent === 'auto');
+  const pageStyle: CSSProperties = {
+    ...(ambientStyle(ambientColor, { ambient, accent }) as CSSProperties),
+    ...(ambient && ambientColor
+      ? { background: 'linear-gradient(180deg, color-mix(in srgb, var(--ambient) 12%, var(--page-bg)) 0, var(--page-bg) 1100px)' }
+      : {}),
+  };
 
   const filteredNews = useMemo(() => {
     const items = details?.news ?? [];
@@ -130,7 +142,7 @@ export default function GameDetail() {
     }`;
 
   return (
-    <div className="pb-16">
+    <div className="pb-16" style={pageStyle}>
       <Hero
         game={game}
         variant="detail"

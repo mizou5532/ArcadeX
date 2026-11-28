@@ -12,7 +12,7 @@ import { DEMO_GAMES } from '@shared/demo';
 import { GameCover } from '../../src/renderer/components/GameCover';
 import Settings from '../../src/renderer/pages/Settings';
 
-const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true };
+const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true };
 
 afterEach(() => {
   cleanup();
@@ -78,7 +78,7 @@ describe('apparence : thèmes (n° 30)', () => {
 describe("apparence : couleur d'accent (n° 29)", () => {
   it("par défaut, la couleur du thème ; sinon une des couleurs proposées", () => {
     expect(loadAppearance().accent).toBe('theme');
-    expect(ACCENTS.map((a) => a.label)).toEqual(['Celle du thème', 'Or', 'Cyan', 'Violet', 'Menthe', 'Corail', 'Rouge', 'Rose']);
+    expect(ACCENTS.map((a) => a.label)).toEqual(['Celle du thème', 'Couleur du jeu', 'Or', 'Cyan', 'Violet', 'Menthe', 'Corail', 'Rouge', 'Rose']);
     saveAppearance({ ...BASE, accent: 'cyan' });
     expect(loadAppearance()).toMatchObject({ theme: 'nuit', accent: 'cyan' });
     localStorage.setItem(APPEARANCE_KEY, '{"theme":"nuit","accent":"fuchsia"}');
@@ -95,7 +95,7 @@ describe("apparence : couleur d'accent (n° 29)", () => {
   it('chaque couleur définit --accent et --on-accent, après les thèmes pour primer sur eux', () => {
     const css = readFileSync(join(__dirname, '../../src/renderer/styles.css'), 'utf8');
     const lastTheme = css.lastIndexOf('[data-theme="clair"] {');
-    for (const a of ACCENTS.filter((x) => x.id !== 'theme')) {
+    for (const a of ACCENTS.filter((x) => x.id !== 'theme' && x.id !== 'auto')) {
       const at = css.indexOf(`[data-accent="${a.id}"]`);
       expect(at, a.id).toBeGreaterThan(lastTheme);
       const block = css.slice(at, css.indexOf('}', at));
@@ -225,7 +225,8 @@ describe('apparence : animations, effet 3D et flou (n° 33)', () => {
     await user.click(within(motion).getByRole('radio', { name: 'Réduites' }));
     await user.click(screen.getByRole('switch', { name: 'Effet 3D au survol des jaquettes' }));
     await user.click(screen.getByRole('switch', { name: 'Flou et transparence' }));
-    expect(loadAppearance()).toMatchObject({ motion: 'reduced', tilt: true, blur: false });
+    await user.click(screen.getByRole('switch', { name: 'Ambiance aux couleurs du jeu' }));
+    expect(loadAppearance()).toMatchObject({ motion: 'reduced', tilt: true, blur: false, ambient: false });
     expect(document.documentElement.dataset.motion).toBe('reduced');
     expect(document.documentElement.dataset.blur).toBe('off');
   });

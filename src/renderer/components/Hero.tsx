@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { Download, Play, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import type { Game } from '@shared/types';
 import { ArtImage, LogoFallback, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
-import { useReducedMotionPref } from '../appearance';
+import { useAppearance, useReducedMotionPref } from '../appearance';
+import { AMBIENT_GLOW, ambientStyle, useAmbientColor } from '../ambient';
 
 /** Fond de page à `pct` % d'opacité : fond la bannière dans la page, quel que soit le thème. */
 const fadeBg = (pct: number) => `color-mix(in srgb, var(--bg) ${pct}%, transparent)`;
@@ -54,6 +55,11 @@ export function Hero({
     };
   }, [reduced]);
 
+  // N° 31 : halo et accent aux couleurs de l'illustration du jeu.
+  const { ambient, accent } = useAppearance();
+  const ambientColor = useAmbientColor([game.art.header, game.art.hero, game.art.cover], ambient || accent === 'auto');
+  const ambientVars = ambientStyle(ambientColor, { ambient, accent });
+
   const { action, label } = primaryGameAction(game);
   const lastPlayedLabel = formatLastPlayed(game.lastPlayed, game.playtimeMinutes);
   const playtimeLabel = formatPlaytime(game.playtimeMinutes);
@@ -70,6 +76,7 @@ export function Hero({
     <section
       ref={sectionRef}
       data-testid="hero"
+      style={ambientVars as CSSProperties}
       className={`on-scrim relative overflow-hidden ${isDetail ? 'h-[700px]' : 'h-[660px]'}`}
     >
       <div
@@ -93,6 +100,8 @@ export function Hero({
         className="pointer-events-none absolute inset-0"
         style={{ background: `linear-gradient(0deg, var(--bg) 0%, ${fadeBg(40)} 30%, ${fadeBg(0)} 56%)` }}
       />
+
+      {ambient && ambientColor && <div data-testid="ambient-glow" className="pointer-events-none absolute inset-0" style={AMBIENT_GLOW} />}
 
       {/* Fondu final vers le fond de la page (utile quand la page est claire, invisible sinon). */}
       <div
