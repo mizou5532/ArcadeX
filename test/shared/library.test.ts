@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { autoCategories, bestUnplayed, filterGames, hasUpdate, libraryStats, searchGames, sortGames } from '@shared/library';
+import { autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, hasUpdate, isEmptyQuery, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -163,5 +163,41 @@ describe('bestUnplayed (n° 6)', () => {
     expect(list.every((g) => g.playtimeMinutes === 0 && (g.meta?.criticScore ?? 0) >= 80)).toBe(true);
     const scores = list.map((g) => g.meta!.criticScore!);
     expect([...scores].sort((a, b) => b - a)).toEqual(scores);
+  });
+});
+
+describe('queryGames (n° 13)', () => {
+  const games = [
+    g({ id: 'steam:1', title: 'Hades', installed: true, platform: 'steam', playtimeMinutes: 600, meta: meta({ genres: ['Roguelite', 'Action'], developer: 'Supergiant' }) }),
+    g({ id: 'epic:2', title: 'Dead Cells', installed: true, platform: 'epic', playtimeMinutes: 0, meta: meta({ genres: ['Roguelite'] }), collections: ['À finir'] }),
+    g({ id: 'epic:3', title: 'Control', installed: false, platform: 'epic', playtimeMinutes: 0, meta: meta({ genres: ['Action'] }) }),
+    g({ id: 'steam:4', title: 'Celeste', installed: true, platform: 'steam', favorite: true, playtimeMinutes: 90, meta: meta({ genres: ['Plateformes'] }) }),
+  ];
+  const ids = (q: Partial<LibraryQuery>) => queryGames(games, { ...EMPTY_QUERY, ...q }).map((x) => x.id);
+
+  it('combine les critères : Installés + Epic + Roguelite', () => {
+    expect(ids({ states: ['installed'], platforms: ['epic'], categories: ['Roguelite'] })).toEqual(['epic:2']);
+  });
+
+  it('plateformes au choix (ou), états et catégories cumulés (et)', () => {
+    expect(ids({ platforms: ['steam', 'epic'] })).toHaveLength(4);
+    expect(ids({ categories: ['Roguelite', 'Action'] })).toEqual(['steam:1']);
+    expect(ids({ states: ['installed', 'favorites'] })).toEqual(['steam:4']);
+    expect(ids({ states: ['neverPlayed'] })).toEqual(['epic:2', 'epic:3']);
+    expect(ids({ collections: ['À finir'] })).toEqual(['epic:2']);
+  });
+
+  it('le texte cherche dans le titre, le studio, les genres et les collections', () => {
+    expect(ids({ text: 'super' })).toEqual(['steam:1']);
+    expect(ids({ text: 'plateforme' })).toEqual(['steam:4']);
+    expect(ids({ text: 'a finir' })).toEqual(['epic:2']);
+    expect(ids({ text: 'CELESTE' })).toEqual(['steam:4']);
+  });
+
+  it('une requête vide garde tout, et isEmptyQuery le dit', () => {
+    expect(ids({})).toHaveLength(4);
+    expect(isEmptyQuery(EMPTY_QUERY)).toBe(true);
+    expect(isEmptyQuery({ ...EMPTY_QUERY, text: '  ' })).toBe(true);
+    expect(isEmptyQuery({ ...EMPTY_QUERY, platforms: ['epic'] })).toBe(false);
   });
 });

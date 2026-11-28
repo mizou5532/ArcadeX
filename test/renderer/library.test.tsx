@@ -66,7 +66,7 @@ describe('page Bibliothèque', () => {
     expect(within(cards[0]).getByText('Disco Elysium - The Final Cut')).toBeInTheDocument();
   });
 
-  it('ajoute un jeu à une nouvelle collection « À finir » via le menu et crée la puce', async () => {
+  it('ajoute un jeu à une nouvelle collection « À finir » via le menu et la propose dans le filtre Collections', async () => {
     const user = userEvent.setup();
     setup();
 
@@ -79,7 +79,9 @@ describe('page Bibliothèque', () => {
     const input = within(menu).getByRole('textbox', { name: 'Nom de la collection' });
     await user.type(input, 'À finir{Enter}');
 
-    expect(await screen.findByRole('button', { name: 'À finir' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: /^Collections/ }));
+    expect(within(screen.getByRole('menu', { name: 'Collections' })).getByRole('menuitemcheckbox', { name: 'À finir' })).toBeInTheDocument();
   });
 
   it('virtualise la grille avec 2 000 jeux et rend moins de 200 jaquettes dans le DOM', async () => {

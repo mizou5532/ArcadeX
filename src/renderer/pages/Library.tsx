@@ -3,9 +3,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
 import { Check, ChevronDown } from 'lucide-react';
-import { autoCategories, filterGames, hasUpdate, sortGames, type Filter, type SortKey } from '@shared/library';
+import { allCategories, EMPTY_QUERY, hasUpdate, queryGames, sortGames, type LibraryQuery, type SortKey } from '@shared/library';
 import type { Game } from '@shared/types';
-import { Chip } from '../components/Chip';
+import { LibraryFilters } from '../components/LibraryFilters';
+import { loadQuery, saveQuery } from '../library-query';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
@@ -23,23 +24,10 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements'];
 
-const FILTER_STORAGE_KEY = 'steammm.library.filter';
 const SORT_STORAGE_KEY = 'steammm.library.sort';
 
 const numberFmt = new Intl.NumberFormat('fr-FR');
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
-
-function loadFilter(): Filter {
-  try {
-    const raw = localStorage.getItem(FILTER_STORAGE_KEY);
-    if (!raw) return { kind: 'all' };
-    const parsed = JSON.parse(raw) as Filter;
-    if (parsed && typeof parsed.kind === 'string') return parsed;
-  } catch {
-    // ignore storage errors
-  }
-  return { kind: 'all' };
-}
 
 function loadSort(): SortKey {
   try {
@@ -51,11 +39,6 @@ function loadSort(): SortKey {
   return 'recent';
 }
 
-function sameFilter(a: Filter, b: Filter): boolean {
-  if (a.kind !== b.kind) return false;
-  if ('value' in a && 'value' in b) return a.value === b.value;
-  return true;
-}
 
 const GAP_X = 22;
 const GAP_Y = 28;
@@ -72,7 +55,7 @@ export default function Library() {
   const requestedSort = (location.state as { sort?: SortKey } | null)?.sort;
   const sortRequested = !!requestedSort && requestedSort in SORT_LABELS;
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
-  const [filter, setFilter] = useState<Filter>(() => (sortRequested ? { kind: 'all' } : loadFilter()));
+  const [query, setQuery] = useState<LibraryQuery>(() => (sortRequested ? { ...EMPTY_QUERY } : loadQuery()));
   const [sortOpen, setSortOpen] = useState(false);
   // Densité choisie dans Réglages → Apparence (n° 34).
   const { density } = useAppearance();
@@ -84,13 +67,7 @@ export default function Library() {
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filter));
-    } catch {
-      // ignore storage errors
-    }
-  }, [filter]);
+  useEffect(() => saveQuery(query), [query]);
 
   useEffect(() => {
     try {
@@ -142,14 +119,14 @@ export default function Library() {
 
   const games = library?.games ?? [];
   const updatesCount = useMemo(() => games.filter(hasUpdate).length, [games]);
-  const categories = useMemo(() => autoCategories(games), [games]);
+  const categories = useMemo(() => allCategories(games), [games]);
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of games) for (const c of g.collections) set.add(c);
     return [...set].sort((a, b) => collator.compare(a, b));
   }, [games]);
 
-  const visible = useMemo(() => sortGames(filterGames(games, filter), sort), [games, filter, sort]);
+  const visible = useMemo(() => sortGames(queryGames(games, query), sort), [games, query, sort]);
 
   const columns = gridColumns(gridWidth, density);
   const cardWidth = (gridWidth - (columns - 1) * GAP_X) / columns;
@@ -256,58 +233,18 @@ export default function Library() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5" role="toolbar" aria-label="Filtres">
-        <Chip active={sameFilter(filter, { kind: 'all' })} onClick={() => setFilter({ kind: 'all' })}>
-          Tous
-        </Chip>
-        <Chip active={sameFilter(filter, { kind: 'installed' })} onClick={() => setFilter({ kind: 'installed' })}>
-          Installés
-        </Chip>
-        <Chip active={sameFilter(filter, { kind: 'steam' })} onClick={() => setFilter({ kind: 'steam' })}>
-          Steam
-        </Chip>
-        <Chip active={sameFilter(filter, { kind: 'epic' })} onClick={() => setFilter({ kind: 'epic' })}>
-          Epic
-        </Chip>
-        <Chip active={sameFilter(filter, { kind: 'favorites' })} onClick={() => setFilter({ kind: 'favorites' })}>
-          Favoris
-        </Chip>
-        {updatesCount > 0 && (
-          <Chip active={sameFilter(filter, { kind: 'updates' })} onClick={() => setFilter({ kind: 'updates' })}>
-            Mises à jour ({updatesCount})
-          </Chip>
-        )}
-
-        {categories.length > 0 && (
-          <>
-            <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
-            {categories.map((cat) => (
-              <Chip
-                key={`cat:${cat}`}
-                active={sameFilter(filter, { kind: 'category', value: cat })}
-                onClick={() => setFilter({ kind: 'category', value: cat })}
-              >
-                {cat}
-              </Chip>
-            ))}
-          </>
-        )}
-
-        {userCollections.length > 0 && (
-          <>
-            <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
-            {userCollections.map((col) => (
-              <Chip
-                key={`col:${col}`}
-                active={sameFilter(filter, { kind: 'collection', value: col })}
-                onClick={() => setFilter({ kind: 'collection', value: col })}
-              >
-                {col}
-              </Chip>
-            ))}
-          </>
-        )}
-      </div>
+      <LibraryFilters
+        query={query}
+        onChange={setQuery}
+        sort={sort}
+        onApplyView={(v) => {
+          setQuery(v.query);
+          setSort(v.sort);
+        }}
+        categories={categories}
+        collections={userCollections}
+        updatesCount={updatesCount}
+      />
 
       <div ref={gridRef} className="relative w-full" onKeyDown={onGridKeyDown}>
         {visible.length === 0 ? (
@@ -315,7 +252,7 @@ export default function Library() {
             <p className="m-0 text-base font-semibold text-text">Aucun jeu dans ce filtre</p>
             <button
               type="button"
-              onClick={() => setFilter({ kind: 'all' })}
+              onClick={() => setQuery({ ...EMPTY_QUERY })}
               className="ghost cursor-pointer rounded-full border border-fg/15 px-4 py-2 text-sm font-medium text-text"
             >
               Afficher tous les jeux

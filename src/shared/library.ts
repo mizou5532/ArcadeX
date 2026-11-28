@@ -230,3 +230,55 @@ export function paletteSearch(games: Game[], q: string, max = 12): PaletteMatch[
   }
   return out.slice(0, max);
 }
+
+/**
+ * N° 13 : filtres combinables de la bibliothèque. Les plateformes cochées s'additionnent (Steam OU
+ * Epic) ; tout le reste se cumule (Installés ET Roguelite ET collection « À finir »…).
+ */
+export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed';
+export interface LibraryQuery {
+  text: string;
+  platforms: Platform[];
+  states: GameState[];
+  categories: string[];
+  collections: string[];
+}
+export const EMPTY_QUERY: LibraryQuery = { text: '', platforms: [], states: [], categories: [], collections: [] };
+
+export function isEmptyQuery(q: LibraryQuery): boolean {
+  return !q.text.trim() && !q.platforms.length && !q.states.length && !q.categories.length && !q.collections.length;
+}
+
+const STATE_TEST: Record<GameState, (g: Game) => boolean> = {
+  installed: (g) => g.installed,
+  notInstalled: (g) => !g.installed,
+  favorites: (g) => g.favorite,
+  updates: hasUpdate,
+  neverPlayed: (g) => g.playtimeMinutes === 0,
+};
+
+export function queryGames(games: Game[], q: LibraryQuery): Game[] {
+  const text = normalize(q.text);
+  return games.filter((g) => {
+    if (q.platforms.length && !q.platforms.includes(g.platform)) return false;
+    if (!q.states.every((s) => STATE_TEST[s](g))) return false;
+    const cats = [...(g.meta?.genres ?? []), ...(g.meta?.tags ?? [])];
+    if (!q.categories.every((c) => cats.includes(c))) return false;
+    if (!q.collections.every((c) => g.collections.includes(c))) return false;
+    if (text) {
+      const hay = [g.title, g.meta?.developer, g.meta?.publisher, ...cats, ...g.collections].filter(Boolean).map((s) => normalize(s!));
+      if (!hay.some((h) => h.includes(text))) return false;
+    }
+    return true;
+  });
+}
+
+/** Toutes les catégories (genres et tags) de la bibliothèque, des plus fréquentes aux plus rares. */
+export function allCategories(games: Game[]): string[] {
+  const counts = new Map<string, number>();
+  for (const g of games) {
+    if (!g.meta) continue;
+    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([c]) => c);
+}

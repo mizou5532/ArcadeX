@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Bookmark, Check, ChevronDown, Search, Trash2, X } from 'lucide-react';
+import { EMPTY_QUERY, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
+import type { Platform } from '@shared/types';
+import { loadViews, saveViews, type SavedView } from '../library-query';
+import { Chip } from './Chip';
+
+const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+/** Menu déroulant léger (fermé par Échap ou un clic à l'extérieur). */
+function Dropdown({ label, count, children }: { label: string; count: number; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onDown = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`ghost no-drag inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium ${
+          count > 0 ? 'border-accent/60 bg-accent/10 text-text' : 'border-border bg-surface text-text'
+        }`}
+      >
+        {label}
+        {count > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent">{count}</span>}
+        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label={label}
+          className="absolute left-0 top-[calc(100%+8px)] z-40 max-h-[360px] w-[260px] overflow-y-auto rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+        >
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ITEM = 'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]';
+
+function CheckItem({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" role="menuitemcheckbox" aria-checked={checked} onClick={onToggle} className={ITEM}>
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
+        {checked && <Check size={12} className="text-accent" aria-hidden />}
+      </span>
+      <span className="flex-1 truncate">{label}</span>
+    </button>
+  );
+}
+
+/**
+ * N° 13 : barre de filtres de la bibliothèque. Puces rapides cumulables (état, plateforme), champ
+ * « Filtrer… », menus Genres et Collections, filtres actifs en puces avec ✕, vues enregistrées.
+ */
+export function LibraryFilters({
+  query,
+  onChange,
+  sort,
+  onApplyView,
+  categories,
+  collections,
+  updatesCount,
+}: {
+  query: LibraryQuery;
+  onChange: (q: LibraryQuery) => void;
+  sort: SortKey;
+  onApplyView: (v: SavedView) => void;
+  categories: string[];
+  collections: string[];
+  updatesCount: number;
+}) {
+  const [views, setViews] = useState<SavedView[]>(loadViews);
+  const [naming, setNaming] = useState(false);
+  const [viewName, setViewName] = useState('');
+  const set = (patch: Partial<LibraryQuery>) => onChange({ ...query, ...patch });
+  const state = (s: GameState) => ({ active: query.states.includes(s), onClick: () => set({ states: toggle(query.states, s) }) });
+  const platform = (p: Platform) => ({ active: query.platforms.includes(p), onClick: () => set({ platforms: toggle(query.platforms, p) }) });
+  const storeViews = (next: SavedView[]) => {
+    setViews(next);
+    saveViews(next);
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2.5" role="toolbar" aria-label="Filtres">
+        <Chip active={isEmptyQuery(query)} onClick={() => onChange({ ...EMPTY_QUERY })}>
+          Tous
+        </Chip>
+        <Chip {...state('installed')}>Installés</Chip>
+        <Chip {...platform('steam')}>Steam</Chip>
+        <Chip {...platform('epic')}>Epic</Chip>
+        <Chip {...state('favorites')}>Favoris</Chip>
+        <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
+        {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
+        <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
+        <Dropdown label="Genres" count={query.categories.length}>
+          {() =>
+            categories.length ? (
+              categories.map((c) => (
+                <CheckItem key={c} label={c} checked={query.categories.includes(c)} onToggle={() => set({ categories: toggle(query.categories, c) })} />
+              ))
+            ) : (
+              <p className="m-0 px-3 py-2 text-sm text-subtle">Aucun genre connu pour l'instant.</p>
+            )
+          }
+        </Dropdown>
+        <Dropdown label="Collections" count={query.collections.length}>
+          {() =>
+            collections.length ? (
+              collections.map((c) => (
+                <CheckItem key={c} label={c} checked={query.collections.includes(c)} onToggle={() => set({ collections: toggle(query.collections, c) })} />
+              ))
+            ) : (
+              <p className="m-0 px-3 py-2 text-sm text-subtle">Crée une collection depuis le menu « … » d'une jaquette.</p>
+            )
+          }
+        </Dropdown>
+        <Dropdown label="Vues" count={0}>
+          {(close) => (
+            <>
+              {views.map((v) => (
+                <div key={v.name} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onApplyView(v);
+                      close();
+                    }}
+                    className={`${ITEM} flex-1`}
+                  >
+                    <Bookmark size={14} className="text-subtle" aria-hidden />
+                    <span className="flex-1 truncate">{v.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Supprimer la vue ${v.name}`}
+                    onClick={() => storeViews(views.filter((x) => x.name !== v.name))}
+                    className="ghost flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-subtle"
+                  >
+                    <Trash2 size={14} aria-hidden />
+                  </button>
+                </div>
+              ))}
+              {views.length > 0 && <div className="my-1.5 h-px bg-fg/[.08]" />}
+              {naming ? (
+                <form
+                  className="flex items-center gap-1.5 px-2 py-1.5"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const name = viewName.trim();
+                    if (!name) return;
+                    storeViews([...views.filter((x) => x.name !== name), { name, query, sort }]);
+                    setViewName('');
+                    setNaming(false);
+                    close();
+                  }}
+                >
+                  <input
+                    autoFocus
+                    aria-label="Nom de la vue"
+                    placeholder="Nom de la vue…"
+                    value={viewName}
+                    onChange={(e) => setViewName(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-bg px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
+                  />
+                </form>
+              ) : (
+                <button type="button" role="menuitem" onClick={() => setNaming(true)} className={ITEM}>
+                  <Bookmark size={14} className="text-accent" aria-hidden />
+                  Enregistrer cette vue…
+                </button>
+              )}
+            </>
+          )}
+        </Dropdown>
+        <label className="ml-auto flex h-10 min-w-[200px] items-center gap-2 rounded-full border border-border bg-surface px-3.5 text-subtle focus-within:border-accent">
+          <Search size={15} aria-hidden />
+          <input
+            type="search"
+            aria-label="Filtrer la bibliothèque"
+            placeholder="Filtrer…"
+            value={query.text}
+            onChange={(e) => set({ text: e.target.value })}
+            className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted"
+          />
+        </label>
+      </div>
+      {(query.categories.length > 0 || query.collections.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {[...query.categories.map((c) => ({ c, kind: 'categories' as const })), ...query.collections.map((c) => ({ c, kind: 'collections' as const }))].map(({ c, kind }) => (
+            <span key={`${kind}:${c}`} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-accent/15 pl-3 pr-1 text-[13px] font-semibold text-text">
+              {c}
+              <button
+                type="button"
+                aria-label={`Retirer le filtre ${c}`}
+                onClick={() => set({ [kind]: query[kind].filter((x) => x !== c) })}
+                className="ghost flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
+              >
+                <X size={13} aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
