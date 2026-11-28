@@ -46,7 +46,8 @@ Plateforme : **Windows uniquement**. Launchers : **Steam et Epic uniquement**.
 
 - Télécharger / installer / mettre à jour nous-mêmes les fichiers d'un jeu : on **ouvre** le
   launcher officiel sur la bonne action, c'est lui qui télécharge.
-- Mise à jour automatique de l'appli elle-même (l'utilisateur parlait des jeux).
+- ~~Mise à jour automatique de l'appli elle-même~~ : ajoutée le 2026-11-28 à la demande de
+  l'utilisateur, voir §7.8.
 - Import des collections Steam existantes.
 - Liste d'amis, chat, social, boutique intégrée (les liens « Boutique » ouvrent le site).
 - Sauvegardes cloud (affichées dans la vidéo, mais pas accessibles par API : on ne les
@@ -251,6 +252,26 @@ Si un même jeu existe sur les deux plateformes, il apparaît **deux fois** avec
 - Stockées dans `%APPDATA%/<app>/user-data.json` (collections, favoris), **séparé du
   cache** : « Vider le cache » ne les efface pas.
 
+### 7.8 Mise à jour de l'appli
+
+Ajoutée le 2026-11-28 à la demande de l'utilisateur (« une petite pastille qui s'affiche, je
+l'ouvre, je clique et ça se met à jour »).
+- Source : **GitHub Releases** du dépôt public `mizou5532/steammm`, via `electron-updater`
+  (aucun jeton). Une release est publiée par le workflow `release.yml` quand on pousse un tag
+  `vX.Y.Z` égal à la version de `package.json` (`.exe`, `.exe.blockmap`, `latest.yml`).
+- Appli installée seulement : vérification 10 s après le démarrage puis toutes les 6 h ;
+  rien n'est téléchargé sans clic (`autoDownload = false`) ; une mise à jour téléchargée
+  s'installe aussi à la fermeture (`autoInstallOnAppQuit`).
+- Si une version plus récente existe : pastille accent « Nouvelle version » dans la barre du
+  haut → popover « Steammm X.Y.Z est disponible » + notes (texte brut tronqué) →
+  « Télécharger et installer » → barre de progression → « Redémarrer pour installer ».
+  Erreur → message court en français + « Réessayer ».
+- Réglages → carte « Application » : version actuelle, état, « Rechercher des mises à jour ».
+- En développement ou dans l'aperçu web : état `unsupported`, pas de pastille, la carte
+  indique « Mises à jour automatiques disponibles dans l'appli installée ».
+- Logique dans `src/main/updater.ts` (`AppUpdateService`, testée avec un faux updater) ;
+  `electron-updater` n'est importé que dans `src/main/index.ts`.
+
 ## 8. Écrans
 
 ### 8.1 Barre du haut (toutes les pages)
@@ -317,6 +338,8 @@ le cache.
 - Dépôt GitHub `steammm`. Workflow GitHub Actions sur `windows-latest` qui construit
   l'installeur `.exe` (electron-builder, NSIS) et le publie en artefact.
 - Pas de signature de code en v1 (Windows SmartScreen affichera un avertissement).
+- Versions publiées sur GitHub Releases (tag `vX.Y.Z`) : l'appli installée se met à jour
+  elle-même (§7.8).
 - En local : `npm install` puis `npm run dev`.
 
 ## 11. Tests et vérification

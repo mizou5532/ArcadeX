@@ -13,7 +13,18 @@
 - **Fiches de jeu riches** : bannière plein écran, barre de stats (dernière session, temps de jeu, succès, note critique Metacritic/IGDB), captures en carrousel plein écran, actus Steam filtrables, anneau et liste complète des succès.
 - **Mises à jour** : détection locale pour Steam (`StateFlags` + barre de progression en direct) et comparaison des versions publiées pour Epic, panneau dédié dans la barre du haut.
 - **Stats** : heures par plateforme, heures par genre, top 10, activité par année de dernière session et nuage de points note critique vs heures jouées.
+- **Mise à jour de l'appli** : quand une nouvelle version est publiée, une pastille « Nouvelle version » apparaît dans la barre du haut ; un clic pour télécharger, un clic pour redémarrer et installer.
 - **Mode démo** : 30 jeux d'exemple utilisables sans aucune clé API (`STEAMMM_DEMO=1` ou interrupteur dans les Réglages).
+
+---
+
+## Installer Steammm (première fois)
+
+1. Ouvre la page [Releases](https://github.com/mizou5532/steammm/releases) du dépôt.
+2. Télécharge `Steammm-Setup-X.Y.Z.exe` dans la dernière version et lance-le.
+3. Windows SmartScreen peut avertir (exécutable non signé) : *Informations complémentaires → Exécuter quand même*.
+
+Ensuite, plus besoin de revenir sur GitHub : Steammm vérifie les nouvelles versions au démarrage puis toutes les 6 heures. Quand une version est disponible, clique sur la pastille **Nouvelle version** → **Télécharger et installer** → **Redémarrer pour installer**. Tu peux aussi lancer la recherche depuis Réglages → *Application*.
 
 ---
 
@@ -71,6 +82,12 @@ Steammm affiche en priorité la note **Metacritic** (via Steam). Pour compléter
 
 Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tourne sur `windows-latest` à chaque push (ou manuellement via *Run workflow*) et publie l'installeur `Steammm-Setup-*.exe` en artefact téléchargeable.
 
+### Publier une nouvelle version
+
+1. Augmente `version` dans `package.json` (ex. `0.3.0`), commit et push.
+2. `git tag v0.3.0` puis `git push origin v0.3.0`.
+3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) vérifie que le tag correspond à `package.json`, lance les tests, construit l'installeur et le publie dans une release GitHub (`.exe`, `.exe.blockmap`, `latest.yml`). Les applis installées affichent alors la pastille.
+
 > L'exécutable n'étant pas signé numériquement en v1, Windows SmartScreen affichera un avertissement au premier lancement (*Informations complémentaires → Exécuter quand même*).
 
 ---
@@ -87,3 +104,4 @@ Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workf
 - [ ] **« Installer » / « Jouer » Epic** ouvre bien l'Epic Games Launcher sur le bon jeu
 - [ ] **Badge MAJ Steam apparaît pendant une MAJ et la barre avance** en direct dans le panneau Mises à jour
 - [ ] **MAJ Epic détectée** lorsqu'un jeu Epic installé n'est pas sur la dernière version
+- [ ] **Mise à jour de Steammm** : après publication d'une version plus récente, la pastille « Nouvelle version » apparaît (≤ 10 s après le lancement), le téléchargement avance et « Redémarrer pour installer » relance l'appli dans la nouvelle version

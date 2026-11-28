@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués (prêt pour test réel sous Windows).
+Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, prêt pour test réel sous Windows).
 
 ---
 
@@ -42,9 +42,10 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 2. **Epic : bibliothèque complète via la connexion non officielle** (méthode Legendary/Heroic).
    - L'identifiant client public du launcher Epic est intégré dans **un seul fichier** : `src/main/epic/constants.ts`.
    - L'utilisateur a accepté ce choix pour un usage perso, en sachant que c'est contraire aux conditions d'Epic.
-3. **Mises à jour = celles des jeux**, pas de l'appli.
+3. **Mises à jour des jeux** : l'appli les détecte, le launcher les fait.
    - L'appli détecte les mises à jour : en local pour Steam via les `StateFlags` des ACF, et pour Epic en comparant les versions.
    - Le bouton ouvre le launcher, qui fait le téléchargement.
+   - **Mise à jour de l'appli elle-même** (décision du 2026-11-28, remplace l'ancien non-objectif) : Steammm se met à jour depuis les **GitHub Releases** du dépôt `mizou5532/steammm`, que l'utilisateur rend **public** (aucun jeton). Pastille « Nouvelle version » dans la barre du haut → « Télécharger et installer » → « Redémarrer pour installer ». Voir la section « Publier une nouvelle version » et la spec §7.8.
 4. **Catégories** : automatiques (genres et tags), plus des collections perso créées dans l'appli. Pas d'import des collections Steam.
 5. **Notes de la critique** : Metacritic (via Steam) en priorité, sinon IGDB (identifiants Twitch de l'utilisateur, facultatif).
 6. **Style** : celui de la maquette.
@@ -79,6 +80,18 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
   - `STEAMMM_DEMO=1`
 - Les tests de rendu React utilisent `// @vitest-environment jsdom` en tête de fichier.
 - Messages de commit : `feat: …` / `fix: …` / `docs: …` / `chore: …`.
+
+## 4 bis. Publier une nouvelle version
+
+1. Augmenter `version` dans `package.json` (ex. `0.2.0` → `0.3.0`) ; commit + push.
+2. `git tag vX.Y.Z` (exactement la version de `package.json`), puis `git push origin vX.Y.Z`.
+3. Le workflow `.github/workflows/release.yml` (tags `v*`, `windows-latest`) vérifie que le tag correspond à `package.json`, lance typecheck + tests, puis `electron-builder --win --publish always` crée la release GitHub avec `.exe`, `.exe.blockmap` et `latest.yml`.
+4. Les applis installées voient la version au démarrage (après ~10 s) ou dans les 6 h : la pastille « Nouvelle version » apparaît.
+
+- Les pushes de branche (`build-windows.yml`) restent en `--publish never` : ils ne publient jamais.
+- La **première** installation se fait à la main depuis la page Releases (voir `README.md`).
+- Le dépôt doit être **public** pour que l'appli lise les releases sans jeton.
+- Test QA de la pastille dans l'aperçu web : `localStorage['steammm.demoAppUpdate'] = '1'` puis recharger (simule une 0.9.9 disponible ; `npm run qa` le fait).
 
 ## 5. État d'avancement (16 étapes)
 
@@ -128,6 +141,7 @@ Elles complètent le plan. Les respecter.
 - **Réglages** : les opérations des réglages (`getSettings`, `saveSteam`, `epicLoginWithCode`, `epicLogout`, `saveIgdb`, `setDemo`) sont dans `src/main/settings-service.ts` (`SettingsService`). Il écrit via `LibraryService` (`updateSecrets`, `setDemoMode`) puis appelle `refreshSoon()` / `retryEnrichment()`.
 - **Abonnement aux changements** : un seul `onLibraryChanged`, monté dans `Shell` via `useLibrarySync()` (`hooks.ts`). Il remplace `['library']` et remplace seulement le `.game` des fiches `['game', id]` en cache par le jeu de l'instantané (succès et actus gardés, **aucun rechargement ni appel réseau**). `useLibrary()` ne s'abonne plus. Une page testée seule doit appeler `useLibrarySync()` si le test attend des mises à jour en direct.
 - **Mode démo dans Electron** : `play` / `install` / `update` rejettent avec `Error('demo')`. Le rendu traduit toute erreur d'action avec `actionErrorMessage` (`toast.ts`) : « Mode démo : action simulée » ou « L'action a échoué. Réessaie. ».
+- **Mise à jour de l'appli** : `src/main/updater.ts` (`AppUpdateService`) reçoit un objet « updater » injecté (`autoUpdater` d'`electron-updater` seulement si `app.isPackaged`, sinon `null` → état `unsupported`). `electron-updater` n'est importé que dans `src/main/index.ts`. API : `getAppUpdate`, `checkAppUpdate`, `downloadAppUpdate`, `installAppUpdate`, `onAppUpdate` (canal `steammm:appUpdate`). Rendu : `useAppUpdate()` (`hooks.ts`), `AppUpdatePill` (barre du haut), carte « Application » des Réglages. L'installation lance `quitAndInstall(true, true)` (installation silencieuse puis relance).
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
 ## 7. Petits défauts connus et état de la relecture finale
@@ -161,6 +175,7 @@ Elles complètent le plan. Les respecter.
    - connexion Epic ;
    - mises à jour.
 4. Corriger ce que ce test révèle. Les URL exactes de protocole pour « Mettre à jour » sont à confirmer sous Windows.
+5. **Mise à jour de l'appli** : l'utilisateur rend le dépôt public, installe la 0.2.0 depuis la première release (tag `v0.2.0` à pousser), puis une 0.2.1 de test doit faire apparaître la pastille. Non testable sous Linux (appli empaquetée Windows uniquement).
 
 ## 9. Journal
 
@@ -180,3 +195,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Décisions sur la relecture : la fiche ouverte n'est plus rechargée à chaque changement (seul son jeu est remplacé depuis l'instantané, sans appel réseau) ; succès en arrière-plan limités aux 10 jeux Steam joués le plus récemment (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
 - 2026-11-28 — Finitions de relecture : la barre du haut ne passe plus à la ligne (champ de recherche qui rétrécit, pseudo tronqué) et le bandeau d'erreur flottant est calé à 82 px, vérifié en capture 1100×800 ; les succès déjà chargés sont gardés si le mode démo s'active pendant le chargement en arrière-plan ; `details()` renvoie l'état actuel du jeu (182 tests OK, typecheck et build propres, 6 captures 0 erreur console).
 - 2026-11-28 — Passe QA exploratoire (rendu web, démo) et correctifs : barre du haut opaque (fond `#07080c` 85 %, flou, filet) dès 24 px de défilement sur l'accueil et la fiche ; routes inconnues redirigées vers `/` ; `role="menuitem"` sur « Nouvelle collection… ». Script rejouable ajouté : `npm run qa` (`scripts/qa-explore.mjs`).
+- 2026-11-28 — Mise à jour de l'appli elle-même (demande de l'utilisateur) : `electron-updater` + GitHub Releases (`mizou5532/steammm`, public, sans jeton), `AppUpdateService` testé avec un faux updater, pastille « Nouvelle version » + popover (notes, progression, « Redémarrer pour installer », « Réessayer »), carte « Application » dans les Réglages, simulation démo (`steammm.demoAppUpdate`), workflow `release.yml` sur les tags `v*`, version 0.2.0 (`d5c3c03`, `744a1a3` ; 214 tests OK, typecheck et build propres, `npm run qa` OK avec 4 pas « app update », 0 erreur console). Aucun tag créé : la première release reste à publier.
