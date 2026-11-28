@@ -1,6 +1,7 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { isRecentlyPlayed } from '@shared/format';
 import { bestUnplayed, hasUpdate, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -90,14 +91,110 @@ function LandscapeCard({
   );
 }
 
+/** N° 16 : rangée horizontale avec flèches au survol, fondu aux bords et défilement à la molette. */
 function RowSection({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+  const reduced = useReducedMotionPref();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const update = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.deltaY === 0) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 4) return;
+      const goingRight = e.deltaY > 0 && el.scrollLeft < max - 1;
+      const goingLeft = e.deltaY < 0 && el.scrollLeft > 1;
+      if (!goingRight && !goingLeft) return;
+      e.preventDefault();
+      el.scrollLeft = Math.max(0, Math.min(max, el.scrollLeft + e.deltaY));
+      update();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    return () => {
+      el.removeEventListener('scroll', update);
+      el.removeEventListener('wheel', onWheel);
+      ro?.disconnect();
+    };
+  }, [update, children]);
+
+  const scrollBy = (dir: -1 | 1) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: dir * Math.max(320, Math.round(el.clientWidth * 0.75)),
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  };
+
+  const arrowCls =
+    'glass ghost absolute top-[40%] z-10 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-popover/90 text-text opacity-0 shadow-[0_10px_28px_rgba(0,0,0,.5)] transition-opacity duration-200 group-hover/row:opacity-100 focus-visible:opacity-100';
+
   return (
     <section aria-label={title} className="flex flex-col gap-[18px] px-14 pt-10">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="m-0 font-display text-[28px] font-extrabold tracking-[-0.01em] text-text">{title}</h2>
         {right}
       </div>
-      <div className="flex gap-5 overflow-x-auto pb-2">{children}</div>
+      <div className="group/row relative">
+        <div ref={trackRef} data-testid="row-track" className="flex gap-5 overflow-x-auto pb-2">
+          {children}
+        </div>
+        {canLeft && (
+          <div
+            data-testid="row-fade-left"
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-0 w-12"
+            style={{ background: 'linear-gradient(90deg, var(--page-bg) 0%, transparent 100%)' }}
+          />
+        )}
+        {canRight && (
+          <div
+            data-testid="row-fade-right"
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 w-16"
+            style={{ background: 'linear-gradient(270deg, var(--page-bg) 0%, transparent 100%)' }}
+          />
+        )}
+        {canLeft && (
+          <button
+            type="button"
+            aria-label={`Faire défiler « ${title} » vers la gauche`}
+            onClick={() => scrollBy(-1)}
+            className={`${arrowCls} left-2`}
+          >
+            <ChevronLeft size={20} aria-hidden />
+          </button>
+        )}
+        {canRight && (
+          <button
+            type="button"
+            aria-label={`Faire défiler « ${title} » vers la droite`}
+            onClick={() => scrollBy(1)}
+            className={`${arrowCls} right-2`}
+          >
+            <ChevronRight size={20} aria-hidden />
+          </button>
+        )}
+      </div>
     </section>
   );
 }

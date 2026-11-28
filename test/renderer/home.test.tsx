@@ -56,4 +56,57 @@ describe('page Accueil', () => {
     expect(within(topUnplayed).getByText('Hades II')).toBeInTheDocument();
     expect(within(topUnplayed).getByText('Outer Wilds')).toBeInTheDocument();
   });
+
+  it('affiche flèches et fondu au bord et fait défiler horizontalement à la molette (n° 16)', async () => {
+    const user = userEvent.setup();
+    setup();
+
+    const resumeSection = await screen.findByRole('region', { name: 'Reprendre' });
+    const track = within(resumeSection).getByTestId('row-track');
+
+    // Simuler une rangée qui déborde (scrollWidth > clientWidth)
+    let scrollLeft = 0;
+    Object.defineProperty(track, 'clientWidth', { configurable: true, value: 600 });
+    Object.defineProperty(track, 'scrollWidth', { configurable: true, value: 1800 });
+    Object.defineProperty(track, 'scrollLeft', {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (v: number) => {
+        scrollLeft = v;
+      },
+    });
+    const scrollBySpy = (opts: ScrollToOptions | number) => {
+      const dx = typeof opts === 'number' ? opts : (opts.left ?? 0);
+      scrollLeft = Math.max(0, Math.min(1200, scrollLeft + dx));
+      track.dispatchEvent(new Event('scroll'));
+    };
+    track.scrollBy = scrollBySpy as typeof track.scrollBy;
+
+    // Déclencher la mesure initiale
+    track.dispatchEvent(new Event('scroll'));
+
+    const rightBtn = await within(resumeSection).findByRole('button', { name: /Reprendre.*droite/i });
+    expect(rightBtn).toBeInTheDocument();
+    expect(within(resumeSection).queryByRole('button', { name: /Reprendre.*gauche/i })).toBeNull();
+    expect(within(resumeSection).getByTestId('row-fade-right')).toBeInTheDocument();
+
+    // Clic sur la flèche droite → défile et fait apparaître la flèche gauche
+    await user.click(rightBtn);
+    expect(scrollLeft).toBeGreaterThan(0);
+    expect(await within(resumeSection).findByRole('button', { name: /Reprendre.*gauche/i })).toBeInTheDocument();
+
+    // Molette verticale → défilement horizontal (preventDefault actif)
+    const before = scrollLeft;
+    const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+    track.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+    expect(scrollLeft).toBe(before + 120);
+
+    // Au bord droit, la molette vers le bas laisse défiler la page
+    scrollLeft = 1200;
+    track.dispatchEvent(new Event('scroll'));
+    const wheelEnd = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+    track.dispatchEvent(wheelEnd);
+    expect(wheelEnd.defaultPrevented).toBe(false);
+  });
 });
