@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — étapes 1 à 16 terminées, relecture finale en cours.
+Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale terminées, vérification du build Windows en cours.
 
 ---
 
@@ -100,7 +100,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | ✅ fait, relu | `3e28dc9` |
 | 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | ✅ fait, relu | `2a2d0bb` |
 
-État des tests au dernier point stable (`2a2d0bb`) : **159 tests OK**, typecheck et build propres, 6 captures vérifiées sans erreur console.
+État des tests au dernier point stable (`5ee0a3c`) : **161 tests OK**, typecheck et build propres, 6 captures vérifiées sans erreur console.
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -125,22 +125,22 @@ Elles complètent le plan. Les respecter.
   - LibraryService doit se réabonner à `watchSteamApps` si la liste des bibliothèques Steam change ;
   - les imports `electron` sont confinés à `src/main/index.ts`, `ipc.ts` (et éventuellement `electron-deps.ts`).
 
-## 7. Petits défauts connus, laissés pour la relecture finale
+## 7. Petits défauts connus et état de la relecture finale
 
 - `steam/api.ts` `getAchievements` : un 403 donne `null` (acceptable : stats privées).
-- `steam/provider.ts` : un échec de lecture des manifests locaux est ignoré sans erreur affichée.
-- Les tests de la limite de débit Steam ralentissent la suite d'environ 3 s.
-- Epic :
-  - les manifests du namespace `ue` ou de DLC installés pourraient apparaître comme jeux (pas vérifié sur de vrais fichiers) ;
-  - les ids catalogue ne sont pas découpés en lots ;
-  - les erreurs ne sont pas journalisées.
-- Le test anti-fuite de clé Steam utilise une clé d'une seule lettre (test faible).
+- ✅ `steam/provider.ts` : avertissement journalisé (`console.warn`, sans secret) si la lecture des manifests locaux échoue (`5ee0a3c`).
+- ✅ Limite de débit Steam dans les tests : `getAppDetails` accepte un `RateLimiter` injectable (défaut 1 600 ms en prod), suite accélérée d'environ 3 s (`5ee0a3c`).
+- ✅ Epic (`5ee0a3c`) :
+  - `readEpicInstalled` exclut désormais le namespace `ue` et les manifests DLC (`MainGameAppName !== AppName`) ;
+  - `getCatalogItems` découpe les ids en lots de 50 ;
+  - les erreurs de chargement par namespace sont journalisées (`console.warn`, sans jeton).
+- ✅ Test anti-fuite de clé Steam renforcé avec une clé réaliste de 32 caractères hex (`5ee0a3c`).
 
 ## 8. Ce qui reste à faire après les 16 étapes
 
-1. **Relecture finale de toute la branche**, puis correction des défauts de la section 7 qui le méritent.
+1. ✅ **Relecture finale de toute la branche** + audit sécurité/architecture + corrections de la section 7 (`5ee0a3c`).
 2. Ouvrir une **pull request** (brouillon) quand une branche principale existe, ou demander à l'utilisateur.
-3. **Test réel par l'utilisateur sous Windows**, avec la checklist du README (étape 16) :
+3. **Test réel par l'utilisateur sous Windows**, avec la checklist du `README.md` (étape 16) :
    - détection des jeux Steam ;
    - Jouer / Installer ;
    - connexion Epic ;
@@ -158,3 +158,5 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Étape 14 (`Stats` avec Recharts, `28f8dc1`) faite et testée (156 tests OK).
 - 2026-11-28 — Étape 15 (`Settings` + redirection premier lancement, `3e28dc9`) faite et testée (159 tests OK).
 - 2026-11-28 — Étape 16 (`scripts/screenshots.mjs`, `electron-builder.yml`, workflow Windows `.exe`, `README.md`, icônes `build/icon.{png,ico}`, correctifs visuels issus des 6 captures, `2a2d0bb`) faite et vérifiée.
+- 2026-11-28 — Relecture finale et durcissement (`5ee0a3c`) : lots de 50 ids catalogue Epic, filtrage manifests UE/DLC, logs `console.warn` sans secret, test anti-fuite Steam 32 car., accélération tests Steam, pont démo réactif et bouton Accueil dans `TopBar` (161 tests OK, 6 captures 0 erreur console).
+- 2026-11-28 — Correctif CI Windows (`9254f2f`) : `--publish never` + `publish: null` pour empêcher la publication GitHub implicite d'`electron-builder` (l'installeur `Steammm-Setup-0.1.0.exe` est bien généré).
