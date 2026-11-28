@@ -106,6 +106,8 @@ export interface LibraryDisplay {
   groupBy: GroupBy;
   /** Largeur cible d'une jaquette en px (130–260), ou null pour suivre la densité d'Apparence. */
   cardSize: number | null;
+  /** N° 46 : regrouper les doublons Steam / Epic en une carte. */
+  dedupe: boolean;
 }
 
 const DISPLAY_KEY = 'steammm.library.display';
@@ -121,12 +123,12 @@ export function loadDisplay(): LibraryDisplay {
         typeof raw.cardSize === 'number' && raw.cardSize >= 130 && raw.cardSize <= 260
           ? Math.round(raw.cardSize)
           : null;
-      return { mode, groupBy, cardSize };
+      return { mode, groupBy, cardSize, dedupe: raw.dedupe === true };
     }
   } catch {
     // ignoré
   }
-  return { mode: 'grid', groupBy: 'none', cardSize: null };
+  return { mode: 'grid', groupBy: 'none', cardSize: null, dedupe: false };
 }
 
 export function saveDisplay(d: LibraryDisplay): void {

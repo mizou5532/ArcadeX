@@ -14,7 +14,7 @@ export interface Game {
   playtimeMinutes: number | null; lastPlayed: string | null;
   achievements: AchievementSummary | null;
   art: { hero?: string; logo?: string; cover?: string; header?: string };
-  meta: GameMeta | null; collections: string[]; favorite: boolean;
+  meta: GameMeta | null; collections: string[]; favorite: boolean; hidden?: boolean;
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
@@ -44,7 +44,7 @@ export interface SteammmApi {
   play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
-  setFavorite(id: string, favorite: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
+  setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
   /** N° 14 : gestion des collections. */
   renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
   editCollection(ids: string[], name: string, add: boolean): Promise<void>;

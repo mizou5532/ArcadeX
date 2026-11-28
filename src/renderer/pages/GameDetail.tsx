@@ -114,6 +114,7 @@ export default function GameDetail() {
     return {
       ...details.game,
       favorite: gameFromLibrary.favorite,
+      hidden: gameFromLibrary.hidden,
       collections: gameFromLibrary.collections,
       update: gameFromLibrary.update,
     };

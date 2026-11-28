@@ -6,6 +6,7 @@ import { Check, CheckSquare, ChevronDown, Layers, LayoutGrid, List } from 'lucid
 import {
   allCategories,
   collectionInfos,
+  dedupeGames,
   defaultSortDir,
   EMPTY_QUERY,
   groupGames,
@@ -86,6 +87,8 @@ export default function Library() {
   // N° 14 : gestion des collections et sélection multiple.
   const [managerOpen, setManagerOpen] = useState(false);
   const [selected, setSelected] = useState<string[] | null>(null);
+  // N° 46 : afficher les jeux masqués à la demande.
+  const [showHidden, setShowHidden] = useState(false);
   // Densité choisie dans Réglages → Apparence (n° 34).
   const { density } = useAppearance();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
@@ -145,17 +148,28 @@ export default function Library() {
     return () => ro.disconnect();
   }, [display.mode, display.groupBy]);
 
-  const games = library?.games ?? [];
-  const updatesCount = useMemo(() => games.filter(hasUpdate).length, [games]);
-  const categories = useMemo(() => allCategories(games), [games]);
+  const allGames = library?.games ?? [];
+  const hiddenGames = useMemo(() => allGames.filter((g) => g.hidden), [allGames]);
+  const unhiddenGames = useMemo(() => allGames.filter((g) => !g.hidden), [allGames]);
+  useEffect(() => {
+    if (showHidden && hiddenGames.length === 0) setShowHidden(false);
+  }, [showHidden, hiddenGames.length]);
+
+  const games = showHidden ? hiddenGames : unhiddenGames;
+  const dedupedPool = useMemo(
+    () => (display.dedupe && !showHidden ? dedupeGames(games).games : games),
+    [games, display.dedupe, showHidden],
+  );
+  const updatesCount = useMemo(() => unhiddenGames.filter(hasUpdate).length, [unhiddenGames]);
+  const categories = useMemo(() => allCategories(unhiddenGames), [unhiddenGames]);
   const userCollections = useMemo(() => {
     const set = new Set<string>();
-    for (const g of games) for (const c of g.collections) set.add(c);
+    for (const g of allGames) for (const c of g.collections) set.add(c);
     return [...set].sort((a, b) => collator.compare(a, b));
-  }, [games]);
+  }, [allGames]);
 
-  const collectionList = useMemo(() => library?.collections ?? collectionInfos(games, [], {}), [library?.collections, games]);
-  const sorted = useMemo(() => sortGames(queryGames(games, query), sort, sortDir), [games, query, sort, sortDir]);
+  const collectionList = useMemo(() => library?.collections ?? collectionInfos(allGames, [], {}), [library?.collections, allGames]);
+  const sorted = useMemo(() => sortGames(queryGames(dedupedPool, query), sort, sortDir), [dedupedPool, query, sort, sortDir]);
   const groups = useMemo(() => groupGames(sorted, display.groupBy), [sorted, display.groupBy]);
   // Ordre réellement affiché (suivi par la navigation fiche précédente / suivante, n° 15).
   const visible = useMemo(() => groups.flatMap((gr) => gr.games), [groups]);
@@ -366,7 +380,7 @@ export default function Library() {
               <div
                 role="menu"
                 aria-label="Regrouper par"
-                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[220px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[250px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
               >
                 {GROUP_KEYS.map((key) => {
                   const active = key === display.groupBy;
@@ -387,6 +401,19 @@ export default function Library() {
                     </button>
                   );
                 })}
+                <div className="my-1.5 h-px bg-fg/[.08]" />
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={display.dedupe}
+                  onClick={() => setDisplay((d) => ({ ...d, dedupe: !d.dedupe }))}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
+                >
+                  <span>Regrouper les doublons Steam / Epic</span>
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
+                    {display.dedupe && <Check size={12} className="text-accent" aria-hidden />}
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -450,6 +477,9 @@ export default function Library() {
         categories={categories}
         collections={collectionList}
         updatesCount={updatesCount}
+        hiddenCount={hiddenGames.length}
+        showHidden={showHidden}
+        onToggleHidden={() => setShowHidden((h) => !h)}
         onManageCollections={() => setManagerOpen(true)}
       />
 

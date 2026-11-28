@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { allCategories, autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
+import { allCategories, autoCategories, bestUnplayed, dedupeGames, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -264,5 +264,22 @@ describe('catégories automatiques pertinentes (n° 18)', () => {
     ];
     expect(autoCategories(games)).toEqual(['Action', 'Roguelite', 'Solo']);
     expect(allCategories(games)).toEqual(['Action', 'Roguelite', 'Solo']);
+  });
+});
+
+describe('regroupement des doublons Steam / Epic (n° 46)', () => {
+  it('fusionne Steam + Epic de même titre (installé > temps > Steam) sans toucher aux jeux uniques', () => {
+    const steamCtrl = g({ id: 'steam:1', title: 'Control', platform: 'steam', installed: false, playtimeMinutes: 120 });
+    const epicCtrl = g({ id: 'epic:1', title: 'Control™', platform: 'epic', installed: true, playtimeMinutes: 10 });
+    const steamHades = g({ id: 'steam:2', title: 'Hades', platform: 'steam', installed: false, playtimeMinutes: 0 });
+    const epicHades = g({ id: 'epic:2', title: 'Hades', platform: 'epic', installed: false, playtimeMinutes: 0 });
+    const solo = g({ id: 'steam:3', title: 'Celeste', platform: 'steam', installed: true });
+
+    const { games, alternates } = dedupeGames([steamCtrl, epicCtrl, steamHades, epicHades, solo]);
+    // Control : Epic est installé donc prioritaire ; Hades : égalité donc Steam prioritaire
+    expect(games.map((x) => x.id)).toEqual(['epic:1', 'steam:2', 'steam:3']);
+    expect(alternates.get('epic:1')?.map((x) => x.id)).toEqual(['steam:1']);
+    expect(alternates.get('steam:2')?.map((x) => x.id)).toEqual(['epic:2']);
+    expect(alternates.has('steam:3')).toBe(false);
   });
 });

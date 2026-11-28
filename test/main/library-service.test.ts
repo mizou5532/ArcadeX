@@ -78,7 +78,7 @@ describe('LibraryService — cache', () => {
 
   it('(e) clearCache() removes the cache but keeps user-data.json', async () => {
     const { storage, service } = setup();
-    const ud: UserData = { favorites: ['steam:1'], collections: { 'steam:1': ['À finir'] }, demo: false, collectionOrder: [], collectionStyles: {} };
+    const ud: UserData = { favorites: ['steam:1'], hidden: [], collections: { 'steam:1': ['À finir'] }, demo: false, collectionOrder: [], collectionStyles: {} };
     await storage.writeUserData(ud);
     await storage.writeCache({ games: [game('steam:1')], refreshedAt: NOW.toISOString() });
     await service.clearCache();
@@ -221,7 +221,7 @@ describe('LibraryService — refresh', () => {
     const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1'), game('steam:2')], errors: [] }));
     const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [game('epic:A')], errors: [], session: null }));
     const { storage, service } = setup({ loadSteam, loadEpic });
-    await storage.writeUserData({ favorites: ['steam:1'], collections: { 'epic:A': ['À finir'] }, demo: false, collectionOrder: [], collectionStyles: {} });
+    await storage.writeUserData({ favorites: ['steam:1'], hidden: [], collections: { 'epic:A': ['À finir'] }, demo: false, collectionOrder: [], collectionStyles: {} });
     const s = await service.refresh();
     const byId = new Map(s.games.map((g) => [g.id, g]));
     expect(byId.get('steam:1')).toMatchObject({ favorite: true, collections: [] });
@@ -235,12 +235,14 @@ describe('LibraryService — refresh', () => {
     const seen: LibrarySnapshot[] = [];
     service.on('changed', (s: LibrarySnapshot) => seen.push(s));
     await service.setFavorite('steam:1', true);
+    await service.setHidden('steam:1', true);
     await service.setCollections('steam:1', ['À finir', 'Coop']);
-    expect(await storage.readUserData()).toEqual({ favorites: ['steam:1'], collections: { 'steam:1': ['À finir', 'Coop'] }, demo: false, collectionOrder: [], collectionStyles: {} });
-    expect(seen.at(-1)!.games[0]).toMatchObject({ favorite: true, collections: ['À finir', 'Coop'] });
+    expect(await storage.readUserData()).toEqual({ favorites: ['steam:1'], hidden: ['steam:1'], collections: { 'steam:1': ['À finir', 'Coop'] }, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect(seen.at(-1)!.games[0]).toMatchObject({ favorite: true, hidden: true, collections: ['À finir', 'Coop'] });
     await service.setFavorite('steam:1', false);
+    await service.setHidden('steam:1', false);
     await service.setCollections('steam:1', []);
-    expect(await storage.readUserData()).toEqual({ favorites: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect(await storage.readUserData()).toEqual({ favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
   });
 
   it('shares one in-flight refresh and flags refreshing', async () => {
@@ -370,7 +372,7 @@ describe('LibraryService — collections (n° 14)', () => {
 describe('LibraryService — demo', () => {
   it('(f) demo mode serves DEMO_GAMES without calling providers', async () => {
     const { storage, deps, service } = setup();
-    await storage.writeUserData({ favorites: [], collections: {}, demo: true, collectionOrder: [], collectionStyles: {} });
+    await storage.writeUserData({ favorites: [], hidden: [], collections: {}, demo: true, collectionOrder: [], collectionStyles: {} });
     const s = await service.snapshot();
     expect(s.games).toBe(DEMO_GAMES);
     expect(s.demo).toBe(true);
@@ -603,7 +605,7 @@ describe('Storage', () => {
     await writeFile(path.join(dir, 'cache', 'library.json'), '{oops');
     expect(await storage.readCache()).toBeNull();
     await writeFile(path.join(dir, 'user-data.json'), '{"favorites":"nope"}');
-    expect(await storage.readUserData()).toEqual({ favorites: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect(await storage.readUserData()).toEqual({ favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
   });
 
   it('backs up an undecryptable secrets file to secrets.bin.bak before overwriting it', async () => {

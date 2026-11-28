@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ExternalLink, FolderOpen, FolderPlus, Plus, Star, BookOpen } from 'lucide-react';
+import { Check, ExternalLink, Eye, EyeOff, FolderOpen, FolderPlus, Plus, Star, BookOpen } from 'lucide-react';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { gamePath, useToast } from '../hooks';
@@ -48,6 +48,11 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
 
   const toggleFavorite = () => {
     void run(api.setFavorite(game.id, !game.favorite));
+    onClose();
+  };
+
+  const toggleHidden = () => {
+    void run(api.setHidden(game.id, !game.hidden));
     onClose();
   };
 
@@ -101,6 +106,15 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           aria-hidden
         />
         {game.favorite ? 'Retirer des favoris' : 'Favori'}
+      </button>
+
+      <button type="button" role="menuitem" onClick={toggleHidden} className={btnCls}>
+        {game.hidden ? (
+          <Eye size={15} className="text-subtle" aria-hidden />
+        ) : (
+          <EyeOff size={15} className="text-subtle" aria-hidden />
+        )}
+        {game.hidden ? 'Afficher à nouveau' : 'Masquer ce jeu'}
       </button>
 
       <div className="my-1.5 h-px bg-fg/[.08]" />

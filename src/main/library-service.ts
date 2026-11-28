@@ -107,7 +107,7 @@ export class LibraryService extends EventEmitter {
   private refreshedAt: string | null = null;
   private errors: SourceError[] = [];
   private steamRunning = false;
-  private userData: UserData = { favorites: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} };
+  private userData: UserData = { favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} };
 
   private inflight: Promise<LibrarySnapshot> | null = null;
   private refreshQueued = false;
@@ -149,7 +149,13 @@ export class LibraryService extends EventEmitter {
 
   private withUserData(games: Game[]): Game[] {
     const favorites = new Set(this.userData.favorites);
-    return games.map((g) => ({ ...g, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] }));
+    const hidden = new Set(this.userData.hidden);
+    return games.map((g) => {
+      const { hidden: _h, ...rest } = g;
+      const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
+      if (hidden.has(g.id)) out.hidden = true;
+      return out;
+    });
   }
 
   private view(): LibrarySnapshot {
@@ -544,6 +550,21 @@ export class LibraryService extends EventEmitter {
       if (favorite) set.add(id);
       else set.delete(id);
       this.userData = { ...this.userData, favorites: [...set] };
+      await this.persistUserData();
+      this.games = this.withUserData(this.games);
+    }
+    this.emitChanged();
+  }
+
+  async setHidden(id: string, hidden: boolean): Promise<void> {
+    await this.init();
+    if (this.isDemo) {
+      this.demoGames = this.demoGames.map((g) => (g.id === id ? { ...g, hidden } : g));
+    } else {
+      const set = new Set(this.userData.hidden);
+      if (hidden) set.add(id);
+      else set.delete(id);
+      this.userData = { ...this.userData, hidden: [...set] };
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }

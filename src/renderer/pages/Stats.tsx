@@ -56,7 +56,7 @@ export default function Stats() {
   const reduced = useReducedMotionPref();
   const { data: library, isLoading } = useLibrary();
 
-  const games = library?.games ?? [];
+  const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
   const stats = useMemo(() => libraryStats(games), [games]);
 
   const gamesById = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);

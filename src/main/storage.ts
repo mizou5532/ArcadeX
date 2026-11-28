@@ -5,6 +5,8 @@ import type { EpicSession } from './epic/auth';
 
 export interface UserData {
   favorites: string[];
+  /** N° 46 : jeux masqués de la bibliothèque. */
+  hidden: string[];
   collections: Record<string, string[]>; // gameId → collections
   demo: boolean;
   /** N° 14 : ordre et couleur des collections. */
@@ -91,6 +93,7 @@ export class Storage {
     }
     return {
       favorites: isStringArray(o.favorites) ? o.favorites : [],
+      hidden: isStringArray(o.hidden) ? o.hidden : [],
       collections,
       demo: o.demo === true,
       collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],

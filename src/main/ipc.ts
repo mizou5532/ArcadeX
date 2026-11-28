@@ -91,6 +91,7 @@ export function registerIpc(
       if (err) throw new Error(err);
     },
     setFavorite: (id, favorite) => service.setFavorite(str(id), favorite === true),
+    setHidden: (id, hidden) => service.setHidden(str(id), hidden === true),
     setCollections: (id, collections) => {
       if (!Array.isArray(collections)) throw new Error('Argument invalide');
       return service.setCollections(str(id), collections.map(str));

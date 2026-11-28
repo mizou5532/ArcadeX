@@ -207,7 +207,7 @@ export default function Home() {
   const actions = useAction();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 
-  const games = library?.games ?? [];
+  const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of games) for (const c of g.collections) set.add(c);

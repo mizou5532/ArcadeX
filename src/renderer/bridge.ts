@@ -17,7 +17,7 @@ function demoAppUpdateWanted(): boolean {
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
-  const overrides = new Map<string, Pick<Game, 'favorite' | 'collections'>>();
+  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
@@ -38,7 +38,7 @@ export function createDemoApi(): SteammmApi {
   };
   const current = (id: string) => {
     const g = DEMO_GAMES.find((x) => x.id === id);
-    return overrides.get(id) ?? { favorite: g?.favorite ?? false, collections: g?.collections ?? [] };
+    return overrides.get(id) ?? { favorite: g?.favorite ?? false, hidden: g?.hidden ?? false, collections: g?.collections ?? [] };
   };
   let state: SettingsView = {
     steam: { configured: true, personaName: 'Démo' },
@@ -99,6 +99,10 @@ export function createDemoApi(): SteammmApi {
     openFolder: (id) => simulated('openFolder', id),
     setFavorite: async (id, favorite) => {
       overrides.set(id, { ...current(id), favorite });
+      emit();
+    },
+    setHidden: async (id, hidden) => {
+      overrides.set(id, { ...current(id), hidden });
       emit();
     },
     setCollections: async (id, collections) => {

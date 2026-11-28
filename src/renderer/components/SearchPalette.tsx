@@ -36,7 +36,7 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const games = data?.games ?? [];
+  const games = useMemo(() => (data?.games ?? []).filter((g) => !g.hidden), [data?.games]);
 
   const commands = useMemo<Command[]>(
     () => [

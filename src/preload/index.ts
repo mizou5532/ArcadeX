@@ -26,6 +26,7 @@ const api: SteammmApi = {
   openStorePage: invoke('openStorePage'),
   openFolder: invoke('openFolder'),
   setFavorite: invoke('setFavorite'),
+  setHidden: invoke('setHidden'),
   setCollections: invoke('setCollections'),
   renameCollection: invoke('renameCollection'),
   deleteCollection: invoke('deleteCollection'),

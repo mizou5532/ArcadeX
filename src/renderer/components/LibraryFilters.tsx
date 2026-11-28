@@ -77,6 +77,9 @@ export function LibraryFilters({
   categories,
   collections,
   updatesCount,
+  hiddenCount = 0,
+  showHidden = false,
+  onToggleHidden,
   onManageCollections,
 }: {
   query: LibraryQuery;
@@ -86,6 +89,9 @@ export function LibraryFilters({
   categories: string[];
   collections: CollectionInfo[];
   updatesCount: number;
+  hiddenCount?: number;
+  showHidden?: boolean;
+  onToggleHidden?: () => void;
   onManageCollections: () => void;
 }) {
   const [views, setViews] = useState<SavedView[]>(loadViews);
@@ -109,7 +115,13 @@ export function LibraryFilters({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2.5" role="toolbar" aria-label="Filtres">
-        <Chip active={isEmptyQuery(query)} onClick={() => onChange({ ...EMPTY_QUERY })}>
+        <Chip
+          active={!showHidden && isEmptyQuery(query)}
+          onClick={() => {
+            if (showHidden && onToggleHidden) onToggleHidden();
+            onChange({ ...EMPTY_QUERY });
+          }}
+        >
           Tous
         </Chip>
         <Chip {...state('installed')}>Installés</Chip>
@@ -118,6 +130,11 @@ export function LibraryFilters({
         <Chip {...state('favorites')}>Favoris</Chip>
         <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
         {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
+        {hiddenCount > 0 && onToggleHidden && (
+          <Chip active={showHidden} onClick={onToggleHidden}>
+            Masqués ({hiddenCount})
+          </Chip>
+        )}
         {visiblePinned.map((c) => (
           <Chip
             key={c}

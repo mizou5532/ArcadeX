@@ -461,3 +461,39 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
     })
     .map(([key, v]) => ({ key, ...v }));
 }
+
+/**
+ * N° 46 : regroupe les doublons Steam / Epic portant le même titre normalisé.
+ * Priorité pour la copie principale : installé > plus de temps de jeu > Steam.
+ */
+function dedupeRank(a: Game, b: Game): number {
+  if (a.installed !== b.installed) return a.installed ? -1 : 1;
+  const pa = a.playtimeMinutes ?? -1;
+  const pb = b.playtimeMinutes ?? -1;
+  if (pa !== pb) return pb - pa;
+  if (a.platform !== b.platform) return a.platform === 'steam' ? -1 : 1;
+  return 0;
+}
+
+export function dedupeGames(games: Game[]): { games: Game[]; alternates: Map<string, Game[]> } {
+  const byTitle = new Map<string, Game[]>();
+  for (const g of games) {
+    const key = normalize(g.title);
+    if (!key) continue;
+    const list = byTitle.get(key);
+    if (list) list.push(g);
+    else byTitle.set(key, [g]);
+  }
+  const drop = new Set<string>();
+  const alternates = new Map<string, Game[]>();
+  for (const group of byTitle.values()) {
+    const platforms = new Set(group.map((g) => g.platform));
+    if (platforms.size < 2) continue;
+    const sorted = [...group].sort(dedupeRank);
+    const primary = sorted[0];
+    const rest = sorted.slice(1);
+    alternates.set(primary.id, rest);
+    for (const r of rest) drop.add(r.id);
+  }
+  return { games: games.filter((g) => !drop.has(g.id)), alternates };
+}
