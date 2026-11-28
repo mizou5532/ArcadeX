@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Game, GameStatus, GameUserNote } from '@shared/types';
+import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote } from '@shared/types';
+import { cleanLinks } from '@shared/links';
 import type { EpicSession } from './epic/auth';
 
 export interface UserData {
@@ -18,6 +19,8 @@ export interface UserData {
   customArt?: Record<string, CustomArt>;
   /** Images de remplacement trouvées automatiquement (SteamGridDB / IGDB) pour des images introuvables. */
   autoArt?: Record<string, CustomArt>;
+  /** N° 52 : liens perso par jeu. */
+  links?: Record<string, GameLink[]>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -141,6 +144,14 @@ export class Storage {
     };
     const customArt = artMap(o.customArt);
     if (Object.keys(customArt).length > 0) out.customArt = customArt;
+    const links: Record<string, GameLink[]> = {};
+    if (isObject(o.links)) {
+      for (const [id, list] of Object.entries(o.links)) {
+        const clean = cleanLinks(list);
+        if (clean.length > 0) links[id] = clean;
+      }
+    }
+    if (Object.keys(links).length > 0) out.links = links;
     const autoArt = artMap(o.autoArt);
     if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
     return out;

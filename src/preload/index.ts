@@ -33,6 +33,7 @@ const api: SteammmApi = {
   setHidden: invoke('setHidden'),
   setCollections: invoke('setCollections'),
   setGameNote: invoke('setGameNote'),
+  setGameLinks: invoke('setGameLinks'),
   setCustomArt: invoke('setCustomArt'),
   uploadCustomArt: invoke('uploadCustomArt'),
   searchCustomArt: invoke('searchCustomArt'),

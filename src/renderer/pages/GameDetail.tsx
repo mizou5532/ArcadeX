@@ -19,6 +19,7 @@ import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
+import { GameLinks } from '../components/GameLinks';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
 
@@ -414,42 +415,6 @@ export default function GameDetail() {
             Ouvrir le dossier
           </button>
         )}
-        {isSteam && (
-          <>
-            <a
-              href={`https://store.steampowered.com/dlc/${game.platformId}`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              DLC ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Communauté ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}/discussions/`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Discussions ↗
-            </a>
-            <a
-              href={`https://steamcommunity.com/app/${game.platformId}/guides/`}
-              target="_blank"
-              rel="noreferrer"
-              className={linkCls}
-            >
-              Guides ↗
-            </a>
-          </>
-        )}
       </div>
 
       {(() => {
@@ -596,6 +561,12 @@ export default function GameDetail() {
               return (
                 <DetailSection key={id} card title="Infos" collapsedByDefault={collapsed} resetKey={rk}>
                   {infoPanel}
+                </DetailSection>
+              );
+            case 'links':
+              return (
+                <DetailSection key={id} card title="Liens" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GameLinks game={game} />
                 </DetailSection>
               );
             case 'similar': {

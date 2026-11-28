@@ -125,6 +125,7 @@ export function registerIpc(
       if ('note' in p) clean.note = typeof p.note === 'string' ? p.note : null;
       return service.setGameNote(str(id), clean);
     },
+    setGameLinks: (id, links) => service.setGameLinks(str(id), links),
     setCustomArt: (id, kind, url) => service.setCustomArt(str(id), artKind(kind), url === null ? null : str(url)),
     uploadCustomArt: (id, kind, dataUrl) => service.uploadCustomArt(str(id), artKind(kind), str(dataUrl)),
     searchCustomArt: (id, kind) => service.searchCustomArt(str(id), artKind(kind)),

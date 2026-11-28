@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
  * (ordre dans sa colonne) et « repliée par défaut » (titre seul, un clic l'ouvre). Gardée sur ce PC.
  */
 
-export type DetailSectionId = 'about' | 'screenshots' | 'news' | 'achievements' | 'tracker' | 'info' | 'similar';
+export type DetailSectionId = 'about' | 'screenshots' | 'news' | 'achievements' | 'tracker' | 'info' | 'links' | 'similar';
 
 export interface DetailSectionInfo {
   id: DetailSectionId;
@@ -21,6 +21,7 @@ export const DETAIL_SECTIONS: DetailSectionInfo[] = [
   { id: 'achievements', label: 'Succès', column: 'side' },
   { id: 'tracker', label: 'Mon suivi', column: 'side' },
   { id: 'info', label: 'Infos', column: 'side' },
+  { id: 'links', label: 'Liens', column: 'side' },
   { id: 'similar', label: 'Dans ta bibliothèque aussi', column: 'bottom' },
 ];
 

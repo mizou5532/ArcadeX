@@ -18,6 +18,8 @@ export interface GameMeta {
 }
 /** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */
 export interface InstallInfo { installedAt?: string; updatedAt?: string; buildId?: string; branch?: string }
+/** N° 52 : lien perso ajouté sur la fiche d'un jeu (https seulement). */
+export interface GameLink { title: string; url: string }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
@@ -42,6 +44,8 @@ export interface Game {
   addedAt?: string;
   /** N° 51 : dates et build de l'installation (jeux installés). */
   install?: InstallInfo;
+  /** N° 52 : liens perso. */
+  links?: GameLink[];
   /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
   customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;
@@ -89,6 +93,8 @@ export interface SteammmApi {
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   setGameNote(id: string, patch: GameUserNote): Promise<void>;
+  /** N° 52 : liens perso d'un jeu (remplace la liste). */
+  setGameLinks(id: string, links: GameLink[]): Promise<void>;
   /** N° 35 : images personnalisées (url null = image d'origine). */
   setCustomArt(id: string, kind: ArtKind, url: string | null): Promise<void>;
   /** N° 35 : image choisie sur le PC, envoyée en data URL (png, jpeg, webp, gif). */

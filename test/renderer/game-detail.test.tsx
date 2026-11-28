@@ -8,6 +8,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { resetDetailLayoutStore } from '../../src/renderer/detail-layout';
 import { api } from '../../src/renderer/bridge';
 import GameDetail from '../../src/renderer/pages/GameDetail';
+import { useLibrarySync } from '../../src/renderer/hooks';
+
+function SyncedDetail() {
+  useLibrarySync();
+  return <GameDetail />;
+}
 
 function setup(gameId: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -15,7 +21,7 @@ function setup(gameId: string) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/game/${encodeURIComponent(gameId)}`]}>
         <Routes>
-          <Route path="/game/:id" element={<GameDetail />} />
+          <Route path="/game/:id" element={<SyncedDetail />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -256,5 +262,19 @@ describe('page Fiche de jeu', () => {
     expect(within(infos).getByText('Build')).toBeInTheDocument();
     await user.click(within(infos).getByRole('button', { name: 'Copier l’identifiant' }));
     expect(writeText).toHaveBeenCalledWith('1030300');
+  });
+
+  it('ajoute et supprime un lien perso dans la section Liens (n° 52)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+    const links = await screen.findByRole('complementary', { name: 'Liens' });
+    expect(within(links).getByRole('link', { name: /SteamDB/ })).toHaveAttribute('href', 'https://steamdb.info/app/1030300/');
+    await user.click(within(links).getByRole('button', { name: /Ajouter un lien/ }));
+    await user.type(within(links).getByRole('textbox', { name: 'Titre du lien' }), 'Carte');
+    await user.type(within(links).getByRole('textbox', { name: 'Adresse du lien' }), 'mapgenie.io/silksong');
+    await user.click(within(links).getByRole('button', { name: 'Ajouter' }));
+    expect(await within(links).findByRole('link', { name: /Carte/ })).toHaveAttribute('href', 'https://mapgenie.io/silksong');
+    await user.click(within(links).getByRole('button', { name: 'Supprimer le lien Carte' }));
+    expect(within(links).queryByRole('link', { name: /Carte/ })).toBeNull();
   });
 });

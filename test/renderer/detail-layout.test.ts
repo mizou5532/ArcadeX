@@ -14,7 +14,7 @@ describe('disposition de la fiche (n° 50)', () => {
 
   it('déplace une section seulement parmi celles de sa colonne', () => {
     const moved = moveSection(DEFAULT_DETAIL_LAYOUT, 'achievements', 1);
-    expect(sectionsOf(moved, 'side').map((p) => p.id)).toEqual(['tracker', 'achievements', 'info']);
+    expect(sectionsOf(moved, 'side').map((p) => p.id)).toEqual(['tracker', 'achievements', 'info', 'links']);
     expect(moveSection(DEFAULT_DETAIL_LAYOUT, 'about', -1)).toBe(DEFAULT_DETAIL_LAYOUT);
     expect(moveSection(DEFAULT_DETAIL_LAYOUT, 'news', 1)).toBe(DEFAULT_DETAIL_LAYOUT);
   });

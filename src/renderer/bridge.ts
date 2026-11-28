@@ -1,5 +1,6 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import { collectionInfos, renameInList } from '@shared/library';
+import { cleanLinks } from '@shared/links';
 import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
@@ -17,7 +18,7 @@ function demoAppUpdateWanted(): boolean {
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
-  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote'>>();
+  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
@@ -148,6 +149,14 @@ export function createDemoApi(): SteammmApi {
         if (patch.note && patch.note.trim()) next.userNote = patch.note;
         else delete next.userNote;
       }
+      overrides.set(id, next);
+      emit();
+    },
+    setGameLinks: async (id, links) => {
+      const clean = cleanLinks(links);
+      const next = { ...current(id) };
+      if (clean.length) next.links = clean;
+      else delete next.links;
       overrides.set(id, next);
       emit();
     },

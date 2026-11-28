@@ -6,6 +6,7 @@ import type {
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
+import { cleanLinks } from '@shared/links';
 import { isArtKind, isValidCustomArtUrl, type CustomArtFiles } from './custom-art';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
@@ -177,7 +178,7 @@ export class LibraryService extends EventEmitter {
     const nowMs = this.now().getTime();
     const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
-      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
@@ -187,6 +188,8 @@ export class LibraryService extends EventEmitter {
       if (n?.note) out.userNote = n.note;
       const seenIso = firstSeen[g.id];
       if (seenIso) out.addedAt = seenIso;
+      const links = this.userData.links?.[g.id];
+      if (links?.length) out.links = links;
       if (seenIso) {
         const seenMs = Date.parse(seenIso);
         if (!Number.isNaN(seenMs) && nowMs - seenMs < SEVEN_DAYS_MS) out.isNew = true;
@@ -796,6 +799,28 @@ export class LibraryService extends EventEmitter {
       else delete notes[id];
       const { notes: _old, ...base } = this.userData;
       this.userData = Object.keys(notes).length > 0 ? { ...base, notes } : base;
+      await this.persistUserData();
+      this.games = this.withUserData(this.games);
+    }
+    this.emitChanged();
+  }
+
+  /** N° 52 : liens perso d'un jeu (https seulement, 20 au plus). */
+  async setGameLinks(id: string, raw: unknown): Promise<void> {
+    await this.init();
+    const links = cleanLinks(raw);
+    if (this.isDemo) {
+      this.demoGames = this.demoGames.map((g) => {
+        if (g.id !== id) return g;
+        const { links: _old, ...rest } = g;
+        return links.length ? { ...rest, links } : rest;
+      });
+    } else {
+      const all = { ...(this.userData.links ?? {}) };
+      if (links.length) all[id] = links;
+      else delete all[id];
+      const { links: _old, ...base } = this.userData;
+      this.userData = Object.keys(all).length ? { ...base, links: all } : base;
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }
