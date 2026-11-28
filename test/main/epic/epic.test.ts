@@ -159,4 +159,37 @@ describe('loadEpicGames', () => {
     expect(errors[0].code).toBe('network');
     expect(games).toHaveLength(2);
   });
+
+  it('keeps the session on a 403 from the library or a catalog call', async () => {
+    vi.stubGlobal('fetch', route({ '/library/api/public/items': () => json('{}', 403) }));
+    let r = await loadEpicGames(fresh);
+    expect(r.session).toBe(fresh);
+    expect(r.errors[0].code).toBe('network');
+    vi.stubGlobal('fetch', route({ '/namespace/nsB/': () => json('{}', 403) }));
+    r = await loadEpicGames(fresh);
+    expect(r.session).toBe(fresh);
+  });
+
+  it('a failing namespace keeps its items (title = appName) and reports one partial error', async () => {
+    vi.stubGlobal('fetch', route({ '/namespace/nsB/': () => json('{}', 500) }));
+    const { games, errors, session: s } = await loadEpicGames(fresh);
+    expect(s).toBe(fresh);
+    expect(errors).toEqual([{ source: 'epic', code: 'network', message: "Certains jeux Epic n'ont pas pu être chargés." }]);
+    expect(games.find((g) => g.id === 'epic:BetaApp')).toMatchObject({ title: 'BetaApp', art: {}, installed: false });
+    expect(games.find((g) => g.id === 'epic:AlphaApp')!.title).toBe('Alpha Quest');
+    expect(games.some((g) => g.id === 'epic:AlphaDLC')).toBe(false);
+  });
+
+  it('keeps owned items missing from a successful catalog response, without error', async () => {
+    vi.stubGlobal('fetch', route({ '/namespace/nsB/': () => json('{}') }));
+    const { games, errors } = await loadEpicGames(fresh);
+    expect(errors).toEqual([]);
+    expect(games.find((g) => g.id === 'epic:BetaApp')).toMatchObject({ title: 'BetaApp', art: {} });
+  });
+
+  it('treats an empty playtime result as unknown (null), not 0', async () => {
+    vi.stubGlobal('fetch', route({ '/playtime/': () => json('[]') }));
+    const { games } = await loadEpicGames(fresh);
+    expect(games.every((g) => g.playtimeMinutes === null)).toBe(true);
+  });
 });

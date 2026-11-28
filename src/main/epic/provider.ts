@@ -6,7 +6,7 @@ import { readEpicInstalled, type EpicInstalled } from './manifests';
 
 const AUTH_ERROR: SourceError = { source: 'epic', code: 'auth', message: 'Reconnecte-toi à Epic pour voir toute ta bibliothèque.' };
 const NETWORK_ERROR: SourceError = { source: 'epic', code: 'network', message: 'Impossible de joindre Epic. Réessaie plus tard.' };
-const isAuthRefusal = (e: unknown) => e instanceof HttpError && [400, 401, 403].includes(e.status);
+const isAuthRefusal = (e: unknown) => e instanceof HttpError && [400, 401, 403].includes(e.status); // token endpoint only
 
 function updateFor(version: string, latest: string | undefined): UpdateState | null {
   if (!latest) return null;
@@ -17,42 +17,55 @@ export async function loadEpicGames(
   session: EpicSession | null,
 ): Promise<{ games: Game[]; errors: SourceError[]; session: EpicSession | null }> {
   const errors: SourceError[] = [];
-  let installed: EpicInstalled[] = [];
-  try { installed = await readEpicInstalled(); } catch { installed = []; }
+  const installed: EpicInstalled[] = await readEpicInstalled(); // never throws: missing dir -> []
 
   let s = session;
-  let owned: { item: EpicLibraryItem; catalog: CatalogItem }[] | null = null;
+  let owned: { item: EpicLibraryItem; catalog: CatalogItem | null }[] | null = null;
   let playtime: Record<string, number> | null = null;
   let latest: Record<string, string> = {};
 
   if (s) {
+    let fresh: EpicSession | null = null;
     try {
-      s = await ensureFresh(s);
-      const fresh = s;
-      const items = await listLibraryItems(fresh);
-      const byNs = new Map<string, string[]>();
-      for (const i of items) byNs.set(i.namespace, [...(byNs.get(i.namespace) ?? []), i.catalogItemId]);
-      const catalog = new Map<string, CatalogItem>();
-      for (const [ns, ids] of byNs) {
-        if (ns === 'ue') continue;
-        const res = await getCatalogItems(fresh, ns, ids);
-        for (const [id, c] of Object.entries(res)) catalog.set(`${ns}/${id}`, c);
-      }
-      const seen = new Set<string>();
-      owned = [];
-      for (const item of items) {
-        if (item.namespace === 'ue' || seen.has(item.appName)) continue;
-        const c = catalog.get(`${item.namespace}/${item.catalogItemId}`);
-        if (!c || c.mainGameItem || !c.categories?.some((k) => k.path === 'games')) continue;
-        seen.add(item.appName);
-        owned.push({ item, catalog: c });
-      }
-      const [pt, lv] = await Promise.all([getPlaytime(fresh), getLatestVersions(fresh).catch(() => ({}))]);
-      playtime = Object.keys(pt).length || owned.length === 0 ? pt : null;
-      latest = lv;
+      fresh = await ensureFresh(s);
+      s = fresh;
     } catch (e) {
-      owned = null;
+      // Only a refused refresh means the stored login is lost.
       if (isAuthRefusal(e)) { errors.push(AUTH_ERROR); s = null; } else errors.push(NETWORK_ERROR);
+    }
+    if (fresh) {
+      try {
+        const items = await listLibraryItems(fresh);
+        const byNs = new Map<string, string[]>();
+        for (const i of items) byNs.set(i.namespace, [...(byNs.get(i.namespace) ?? []), i.catalogItemId]);
+        const catalog = new Map<string, CatalogItem>();
+        const failedNs = new Set<string>();
+        for (const [ns, ids] of byNs) {
+          if (ns === 'ue') continue;
+          try {
+            const res = await getCatalogItems(fresh, ns, ids);
+            for (const [id, c] of Object.entries(res)) catalog.set(`${ns}/${id}`, c);
+          } catch { failedNs.add(ns); }
+        }
+        if (failedNs.size) errors.push({ source: 'epic', code: 'network', message: "Certains jeux Epic n'ont pas pu être chargés." });
+        const seen = new Set<string>();
+        owned = [];
+        for (const item of items) {
+          if (item.namespace === 'ue' || seen.has(item.appName)) continue;
+          const c = failedNs.has(item.namespace) ? undefined : catalog.get(`${item.namespace}/${item.catalogItemId}`);
+          // Catalog unknown (failed or missing): keep the item, the DLC/games filter cannot be evaluated.
+          if (c && (c.mainGameItem || !c.categories?.some((k) => k.path === 'games'))) continue;
+          seen.add(item.appName);
+          owned.push({ item, catalog: c ?? null });
+        }
+        const [pt, lv] = await Promise.all([getPlaytime(fresh), getLatestVersions(fresh).catch(() => ({}))]);
+        // getPlaytime returns {} on failure; an empty result is treated as unknown (null), never 0.
+        playtime = Object.keys(pt).length || owned.length === 0 ? pt : null;
+        latest = lv;
+      } catch (e) {
+        owned = null;
+        if (e instanceof HttpError && e.status === 401) { errors.push(AUTH_ERROR); s = null; } else errors.push(NETWORK_ERROR);
+      }
     }
   } else {
     errors.push(AUTH_ERROR);
@@ -68,11 +81,11 @@ export async function loadEpicGames(
     const catalogItemId = o?.item.catalogItemId ?? i!.catalogItemId;
     const game: Game = {
       id: `epic:${appName}`, platform: 'epic', platformId: appName,
-      title: o?.catalog.title ?? i!.displayName,
+      title: o?.catalog?.title ?? i?.displayName ?? appName,
       installed: !!i,
       playtimeMinutes: playtime && appName in playtime ? playtime[appName] : null,
       lastPlayed: null, achievements: null,
-      art: o ? epicArt(o.catalog) : {},
+      art: o?.catalog ? epicArt(o.catalog) : {},
       meta: null, collections: [], favorite: false,
       update: i ? updateFor(i.version, latest[appName]) : null,
       epic: { namespace, catalogItemId, appName },
