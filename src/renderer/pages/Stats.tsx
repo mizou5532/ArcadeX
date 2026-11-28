@@ -96,6 +96,13 @@ export default function Stats() {
     hours: Math.round(p.hours * 10) / 10,
   }));
 
+  const neverPlayedPct = stats.totalGames > 0 ? Math.round((stats.neverPlayedCount / stats.totalGames) * 100) : 0;
+  const minCriticDomain = useMemo(() => {
+    if (scatterData.length === 0) return 0;
+    const min = Math.min(...scatterData.map((p) => p.critic));
+    return Math.max(0, Math.floor((min - 5) / 10) * 10);
+  }, [scatterData]);
+
   const anim = !reduced;
 
   if (isLoading && !library) {
@@ -123,6 +130,11 @@ export default function Stats() {
           <span className="text-[13px] text-subtle">
             {intFmt.format(steamEntry?.games ?? 0)} Steam · {intFmt.format(epicEntry?.games ?? 0)} Epic
           </span>
+          {stats.neverPlayedCount > 0 && (
+            <span className="text-xs text-muted">
+              {intFmt.format(stats.neverPlayedCount)} jamais lancé{stats.neverPlayedCount > 1 ? 's' : ''} ({neverPlayedPct} %)
+            </span>
+          )}
         </div>
 
         <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
@@ -131,6 +143,16 @@ export default function Stats() {
             {formatHoursWhole(stats.totalMinutes)}
           </span>
           <span className="text-[13px] text-subtle">{formatDaysSubtitle(stats.totalMinutes)}</span>
+          {stats.twoWeeksMinutes > 0 && (
+            <span className="text-xs font-medium text-accent">
+              {formatPlaytime(stats.twoWeeksMinutes)} ces 2 dernières semaines
+            </span>
+          )}
+          {stats.unknownPlaytimeCount > 0 && (
+            <span className="text-xs text-muted">
+              Temps non communiqué pour {intFmt.format(stats.unknownPlaytimeCount)} jeu{stats.unknownPlaytimeCount > 1 ? 'x' : ''}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
@@ -339,7 +361,12 @@ export default function Stats() {
         className="flex flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="m-0 font-display text-xl font-extrabold">Note critique vs temps de jeu</h2>
+          <div className="flex flex-col gap-1">
+            <h2 className="m-0 font-display text-xl font-extrabold">Note critique vs temps de jeu</h2>
+            <span className="text-xs text-subtle">
+              En bas à droite : pépites à lancer · En haut à droite : coups de cœur
+            </span>
+          </div>
           <span className="text-xs text-subtle">Clique sur un point pour ouvrir la fiche du jeu</span>
         </div>
         {scatterData.length === 0 ? (
@@ -353,7 +380,7 @@ export default function Stats() {
                   type="number"
                   dataKey="critic"
                   name="Note critique"
-                  domain={[0, 100]}
+                  domain={[minCriticDomain, 100]}
                   stroke={AXIS.subtle}
                   fontSize={12}
                   tickLine={false}

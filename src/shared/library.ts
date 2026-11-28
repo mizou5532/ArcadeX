@@ -10,6 +10,9 @@ export interface LibraryStats {
   totalGames: number;
   totalMinutes: number;
   installedCount: number;
+  neverPlayedCount: number;
+  unknownPlaytimeCount: number;
+  twoWeeksMinutes: number;
   achievements: { unlocked: number; total: number };
   byPlatform: { platform: Platform; minutes: number; games: number }[];
   byGenre: { genre: string; minutes: number }[];
@@ -195,11 +198,17 @@ export function libraryStats(games: Game[]): LibraryStats {
   const achievements = { unlocked: 0, total: 0 };
   let totalMinutes = 0;
   let installedCount = 0;
+  let neverPlayedCount = 0;
+  let unknownPlaytimeCount = 0;
+  let twoWeeksMinutes = 0;
   const criticVsPlaytime: LibraryStats['criticVsPlaytime'] = [];
 
   for (const g of games) {
     const m = minutesOf(g);
     totalMinutes += m;
+    if (g.playtimeMinutes === null) unknownPlaytimeCount++;
+    else if (g.playtimeMinutes === 0) neverPlayedCount++;
+    if (g.playtime2Weeks && g.playtime2Weeks > 0) twoWeeksMinutes += g.playtime2Weeks;
     if (g.installed) installedCount++;
     const p = platforms.get(g.platform) ?? { minutes: 0, games: 0 };
     p.minutes += m;
@@ -209,8 +218,13 @@ export function libraryStats(games: Game[]): LibraryStats {
       achievements.unlocked += g.achievements.unlocked;
       achievements.total += g.achievements.total;
     }
-    const genre = g.meta?.genres[0];
-    if (genre) genres.set(genre, (genres.get(genre) ?? 0) + m);
+    const validGenres = (g.meta?.genres ?? []).filter((x) => !isTechnicalCategory(x));
+    if (validGenres.length > 0 && m > 0) {
+      const share = m / validGenres.length;
+      for (const genre of validGenres) {
+        genres.set(genre, (genres.get(genre) ?? 0) + share);
+      }
+    }
     const lastPlayed = dateMs(g.lastPlayed);
     if (lastPlayed !== null) {
       const y = new Date(lastPlayed).getFullYear();
@@ -222,7 +236,9 @@ export function libraryStats(games: Game[]): LibraryStats {
     }
   }
 
-  const sortedGenres = [...genres.entries()].sort((a, b) => b[1] - a[1]);
+  const sortedGenres = [...genres.entries()]
+    .map(([genre, minutes]) => [genre, Math.round(minutes)] as const)
+    .sort((a, b) => b[1] - a[1]);
   const byGenre = sortedGenres.slice(0, 8).map(([genre, minutes]) => ({ genre, minutes }));
   const rest = sortedGenres.slice(8);
   if (rest.length > 0) byGenre.push({ genre: 'Autres', minutes: rest.reduce((s, [, m]) => s + m, 0) });
@@ -231,6 +247,9 @@ export function libraryStats(games: Game[]): LibraryStats {
     totalGames: games.length,
     totalMinutes,
     installedCount,
+    neverPlayedCount,
+    unknownPlaytimeCount,
+    twoWeeksMinutes,
     achievements,
     byPlatform: [...platforms.entries()].map(([platform, v]) => ({ platform, ...v })),
     byGenre,

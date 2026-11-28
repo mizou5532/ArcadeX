@@ -6,7 +6,7 @@ const API = 'https://api.steampowered.com';
 const STORE = 'https://store.steampowered.com/api/appdetails';
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 
-export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; lastPlayed: string | null }
+export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; playtime2Weeks?: number; lastPlayed: string | null }
 
 const storeLimiter = new RateLimiter(1600);
 const iso = (sec: number) => new Date(sec * 1000).toISOString();
@@ -56,16 +56,20 @@ export async function resolveSteamId(apiKey: string, profile: string): Promise<{
 }
 
 export async function getOwnedGames(apiKey: string, steamId: string): Promise<OwnedGame[] | 'private'> {
-  const r = await fetchJson<{ response: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] } }>(
+  const r = await fetchJson<{ response: { games?: { appid: number; name?: string; playtime_forever?: number; playtime_2weeks?: number; rtime_last_played?: number }[] } }>(
     `${API}/IPlayerService/GetOwnedGames/v1/?${qs({ key: apiKey, steamid: steamId, include_appinfo: 1, include_played_free_games: 1 })}`,
   );
   if (!r.response.games) return 'private';
-  return r.response.games.map((g) => ({
-    appId: String(g.appid),
-    name: g.name ?? `App ${g.appid}`,
-    playtimeMinutes: g.playtime_forever ?? 0,
-    lastPlayed: g.rtime_last_played ? iso(g.rtime_last_played) : null,
-  }));
+  return r.response.games.map((g) => {
+    const out: OwnedGame = {
+      appId: String(g.appid),
+      name: g.name ?? `App ${g.appid}`,
+      playtimeMinutes: g.playtime_forever ?? 0,
+      lastPlayed: g.rtime_last_played ? iso(g.rtime_last_played) : null,
+    };
+    if (g.playtime_2weeks && g.playtime_2weeks > 0) out.playtime2Weeks = g.playtime_2weeks;
+    return out;
+  });
 }
 
 export async function getAchievements(apiKey: string, steamId: string, appId: string): Promise<Achievement[] | null> {

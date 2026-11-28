@@ -128,6 +128,21 @@ describe('libraryStats', () => {
     expect(s.byGenre).toHaveLength(9);
     expect(s.byGenre[8]).toEqual({ genre: 'Autres', minutes: 91 + 92 });
   });
+  it('répartit les heures sur tous les genres non techniques et compte jamais lancés / temps inconnu / 2 semaines (n° 27)', () => {
+    const games = [
+      g({ id: '1', title: 'A', playtimeMinutes: 120, playtime2Weeks: 45, meta: meta({ genres: ['RPG', 'Action', 'Succès Steam'] }) }),
+      g({ id: '2', title: 'B', playtimeMinutes: 0, meta: meta({ genres: ['RPG'] }) }),
+      g({ id: '3', title: 'C', platform: 'epic', playtimeMinutes: null }),
+    ];
+    const s = libraryStats(games);
+    expect(s.byGenre).toEqual([
+      { genre: 'RPG', minutes: 60 },
+      { genre: 'Action', minutes: 60 },
+    ]);
+    expect(s.neverPlayedCount).toBe(1);
+    expect(s.unknownPlaytimeCount).toBe(1);
+    expect(s.twoWeeksMinutes).toBe(45);
+  });
 });
 
 describe('performance', () => {

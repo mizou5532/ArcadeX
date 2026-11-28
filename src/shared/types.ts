@@ -22,7 +22,7 @@ export interface GameUserNote { status?: GameStatus | null; rating?: number | nu
 export interface Game {
   id: string; platform: Platform; platformId: string; title: string;
   installed: boolean; installPath?: string; sizeOnDisk?: number; version?: string;
-  playtimeMinutes: number | null; lastPlayed: string | null;
+  playtimeMinutes: number | null; playtime2Weeks?: number; lastPlayed: string | null;
   achievements: AchievementSummary | null;
   art: { hero?: string; logo?: string; cover?: string; header?: string };
   meta: GameMeta | null; collections: string[]; favorite: boolean; hidden?: boolean;

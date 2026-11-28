@@ -46,4 +46,11 @@ describe('page Stats', () => {
     await user.click(links[0]);
     expect(await screen.findByTestId('path')).toHaveTextContent(`/game/${expected.topGames[0].id}`);
   });
+
+  it('affiche les indicateurs parlants : jamais lancés, 2 dernières semaines et repères du nuage (n° 27)', async () => {
+    setup();
+    const gamesCard = await screen.findByTestId('kpi-games');
+    expect(gamesCard).toHaveTextContent(/jamais lancé/i);
+    expect(screen.getByText(/pépites à lancer/i)).toBeInTheDocument();
+  });
 });

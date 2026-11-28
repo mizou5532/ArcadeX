@@ -51,6 +51,7 @@ export async function loadSteamGames(
       update: i ? i.update : null,
     };
     if (i) { game.installPath = i.installPath; game.sizeOnDisk = i.sizeOnDisk; }
+    if (o?.playtime2Weeks && o.playtime2Weeks > 0) game.playtime2Weeks = o.playtime2Weeks;
     return game;
   });
   return { games, errors };
