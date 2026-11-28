@@ -85,6 +85,9 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 
 1. Augmenter `version` dans `package.json` (ex. `0.2.0` → `0.3.0`) ; commit + push.
 2. `git tag vX.Y.Z` (exactement la version de `package.json`), puis `git push origin vX.Y.Z`.
+   **Si l'environnement refuse de pousser des tags** (cas des sessions IA dans le cloud) : lancer le workflow à la main,
+   soit via l'API/outil GitHub (`workflow_dispatch` de `release.yml` sur la branche), soit dans GitHub › Actions › « Release (GitHub Releases) » › **Run workflow**.
+   Le workflow crée alors lui-même le tag `v<version>` et refuse si ce tag existe déjà.
 3. Le workflow `.github/workflows/release.yml` (tags `v*`, `windows-latest`) vérifie que le tag correspond à `package.json`, lance typecheck + tests, puis `electron-builder --win --publish always` crée la release GitHub **en brouillon** (`releaseType: draft`) avec `.exe`, `.exe.blockmap` et `latest.yml`. Après vérification de ces trois fichiers, la dernière étape `gh release edit "vX.Y.Z" --draft=false` rend la release publique : la dernière release publique n'est donc jamais une release sans `latest.yml`. Si le workflow échoue en route, un brouillon peut rester sur GitHub : le supprimer (ou corriger et relancer le workflow) avant de retaguer.
 4. Les applis installées voient la version au démarrage (après ~10 s) ou dans les 6 h : la pastille « Nouvelle version » apparaît.
 
