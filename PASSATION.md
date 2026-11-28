@@ -1,0 +1,152 @@
+# PASSATION — Steammm
+
+> **À lire en premier par toute IA (ou personne) qui reprend ce projet.**
+> Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
+> **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
+
+Dernière mise à jour : 2026-11-28 — étape 7 en cours.
+
+---
+
+## 1. Le projet en bref
+
+**Steammm** est une appli de bureau **Windows** (Electron + React) qui réunit dans une seule interface
+tous les jeux de l'utilisateur sur **Steam** et **Epic Games**. Elle a un style sombre, moderne et fluide,
+avec des fiches de jeu très remplies :
+- images ;
+- temps de jeu et dernière session ;
+- succès ;
+- note de la critique ;
+- actus.
+
+Elle propose aussi des stats avec graphiques, des catégories, un tri, et les actions
+**Jouer / Installer / Mettre à jour**, que l'appli délègue au launcher officiel.
+
+- Utilisateur : francophone, joue **uniquement sur Windows**, **uniquement Steam + Epic**.
+- Usage **strictement personnel** : l'appli n'est pas destinée à être partagée.
+- Interface **en français**. Nom de travail : **Steammm**.
+- Inspiration : une vidéo de Benjamin Code (client de bibliothèque redessiné). On ne copie **pas** l'identité de Steam ou Epic.
+
+## 2. Documents de référence (dans le dépôt)
+
+| Document | Rôle |
+|---|---|
+| `docs/superpowers/specs/2026-11-28-game-library-design.md` | **Conception** (autorité) : objectifs, non-objectifs, sources de données, écrans |
+| `docs/superpowers/plans/2026-11-28-game-library.md` | **Plan d'implémentation** en 16 étapes, avec signatures, tests et valeurs exactes |
+| `docs/design/mockup/*.dc.html` | **Maquette validée** par l'utilisateur (« c'est exactement ce style que je veux »). Référence visuelle des étapes 8 à 15 |
+| Maquette en ligne (privée, compte de l'utilisateur) | https://claude.ai/artifact/V5eSGGiicgqbqpKscqQWXp |
+
+## 3. Décisions prises avec l'utilisateur (ne pas remettre en question)
+
+1. **Electron + React** (pas Tauri, pas une page web), parce qu'il faut lancer et installer des jeux depuis une vraie appli Windows.
+2. **Epic : bibliothèque complète via la connexion non officielle** (méthode Legendary/Heroic).
+   - L'identifiant client public du launcher Epic est intégré dans **un seul fichier** : `src/main/epic/constants.ts`.
+   - L'utilisateur a accepté ce choix pour un usage perso, en sachant que c'est contraire aux conditions d'Epic.
+3. **Mises à jour = celles des jeux**, pas de l'appli.
+   - L'appli détecte les mises à jour : en local pour Steam via les `StateFlags` des ACF, et pour Epic en comparant les versions.
+   - Le bouton ouvre le launcher, qui fait le téléchargement.
+4. **Catégories** : automatiques (genres et tags), plus des collections perso créées dans l'appli. Pas d'import des collections Steam.
+5. **Notes de la critique** : Metacritic (via Steam) en priorité, sinon IGDB (identifiants Twitch de l'utilisateur, facultatif).
+6. **Style** : celui de la maquette.
+   - Fond `#07080c`, surfaces `#12141b`, texte `#f4f5f7`, gris `#a3a8b8`.
+   - Accent jaune `#f5c542` (texte foncé `#14110a`), vert « joué récemment » `#3ddc84`, Steam `#66c0f4`, Epic `#e8e8e8`.
+   - Titres en Manrope 800, texte en Inter, coins 14–22 px.
+7. Un jeu présent sur les deux plateformes apparaît **deux fois**, chacun avec son badge.
+8. Une donnée inconnue s'affiche « — », jamais 0.
+9. **Distribution** : un `.exe` (NSIS) construit par GitHub Actions sur `windows-latest`. Pas de signature de code.
+
+## 4. Comment on travaille
+
+- **Branche de travail : `claude/peaceful-mayer-nfodoc`.** Ne pas pousser ailleurs sans l'accord de l'utilisateur. Le dépôt n'a pas encore de branche principale.
+- **Méthode** : on suit le plan étape par étape. Pour chaque étape :
+  - écrire les tests d'abord (TDD) ;
+  - coder ;
+  - lancer `npm test` + `npm run typecheck` (+ `npm run build` si le processus principal ou le preload change) ;
+  - commit ;
+  - faire relire (conformité au plan + qualité) ;
+  - corriger si la relecture trouve des défauts importants.
+- **Commandes** :
+  - `npm install` (sous Linux : `ELECTRON_SKIP_BINARY_DOWNLOAD=1` si le binaire Electron ne se télécharge pas)
+  - `npm test` (Vitest)
+  - `npm run typecheck`
+  - `npm run build`
+  - `npm run dev` (appli Electron)
+  - `npm run dev:web` (interface seule dans le navigateur, avec les données démo)
+- **Développement dans le cloud (Linux)** : impossible d'y tester Steam, Epic ou les protocoles `steam://`. Tout ce qui touche à Windows est isolé et surchargeable par variable d'environnement :
+  - `STEAMMM_STEAM_PATH`
+  - `STEAMMM_EPIC_MANIFESTS`
+  - `STEAMMM_DEMO=1`
+- Les tests de rendu React utilisent `// @vitest-environment jsdom` en tête de fichier.
+- Messages de commit : `feat: …` / `fix: …` / `docs: …` / `chore: …`.
+
+## 5. État d'avancement (16 étapes)
+
+| # | Étape | État | Commits |
+|---|---|---|---|
+| 1 | Squelette du projet (Electron, Vite 8, React 19, Tailwind 4, Vitest 5) | ✅ fait, relu | `ea86f21` |
+| 2 | Logique pure : formatage FR, tri, filtres, recherche, catégories, stats (`src/shared/format.ts`, `library.ts`) | ✅ fait, relu | `6e23928` |
+| 3 | Steam local : VDF, bibliothèques, jeux installés, état des mises à jour, surveillance (`src/main/steam/vdf.ts`, `local.ts`) | ✅ fait, relu, corrigé | `05baef0`, `88b847e` |
+| 4 | API Steam + fournisseur Steam + HTTP/limiteur (`src/main/http.ts`, `steam/api.ts`, `steam/provider.ts`) | ✅ fait, relu | `f22a7cd` |
+| 5 | Epic : manifests, connexion, API, versions, fournisseur (`src/main/epic/*`) | ✅ fait, relu, corrigé | `694fb3c`, `a611034` |
+| 6 | IGDB + enrichissement (`src/main/igdb/client.ts`, `enrich.ts`) | ✅ fait, relu, corrigé | `f995c06`, `86972a5` |
+| 7 | Stockage, LibraryService, launcher, IPC, preload, données démo | ⏳ **en cours** | — |
+| 8 | Pont rendu (`bridge.ts`), thème, barre du haut, recherche Ctrl+K | à faire | |
+| 9 | `ArtImage` (images de secours) + `GameCover` | à faire | |
+| 10 | Accueil (bannière « Reprendre » + rangées) | à faire | |
+| 11 | Bibliothèque (grille virtualisée, filtres, tri, collections) | à faire | |
+| 12 | Fiche de jeu (stats, captures, actus, anneau de succès) | à faire | |
+| 13 | Panneau des mises à jour | à faire | |
+| 14 | Page Stats (Recharts) | à faire | |
+| 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | à faire | |
+| 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | à faire | |
+
+État des tests au dernier point stable (`86972a5`) : **92 tests OK**, typecheck propre.
+
+## 6. Règles et précisions ajoutées en cours de route
+
+Elles complètent le plan. Les respecter.
+
+- `SteammmApi` contient aussi **`startSteam()`** (ouvre `steam://open/main`) et `SettingsView.steam.detectedSteamId` (SteamID détecté localement).
+- **Données démo** (`src/shared/demo.ts`, étape 7) :
+  - steam:367520 Hollow Knight ;
+  - steam:1030300 Silksong : joué le plus récemment, 2406 min, succès 16/52 ;
+  - **exactement 3** jeux avec une mise à jour : 1 `available`, 1 `downloading` à 40 %, 1 `paused` ;
+  - au moins 1 jeu non installé et au moins 6 jeux Epic.
+
+  Les tests des étapes 8, 12, 13 et 16 en dépendent.
+- **Mises à jour** : n'afficher une barre de progression que pour `downloading`, `paused` et `queued`. Steam garde parfois des octets périmés sur des jeux à jour.
+- **Epic** :
+  - seule une connexion refusée efface la session ; une erreur réseau ou 4xx/5xx sur les données la conserve ;
+  - un jeu possédé sans fiche catalogue reste affiché (titre = appName) ;
+  - un namespace en échec donne **une** erreur « Certains jeux Epic n'ont pas pu être chargés. ».
+- **IGDB** : `cleanTitle` gère « Édition » (regex Unicode) ; seul un 401 de l'appel `games` déclenche un nouveau jeton.
+- **Étape 7** :
+  - `formatLastPlayed` doit renvoyer « — » si la date est illisible, et le tri doit traiter une date invalide comme nulle ;
+  - LibraryService doit se réabonner à `watchSteamApps` si la liste des bibliothèques Steam change ;
+  - les imports `electron` sont confinés à `src/main/index.ts`, `ipc.ts` (et éventuellement `electron-deps.ts`).
+
+## 7. Petits défauts connus, laissés pour la relecture finale
+
+- `steam/api.ts` `getAchievements` : un 403 donne `null` (acceptable : stats privées).
+- `steam/provider.ts` : un échec de lecture des manifests locaux est ignoré sans erreur affichée.
+- Les tests de la limite de débit Steam ralentissent la suite d'environ 3 s.
+- Epic :
+  - les manifests du namespace `ue` ou de DLC installés pourraient apparaître comme jeux (pas vérifié sur de vrais fichiers) ;
+  - les ids catalogue ne sont pas découpés en lots ;
+  - les erreurs ne sont pas journalisées.
+- Le test anti-fuite de clé Steam utilise une clé d'une seule lettre (test faible).
+
+## 8. Ce qui reste à faire après les 16 étapes
+
+1. **Relecture finale de toute la branche**, puis correction des défauts de la section 7 qui le méritent.
+2. Ouvrir une **pull request** (brouillon) quand une branche principale existe, ou demander à l'utilisateur.
+3. **Test réel par l'utilisateur sous Windows**, avec la checklist du README (étape 16) :
+   - détection des jeux Steam ;
+   - Jouer / Installer ;
+   - connexion Epic ;
+   - mises à jour.
+4. Corriger ce que ce test révèle. Les URL exactes de protocole pour « Mettre à jour » sont à confirmer sous Windows.
+
+## 9. Journal
+
+- 2026-11-28 — Conception discutée et validée, plan en 16 étapes écrit, maquette (4 écrans) validée par l'utilisateur. Étapes 1 à 6 faites et relues. Étape 7 lancée.
