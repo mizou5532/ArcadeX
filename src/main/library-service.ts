@@ -368,9 +368,13 @@ export class LibraryService extends EventEmitter {
     let game = g;
     if (achievements) {
       const summary = summarize(achievements);
-      game = this.patch(id, (x) => ({ ...x, achievements: summary })) ?? { ...g, achievements: summary };
-      await this.persistCache();
-      this.emitChanged();
+      game = { ...g, achievements: summary };
+      // Unchanged summary: no 'changed', or the renderer (which refetches details on change) would loop.
+      if (JSON.stringify(summary) !== JSON.stringify(g.achievements)) {
+        game = this.patch(id, (x) => ({ ...x, achievements: summary })) ?? game;
+        await this.persistCache();
+        this.emitChanged();
+      }
     }
     return { game, achievements, news };
   }

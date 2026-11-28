@@ -8,7 +8,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { DEMO_GAMES } from '@shared/demo';
 import { api } from '../../src/renderer/bridge';
+import { useLibrarySync } from '../../src/renderer/hooks';
 import Library from '../../src/renderer/pages/Library';
+
+/** Dans l'appli, Shell monte l'abonnement aux changements ; ici la page est rendue seule. */
+function LibraryWithSync() {
+  useLibrarySync();
+  return <Library />;
+}
 
 function setup(initialSnapshot?: LibrarySnapshot) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -18,7 +25,7 @@ function setup(initialSnapshot?: LibrarySnapshot) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/library']}>
-        <Library />
+        <LibraryWithSync />
       </MemoryRouter>
     </QueryClientProvider>,
   );

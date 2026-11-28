@@ -5,10 +5,25 @@ import { api } from './bridge';
 import { emitToast } from './toast';
 
 export function useLibrary(): { data?: LibrarySnapshot; isLoading: boolean } {
-  const client = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ['library'], queryFn: () => api.getLibrary() });
-  useEffect(() => api.onLibraryChanged((s) => client.setQueryData(['library'], s)), [client]);
   return { data, isLoading };
+}
+
+/**
+ * Seul abonnement aux changements de la bibliothèque (monté une fois, dans Shell) : remplace
+ * l'instantané et fait relire les fiches de jeu, qui sinon resteraient figées (installation,
+ * métadonnées enrichies…).
+ */
+export function useLibrarySync(): void {
+  const client = useQueryClient();
+  useEffect(
+    () =>
+      api.onLibraryChanged((s) => {
+        client.setQueryData(['library'], s);
+        void client.invalidateQueries({ queryKey: ['game'] });
+      }),
+    [client],
+  );
 }
 
 export function useGameDetails(id: string) {

@@ -311,6 +311,19 @@ describe('LibraryService — details', () => {
     expect((await storage.readCache())!.games[0].achievements).toMatchObject({ unlocked: 2 });
   });
 
+  it('emits changed only when the achievement summary changed (the renderer refetches details on change)', async () => {
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => achievements);
+    const { storage, service } = setup({ steamAchievements, steamNews: async () => [] });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+    let changes = 0;
+    service.on('changed', () => changes++);
+    await service.details('steam:1');
+    await service.details('steam:1');
+    expect(steamAchievements).toHaveBeenCalledTimes(2);
+    expect(changes).toBe(1);
+  });
+
   it('tolerates failing Steam calls and returns nulls for Epic', async () => {
     const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => { throw new HttpError(0, 'x'); });
     const steamNews = vi.fn<NonNullable<LibraryDeps['steamNews']>>(async () => { throw new HttpError(0, 'x'); });

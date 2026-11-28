@@ -6,7 +6,7 @@ import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
-import { useSettings } from './hooks';
+import { useLibrarySync, useSettings } from './hooks';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
@@ -21,6 +21,7 @@ export function Shell() {
   const navigate = useNavigate();
   const reduced = useReducedMotion();
   const { data: settings } = useSettings();
+  useLibrarySync();
   const [searchOpen, setSearchOpen] = useState(false);
   const redirectedRef = useRef(false);
 
