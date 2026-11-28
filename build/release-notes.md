@@ -1,4 +1,4 @@
-Rangées de l'accueil plus pratiques :
-- Flèches gauche / droite au survol pour parcourir chaque rangée facilement ;
-- Fondu doux sur les bords des rangées (les cartes ne sont plus coupées net) ;
-- La molette de la souris fait défiler horizontalement une rangée tant qu'il reste des jeux, puis reprend le défilement de la page.
+Nouveaux modes d'affichage dans la bibliothèque :
+- Grille à taille réglable grâce au curseur dans la barre d'outils ;
+- Vue Liste détaillée (tableau triable par nom, temps de jeu, dernière session, taille sur le disque, note critique et succès) ;
+- Regroupement par plateforme, genre, statut, année ou A–Z avec index alphabétique cliquable.
