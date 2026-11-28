@@ -1,4 +1,3 @@
-Nouveau : les thèmes !
-- Réglages → Apparence : choisis entre Nuit (l'original), OLED (noir pur), Ardoise (bleu-gris doux), Néon (violet et rose) et Clair ;
-- le thème s'applique tout de suite à toute l'appli et reste retenu au prochain lancement ;
-- en thème Clair, les grandes bannières restent sombres pour que le logo des jeux reste lisible.
+Nouveau : ta couleur préférée.
+- Réglages → Apparence → Couleur d'accent : garde celle du thème ou choisis Or, Cyan, Violet, Menthe, Corail, Rouge ou Rose ;
+- elle colore le bouton Jouer, les anneaux de succès, les graphiques et les sélections, dans tous les thèmes.
