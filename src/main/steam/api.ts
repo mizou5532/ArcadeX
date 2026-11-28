@@ -1,4 +1,5 @@
 import type { Achievement, Game, GameMeta, NewsItem } from '@shared/types';
+import { isTechnicalCategory } from '@shared/library';
 import { fetchJson, HttpError, RateLimiter } from '../http';
 
 const API = 'https://api.steampowered.com';
@@ -114,7 +115,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   const d = e.data;
   const meta: GameMeta = {
     genres: (d.genres ?? []).map((g) => g.description),
-    tags: (d.categories ?? []).map((c) => c.description),
+    tags: (d.categories ?? []).map((c) => c.description).filter((c) => !isTechnicalCategory(c)),
     screenshots: (d.screenshots ?? []).map((s) => s.path_full),
     fetchedAt: new Date().toISOString(),
   };

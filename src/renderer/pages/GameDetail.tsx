@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Mou
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
-import { queryGames, sortGames } from '@shared/library';
+import { isTechnicalCategory, queryGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
 import { imageSrc } from '../image-src';
@@ -153,7 +153,9 @@ export default function GameDetail() {
 
   const isSteam = game.platform === 'steam';
   const showSteamBanner = isSteam && library?.steamRunning === false;
-  const tags = [...new Set([...(game.meta?.genres ?? []), ...(game.meta?.tags ?? [])])];
+  const tags = [...new Set([...(game.meta?.genres ?? []), ...(game.meta?.tags ?? [])])].filter(
+    (t) => !isTechnicalCategory(t),
+  );
   const screenshots = game.meta?.screenshots ?? [];
 
   const handleAction = (action: GameAction, g: Game) => {

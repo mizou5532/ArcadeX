@@ -76,4 +76,23 @@ describe('filtres combinables (n° 13)', () => {
     const n = DEMO_GAMES.filter((g) => g.installed && g.platform === 'steam').length;
     expect(screen.getByText(count(n))).toBeInTheDocument();
   });
+
+  it('permet d’épingler une catégorie favorite en puce rapide dans la barre (n° 18)', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByRole('heading', { name: 'Ta bibliothèque' });
+
+    await user.click(screen.getByRole('button', { name: /^Genres/ }));
+    const menu = screen.getByRole('menu', { name: 'Genres' });
+    await user.click(within(menu).getByRole('button', { name: 'Épingler Metroidvania' }));
+    await user.keyboard('{Escape}');
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Filtres' });
+    const pinnedChip = within(toolbar).getByRole('button', { name: 'Metroidvania' });
+    expect(pinnedChip).toBeInTheDocument();
+
+    await user.click(pinnedChip);
+    const n = DEMO_GAMES.filter((g) => g.meta?.genres.includes('Metroidvania')).length;
+    expect(screen.getByText(count(n))).toBeInTheDocument();
+  });
 });

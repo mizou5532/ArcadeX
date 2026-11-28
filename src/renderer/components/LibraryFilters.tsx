@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bookmark, Check, ChevronDown, Search, Trash2, X } from 'lucide-react';
+import { Bookmark, Check, ChevronDown, Pin, Search, Trash2, X } from 'lucide-react';
 import { EMPTY_QUERY, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
 import type { CollectionInfo, Platform } from '@shared/types';
 import { CollectionDot } from './CollectionsManager';
-import { loadViews, saveViews, type SavedView } from '../library-query';
+import { loadPinnedCategories, loadViews, savePinnedCategories, saveViews, type SavedView } from '../library-query';
 import { Chip } from './Chip';
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -89,6 +89,7 @@ export function LibraryFilters({
   onManageCollections: () => void;
 }) {
   const [views, setViews] = useState<SavedView[]>(loadViews);
+  const [pinned, setPinned] = useState<string[]>(loadPinnedCategories);
   const [naming, setNaming] = useState(false);
   const [viewName, setViewName] = useState('');
   const set = (patch: Partial<LibraryQuery>) => onChange({ ...query, ...patch });
@@ -98,6 +99,12 @@ export function LibraryFilters({
     setViews(next);
     saveViews(next);
   };
+  const togglePin = (cat: string) => {
+    const next = toggle(pinned, cat);
+    setPinned(next);
+    savePinnedCategories(next);
+  };
+  const visiblePinned = pinned.filter((c) => categories.includes(c));
 
   return (
     <div className="flex flex-col gap-3">
@@ -111,13 +118,40 @@ export function LibraryFilters({
         <Chip {...state('favorites')}>Favoris</Chip>
         <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
         {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
+        {visiblePinned.map((c) => (
+          <Chip
+            key={c}
+            active={query.categories.includes(c)}
+            onClick={() => set({ categories: toggle(query.categories, c) })}
+          >
+            {c}
+          </Chip>
+        ))}
         <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
         <Dropdown label="Genres" count={query.categories.length}>
           {() =>
             categories.length ? (
-              categories.map((c) => (
-                <CheckItem key={c} label={c} checked={query.categories.includes(c)} onToggle={() => set({ categories: toggle(query.categories, c) })} />
-              ))
+              categories.map((c) => {
+                const isPinned = pinned.includes(c);
+                return (
+                  <div key={c} className="flex items-center gap-1">
+                    <div className="min-w-0 flex-1">
+                      <CheckItem label={c} checked={query.categories.includes(c)} onToggle={() => set({ categories: toggle(query.categories, c) })} />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={isPinned ? `Désépingler ${c}` : `Épingler ${c}`}
+                      title={isPinned ? 'Retirer de la barre' : 'Épingler dans la barre'}
+                      onClick={() => togglePin(c)}
+                      className={`ghost flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                        isPinned ? 'text-accent' : 'text-subtle hover:text-text'
+                      }`}
+                    >
+                      <Pin size={13} className={isPinned ? 'fill-accent' : ''} aria-hidden />
+                    </button>
+                  </div>
+                );
+              })
             ) : (
               <p className="m-0 px-3 py-2 text-sm text-subtle">Aucun genre connu pour l'instant.</p>
             )

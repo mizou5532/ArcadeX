@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
+import { allCategories, autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -242,5 +242,27 @@ describe('sortGames étendu et groupGames (n° 17)', () => {
       ['E', ['steam:1']],
       ['#', ['steam:3']],
     ]);
+  });
+});
+
+describe('catégories automatiques pertinentes (n° 18)', () => {
+  it('exclut les catégories techniques Steam et garde les genres et tags utiles', () => {
+    expect(isTechnicalCategory('Succès Steam')).toBe(true);
+    expect(isTechnicalCategory('Steam Cloud')).toBe(true);
+    expect(isTechnicalCategory('Cartes à échanger Steam')).toBe(true);
+    expect(isTechnicalCategory('Partage familial')).toBe(true);
+    expect(isTechnicalCategory('Prise en charge complète des manettes')).toBe(true);
+    expect(isTechnicalCategory('Remote Play Together')).toBe(true);
+    expect(isTechnicalCategory('Roguelite')).toBe(false);
+    expect(isTechnicalCategory('Action')).toBe(false);
+    expect(isTechnicalCategory('Solo')).toBe(false);
+
+    const games = [
+      g({ id: '1', title: 'A', meta: meta({ genres: ['Roguelite'], tags: ['Succès Steam', 'Steam Cloud', 'Solo'] }) }),
+      g({ id: '2', title: 'B', meta: meta({ genres: ['Roguelite', 'Action'], tags: ['Succès Steam', 'Steam Cloud', 'Partage familial'] }) }),
+      g({ id: '3', title: 'C', meta: meta({ genres: ['Action'], tags: ['Succès Steam', 'Solo'] }) }),
+    ];
+    expect(autoCategories(games)).toEqual(['Action', 'Roguelite', 'Solo']);
+    expect(allCategories(games)).toEqual(['Action', 'Roguelite', 'Solo']);
   });
 });

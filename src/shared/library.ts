@@ -119,15 +119,68 @@ export function searchGames(games: Game[], q: string): Game[] {
   return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.g);
 }
 
+/**
+ * N° 18 : catégories techniques renvoyées par Steam dans `categories` (fonctionnalités du client,
+ * pas des genres de jeu). Exclues des filtres et des puces.
+ */
+const TECHNICAL_PATTERNS = [
+  /^steam\b/,
+  /\bsteam\b/,
+  /cartes a echanger/,
+  /trading cards/,
+  /partage familial/,
+  /family sharing/,
+  /remote play/,
+  /manette/,
+  /controller support/,
+  /workshop/,
+  /classements/,
+  /leaderboards/,
+  /achats integres/,
+  /in-app purchases/,
+  /sous-titres/,
+  /captions/,
+  /commentaires/,
+  /commentary/,
+  /anti-cheat/,
+  /^stats$/,
+  /chronologie/,
+  /timeline/,
+  /\bhdr\b/,
+  /profil limite/,
+  /profile features/,
+  /fonctionnalites du profil/,
+  /editeur de niveaux/,
+  /level editor/,
+  /source sdk/,
+  /vr uniquement/,
+  /vr prise en charge/,
+  /vr only/,
+  /vr supported/,
+  /sauvegarde/,
+  /\bcloud\b/,
+];
+
+export function isTechnicalCategory(label: string): boolean {
+  const n = normalize(label);
+  return TECHNICAL_PATTERNS.some((re) => re.test(n));
+}
+
 export function autoCategories(games: Game[], max = 8): string[] {
   const counts = new Map<string, number>();
+  const genreSet = new Set<string>();
   for (const g of games) {
     if (!g.meta) continue;
-    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) counts.set(c, (counts.get(c) ?? 0) + 1);
+    for (const genre of g.meta.genres) {
+      if (!isTechnicalCategory(genre)) genreSet.add(genre);
+    }
+    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) {
+      if (!isTechnicalCategory(c)) counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
   }
   return [...counts.entries()]
     .filter(([, n]) => n >= 2)
-    .sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]))
+    .sort((a, b) => b[1] - a[1] || Number(genreSet.has(b[0])) - Number(genreSet.has(a[0])) || collator.compare(a[0], b[0]))
     .slice(0, max)
     .map(([c]) => c);
 }
@@ -281,14 +334,22 @@ export function queryGames(games: Game[], q: LibraryQuery): Game[] {
   });
 }
 
-/** Toutes les catégories (genres et tags) de la bibliothèque, des plus fréquentes aux plus rares. */
+/** Toutes les catégories pertinentes (genres et tags, hors catégories techniques Steam). */
 export function allCategories(games: Game[]): string[] {
   const counts = new Map<string, number>();
+  const genreSet = new Set<string>();
   for (const g of games) {
     if (!g.meta) continue;
-    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) counts.set(c, (counts.get(c) ?? 0) + 1);
+    for (const genre of g.meta.genres) {
+      if (!isTechnicalCategory(genre)) genreSet.add(genre);
+    }
+    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) {
+      if (!isTechnicalCategory(c)) counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([c]) => c);
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || Number(genreSet.has(b[0])) - Number(genreSet.has(a[0])) || collator.compare(a[0], b[0]))
+    .map(([c]) => c);
 }
 
 /** N° 14 : collections dans l'ordre choisi (puis par nom), avec nombre de jeux et couleur. */

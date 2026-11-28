@@ -136,3 +136,21 @@ export function saveDisplay(d: LibraryDisplay): void {
     // ignoré
   }
 }
+
+const PINNED_CATEGORIES_KEY = 'steammm.library.pinnedCategories';
+
+export function loadPinnedCategories(): string[] {
+  try {
+    return strings(JSON.parse(localStorage.getItem(PINNED_CATEGORIES_KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
+}
+
+export function savePinnedCategories(list: string[]): void {
+  try {
+    localStorage.setItem(PINNED_CATEGORIES_KEY, JSON.stringify(list));
+  } catch {
+    // ignoré
+  }
+}
