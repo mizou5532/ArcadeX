@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { watch, type FSWatcher } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { UpdateState } from '@shared/types';
 import { parseVdf } from './vdf';
@@ -124,4 +124,90 @@ export function watchSteamApps(steamPath: string, onChange: () => void, debounce
     if (timer) clearTimeout(timer);
     watchers.forEach((w) => w.close());
   };
+}
+
+const STEAM_ID_BASE = 76561197960265728n;
+const SCREENSHOT_MIME: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+/** N° 21 : convertit un SteamID 64 bits en identifiant de dossier `userdata/<accountId>`. */
+export function steamIdToAccountId(steamId64: string): string | null {
+  if (!/^\d+$/.test(steamId64)) return null;
+  const diff = BigInt(steamId64) - STEAM_ID_BASE;
+  return diff > 0n ? diff.toString() : null;
+}
+
+/** N° 21 : liste les captures locales Steam d'un jeu (les plus récentes d'abord). */
+export async function readLocalSteamScreenshots(
+  steamPath: string,
+  appId: string,
+  steamId?: string,
+): Promise<string[]> {
+  if (!/^\d+$/.test(appId)) return [];
+  const userdataDir = path.join(steamPath, 'userdata');
+  const preferred = steamId ? steamIdToAccountId(steamId) : null;
+  const accounts: string[] = [];
+  if (preferred) accounts.push(preferred);
+  try {
+    const entries = await readdir(userdataDir, { withFileTypes: true });
+    for (const e of entries) {
+      if (e.isDirectory() && /^\d+$/.test(e.name) && e.name !== '0' && e.name !== preferred) {
+        accounts.push(e.name);
+      }
+    }
+  } catch {
+    // userdata absent
+  }
+
+  const found: Array<{ url: string; mtime: number; name: string }> = [];
+  for (const accountId of accounts) {
+    const dir = path.join(userdataDir, accountId, '760', 'remote', appId, 'screenshots');
+    let entries;
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      if (!e.isFile()) continue;
+      const ext = path.extname(e.name).toLowerCase();
+      if (!SCREENSHOT_MIME[ext]) continue;
+      const s = await stat(path.join(dir, e.name)).catch(() => null);
+      if (!s?.isFile()) continue;
+      found.push({
+        url: `steammm-img://screenshot/${accountId}/${appId}/${encodeURIComponent(e.name)}`,
+        mtime: s.mtimeMs,
+        name: e.name,
+      });
+    }
+    if (preferred && accountId === preferred && found.length > 0) break;
+  }
+
+  return found
+    .sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name))
+    .map((f) => f.url);
+}
+
+/** N° 21 : lit une capture locale Steam validée (aucune traversée de dossier, images seulement). */
+export async function readLocalScreenshotFile(
+  steamPath: string,
+  accountId: string,
+  appId: string,
+  filename: string,
+): Promise<{ body: Uint8Array; contentType: string } | null> {
+  if (!/^\d+$/.test(accountId) || !/^\d+$/.test(appId)) return null;
+  if (!filename || filename.includes('/') || filename.includes('\\') || filename.includes('..')) return null;
+  const contentType = SCREENSHOT_MIME[path.extname(filename).toLowerCase()];
+  if (!contentType) return null;
+  const file = path.join(steamPath, 'userdata', accountId, '760', 'remote', appId, 'screenshots', filename);
+  try {
+    const body = new Uint8Array(await readFile(file));
+    return { body, contentType };
+  } catch {
+    return null;
+  }
 }

@@ -54,7 +54,12 @@ export default function GameDetail() {
   const toast = useToast();
 
   const [newsFilter, setNewsFilter] = useState<NewsFilter>('all');
+  const [shotTab, setShotTab] = useState<'official' | 'local'>('official');
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    setShotTab('official');
+  }, [id]);
 
   const games = library?.games ?? [];
   const byId = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
@@ -158,6 +163,10 @@ export default function GameDetail() {
     (t) => !isTechnicalCategory(t),
   );
   const screenshots = game.meta?.screenshots ?? [];
+  const localScreenshots = details?.localScreenshots ?? [];
+  const hasBothShots = screenshots.length > 0 && localScreenshots.length > 0;
+  const activeShotTab = hasBothShots ? shotTab : localScreenshots.length > 0 ? 'local' : 'official';
+  const activeShots = activeShotTab === 'local' ? localScreenshots : screenshots;
 
   const handleAction = (action: GameAction, g: Game) => {
     void actions[action](g.id);
@@ -324,7 +333,32 @@ export default function GameDetail() {
                 ))}
               </div>
             )}
-            <Carousel screenshots={screenshots} title={game.title} />
+            {hasBothShots && (
+              <div role="tablist" aria-label="Captures d'écran" className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeShotTab === 'official'}
+                  onClick={() => setShotTab('official')}
+                  className={newsPill(activeShotTab === 'official')}
+                >
+                  Captures du jeu ({screenshots.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeShotTab === 'local'}
+                  onClick={() => setShotTab('local')}
+                  className={newsPill(activeShotTab === 'local')}
+                >
+                  Mes captures ({localScreenshots.length})
+                </button>
+              </div>
+            )}
+            {!hasBothShots && localScreenshots.length > 0 && (
+              <span className="text-sm font-semibold text-soft">Mes captures ({localScreenshots.length})</span>
+            )}
+            <Carousel key={`${game.id}-${activeShotTab}`} screenshots={activeShots} title={game.title} />
           </section>
 
           {isSteam ? (

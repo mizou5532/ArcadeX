@@ -157,4 +157,18 @@ describe('page Fiche de jeu', () => {
     const similar = await screen.findByRole('region', { name: 'Dans ta bibliothèque aussi' });
     expect(similar).toHaveTextContent('Hollow Knight');
   });
+
+  it('affiche l’onglet Mes captures quand le jeu a des captures Steam locales (n° 21)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+
+    const myTab = await screen.findByRole('tab', { name: /Mes captures \(2\)/ });
+    const officialTab = screen.getByRole('tab', { name: /Captures du jeu/ });
+    expect(officialTab).toHaveAttribute('aria-selected', 'true');
+    expect(myTab).toHaveAttribute('aria-selected', 'false');
+
+    await user.click(myTab);
+    expect(myTab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('button', { name: /Agrandir la capture/ })).toHaveLength(2);
+  });
 });

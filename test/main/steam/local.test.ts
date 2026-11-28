@@ -1,10 +1,11 @@
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   decodeStateFlags, detectLocalSteamId, findSteamPath, parseRegQuerySteamPath,
-  readInstalledSteamApps, readLibraryFolders, watchSteamApps,
+  readInstalledSteamApps, readLibraryFolders, readLocalScreenshotFile, readLocalSteamScreenshots,
+  steamIdToAccountId, watchSteamApps,
 } from '../../../src/main/steam/local';
 
 const fixture = path.resolve(__dirname, '../../fixtures/steam');
@@ -113,5 +114,57 @@ describe('watchSteamApps', () => {
     writeFileSync(file, '"AppState" { "appid" "100" "StateFlags" "4" }');
     await new Promise((r) => setTimeout(r, 300));
     expect(calls).toBe(after);
+  });
+});
+
+describe('local Steam screenshots (n° 21)', () => {
+  it('converts a 64-bit SteamID to a 32-bit accountId', () => {
+    expect(steamIdToAccountId('76561198000000002')).toBe('39734274');
+    expect(steamIdToAccountId('not-a-number')).toBeNull();
+    expect(steamIdToAccountId('123')).toBeNull();
+  });
+
+  it('lists screenshots newest first, ignores thumbnails/non-images, and falls back across userdata accounts', async () => {
+    const d = mkdtempSync(path.join(tmpdir(), 'steammm-shots-'));
+    tmps.push(d);
+    const dir = path.join(d, 'userdata', '39734274', '760', 'remote', '1245620', 'screenshots');
+    mkdirSync(path.join(dir, 'thumbnails'), { recursive: true });
+    const oldShot = path.join(dir, '20260101100000_1.jpg');
+    const newShot = path.join(dir, '20261128180000_1.png');
+    writeFileSync(oldShot, new Uint8Array([0xff, 0xd8, 0xff]));
+    writeFileSync(newShot, new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+    writeFileSync(path.join(dir, 'notes.txt'), 'ignore');
+    writeFileSync(path.join(dir, 'thumbnails', '20260101100000_1.jpg'), new Uint8Array([0xff, 0xd8]));
+    utimesSync(oldShot, new Date('2026-01-01T10:00:00Z'), new Date('2026-01-01T10:00:00Z'));
+    utimesSync(newShot, new Date('2026-11-28T18:00:00Z'), new Date('2026-11-28T18:00:00Z'));
+
+    const withId = await readLocalSteamScreenshots(d, '1245620', '76561198000000002');
+    expect(withId).toEqual([
+      'steammm-img://screenshot/39734274/1245620/20261128180000_1.png',
+      'steammm-img://screenshot/39734274/1245620/20260101100000_1.jpg',
+    ]);
+
+    const withoutId = await readLocalSteamScreenshots(d, '1245620');
+    expect(withoutId).toEqual(withId);
+    expect(await readLocalSteamScreenshots(d, '../bad')).toEqual([]);
+  });
+
+  it('serves a validated local screenshot and blocks path traversal or non-images', async () => {
+    const d = mkdtempSync(path.join(tmpdir(), 'steammm-shots-'));
+    tmps.push(d);
+    const dir = path.join(d, 'userdata', '42', '760', 'remote', '570', 'screenshots');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'shot.jpg'), new Uint8Array([1, 2, 3]));
+    writeFileSync(path.join(dir, 'secret.txt'), 'nope');
+
+    const ok = await readLocalScreenshotFile(d, '42', '570', 'shot.jpg');
+    expect(ok).not.toBeNull();
+    expect(ok?.contentType).toBe('image/jpeg');
+    expect(Array.from(ok?.body ?? [])).toEqual([1, 2, 3]);
+
+    expect(await readLocalScreenshotFile(d, '42', '570', 'secret.txt')).toBeNull();
+    expect(await readLocalScreenshotFile(d, '42', '570', '../shot.jpg')).toBeNull();
+    expect(await readLocalScreenshotFile(d, '../42', '570', 'shot.jpg')).toBeNull();
+    expect(await readLocalScreenshotFile(d, '42', '570', 'missing.jpg')).toBeNull();
   });
 });

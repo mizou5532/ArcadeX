@@ -148,5 +148,9 @@ export function demoDetails(id: string): GameDetails {
   if (i < 0) throw new Error(`Jeu introuvable : ${id}`);
   const game = DEMO_GAMES[i];
   if (game.platform !== 'steam') return { game, achievements: null, news: null };
-  return { game, achievements: achievementList(ROWS[i]), news: demoNews(game) };
+  const details: GameDetails = { game, achievements: achievementList(ROWS[i]), news: demoNews(game) };
+  if (game.id === 'steam:1030300' && game.art.hero && game.art.header) {
+    details.localScreenshots = [game.art.header, game.art.hero];
+  }
+  return details;
 }

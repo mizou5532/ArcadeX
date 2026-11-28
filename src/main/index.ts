@@ -10,7 +10,7 @@ import { isSteamRunning } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
-import { findSteamPath } from './steam/local';
+import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
@@ -25,11 +25,27 @@ protocol.registerSchemesAsPrivileged([
   { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-function registerImageProtocol(): void {
+function registerImageProtocol(getSteamPath: () => Promise<string | null>): void {
   const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url) => net.fetch(url) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
-    const target = new URL(request.url).searchParams.get('u') ?? '';
+    const u = new URL(request.url);
+    if (u.hostname === 'screenshot') {
+      const sp = await getSteamPath().catch(() => null);
+      if (!sp) return new Response(null, { status: 404 });
+      const parts = u.pathname.replace(/^\/+/, '').split('/');
+      if (parts.length !== 3) return new Response(null, { status: 400 });
+      const [accountId, appId, rawName] = parts;
+      let filename: string;
+      try { filename = decodeURIComponent(rawName); } catch { return new Response(null, { status: 400 }); }
+      const file = await readLocalScreenshotFile(sp, accountId, appId, filename);
+      if (!file) return new Response(null, { status: 404 });
+      return new Response(file.body, {
+        status: 200,
+        headers: { 'content-type': file.contentType, 'access-control-allow-origin': '*', 'cache-control': 'max-age=3600' },
+      });
+    }
+    const target = u.searchParams.get('u') ?? '';
     const r = await cache.get(target);
     if (r.status !== 200 || !r.body) return new Response(null, { status: r.status });
     return new Response(r.body, {
@@ -119,7 +135,7 @@ app.whenReady().then(() => {
   // N° 11 : les raccourcis sont gérés par l'interface ; le menu par défaut d'Electron (invisible dans
   // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
   if (app.isPackaged) Menu.setApplicationMenu(null);
-  registerImageProtocol();
+  registerImageProtocol(steamPath);
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
 

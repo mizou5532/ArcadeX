@@ -9,7 +9,7 @@ import type { loadEpicGames } from './epic/provider';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getNews, steamArt } from './steam/api';
-import { readInstalledSteamApps, readLibraryFolders, watchSteamApps } from './steam/local';
+import { readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import type { loadSteamGames } from './steam/provider';
 import type { Secrets, Storage, UserData } from './storage';
 
@@ -29,6 +29,7 @@ export interface LibraryDeps {
   steamAchievements?: (apiKey: string, steamId: string, appId: string) => Promise<Achievement[] | null>;
   steamNews?: (appId: string) => Promise<NewsItem[]>;
   readSteamApps?: typeof readInstalledSteamApps;
+  readSteamScreenshots?: typeof readLocalSteamScreenshots;
   libraryFolders?: (steamPath: string) => Promise<string[]>;
   watch?: (steamPath: string, onChange: () => void) => () => void;
 }
@@ -441,9 +442,12 @@ export class LibraryService extends EventEmitter {
     const { steam } = await this.deps.storage.readSecrets();
     const loadAchievements = this.deps.steamAchievements ?? getAchievements;
     const loadNews = this.deps.steamNews ?? ((appId: string) => getNews(appId));
-    const [achievements, news] = await Promise.all([
+    const loadShots = this.deps.readSteamScreenshots ?? readLocalSteamScreenshots;
+    const sp = await this.steamPath();
+    const [achievements, news, localScreenshots] = await Promise.all([
       steam ? loadAchievements(steam.apiKey, steam.steamId, g.platformId).catch(() => null) : Promise.resolve(null),
       loadNews(g.platformId).catch(() => null),
+      sp ? loadShots(sp, g.platformId, steam?.steamId).catch(() => []) : Promise.resolve([]),
     ]);
     let game = g;
     if (achievements) {
@@ -458,7 +462,9 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
       }
     }
-    return { game, achievements, news };
+    const out: GameDetails = { game, achievements, news };
+    if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
+    return out;
   }
 
   /** Re-reads only the local Steam manifests (install / update states), e.g. on a file change. */
