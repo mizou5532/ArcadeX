@@ -48,14 +48,17 @@ async function readVdfFile(file: string): Promise<Record<string, any> | null> {
 }
 
 export async function readLibraryFolders(steamPath: string): Promise<string[]> {
-  const root = await readVdfFile(path.join(steamPath, 'steamapps', 'libraryfolders.vdf'));
-  if (!root) return [];
+  const base = path.resolve(steamPath);
+  const root = await readVdfFile(path.join(base, 'steamapps', 'libraryfolders.vdf'));
+  if (!root) {
+    try { await readdir(base); return [base]; } catch { return []; }
+  }
   const block = root.libraryfolders ?? {};
-  const found: string[] = [steamPath];
+  const found: string[] = [base];
   for (const [key, value] of Object.entries(block)) {
     if (!/^\d+$/.test(key)) continue; // skip TimeNextStatsReport etc.
     const p = typeof value === 'string' ? value : (value as any)?.path;
-    if (typeof p === 'string' && p) found.push(path.resolve(steamPath, p));
+    if (typeof p === 'string' && p) found.push(path.resolve(base, p));
   }
   const seen = new Set<string>();
   return found.filter((p) => {

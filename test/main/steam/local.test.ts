@@ -60,6 +60,15 @@ describe('library folders and apps', () => {
     expect(libs[0]).toBe(d);
     expect(libs).toContain(path.join(d, 'library2'));
   });
+  it('does not duplicate apps when the steam path has a trailing slash', async () => {
+    const apps = await readInstalledSteamApps(fixture + '/');
+    expect(apps.map((a) => a.appId).sort()).toEqual(['100', '200', '300', '400']);
+  });
+  it('falls back to the Steam dir when libraryfolders.vdf is missing', async () => {
+    const d = copyFixture();
+    rmSync(path.join(d, 'steamapps/libraryfolders.vdf'));
+    expect(await readLibraryFolders(d)).toEqual([d]);
+  });
   it('returns [] when Steam is absent', async () => {
     expect(await readLibraryFolders('/nexiste/pas')).toEqual([]);
   });
@@ -86,15 +95,23 @@ describe('detectLocalSteamId', () => {
 });
 
 describe('watchSteamApps', () => {
-  it('calls onChange (debounced) after a change and can unsubscribe', async () => {
+  it('calls onChange (debounced) after a change and stop() silences it', async () => {
     const d = copyFixture();
+    const file = path.join(d, 'steamapps/appmanifest_100.acf');
     let calls = 0;
     const stop = watchSteamApps(d, () => { calls++; }, 50);
     expect(typeof stop).toBe('function');
-    await new Promise((r) => setTimeout(r, 100));
-    writeFileSync(path.join(d, 'steamapps/appmanifest_100.acf'), '"AppState" { "appid" "100" "StateFlags" "6" }');
-    await new Promise((r) => setTimeout(r, 600));
-    stop();
+    const deadline = Date.now() + 5000;
+    for (let n = 0; calls === 0 && Date.now() < deadline; n++) {
+      writeFileSync(file, `"AppState" { "appid" "100" "StateFlags" "6" "n" "${n}" }`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
     expect(calls).toBeGreaterThan(0);
+    stop();
+    await new Promise((r) => setTimeout(r, 100));
+    const after = calls;
+    writeFileSync(file, '"AppState" { "appid" "100" "StateFlags" "4" }');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(calls).toBe(after);
   });
 });
