@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — étape 11 terminée.
+Dernière mise à jour : 2026-11-28 — étape 12 terminée.
 
 ---
 
@@ -94,13 +94,13 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 9 | `ArtImage` (images de secours) + `GameCover` | ✅ fait, relu | `d537978` |
 | 10 | Accueil (bannière « Reprendre » + rangées) | ✅ fait, relu | `a1ff76f` |
 | 11 | Bibliothèque (grille virtualisée, filtres, tri, collections) | ✅ fait, relu | `da7512d` |
-| 12 | Fiche de jeu (stats, captures, actus, anneau de succès) | à faire | |
+| 12 | Fiche de jeu (stats, captures, actus, anneau de succès) | ✅ fait, relu | `762f7e3` |
 | 13 | Panneau des mises à jour | à faire | |
 | 14 | Page Stats (Recharts) | à faire | |
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | à faire | |
 | 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | à faire | |
 
-État des tests au dernier point stable (`da7512d`) : **149 tests OK**, typecheck propre.
+État des tests au dernier point stable (`762f7e3`) : **153 tests OK**, typecheck propre.
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -153,3 +153,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Étapes 7 et 8 déjà commitées (`adcbbe1`, `e3ec691`), vérifiées (139 tests OK). Étape 9 (`ArtImage` + `GameCover`, `d537978`) faite et testée (143 tests OK).
 - 2026-11-28 — Étape 10 (`Hero` + `Home`, `a1ff76f`) faite et testée (145 tests OK).
 - 2026-11-28 — Étape 11 (`Library` + `GameMenu`, `da7512d`) faite et testée (149 tests OK).
+- 2026-11-28 — Étape 12 (`GameDetail`, `StatTiles`, `AchievementRing`, `Carousel`, `762f7e3`) faite et testée (153 tests OK).
