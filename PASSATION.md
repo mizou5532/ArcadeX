@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — étape 15 terminée.
+Dernière mise à jour : 2026-11-28 — étapes 1 à 16 terminées, relecture finale en cours.
 
 ---
 
@@ -98,9 +98,9 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 13 | Panneau des mises à jour | ✅ fait, relu | `ac37ab4` |
 | 14 | Page Stats (Recharts) | ✅ fait, relu | `28f8dc1` |
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | ✅ fait, relu | `3e28dc9` |
-| 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | à faire | |
+| 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | ✅ fait, relu | `2a2d0bb` |
 
-État des tests au dernier point stable (`3e28dc9`) : **159 tests OK**, typecheck propre.
+État des tests au dernier point stable (`2a2d0bb`) : **159 tests OK**, typecheck et build propres, 6 captures vérifiées sans erreur console.
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -157,3 +157,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Étape 13 (`UpdatesPanel` + `TopBar`, `ac37ab4`) faite et testée (155 tests OK).
 - 2026-11-28 — Étape 14 (`Stats` avec Recharts, `28f8dc1`) faite et testée (156 tests OK).
 - 2026-11-28 — Étape 15 (`Settings` + redirection premier lancement, `3e28dc9`) faite et testée (159 tests OK).
+- 2026-11-28 — Étape 16 (`scripts/screenshots.mjs`, `electron-builder.yml`, workflow Windows `.exe`, `README.md`, icônes `build/icon.{png,ico}`, correctifs visuels issus des 6 captures, `2a2d0bb`) faite et vérifiée.
