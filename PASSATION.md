@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — étape 7 en cours.
+Dernière mise à jour : 2026-11-28 — étape 9 terminée.
 
 ---
 
@@ -89,9 +89,9 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 4 | API Steam + fournisseur Steam + HTTP/limiteur (`src/main/http.ts`, `steam/api.ts`, `steam/provider.ts`) | ✅ fait, relu | `f22a7cd` |
 | 5 | Epic : manifests, connexion, API, versions, fournisseur (`src/main/epic/*`) | ✅ fait, relu, corrigé | `694fb3c`, `a611034` |
 | 6 | IGDB + enrichissement (`src/main/igdb/client.ts`, `enrich.ts`) | ✅ fait, relu, corrigé | `f995c06`, `86972a5` |
-| 7 | Stockage, LibraryService, launcher, IPC, preload, données démo | ⏳ **en cours** | — |
-| 8 | Pont rendu (`bridge.ts`), thème, barre du haut, recherche Ctrl+K | à faire | |
-| 9 | `ArtImage` (images de secours) + `GameCover` | à faire | |
+| 7 | Stockage, LibraryService, launcher, IPC, preload, données démo | ✅ fait | `adcbbe1` |
+| 8 | Pont rendu (`bridge.ts`), thème, barre du haut, recherche Ctrl+K | ✅ fait | `e3ec691` |
+| 9 | `ArtImage` (images de secours) + `GameCover` | ✅ fait, relu | `d537978` |
 | 10 | Accueil (bannière « Reprendre » + rangées) | à faire | |
 | 11 | Bibliothèque (grille virtualisée, filtres, tri, collections) | à faire | |
 | 12 | Fiche de jeu (stats, captures, actus, anneau de succès) | à faire | |
@@ -100,7 +100,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 | 15 | Réglages + premier lancement (Steam, Epic, IGDB, mode démo) | à faire | |
 | 16 | Script de captures, workflow GitHub Actions Windows (`.exe`), README + checklist Windows | à faire | |
 
-État des tests au dernier point stable (`86972a5`) : **92 tests OK**, typecheck propre.
+État des tests au dernier point stable (`d537978`) : **143 tests OK**, typecheck propre.
 
 ## 6. Règles et précisions ajoutées en cours de route
 
@@ -150,3 +150,4 @@ Elles complètent le plan. Les respecter.
 ## 9. Journal
 
 - 2026-11-28 — Conception discutée et validée, plan en 16 étapes écrit, maquette (4 écrans) validée par l'utilisateur. Étapes 1 à 6 faites et relues. Étape 7 lancée.
+- 2026-11-28 — Étapes 7 et 8 déjà commitées (`adcbbe1`, `e3ec691`), vérifiées (139 tests OK). Étape 9 (`ArtImage` + `GameCover`, `d537978`) faite et testée (143 tests OK).
