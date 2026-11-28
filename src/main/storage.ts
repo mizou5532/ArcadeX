@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, Game } from '@shared/types';
+import type { CollectionStyles, Game, GameStatus, GameUserNote } from '@shared/types';
 import type { EpicSession } from './epic/auth';
 
 export interface UserData {
@@ -12,6 +12,8 @@ export interface UserData {
   /** N° 14 : ordre et couleur des collections. */
   collectionOrder: string[];
   collectionStyles: CollectionStyles;
+  /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
+  notes?: Record<string, GameUserNote>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -91,7 +93,19 @@ export class Storage {
         if (isObject(st) && typeof st.color === 'string') collectionStyles[name] = { color: st.color };
       }
     }
-    return {
+    const VALID_STATUS = new Set<GameStatus>(['backlog', 'playing', 'completed', '100%', 'abandoned']);
+    const notes: Record<string, GameUserNote> = {};
+    if (isObject(o.notes)) {
+      for (const [id, raw] of Object.entries(o.notes)) {
+        if (!isObject(raw)) continue;
+        const entry: GameUserNote = {};
+        if (typeof raw.status === 'string' && VALID_STATUS.has(raw.status as GameStatus)) entry.status = raw.status as GameStatus;
+        if (typeof raw.rating === 'number' && raw.rating >= 1 && raw.rating <= 5) entry.rating = Math.round(raw.rating);
+        if (typeof raw.note === 'string' && raw.note.trim()) entry.note = raw.note;
+        if (entry.status || entry.rating || entry.note) notes[id] = entry;
+      }
+    }
+    const out: UserData = {
       favorites: isStringArray(o.favorites) ? o.favorites : [],
       hidden: isStringArray(o.hidden) ? o.hidden : [],
       collections,
@@ -99,6 +113,8 @@ export class Storage {
       collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],
       collectionStyles,
     };
+    if (Object.keys(notes).length > 0) out.notes = notes;
+    return out;
   }
 
   async writeUserData(u: UserData): Promise<void> {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Check, ChevronDown, Pin, Search, Trash2, X } from 'lucide-react';
-import { EMPTY_QUERY, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
+import { EMPTY_QUERY, GAME_STATUSES, GAME_STATUS_LABELS, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
 import type { CollectionInfo, Platform } from '@shared/types';
 import { CollectionDot } from './CollectionsManager';
 import { loadPinnedCategories, loadViews, savePinnedCategories, saveViews, type SavedView } from '../library-query';
@@ -145,6 +145,21 @@ export function LibraryFilters({
           </Chip>
         ))}
         <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
+        <Dropdown
+          label="Suivi"
+          count={query.states.filter((s) => (GAME_STATUSES as readonly string[]).includes(s)).length}
+        >
+          {() =>
+            GAME_STATUSES.map((st) => (
+              <CheckItem
+                key={st}
+                label={GAME_STATUS_LABELS[st]}
+                checked={query.states.includes(st)}
+                onToggle={() => set({ states: toggle(query.states, st) })}
+              />
+            ))
+          }
+        </Dropdown>
         <Dropdown label="Genres" count={query.categories.length}>
           {() =>
             categories.length ? (

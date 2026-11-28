@@ -14,6 +14,7 @@ import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
+import { GameTrackerCard } from '../components/GameTrackerCard';
 import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
@@ -463,6 +464,9 @@ export default function GameDetail() {
                 <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
               </aside>
             ))}
+
+          {/* N° 40 : suivi personnel (statut, note sur 5, notes libres). */}
+          <GameTrackerCard game={game} />
 
           {/* N° 20 : panneau Infos (données locales + métadonnées). */}
           <aside

@@ -17,7 +17,7 @@ function demoAppUpdateWanted(): boolean {
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
-  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections'>>();
+  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
@@ -107,6 +107,23 @@ export function createDemoApi(): SteammmApi {
     },
     setCollections: async (id, collections) => {
       overrides.set(id, { ...current(id), collections });
+      emit();
+    },
+    setGameNote: async (id, patch) => {
+      const next = { ...current(id) };
+      if ('status' in patch) {
+        if (patch.status) next.status = patch.status;
+        else delete next.status;
+      }
+      if ('rating' in patch) {
+        if (patch.rating && patch.rating >= 1 && patch.rating <= 5) next.userRating = Math.round(patch.rating);
+        else delete next.userRating;
+      }
+      if ('note' in patch) {
+        if (patch.note && patch.note.trim()) next.userNote = patch.note;
+        else delete next.userNote;
+      }
+      overrides.set(id, next);
       emit();
     },
     renameCollection: async (from, to) => {

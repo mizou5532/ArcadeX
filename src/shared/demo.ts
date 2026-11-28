@@ -140,6 +140,12 @@ function toGame(r: Row): Game {
   if (r.platform === 'epic') {
     game.epic = { namespace: `demo${r.id.toLowerCase()}ns`, catalogItemId: `demo${r.id.toLowerCase()}item`, appName: r.id };
   }
+  if (game.id === 'steam:1030300') {
+    game.status = 'playing';
+    game.userRating = 5;
+  } else if (game.id === 'steam:2379780') {
+    game.status = 'playing';
+  }
   return game;
 }
 

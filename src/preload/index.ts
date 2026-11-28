@@ -28,6 +28,7 @@ const api: SteammmApi = {
   setFavorite: invoke('setFavorite'),
   setHidden: invoke('setHidden'),
   setCollections: invoke('setCollections'),
+  setGameNote: invoke('setGameNote'),
   renameCollection: invoke('renameCollection'),
   deleteCollection: invoke('deleteCollection'),
   editCollection: invoke('editCollection'),

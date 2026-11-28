@@ -214,18 +214,20 @@ export default function Home() {
     return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
   }, [games]);
 
-  const { hero, resume, updates, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
+  const { hero, resume, playing, updates, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
     const byRecent = sortGames(games, 'recent');
     const heroGame = byRecent[0] ?? null;
     const resumeList = byRecent
       .filter((g) => g.id !== heroGame?.id && g.lastPlayed !== null)
       .slice(0, 8);
+    const playingList = byRecent.filter((g) => g.status === 'playing');
     const updatesList = games.filter(hasUpdate);
     const unplayed = bestUnplayed(games, TOP_UNPLAYED_LIMIT);
     const installedList = byRecent.filter((g) => g.installed).slice(0, 12);
     return {
       hero: heroGame,
       resume: resumeList,
+      playing: playingList,
       updates: updatesList,
       topUnplayed: unplayed.list,
       topUnplayedTotal: unplayed.total,
@@ -289,6 +291,17 @@ export default function Home() {
           }
         >
           {resume.map((g, i) => (
+            <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
+          ))}
+        </RowSection>
+      )}
+
+      {playing.length > 0 && (
+        <RowSection
+          title="En cours"
+          right={<span className="text-sm text-subtle">{playing.length} jeu{playing.length > 1 ? 'x' : ''}</span>}
+        >
+          {playing.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
         </RowSection>

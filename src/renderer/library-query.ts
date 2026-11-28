@@ -1,4 +1,4 @@
-import { EMPTY_QUERY, type GameState, type GroupBy, type LibraryQuery, type SortKey } from '@shared/library';
+import { EMPTY_QUERY, GAME_STATUSES, type GameState, type GroupBy, type LibraryQuery, type SortKey } from '@shared/library';
 import type { Platform } from '@shared/types';
 
 // N° 13 : filtres de la bibliothèque gardés sur ce PC, et vues enregistrées.
@@ -9,7 +9,7 @@ const LEGACY_FILTER_KEY = 'steammm.library.filter';
 const VIEWS_KEY = 'steammm.library.views';
 
 const PLATFORMS: Platform[] = ['steam', 'epic'];
-const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed'];
+const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed', ...GAME_STATUSES];
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 function sanitize(v: unknown): LibraryQuery {

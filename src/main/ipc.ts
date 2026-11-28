@@ -96,6 +96,15 @@ export function registerIpc(
       if (!Array.isArray(collections)) throw new Error('Argument invalide');
       return service.setCollections(str(id), collections.map(str));
     },
+    setGameNote: (id, patch) => {
+      if (typeof patch !== 'object' || patch === null) throw new Error('Argument invalide');
+      const p = patch as Record<string, unknown>;
+      const clean: Record<string, unknown> = {};
+      if ('status' in p) clean.status = typeof p.status === 'string' ? p.status : null;
+      if ('rating' in p) clean.rating = typeof p.rating === 'number' ? p.rating : null;
+      if ('note' in p) clean.note = typeof p.note === 'string' ? p.note : null;
+      return service.setGameNote(str(id), clean);
+    },
     renameCollection: (from, to) => service.renameCollection(str(from), str(to)),
     deleteCollection: (name) => service.deleteCollection(str(name)),
     editCollection: (ids, name, add) => {

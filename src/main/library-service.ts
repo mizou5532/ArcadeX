@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  Achievement, AchievementSummary, CollectionStyles, Game, GameDetails, GameMeta, LibrarySnapshot, NewsItem, Platform, SourceError,
+  Achievement, AchievementSummary, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { needsEnrichment, type enrichGame } from './enrich';
@@ -149,10 +149,15 @@ export class LibraryService extends EventEmitter {
   private withUserData(games: Game[]): Game[] {
     const favorites = new Set(this.userData.favorites);
     const hidden = new Set(this.userData.hidden);
+    const notes = this.userData.notes ?? {};
     return games.map((g) => {
-      const { hidden: _h, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (hidden.has(g.id)) out.hidden = true;
+      const n = notes[g.id];
+      if (n?.status) out.status = n.status;
+      if (n?.rating) out.userRating = n.rating;
+      if (n?.note) out.userNote = n.note;
       return out;
     });
   }
@@ -584,6 +589,46 @@ export class LibraryService extends EventEmitter {
     } else {
       const { [id]: _old, ...others } = this.userData.collections;
       this.userData = { ...this.userData, collections: list.length ? { ...others, [id]: list } : others };
+      await this.persistUserData();
+      this.games = this.withUserData(this.games);
+    }
+    this.emitChanged();
+  }
+
+  /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
+  async setGameNote(id: string, patch: GameUserNote): Promise<void> {
+    await this.init();
+    const VALID = new Set<GameStatus>(['backlog', 'playing', 'completed', '100%', 'abandoned']);
+    const applyPatch = (prev: GameUserNote): GameUserNote => {
+      const next: GameUserNote = { ...prev };
+      if ('status' in patch) {
+        if (patch.status && VALID.has(patch.status)) next.status = patch.status;
+        else delete next.status;
+      }
+      if ('rating' in patch) {
+        if (typeof patch.rating === 'number' && patch.rating >= 1 && patch.rating <= 5) next.rating = Math.round(patch.rating);
+        else delete next.rating;
+      }
+      if ('note' in patch) {
+        if (typeof patch.note === 'string' && patch.note.trim()) next.note = patch.note;
+        else delete next.note;
+      }
+      return next;
+    };
+    if (this.isDemo) {
+      this.demoGames = this.demoGames.map((g) => {
+        if (g.id !== id) return g;
+        const n = applyPatch({ status: g.status, rating: g.userRating, note: g.userNote });
+        const { status: _s, userRating: _r, userNote: _n, ...rest } = g;
+        return { ...rest, ...(n.status ? { status: n.status } : {}), ...(n.rating ? { userRating: n.rating } : {}), ...(n.note ? { userNote: n.note } : {}) };
+      });
+    } else {
+      const notes = { ...(this.userData.notes ?? {}) };
+      const next = applyPatch(notes[id] ?? {});
+      if (next.status || next.rating || next.note) notes[id] = next;
+      else delete notes[id];
+      const { notes: _old, ...base } = this.userData;
+      this.userData = Object.keys(notes).length > 0 ? { ...base, notes } : base;
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }

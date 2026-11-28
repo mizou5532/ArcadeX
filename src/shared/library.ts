@@ -298,7 +298,16 @@ export function paletteSearch(games: Game[], q: string, max = 12): PaletteMatch[
  * N° 13 : filtres combinables de la bibliothèque. Les plateformes cochées s'additionnent (Steam OU
  * Epic) ; tout le reste se cumule (Installés ET Roguelite ET collection « À finir »…).
  */
-export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed';
+export const GAME_STATUSES = ['backlog', 'playing', 'completed', '100%', 'abandoned'] as const;
+export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> = {
+  backlog: 'À jouer',
+  playing: 'En cours',
+  completed: 'Terminé',
+  '100%': '100 %',
+  abandoned: 'Abandonné',
+};
+
+export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | (typeof GAME_STATUSES)[number];
 export interface LibraryQuery {
   text: string;
   platforms: Platform[];
@@ -318,6 +327,11 @@ const STATE_TEST: Record<GameState, (g: Game) => boolean> = {
   favorites: (g) => g.favorite,
   updates: hasUpdate,
   neverPlayed: (g) => g.playtimeMinutes === 0,
+  backlog: (g) => g.status === 'backlog',
+  playing: (g) => g.status === 'playing',
+  completed: (g) => g.status === 'completed',
+  '100%': (g) => g.status === '100%',
+  abandoned: (g) => g.status === 'abandoned',
 };
 
 export function queryGames(games: Game[], q: LibraryQuery): Game[] {

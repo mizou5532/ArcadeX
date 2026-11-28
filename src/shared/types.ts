@@ -17,6 +17,8 @@ export interface GameMeta {
   fetchedAt: string;
 }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
+export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
+export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
 export interface Game {
   id: string; platform: Platform; platformId: string; title: string;
   installed: boolean; installPath?: string; sizeOnDisk?: number; version?: string;
@@ -24,6 +26,8 @@ export interface Game {
   achievements: AchievementSummary | null;
   art: { hero?: string; logo?: string; cover?: string; header?: string };
   meta: GameMeta | null; collections: string[]; favorite: boolean; hidden?: boolean;
+  /** N° 40 : suivi personnel (omis si non renseigné). */
+  status?: GameStatus; userRating?: number; userNote?: string;
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
@@ -54,6 +58,8 @@ export interface SteammmApi {
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
+  /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
+  setGameNote(id: string, patch: GameUserNote): Promise<void>;
   /** N° 14 : gestion des collections. */
   renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
   editCollection(ids: string[], name: string, add: boolean): Promise<void>;

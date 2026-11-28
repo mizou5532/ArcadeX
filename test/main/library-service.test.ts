@@ -630,4 +630,20 @@ describe('Storage', () => {
     expect((await readFile(bak)).toString('utf8')).toBe('garbage');
     expect(await storage.readSecrets()).toEqual({ epic: session(1) });
   });
+
+  it('persists personal game status, rating, and notes via setGameNote (n° 40)', async () => {
+    const { storage, service } = setup();
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+
+    await service.setGameNote('steam:1', { status: 'playing', rating: 4, note: 'Super jeu' });
+    expect((await service.snapshot()).games[0]).toMatchObject({ status: 'playing', userRating: 4, userNote: 'Super jeu' });
+    expect((await storage.readUserData()).notes).toEqual({ 'steam:1': { status: 'playing', rating: 4, note: 'Super jeu' } });
+
+    await service.setGameNote('steam:1', { status: null, rating: null, note: null });
+    const cleared = (await service.snapshot()).games[0];
+    expect(cleared.status).toBeUndefined();
+    expect(cleared.userRating).toBeUndefined();
+    expect(cleared.userNote).toBeUndefined();
+    expect((await storage.readUserData()).notes).toBeUndefined();
+  });
 });

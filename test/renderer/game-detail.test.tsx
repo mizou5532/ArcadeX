@@ -197,4 +197,23 @@ describe('page Fiche de jeu', () => {
     expect(await screen.findByText('AVIS STEAM')).toBeInTheDocument();
     expect(screen.getByText(/Extrêmement positives|Très positives/)).toBeInTheDocument();
   });
+
+  it('permet de définir statut, note perso et notes libres dans Mon suivi (n° 40)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+
+    const tracker = await screen.findByRole('complementary', { name: 'Mon suivi' });
+    const completed = within(tracker).getByRole('button', { name: 'Terminé' });
+    await user.click(completed);
+    expect(completed).toHaveAttribute('aria-pressed', 'true');
+
+    const star4 = within(tracker).getByRole('button', { name: '4 étoiles' });
+    await user.click(star4);
+    expect(star4).toHaveAttribute('aria-pressed', 'true');
+
+    const notes = within(tracker).getByRole('textbox', { name: 'Notes personnelles' });
+    await user.type(notes, 'Boss final génial');
+    await user.tab();
+    expect(notes).toHaveValue('Boss final génial');
+  });
 });
