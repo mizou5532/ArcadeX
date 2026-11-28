@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { Game } from '@shared/types';
+import { autoCategories, filterGames, hasUpdate, libraryStats, searchGames, sortGames } from '@shared/library';
+
+function g(p: Partial<Game> & { id: string; title: string }): Game {
+  return {
+    platform: 'steam', platformId: p.id, installed: false, playtimeMinutes: null, lastPlayed: null,
+    achievements: null, art: {}, meta: null, collections: [], favorite: false, update: null, ...p,
+  };
+}
+const meta = (o: Partial<NonNullable<Game['meta']>> = {}) => ({ genres: [], tags: [], screenshots: [], fetchedAt: '2026-01-01', ...o });
+
+describe('sortGames', () => {
+  it('puts null critic scores last and ties by name', () => {
+    const games = [
+      g({ id: '1', title: 'B', meta: meta({ criticScore: 80 }) }),
+      g({ id: '2', title: 'A' }),
+      g({ id: '3', title: 'C', meta: meta({ criticScore: 90 }) }),
+      g({ id: '4', title: 'A2', meta: meta({ criticScore: 80 }) }),
+    ];
+    expect(sortGames(games, 'critic').map((x) => x.id)).toEqual(['3', '4', '1', '2']);
+  });
+  it('sorts by playtime desc, nulls last, without mutating', () => {
+    const games = [g({ id: '1', title: 'A' }), g({ id: '2', title: 'B', playtimeMinutes: 10 }), g({ id: '3', title: 'C', playtimeMinutes: 99 })];
+    expect(sortGames(games, 'playtime').map((x) => x.id)).toEqual(['3', '2', '1']);
+    expect(games[0].id).toBe('1');
+  });
+  it('sorts by recent, name, release and achievements ratio', () => {
+    const games = [
+      g({ id: '1', title: 'b', lastPlayed: '2026-01-01', meta: meta({ releaseYear: 2020 }), achievements: { unlocked: 1, total: 10, recent: [] } }),
+      g({ id: '2', title: 'a', lastPlayed: '2026-05-01', meta: meta({ releaseYear: 2023 }), achievements: { unlocked: 5, total: 10, recent: [] } }),
+      g({ id: '3', title: 'c', achievements: { unlocked: 0, total: 0, recent: [] } }),
+    ];
+    expect(sortGames(games, 'recent').map((x) => x.id)).toEqual(['2', '1', '3']);
+    expect(sortGames(games, 'name').map((x) => x.id)).toEqual(['2', '1', '3']);
+    expect(sortGames(games, 'release').map((x) => x.id)).toEqual(['2', '1', '3']);
+    expect(sortGames(games, 'achievements').map((x) => x.id)).toEqual(['2', '1', '3']);
+  });
+});
+
+describe('filterGames', () => {
+  const games = [
+    g({ id: '1', title: 'A', installed: true, favorite: true, update: { status: 'downloading' } }),
+    g({ id: '2', title: 'B', platform: 'epic', update: { status: 'up-to-date' }, collections: ['RPG'], meta: meta({ genres: ['Action'] }) }),
+  ];
+  it('filters by kind', () => {
+    expect(filterGames(games, { kind: 'all' })).toHaveLength(2);
+    expect(filterGames(games, { kind: 'installed' }).map((x) => x.id)).toEqual(['1']);
+    expect(filterGames(games, { kind: 'epic' }).map((x) => x.id)).toEqual(['2']);
+    expect(filterGames(games, { kind: 'steam' }).map((x) => x.id)).toEqual(['1']);
+    expect(filterGames(games, { kind: 'favorites' }).map((x) => x.id)).toEqual(['1']);
+    expect(filterGames(games, { kind: 'updates' }).map((x) => x.id)).toEqual(['1']);
+    expect(filterGames(games, { kind: 'collection', value: 'RPG' }).map((x) => x.id)).toEqual(['2']);
+    expect(filterGames(games, { kind: 'category', value: 'Action' }).map((x) => x.id)).toEqual(['2']);
+  });
+  it('hasUpdate', () => {
+    expect(hasUpdate(games[0])).toBe(true);
+    expect(hasUpdate(games[1])).toBe(false);
+  });
+});
+
+describe('searchGames', () => {
+  const games = [
+    g({ id: '1', title: 'Hollow Knight: Silksong' }),
+    g({ id: '2', title: 'Pokémon™ Legends' }),
+    g({ id: '3', title: 'Super Silk' }),
+    g({ id: '4', title: 'Unsilky' }),
+  ];
+  it('is case/accent/symbol insensitive', () => {
+    expect(searchGames(games, 'pokemon').map((x) => x.id)).toEqual(['2']);
+    expect(searchGames(games, 'POKÉMON').map((x) => x.id)).toEqual(['2']);
+  });
+  it('ranks prefix > word prefix > substring', () => {
+    expect(searchGames(games, 'silk').map((x) => x.id)).toEqual(['1', '3', '4']);
+    expect(searchGames([games[3], games[2], games[0]], 'silk').map((x) => x.id)).toEqual(['3', '1', '4']);
+    expect(searchGames([games[2], g({ id: '5', title: 'Silk Song' })], 'silk').map((x) => x.id)).toEqual(['5', '3']);
+  });
+  it('returns all for empty query', () => {
+    expect(searchGames(games, '  ')).toHaveLength(4);
+  });
+});
+
+describe('autoCategories', () => {
+  it('keeps categories on >= 2 games by frequency, ignoring singletons', () => {
+    const games = [
+      g({ id: '1', title: 'a', meta: meta({ genres: ['RPG', 'Solo'], tags: ['Indie'] }) }),
+      g({ id: '2', title: 'b', meta: meta({ genres: ['RPG'], tags: ['Indie'] }) }),
+      g({ id: '3', title: 'c', meta: meta({ genres: ['RPG'], tags: ['Indie'] }) }),
+      g({ id: '4', title: 'd', meta: meta({ genres: ['Action'], tags: ['Indie'] }) }),
+      g({ id: '5', title: 'e' }),
+    ];
+    expect(autoCategories(games)).toEqual(['Indie', 'RPG']);
+    expect(autoCategories(games, 1)).toEqual(['Indie']);
+  });
+});
+
+describe('libraryStats', () => {
+  it('aggregates and ignores null playtime', () => {
+    const games = [
+      g({ id: '1', title: 'A', installed: true, playtimeMinutes: 120, lastPlayed: '2024-05-01', achievements: { unlocked: 2, total: 10, recent: [] }, meta: meta({ genres: ['RPG'], criticScore: 90 }) }),
+      g({ id: '2', title: 'B', platform: 'epic', playtimeMinutes: 60, lastPlayed: '2025-05-01', achievements: { unlocked: 3, total: 5, recent: [] }, meta: meta({ genres: ['RPG'] }) }),
+      g({ id: '3', title: 'C', playtimeMinutes: null }),
+    ];
+    const s = libraryStats(games);
+    expect(s.totalGames).toBe(3);
+    expect(s.totalMinutes).toBe(180);
+    expect(s.installedCount).toBe(1);
+    expect(s.achievements).toEqual({ unlocked: 5, total: 15 });
+    expect(s.byPlatform.find((p) => p.platform === 'steam')).toEqual({ platform: 'steam', minutes: 120, games: 2 });
+    expect(s.byPlatform.find((p) => p.platform === 'epic')).toEqual({ platform: 'epic', minutes: 60, games: 1 });
+    expect(s.byGenre).toEqual([{ genre: 'RPG', minutes: 180 }]);
+    expect(s.topGames.map((t) => t.id)).toEqual(['1', '2']);
+    expect(s.byLastPlayedYear).toEqual([{ year: 2024, games: 1 }, { year: 2025, games: 1 }]);
+    expect(s.criticVsPlaytime).toEqual([{ id: '1', title: 'A', critic: 90, hours: 2 }]);
+  });
+  it('groups genres beyond the top 8 under Autres', () => {
+    const games = Array.from({ length: 10 }, (_, i) =>
+      g({ id: String(i), title: `G${i}`, playtimeMinutes: 100 - i, meta: meta({ genres: [`Genre${i}`] }) }));
+    const s = libraryStats(games);
+    expect(s.byGenre).toHaveLength(9);
+    expect(s.byGenre[8]).toEqual({ genre: 'Autres', minutes: 91 + 92 });
+  });
+});
+
+describe('performance', () => {
+  it('searches, filters and sorts 2000 games in < 50 ms', () => {
+    const games = Array.from({ length: 2000 }, (_, i) =>
+      g({ id: String(i), title: `Jeu Numéro ${i} Silk`, playtimeMinutes: i % 7 ? i : null, installed: i % 2 === 0, meta: meta({ criticScore: i % 100 }) }));
+    const t = performance.now();
+    sortGames(filterGames(searchGames(games, 'silk'), { kind: 'installed' }), 'critic');
+    expect(performance.now() - t).toBeLessThan(50);
+  });
+});

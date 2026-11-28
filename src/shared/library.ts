@@ -1,0 +1,174 @@
+import type { Game, Platform } from './types';
+
+export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'release' | 'achievements';
+export type Filter =
+  | { kind: 'all' | 'installed' | 'steam' | 'epic' | 'favorites' | 'updates' }
+  | { kind: 'category' | 'collection'; value: string };
+
+export interface LibraryStats {
+  totalGames: number;
+  totalMinutes: number;
+  installedCount: number;
+  achievements: { unlocked: number; total: number };
+  byPlatform: { platform: Platform; minutes: number; games: number }[];
+  byGenre: { genre: string; minutes: number }[];
+  topGames: { id: string; title: string; minutes: number }[];
+  byLastPlayedYear: { year: number; games: number }[];
+  criticVsPlaytime: { id: string; title: string; critic: number; hours: number }[];
+}
+
+const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+export function hasUpdate(g: Game): boolean {
+  const s = g.update?.status;
+  return s === 'available' || s === 'queued' || s === 'downloading' || s === 'paused';
+}
+
+export function normalize(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[™®©]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function achievementRatio(g: Game): number | null {
+  const a = g.achievements;
+  return a && a.total > 0 ? a.unlocked / a.total : null;
+}
+
+/** Numeric value to sort on, descending; null sorts last. */
+function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
+  switch (key) {
+    case 'recent':
+      return g.lastPlayed ? new Date(g.lastPlayed).getTime() : null;
+    case 'playtime':
+      return g.playtimeMinutes;
+    case 'critic':
+      return g.meta?.criticScore ?? null;
+    case 'release':
+      return g.meta?.releaseYear ?? null;
+    case 'achievements':
+      return achievementRatio(g);
+  }
+}
+
+export function sortGames(games: Game[], key: SortKey): Game[] {
+  const byName = (a: Game, b: Game) => collator.compare(a.title, b.title);
+  if (key === 'name') return [...games].sort(byName);
+  return [...games].sort((a, b) => {
+    const va = sortValue(a, key);
+    const vb = sortValue(b, key);
+    if (va === null && vb === null) return byName(a, b);
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    return vb - va || byName(a, b);
+  });
+}
+
+export function filterGames(games: Game[], f: Filter): Game[] {
+  switch (f.kind) {
+    case 'all':
+      return games;
+    case 'installed':
+      return games.filter((g) => g.installed);
+    case 'steam':
+    case 'epic':
+      return games.filter((g) => g.platform === f.kind);
+    case 'favorites':
+      return games.filter((g) => g.favorite);
+    case 'updates':
+      return games.filter(hasUpdate);
+    case 'collection':
+      return games.filter((g) => g.collections.includes(f.value));
+    case 'category':
+      return games.filter((g) => g.meta?.genres.includes(f.value) || g.meta?.tags.includes(f.value));
+  }
+}
+
+export function searchGames(games: Game[], q: string): Game[] {
+  const query = normalize(q);
+  if (!query) return games;
+  const ranked: { g: Game; rank: number }[] = [];
+  for (const g of games) {
+    const title = normalize(g.title);
+    let rank: number;
+    if (title.startsWith(query)) rank = 0;
+    else if (title.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(query))) rank = 1;
+    else if (title.includes(query)) rank = 2;
+    else continue;
+    ranked.push({ g, rank });
+  }
+  // Array.prototype.sort is stable: ties keep input order.
+  return ranked.sort((a, b) => a.rank - b.rank).map((r) => r.g);
+}
+
+export function autoCategories(games: Game[], max = 8): string[] {
+  const counts = new Map<string, number>();
+  for (const g of games) {
+    if (!g.meta) continue;
+    for (const c of new Set([...g.meta.genres, ...g.meta.tags])) counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0]))
+    .slice(0, max)
+    .map(([c]) => c);
+}
+
+export function libraryStats(games: Game[]): LibraryStats {
+  const minutesOf = (g: Game) => g.playtimeMinutes ?? 0;
+  const platforms = new Map<Platform, { minutes: number; games: number }>();
+  const genres = new Map<string, number>();
+  const years = new Map<number, number>();
+  const achievements = { unlocked: 0, total: 0 };
+  let totalMinutes = 0;
+  let installedCount = 0;
+  const criticVsPlaytime: LibraryStats['criticVsPlaytime'] = [];
+
+  for (const g of games) {
+    const m = minutesOf(g);
+    totalMinutes += m;
+    if (g.installed) installedCount++;
+    const p = platforms.get(g.platform) ?? { minutes: 0, games: 0 };
+    p.minutes += m;
+    p.games++;
+    platforms.set(g.platform, p);
+    if (g.achievements) {
+      achievements.unlocked += g.achievements.unlocked;
+      achievements.total += g.achievements.total;
+    }
+    const genre = g.meta?.genres[0];
+    if (genre) genres.set(genre, (genres.get(genre) ?? 0) + m);
+    if (g.lastPlayed) {
+      const y = new Date(g.lastPlayed).getFullYear();
+      years.set(y, (years.get(y) ?? 0) + 1);
+    }
+    const critic = g.meta?.criticScore;
+    if (critic != null && g.playtimeMinutes != null) {
+      criticVsPlaytime.push({ id: g.id, title: g.title, critic, hours: g.playtimeMinutes / 60 });
+    }
+  }
+
+  const sortedGenres = [...genres.entries()].sort((a, b) => b[1] - a[1]);
+  const byGenre = sortedGenres.slice(0, 8).map(([genre, minutes]) => ({ genre, minutes }));
+  const rest = sortedGenres.slice(8);
+  if (rest.length > 0) byGenre.push({ genre: 'Autres', minutes: rest.reduce((s, [, m]) => s + m, 0) });
+
+  return {
+    totalGames: games.length,
+    totalMinutes,
+    installedCount,
+    achievements,
+    byPlatform: [...platforms.entries()].map(([platform, v]) => ({ platform, ...v })),
+    byGenre,
+    topGames: games
+      .filter((g) => minutesOf(g) > 0)
+      .sort((a, b) => minutesOf(b) - minutesOf(a))
+      .slice(0, 10)
+      .map((g) => ({ id: g.id, title: g.title, minutes: minutesOf(g) })),
+    byLastPlayedYear: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([year, n]) => ({ year, games: n })),
+    criticVsPlaytime,
+  };
+}
