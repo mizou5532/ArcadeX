@@ -100,9 +100,11 @@ describe('LibraryService — refresh', () => {
     await storage.writeCache({ games: cached, refreshedAt: '2026-11-27T10:00:00.000Z' });
     const s = await service.refresh();
     expect(loadSteam).toHaveBeenCalledWith({ apiKey: 'KEY', steamId: STEAM.steamId }, null);
-    expect(s.games).toEqual(cached);
+    const noAdded = (gs: Game[]) => gs.map(({ addedAt: _a, ...g }) => g);
+    expect(noAdded(s.games)).toEqual(cached);
+    expect(s.games[0].addedAt).toMatch(/^2026-/); // n° 51 : date de première détection
     expect(s.errors).toEqual([expect.objectContaining({ source: 'steam', code: 'network' })]);
-    expect((await storage.readCache())!.games).toEqual(cached);
+    expect(noAdded((await storage.readCache())!.games)).toEqual(cached);
   });
 
   it('keeps cached owned games when only the Steam API failed', async () => {

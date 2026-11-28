@@ -16,6 +16,8 @@ export interface GameMeta {
   trailerUrl?: string;
   fetchedAt: string;
 }
+/** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */
+export interface InstallInfo { installedAt?: string; updatedAt?: string; buildId?: string; branch?: string }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
@@ -36,6 +38,10 @@ export interface Game {
   status?: GameStatus; userRating?: number; userNote?: string;
   /** N° 47 : jeu nouvellement détecté dans la bibliothèque (< 7 jours). */
   isNew?: boolean;
+  /** N° 51 : date de première détection du jeu par Steammm (ISO). */
+  addedAt?: string;
+  /** N° 51 : dates et build de l'installation (jeux installés). */
+  install?: InstallInfo;
   /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
   customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;

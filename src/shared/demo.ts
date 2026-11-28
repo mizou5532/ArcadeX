@@ -136,7 +136,12 @@ function toGame(r: Row): Game {
     game.installPath = r.platform === 'steam'
       ? `C:\\Program Files (x86)\\Steam\\steamapps\\common\\${r.title.replace(/[^\p{L}\p{N} ]/gu, '')}`
       : `C:\\Program Files\\Epic Games\\${r.id}`;
+    // N° 51 : dates et build d'exemple, stables (dérivés de l'année de sortie).
+    const y = Math.max(2019, r.year ?? 2022);
+    game.install = { installedAt: `${y}-06-12T19:30:00.000Z`, updatedAt: '2026-11-20T08:15:00.000Z' };
+    if (r.platform === 'steam') game.install.buildId = String(10_000_000 + (Number(r.id) % 9_000_000));
   }
+  game.addedAt = `${Math.max(2016, (r.year ?? 2020) - 0)}-03-04T10:00:00.000Z`;
   if (r.platform === 'epic') {
     game.epic = { namespace: `demo${r.id.toLowerCase()}ns`, catalogItemId: `demo${r.id.toLowerCase()}item`, appName: r.id };
   }

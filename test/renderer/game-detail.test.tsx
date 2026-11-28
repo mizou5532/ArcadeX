@@ -243,4 +243,18 @@ describe('page Fiche de jeu', () => {
     expect(saved.find((p) => p.id === 'about')!.visible).toBe(false);
     expect(saved.findIndex((p) => p.id === 'news')).toBeLessThan(saved.findIndex((p) => p.id === 'screenshots'));
   });
+
+  it('affiche la fiche technique : dates, build et identifiant copiable (n° 51)', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    setup('steam:1030300');
+    const infos = await screen.findByRole('complementary', { name: 'Infos' });
+    expect(within(infos).getByText('Ajouté à la bibliothèque')).toBeInTheDocument();
+    expect(within(infos).getByText('Installé le')).toBeInTheDocument();
+    expect(within(infos).getByText('Dernière mise à jour')).toBeInTheDocument();
+    expect(within(infos).getByText('Build')).toBeInTheDocument();
+    await user.click(within(infos).getByRole('button', { name: 'Copier l’identifiant' }));
+    expect(writeText).toHaveBeenCalledWith('1030300');
+  });
 });

@@ -79,6 +79,7 @@ describe('library folders and apps', () => {
     expect(apps[0]).toEqual({
       appId: '100', name: 'Alpha Game', sizeOnDisk: 1000, update: { status: 'up-to-date' },
       installPath: path.join(fixture, 'steamapps', 'common', 'Alpha'),
+      install: expect.objectContaining({ installedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) }),
     });
     expect(apps[1].name).toBe('Beta "Quest"');
     expect(apps[1].update.status).toBe('available');
@@ -166,5 +167,21 @@ describe('local Steam screenshots (n° 21)', () => {
     expect(await readLocalScreenshotFile(d, '42', '570', '../shot.jpg')).toBeNull();
     expect(await readLocalScreenshotFile(d, '../42', '570', 'shot.jpg')).toBeNull();
     expect(await readLocalScreenshotFile(d, '42', '570', 'missing.jpg')).toBeNull();
+  });
+});
+
+describe('informations d’installation (n° 51)', () => {
+  it('lit la date de mise à jour, le build et la branche bêta du manifeste', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const os = await import('node:os');
+    const root = mkdtempSync(path.join(os.tmpdir(), 'steammm-acf-'));
+    mkdirSync(path.join(root, 'steamapps'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'steamapps', 'appmanifest_500.acf'),
+      '"AppState"\n{\n"appid" "500"\n"name" "Beta Game"\n"StateFlags" "4"\n"installdir" "Beta"\n"SizeOnDisk" "10"\n"LastUpdated" "1764331200"\n"buildid" "18273645"\n"UserConfig"\n{\n"BetaKey" "public_beta"\n}\n}\n',
+    );
+    const [app] = await readInstalledSteamApps(root);
+    expect(app.install).toMatchObject({ updatedAt: '2025-11-28T12:00:00.000Z', buildId: '18273645', branch: 'public_beta' });
+    expect(app.install?.installedAt).toMatch(/^\d{4}-/);
   });
 });

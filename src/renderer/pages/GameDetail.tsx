@@ -306,6 +306,57 @@ export default function GameDetail() {
                   </dd>
                 </div>
               )}
+              {(
+                [
+                  ['Ajouté à la bibliothèque', game.addedAt],
+                  ['Installé le', game.install?.installedAt],
+                  ['Dernière mise à jour', game.install?.updatedAt],
+                ] as const
+              ).map(([label, iso]) =>
+                iso && !Number.isNaN(Date.parse(iso)) ? (
+                  <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
+                    <dt className="shrink-0 text-subtle">{label}</dt>
+                    <dd className="m-0 text-right font-semibold tabular-nums text-text">{dateFmt.format(new Date(iso))}</dd>
+                  </div>
+                ) : null,
+              )}
+              {game.install?.buildId && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Build</dt>
+                  <dd className="m-0 text-right font-semibold tabular-nums text-text">{game.install.buildId}</dd>
+                </div>
+              )}
+              {game.install?.branch && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Branche bêta</dt>
+                  <dd className="m-0 truncate text-right font-semibold text-text">{game.install.branch}</dd>
+                </div>
+              )}
+              {localScreenshots.length > 0 && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Mes captures</dt>
+                  <dd className="m-0 text-right font-semibold tabular-nums text-text">{localScreenshots.length}</dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-4 py-2.5">
+                <dt className="shrink-0 text-subtle">{isSteam ? 'AppID Steam' : 'ID Epic'}</dt>
+                <dd className="m-0 flex min-w-0 items-center gap-2">
+                  <span className="truncate font-mono text-xs text-soft" title={game.platformId}>{game.platformId}</span>
+                  <button
+                    type="button"
+                    aria-label="Copier l’identifiant"
+                    onClick={() =>
+                      void navigator.clipboard
+                        ?.writeText(game.platformId)
+                        .then(() => toast('Identifiant copié'))
+                        .catch(() => toast('Copie impossible'))
+                    }
+                    className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                  >
+                    Copier
+                  </button>
+                </dd>
+              </div>
               {game.installPath && (
                 <div className="flex flex-col gap-1.5 pt-2.5">
                   <div className="flex items-center justify-between gap-2">

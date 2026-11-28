@@ -97,6 +97,7 @@ export async function loadEpicGames(
       game.installPath = i.installPath;
       game.sizeOnDisk = i.sizeOnDisk;
       if (i.version) game.version = i.version;
+      if (i.installedAt) game.install = { installedAt: i.installedAt };
     }
     return game;
   });

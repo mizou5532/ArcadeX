@@ -22,7 +22,7 @@ describe('readEpicInstalled', () => {
   it('reads complete manifests and ignores bad/incomplete ones', async () => {
     const r = await readEpicInstalled(path.join(FX, 'manifests'));
     expect(r.map((g) => g.appName)).toEqual(['AlphaApp', 'LocalApp']);
-    expect(r[0]).toEqual({ appName: 'AlphaApp', displayName: 'Alpha Quest', namespace: 'nsA', catalogItemId: 'catA', installPath: 'C:\\Games\\Alpha', version: '1.0.0', sizeOnDisk: 1000 });
+    expect(r[0]).toEqual({ appName: 'AlphaApp', displayName: 'Alpha Quest', namespace: 'nsA', catalogItemId: 'catA', installPath: 'C:\\Games\\Alpha', version: '1.0.0', sizeOnDisk: 1000, installedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) });
   });
   it('returns [] for a missing dir', async () => {
     expect(await readEpicInstalled(path.join(FX, 'nope'))).toEqual([]);

@@ -2,10 +2,15 @@ import { execFile } from 'node:child_process';
 import { watch, type FSWatcher } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { UpdateState } from '@shared/types';
+import type { InstallInfo, UpdateState } from '@shared/types';
 import { parseVdf } from './vdf';
 
-export interface InstalledSteamApp { appId: string; name: string; installPath: string; sizeOnDisk: number; update: UpdateState }
+export interface InstalledSteamApp { appId: string; name: string; installPath: string; sizeOnDisk: number; update: UpdateState; install?: InstallInfo }
+
+const unixIso = (v: unknown): string | undefined => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? new Date(n * 1000).toISOString() : undefined;
+};
 
 /** Extracts SteamPath from `reg query HKCU\Software\Valve\Steam /v SteamPath` output. */
 export function parseRegQuerySteamPath(stdout: string): string | null {
@@ -77,9 +82,21 @@ export async function readInstalledSteamApps(steamPath: string): Promise<Install
     try { files = await readdir(dir); } catch { continue; }
     for (const f of files) {
       if (!/^appmanifest_\d+\.acf$/i.test(f)) continue;
-      const s = (await readVdfFile(path.join(dir, f)))?.appstate;
+      const file = path.join(dir, f);
+      const s = (await readVdfFile(file))?.appstate;
       if (!s?.appid || !s.name) continue;
+      // N° 51 : date d'installation = création du manifeste ; dernière mise à jour, build et branche dans l'ACF.
+      const install: InstallInfo = {};
+      const st = await stat(file).catch(() => null);
+      const born = st ? (st.birthtimeMs > 0 ? st.birthtimeMs : st.ctimeMs) : 0;
+      if (born > 0) install.installedAt = new Date(born).toISOString();
+      const updated = unixIso(s.lastupdated);
+      if (updated) install.updatedAt = updated;
+      if (s.buildid && String(s.buildid) !== '0') install.buildId = String(s.buildid);
+      const beta = (s.userconfig as Record<string, unknown> | undefined)?.betakey ?? (s.mountedconfig as Record<string, unknown> | undefined)?.betakey;
+      if (typeof beta === 'string' && beta) install.branch = beta;
       apps.push({
+        install,
         appId: String(s.appid),
         name: String(s.name),
         installPath: path.join(dir, 'common', String(s.installdir ?? '')),

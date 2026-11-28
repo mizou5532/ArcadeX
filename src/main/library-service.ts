@@ -57,7 +57,7 @@ function rejectionError(platform: Platform, e: unknown): SourceError {
 }
 
 function notInstalled(g: Game): Game {
-  const { installPath: _p, sizeOnDisk: _s, ...rest } = g;
+  const { installPath: _p, sizeOnDisk: _s, install: _i, ...rest } = g;
   return { ...rest, installed: false, update: null };
 }
 
@@ -177,7 +177,7 @@ export class LibraryService extends EventEmitter {
     const nowMs = this.now().getTime();
     const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
-      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
@@ -186,6 +186,7 @@ export class LibraryService extends EventEmitter {
       if (n?.rating) out.userRating = n.rating;
       if (n?.note) out.userNote = n.note;
       const seenIso = firstSeen[g.id];
+      if (seenIso) out.addedAt = seenIso;
       if (seenIso) {
         const seenMs = Date.parse(seenIso);
         if (!Number.isNaN(seenMs) && nowMs - seenMs < SEVEN_DAYS_MS) out.isNew = true;
@@ -653,7 +654,9 @@ export class LibraryService extends EventEmitter {
       if (g.platform !== 'steam') return g;
       const a = byId.get(g.platformId);
       byId.delete(g.platformId);
-      const u = a ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: a.update } : g.installed ? notInstalled(g) : g;
+      const u = a
+        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: a.update, ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
+        : g.installed ? notInstalled(g) : g;
       if (installKey(u) !== installKey(g)) changed = true;
       return u;
     });

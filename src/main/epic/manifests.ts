@@ -1,9 +1,11 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface EpicInstalled {
   appName: string; displayName: string; namespace: string; catalogItemId: string;
   installPath: string; version: string; sizeOnDisk: number;
+  /** N° 51 : création du manifeste (≈ date d'installation, ISO). */
+  installedAt?: string;
 }
 
 export function epicManifestsDir(): string {
@@ -20,7 +22,10 @@ export async function readEpicInstalled(dir: string = epicManifestsDir()): Promi
       if (m.bIsIncompleteInstall === true || typeof m.AppName !== 'string' || !m.AppName) continue;
       if (m.CatalogNamespace === 'ue') continue;
       if (typeof m.MainGameAppName === 'string' && m.MainGameAppName && m.MainGameAppName !== m.AppName) continue;
+      const st = await stat(path.join(dir, name)).catch(() => null);
+      const born = st ? (st.birthtimeMs > 0 ? st.birthtimeMs : st.ctimeMs) : 0;
       out.push({
+        ...(born > 0 ? { installedAt: new Date(born).toISOString() } : {}),
         appName: m.AppName,
         displayName: typeof m.DisplayName === 'string' && m.DisplayName ? m.DisplayName : m.AppName,
         namespace: String(m.CatalogNamespace ?? ''),

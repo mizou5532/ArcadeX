@@ -53,7 +53,11 @@ export async function loadSteamGames(
       achievements: null, art: { ...steamArt(appId), ...assets.get(appId) }, meta: null, collections: [], favorite: false,
       update: i ? i.update : null,
     };
-    if (i) { game.installPath = i.installPath; game.sizeOnDisk = i.sizeOnDisk; }
+    if (i) {
+      game.installPath = i.installPath;
+      game.sizeOnDisk = i.sizeOnDisk;
+      if (i.install && Object.keys(i.install).length > 0) game.install = i.install;
+    }
     if (o?.playtime2Weeks && o.playtime2Weeks > 0) game.playtime2Weeks = o.playtime2Weeks;
     return game;
   });
