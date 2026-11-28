@@ -1,2 +1,2 @@
-- **Bande-annonce en fond de fiche** : après 2 secondes sur une fiche de jeu Steam, la vidéo officielle du jeu démarre en douceur, muette et en boucle, avec boutons pause / son en bas à droite et option pour la désactiver dans Réglages → Apparence.
-- **Vrai avatar Steam** : ton avatar de profil Steam s'affiche dans la barre du haut à côté de ton pseudo (avec repli automatique sur l'initiale si indisponible).
+- **Mon suivi par jeu** : définis sur chaque fiche un statut personnel (À jouer, En cours, Terminé, 100 %, Abandonné), une note personnelle sur 5 étoiles et tes propres notes libres.
+- **Filtre « Suivi » et rangée « En cours »** : filtre ta bibliothèque par statut personnel depuis le menu « Suivi », et retrouve tes jeux « En cours » directement sur l'accueil.
