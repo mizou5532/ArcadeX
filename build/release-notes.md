@@ -5,3 +5,5 @@ Plus fluide et plus confortable :
 - jaquette manquante : la bannière du jeu est montrée entière au lieu d'être coupée ;
 - infobulles des graphiques lisibles sur la page Stats ;
 - rangée « Mieux notés, jamais lancés » limitée à 15 jeux, avec « Tout voir ».
+
+En coulisses : toutes les couleurs sont maintenant réglées à un seul endroit, pour préparer les thèmes.

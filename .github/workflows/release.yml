@@ -60,6 +60,22 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # electron-builder envoie ses fichiers en parallèle : si la release n'existe pas, chaque envoi
+      # crée la sienne (vu en 0.2.0 et 0.2.1 : deux brouillons, fichiers répartis entre eux).
+      # On crée donc nous-mêmes UN brouillon, avec les notes en français, avant l'envoi.
+      - name: Create the draft release (single, with notes)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if gh release view "v$VERSION" --repo mizou5532/steammm >/dev/null 2>&1; then
+            echo "::error::Une release v$VERSION existe déjà : supprime-la (et son brouillon) ou augmente la version."
+            exit 1
+          fi
+          gh release create "v$VERSION" --repo mizou5532/steammm --draft --verify-tag \
+            --title "$VERSION" --notes-file build/release-notes.md
+
       - name: Build and upload the Windows installer (draft release)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -78,4 +94,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          gh release edit "v$VERSION" --repo mizou5532/steammm --draft=false
+          # Les trois fichiers doivent être sur LE brouillon avant de le rendre public.
+          assets="$(gh release view "v$VERSION" --repo mizou5532/steammm --json assets --jq '.assets[].name')"
+          echo "$assets"
+          for f in "Steammm-Setup-$VERSION.exe" "Steammm-Setup-$VERSION.exe.blockmap" "latest.yml"; do
+            if ! grep -qxF "$f" <<< "$assets"; then
+              echo "::error::Fichier manquant sur la release v$VERSION : $f"
+              exit 1
+            fi
+          done
+          gh release edit "v$VERSION" --repo mizou5532/steammm --draft=false --latest

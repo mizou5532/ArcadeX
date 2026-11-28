@@ -1,8 +1,8 @@
 {
   "name": "steammm",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
-  "description": "Bibliothèque de jeux unifiée Steam + Epic",
+  "description": "Biblioth\u00e8que de jeux unifi\u00e9e Steam + Epic",
   "author": "Steammm",
   "main": "./out/main/index.js",
   "scripts": {
