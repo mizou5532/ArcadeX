@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, tag `v0.2.0` présent sur le dépôt). L'utilisateur utilise l'appli avec **Steam + Epic connectés**. Exploration complète et **49 propositions d'amélioration** rédigées (`docs/propositions/2026-11-28-ameliorations.md`), l'utilisateur veut **toutes** les faire, une par une : feuille de route en section 8 bis et tickets GitHub #1 (suivi) à #50.
+Dernière mise à jour : 2026-11-28 — **lot 1 des améliorations livré (n° 1 à 7, `c468222`)** ; 16 étapes + relecture finale + build Windows `.exe` validés + correctifs de relecture des étapes 7 et 8 appliqués + mise à jour de l'appli via GitHub Releases (version 0.2.0, tag `v0.2.0` présent sur le dépôt). L'utilisateur utilise l'appli avec **Steam + Epic connectés**. Exploration complète et **49 propositions d'amélioration** rédigées (`docs/propositions/2026-11-28-ameliorations.md`), l'utilisateur veut **toutes** les faire, une par une : feuille de route en section 8 bis et tickets GitHub #1 (suivi) à #50.
 
 ---
 
@@ -147,6 +147,9 @@ Elles complètent le plan. Les respecter.
 - **Abonnement aux changements** : un seul `onLibraryChanged`, monté dans `Shell` via `useLibrarySync()` (`hooks.ts`). Il remplace `['library']` et remplace seulement le `.game` des fiches `['game', id]` en cache par le jeu de l'instantané (succès et actus gardés, **aucun rechargement ni appel réseau**). `useLibrary()` ne s'abonne plus. Une page testée seule doit appeler `useLibrarySync()` si le test attend des mises à jour en direct.
 - **Mode démo dans Electron** : `play` / `install` / `update` rejettent avec `Error('demo')`. Le rendu traduit toute erreur d'action avec `actionErrorMessage` (`toast.ts`) : « Mode démo : action simulée » ou « L'action a échoué. Réessaie. ».
 - **Mise à jour de l'appli** : `src/main/updater.ts` (`AppUpdateService`) reçoit un objet « updater » injecté (`autoUpdater` d'`electron-updater` seulement si `app.isPackaged`, sinon `null` → état `unsupported`). `electron-updater` n'est importé que dans `src/main/index.ts`. API : `getAppUpdate`, `checkAppUpdate`, `downloadAppUpdate`, `installAppUpdate`, `onAppUpdate` (canal `steammm:appUpdate`). Rendu : `useAppUpdate()` (`hooks.ts`), `AppUpdatePill` (barre du haut), carte « Application » des Réglages. L'installation lance `quitAndInstall(true, true)` (installation silencieuse puis relance).
+- **Défilement des pages** (lot 1) : `Shell` (`App.tsx`) remet `main.scrollTop` à 0 à chaque nouvelle page (PUSH/REPLACE) et restaure la position mémorisée au retour (POP), via `scroll-memory.ts` (clé = `location.key`, réessai pendant ~30 images le temps que la grille grandisse). Les pages ne doivent pas gérer leur défilement elles-mêmes. Pas d'`AnimatePresence mode="wait"` : seule la page entrante a un fondu de 150 ms.
+- **Images** (lot 1) : `ArtImage` garde en mémoire de session les URL chargées (affichées sans fondu) et en échec (non retentées) ; `resetArtCache()` pour les tests. Toute jaquette passe par `CoverArt` (jaquette verticale, sinon bannière entière sur fond flou, sinon dégradé titré) : ne plus mettre `art.header` dans une boîte 2:3.
+- **Graphiques** : infobulles et survol via `chart-theme.ts` (`TOOLTIP_PROPS`, `BAR_CURSOR`).
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
 ## 7. Petits défauts connus et état de la relecture finale
@@ -169,7 +172,7 @@ Elles complètent le plan. Les respecter.
   - succès Steam chargés en arrière-plan pour les 10 jeux joués le plus récemment, et eux seuls (les autres à l'ouverture de leur fiche), spec §7.2 (`1657230`) ;
   - `secrets.bin` illisible sauvegardé en `secrets.bin.bak` avant écrasement, avertissement si `safeStorage` est indisponible (`5ec167a`). Limite : il n'y a qu'**une** sauvegarde. Un nouvel incident plus tard (fichier de nouveau illisible) écrase le `secrets.bin.bak` précédent.
 - `library-service.ts` fait encore ~550 lignes : les réglages sont sortis, mais les succès en arrière-plan ont été ajoutés.
-- **Défauts repérés lors de l'exploration du 2026-11-28** (non corrigés : n° 1 à 6 de `docs/propositions/2026-11-28-ameliorations.md`, avec emplacements dans le code) :
+- ✅ **Défauts repérés lors de l'exploration du 2026-11-28** (n° 1 à 6, **corrigés** dans `c468222`, lot 1) :
   - une page s'ouvre déjà défilée si la précédente l'était (`App.tsx` ne remet jamais `main.scrollTop` à zéro) ;
   - « Retour » vers la bibliothèque perd la position (1 300 px → 0) ;
   - le fondu de 300 ms des images (`ArtImage`) est rejoué à chaque montage, même pour une image déjà chargée ;
@@ -201,20 +204,20 @@ L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, consta
 **Ordre** : lot 1 (n° 1 à 7) → lot 2 apparence (28, puis 29, 30, 31, 34, puis le reste de E) →
 lot 3 grosse bibliothèque (13, 14, 18, 46) → lot 4 coups de cœur (8, 41, 22) → le reste, section par section.
 
-**Règles** : une idée = un commit (ou une petite série) avec tests d'abord ; à la livraison, cocher ici (✅ + commit),
+**Règles** : tests d'abord ; un commit par idée ou par petit lot ; à la livraison, cocher ici (✅ + commit),
 mettre le journal à jour, commenter puis fermer le ticket GitHub correspondant.
 
 Sections : A correctifs · B fluidité · C navigation · D affichage · E thèmes · F Windows · G nouvelles fonctions.
 
 | N° | Section | Idée | Lot | Effort | Ticket | État |
 |---|---|---|---|---|---|---|
-| 1 | A | La page s'ouvre déjà défilée | 1 | petit | [#2](https://github.com/mizou5532/steammm/issues/2) | ⬜ à faire |
-| 2 | A | « Retour » perd la position dans la bibliothèque | 1 | petit | [#3](https://github.com/mizou5532/steammm/issues/3) | ⬜ à faire |
-| 3 | A | Les jaquettes re-clignotent à chaque retour | 1 | petit | [#4](https://github.com/mizou5532/steammm/issues/4) | ⬜ à faire |
-| 4 | A | Infobulles des graphiques illisibles (Stats) | 1 | petit | [#5](https://github.com/mizou5532/steammm/issues/5) | ⬜ à faire |
-| 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | ⬜ à faire |
-| 6 | A | Rangée « Mieux notés, jamais lancés » sans limite (+ pastille « Bibliothèque » sur l'accueil) | 1 | petit | [#7](https://github.com/mizou5532/steammm/issues/7) | ⬜ à faire |
-| 7 | B | Changements de page trois fois plus rapides (fondu croisé) | 1 | petit | [#8](https://github.com/mizou5532/steammm/issues/8) | ⬜ à faire |
+| 1 | A | La page s'ouvre déjà défilée | 1 | petit | [#2](https://github.com/mizou5532/steammm/issues/2) | ✅ `c468222` |
+| 2 | A | « Retour » perd la position dans la bibliothèque | 1 | petit | [#3](https://github.com/mizou5532/steammm/issues/3) | ✅ `c468222` |
+| 3 | A | Les jaquettes re-clignotent à chaque retour | 1 | petit | [#4](https://github.com/mizou5532/steammm/issues/4) | ✅ `c468222` |
+| 4 | A | Infobulles des graphiques illisibles (Stats) | 1 | petit | [#5](https://github.com/mizou5532/steammm/issues/5) | ✅ `c468222` |
+| 5 | A | Jaquette absente : bannière recadrée, titre coupé | 1 | petit | [#6](https://github.com/mizou5532/steammm/issues/6) | ✅ `c468222` |
+| 6 | A | Rangée « Mieux notés, jamais lancés » sans limite (+ pastille « Bibliothèque » sur l'accueil) | 1 | petit | [#7](https://github.com/mizou5532/steammm/issues/7) | ✅ `c468222` |
+| 7 | B | Changements de page trois fois plus rapides (fondu croisé) | 1 | petit | [#8](https://github.com/mizou5532/steammm/issues/8) | ✅ `c468222` |
 | 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ⬜ à faire |
 | 9 | B | Cache d'images sur le disque + couleur dominante en attente | — | moyen | [#10](https://github.com/mizou5532/steammm/issues/10) | ⬜ à faire |
 | 10 | B | Actualisation automatique au focus, « Actualisé il y a… », avancement de l'enrichissement | — | petit | [#11](https://github.com/mizou5532/steammm/issues/11) | ⬜ à faire |
@@ -279,3 +282,4 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 - 2026-11-28 — Mise à jour de l'appli elle-même (demande de l'utilisateur) : `electron-updater` + GitHub Releases (`mizou5532/steammm`, public, sans jeton), `AppUpdateService` testé avec un faux updater, pastille « Nouvelle version » + popover (notes, progression, « Redémarrer pour installer », « Réessayer »), carte « Application » dans les Réglages, simulation démo (`steammm.demoAppUpdate`), workflow `release.yml` sur les tags `v*`, version 0.2.0 (`d5c3c03`, `744a1a3` ; 214 tests OK, typecheck et build propres, `npm run qa` OK avec 4 pas « app update », 0 erreur console). Aucun tag créé : la première release reste à publier.
 - 2026-11-28 — Correctifs de relecture de la mise à jour de l'appli (`392e27a` + commit ci suivant) : une nouvelle recherche garde la version connue (la pastille ne disparaît plus toutes les 6 h, et un échec de recherche restaure l'état précédent) ; le popover se referme quand plus rien n'est en attente ; « Réessayer » relance l'action qui a échoué (`failedAction`) ; vérifications arrêtées à la fermeture ; entités numériques hors plage gardées telles quelles dans les notes ; releases créées en brouillon puis rendues publiques après l'envoi des fichiers (221 tests OK, typecheck et build propres, `npm run qa` OK).
 - 2026-11-28 — Exploration complète à la demande de l'utilisateur (qui a connecté Steam et Epic) : lecture de tout le code, aperçu web en démo piloté par Playwright (~50 captures en 1100×800, 1440×900, 1920×1080, 2560×1440, images du CDN Steam remplacées par des illustrations générées car le CDN est bloqué dans le conteneur) et bibliothèque simulée de 1 500 jeux injectée via `window.steammm`. Mesures : grille à 60 images/s avec 1 500 jeux, changement de page ~470 ms, 6 défauts repérés (section 7). **49 propositions** numérotées dans `docs/propositions/2026-11-28-ameliorations.md`. Aucun code modifié. Branche `claude/nifty-allen-pp24ke`.
+- 2026-11-28 — L'utilisateur veut **toutes** les améliorations, une par une : feuille de route ajoutée (section 8 bis) et 50 tickets GitHub créés (#1 suivi, idée n° N = ticket #N+1 ; pas d'étiquettes, l'outil ne peut pas en créer). **Lot 1 livré** (`c468222`) : n° 1-2 défilement (nouvelle page en haut, position restaurée au retour), n° 3 plus de fondu rejoué sur les images déjà vues, n° 4 infobulles lisibles, n° 5 jaquette composée (`CoverArt`), n° 6 rangée limitée à 15 + « Tout voir (N) » + pastille « Bibliothèque » corrigée, n° 7 fondu d'entrée de 150 ms sans attente (changement de page ~470 ms → ~200 ms). 233 tests OK (12 nouveaux), typecheck et build propres, vérifié dans le navigateur (0 erreur console). **Prochaine étape : lot 2 (n° 28 « centraliser les couleurs », puis 29, 30, 31, 34).**
