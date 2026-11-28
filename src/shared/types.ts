@@ -46,4 +46,6 @@ export interface SteammmApi {
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  /** N° 34 : zoom de toute l'interface (1 = 100 %). */
+  setZoom(factor: number): void;
 }

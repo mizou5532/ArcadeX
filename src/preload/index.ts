@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron';
 import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
 
 type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
@@ -55,6 +55,9 @@ const api: SteammmApi = {
   },
   windowControl(action) {
     ipcRenderer.send('steammm:windowControl', action);
+  },
+  setZoom(factor) {
+    if (typeof factor === 'number' && factor >= 0.5 && factor <= 2) webFrame.setZoomFactor(factor);
   },
 };
 

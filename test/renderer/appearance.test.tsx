@@ -2,12 +2,12 @@
 import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, loadAppearance, saveAppearance } from '../../src/renderer/appearance';
+import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, gridColumns, loadAppearance, saveAppearance } from '../../src/renderer/appearance';
 import Settings from '../../src/renderer/pages/Settings';
 
 afterEach(() => {
@@ -24,7 +24,7 @@ describe('apparence : thèmes (n° 30)', () => {
   });
 
   it('mémorise le thème et ignore une valeur illisible', () => {
-    saveAppearance({ theme: 'oled', accent: 'theme' });
+    saveAppearance({ theme: 'oled', accent: 'theme', zoom: 1, density: 'normal' });
     expect(loadAppearance().theme).toBe('oled');
     localStorage.setItem(APPEARANCE_KEY, '{"theme":"inconnu"}');
     expect(loadAppearance().theme).toBe('nuit');
@@ -33,7 +33,7 @@ describe('apparence : thèmes (n° 30)', () => {
   });
 
   it("applique le thème sur toute l'appli", () => {
-    applyAppearance({ theme: 'clair', accent: 'theme' });
+    applyAppearance({ theme: 'clair', accent: 'theme', zoom: 1, density: 'normal' });
     expect(document.documentElement.dataset.theme).toBe('clair');
   });
 
@@ -72,16 +72,16 @@ describe("apparence : couleur d'accent (n° 29)", () => {
   it("par défaut, la couleur du thème ; sinon une des couleurs proposées", () => {
     expect(loadAppearance().accent).toBe('theme');
     expect(ACCENTS.map((a) => a.label)).toEqual(['Celle du thème', 'Or', 'Cyan', 'Violet', 'Menthe', 'Corail', 'Rouge', 'Rose']);
-    saveAppearance({ theme: 'nuit', accent: 'cyan' });
-    expect(loadAppearance()).toEqual({ theme: 'nuit', accent: 'cyan' });
+    saveAppearance({ theme: 'nuit', accent: 'cyan', zoom: 1, density: 'normal' });
+    expect(loadAppearance()).toMatchObject({ theme: 'nuit', accent: 'cyan' });
     localStorage.setItem(APPEARANCE_KEY, '{"theme":"nuit","accent":"fuchsia"}');
     expect(loadAppearance().accent).toBe('theme');
   });
 
   it("pose data-accent sur l'appli, et le retire pour « Celle du thème »", () => {
-    applyAppearance({ theme: 'nuit', accent: 'violet' });
+    applyAppearance({ theme: 'nuit', accent: 'violet', zoom: 1, density: 'normal' });
     expect(document.documentElement.dataset.accent).toBe('violet');
-    applyAppearance({ theme: 'nuit', accent: 'theme' });
+    applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal' });
     expect(document.documentElement.dataset.accent).toBeUndefined();
   });
 
@@ -113,5 +113,55 @@ describe("apparence : couleur d'accent (n° 29)", () => {
     expect(screen.getByRole('radio', { name: 'Menthe' })).toHaveAttribute('aria-checked', 'true');
     expect(document.documentElement.dataset.accent).toBe('menthe');
     expect(loadAppearance().accent).toBe('menthe');
+  });
+});
+
+describe("apparence : taille de l'interface et densité (n° 34)", () => {
+  it('valeurs par défaut 100 % et normale ; valeurs inconnues ignorées', () => {
+    expect(loadAppearance()).toMatchObject({ zoom: 1, density: 'normal' });
+    localStorage.setItem(APPEARANCE_KEY, '{"zoom":3,"density":"géante"}');
+    expect(loadAppearance()).toMatchObject({ zoom: 1, density: 'normal' });
+    saveAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.25, density: 'compact' });
+    expect(loadAppearance()).toMatchObject({ zoom: 1.25, density: 'compact' });
+  });
+
+  it("hors de l'appli, le zoom passe par CSS ; dans l'appli, par le zoom natif d'Electron", () => {
+    applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.1, density: 'normal' });
+    expect(document.documentElement.style.zoom).toBe('1.1');
+    const setZoom = vi.fn();
+    (window as unknown as { steammm?: unknown }).steammm = { setZoom };
+    try {
+      applyAppearance({ theme: 'nuit', accent: 'theme', zoom: 1.25, density: 'normal' });
+      expect(setZoom).toHaveBeenCalledWith(1.25);
+      expect(document.documentElement.style.zoom).toBe('');
+    } finally {
+      delete (window as unknown as { steammm?: unknown }).steammm;
+      document.documentElement.style.zoom = '';
+    }
+  });
+
+  it('la densité règle la largeur minimale des jaquettes', () => {
+    expect(gridColumns(1200, 'compact')).toBe(7);
+    expect(gridColumns(1200, 'normal')).toBe(6);
+    expect(gridColumns(1200, 'large')).toBe(4);
+    expect(gridColumns(300, 'large')).toBe(2);
+  });
+
+  it('la section Apparence propose la taille et la densité', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Settings />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('radiogroup', { name: "Taille de l'interface" });
+    await user.click(screen.getByRole('radio', { name: '110 %' }));
+    expect(document.documentElement.style.zoom).toBe('1.1');
+    await user.click(within(screen.getByRole('radiogroup', { name: 'Densité de la grille' })).getByRole('radio', { name: 'Compacte' }));
+    expect(loadAppearance()).toMatchObject({ zoom: 1.1, density: 'compact' });
+    document.documentElement.style.zoom = '';
   });
 });

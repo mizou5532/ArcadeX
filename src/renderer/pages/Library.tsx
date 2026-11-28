@@ -9,6 +9,7 @@ import { Chip } from '../components/Chip';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { gamePath, useAction, useLibrary } from '../hooks';
+import { gridColumns, loadAppearance } from '../appearance';
 
 const SORT_LABELS: Record<SortKey, string> = {
   recent: 'Récemment joué',
@@ -72,6 +73,8 @@ export default function Library() {
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
   const [filter, setFilter] = useState<Filter>(() => (sortRequested ? { kind: 'all' } : loadFilter()));
   const [sortOpen, setSortOpen] = useState(false);
+  // Densité choisie dans Réglages → Apparence (n° 34).
+  const [density] = useState(() => loadAppearance().density);
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 
   const sortMenuRef = useRef<HTMLDivElement>(null);
@@ -147,7 +150,7 @@ export default function Library() {
 
   const visible = useMemo(() => sortGames(filterGames(games, filter), sort), [games, filter, sort]);
 
-  const columns = Math.max(2, Math.floor(gridWidth / 200));
+  const columns = gridColumns(gridWidth, density);
   const cardWidth = (gridWidth - (columns - 1) * GAP_X) / columns;
   const rowHeight = Math.max(220, Math.round(cardWidth * 1.5 + 56 + GAP_Y));
   const rowCount = Math.ceil(visible.length / columns);

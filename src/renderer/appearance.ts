@@ -32,16 +32,38 @@ export const ACCENTS: { id: AccentId; label: string }[] = [
   { id: 'rose', label: 'Rose' },
 ];
 
+/** N° 34 : zoom de toute l'interface (utile en 1440p / 4K). */
+export const ZOOMS = [0.9, 1, 1.1, 1.25] as const;
+export type Zoom = (typeof ZOOMS)[number];
+
+/** N° 34 : largeur minimale d'une jaquette dans la grille de la bibliothèque. */
+export type Density = 'compact' | 'normal' | 'large';
+export const DENSITIES: { id: Density; label: string; minWidth: number }[] = [
+  { id: 'compact', label: 'Compacte', minWidth: 160 },
+  { id: 'normal', label: 'Normale', minWidth: 200 },
+  { id: 'large', label: 'Grande', minWidth: 260 },
+];
+
+/** Nombre de colonnes de la grille (au moins 2) pour une largeur et une densité. */
+export function gridColumns(width: number, density: Density): number {
+  const min = DENSITIES.find((d) => d.id === density)?.minWidth ?? 200;
+  return Math.max(2, Math.floor(width / min));
+}
+
 export interface Appearance {
   theme: ThemeId;
   accent: AccentId;
+  zoom: Zoom;
+  density: Density;
 }
 
 export const APPEARANCE_KEY = 'steammm.appearance';
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'nuit', accent: 'theme' };
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal' };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
 const isAccent = (v: unknown): v is AccentId => ACCENTS.some((a) => a.id === v);
+const isZoom = (v: unknown): v is Zoom => ZOOMS.includes(v as Zoom);
+const isDensity = (v: unknown): v is Density => DENSITIES.some((d) => d.id === v);
 
 export function loadAppearance(): Appearance {
   try {
@@ -50,6 +72,8 @@ export function loadAppearance(): Appearance {
     return {
       theme: isTheme(parsed.theme) ? parsed.theme : DEFAULT_APPEARANCE.theme,
       accent: isAccent(parsed.accent) ? parsed.accent : DEFAULT_APPEARANCE.accent,
+      zoom: isZoom(parsed.zoom) ? parsed.zoom : DEFAULT_APPEARANCE.zoom,
+      density: isDensity(parsed.density) ? parsed.density : DEFAULT_APPEARANCE.density,
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };
@@ -68,4 +92,13 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   root.dataset.theme = a.theme;
   if (a.accent === 'theme') delete root.dataset.accent;
   else root.dataset.accent = a.accent;
+  // Dans l'appli : zoom natif d'Electron (tout est recalculé, comme le zoom d'un navigateur).
+  // Ailleurs (aperçu web, tests) : propriété CSS zoom.
+  const app = (window as { steammm?: { setZoom?: (f: number) => void } }).steammm;
+  if (app?.setZoom) {
+    app.setZoom(a.zoom);
+    root.style.zoom = '';
+  } else {
+    root.style.zoom = a.zoom === 1 ? '' : String(a.zoom);
+  }
 }

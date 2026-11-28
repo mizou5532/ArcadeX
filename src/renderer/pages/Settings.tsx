@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-rea
 import type { AppUpdateState, SettingsView } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
-import { ACCENTS, THEMES, applyAppearance, loadAppearance, saveAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
+import { ACCENTS, DENSITIES, THEMES, ZOOMS, applyAppearance, loadAppearance, saveAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -31,6 +31,9 @@ function appUpdateText(s: AppUpdateState): string {
       return s.error ?? 'La mise à jour a échoué.';
   }
 }
+
+const PILL = (on: boolean) =>
+  `h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 text-soft hover:border-fg/25'}`;
 
 const INPUT_CLS =
   'h-11 w-full rounded-[12px] border border-fg/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent';
@@ -298,6 +301,34 @@ export default function Settings() {
               </button>
             );
           })}
+        </div>
+      </div>
+      <div className="grid gap-5 md:grid-cols-2">
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-semibold text-text">Taille de l'interface</span>
+          <div role="radiogroup" aria-label="Taille de l'interface" className="flex flex-wrap gap-2">
+            {ZOOMS.map((z) => {
+              const on = appearance.zoom === z;
+              return (
+                <button key={z} type="button" role="radio" aria-checked={on} onClick={() => updateAppearance({ zoom: z })} className={PILL(on)}>
+                  {Math.round(z * 100)} %
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-semibold text-text">Densité de la grille</span>
+          <div role="radiogroup" aria-label="Densité de la grille" className="flex flex-wrap gap-2">
+            {DENSITIES.map((d) => {
+              const on = appearance.density === d.id;
+              return (
+                <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => updateAppearance({ density: d.id })} className={PILL(on)}>
+                  {d.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>
