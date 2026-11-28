@@ -1,0 +1,39 @@
+export type Platform = 'steam' | 'epic';
+export interface Achievement { id: string; name: string; description?: string; icon?: string; unlocked: boolean; unlockedAt?: string }
+export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
+export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
+export interface GameMeta {
+  description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
+  releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
+  fetchedAt: string;
+}
+export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
+export interface Game {
+  id: string; platform: Platform; platformId: string; title: string;
+  installed: boolean; installPath?: string; sizeOnDisk?: number;
+  playtimeMinutes: number | null; lastPlayed: string | null;
+  achievements: AchievementSummary | null;
+  art: { hero?: string; logo?: string; cover?: string; header?: string };
+  meta: GameMeta | null; collections: string[]; favorite: boolean;
+  update: UpdateState | null; epic?: EpicIds;
+}
+export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
+export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null }
+export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
+export interface LibrarySnapshot { games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean }
+export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
+export interface SteammmApi {
+  getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
+  getGameDetails(id: string): Promise<GameDetails>;
+  play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>;
+  startSteam(): Promise<void>;
+  openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
+  setFavorite(id: string, favorite: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
+  getSettings(): Promise<SettingsView>;
+  saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
+  epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;
+  saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView>;
+  setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
+  onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
+  windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+}
