@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Download, Home, RefreshCw, Search } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
 import { useLibrary, useSettings } from '../hooks';
@@ -43,6 +44,10 @@ export function TopBar({
   const count = data?.games.length ?? 0;
   const updates = data?.games.filter(hasUpdate).length ?? 0;
   const refreshing = data?.refreshing ?? false;
+  // N° 10 : depuis quand et, pendant la récupération des infos des jeux, où elle en est.
+  const enrichment = data?.enrichment ?? null;
+  const progressText = enrichment ? `Infos des jeux : ${enrichment.done} / ${enrichment.total}` : '';
+  const refreshTitle = [formatRefreshedAt(data?.refreshedAt ?? null), progressText].filter(Boolean).join(' · ');
   const glass = overlay ? 'glass' : 'bg-surface';
   // L'accueil a son propre bouton : « Bibliothèque » n'y est pas sélectionnée (n° 6).
   const libraryActive = pathname.startsWith('/library') || pathname.startsWith('/game/');
@@ -115,8 +120,19 @@ export function TopBar({
             )}
           </AnimatePresence>
         </div>
-        <button type="button" aria-label="Actualiser" className={`${ICON_BTN} ${glass}`} onClick={() => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e)))}>
+        <button
+          type="button"
+          aria-label={progressText ? `Actualiser · ${progressText}` : 'Actualiser'}
+          title={refreshTitle}
+          className={`${ICON_BTN} ${glass}`}
+          onClick={() => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e)))}
+        >
           <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
+          {enrichment && enrichment.total > 0 && (
+            <svg aria-hidden viewBox="0 0 44 44" className="pointer-events-none absolute inset-[-1px] -rotate-90">
+              <circle cx="22" cy="22" r="21" fill="none" stroke="var(--accent)" strokeWidth="2" pathLength={100} strokeDasharray={`${(enrichment.done / enrichment.total) * 100} 100`} strokeLinecap="round" />
+            </svg>
+          )}
         </button>
         <button
           type="button"

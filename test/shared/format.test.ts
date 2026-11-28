@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatBytes, formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
+import { formatRefreshedAt } from '@shared/format';
 
 const now = new Date('2026-11-28T12:00:00');
 
@@ -45,5 +46,17 @@ describe('isRecentlyPlayed', () => {
     expect(isRecentlyPlayed('2026-11-14T12:00:00', now)).toBe(true);
     expect(isRecentlyPlayed('2026-11-13T11:00:00', now)).toBe(false);
     expect(isRecentlyPlayed(null, now)).toBe(false);
+  });
+});
+
+describe('formatRefreshedAt (n° 10)', () => {
+  const now = new Date('2026-11-28T12:00:00');
+  it('dit depuis quand la bibliothèque est actualisée', () => {
+    expect(formatRefreshedAt(null, now)).toBe('Jamais actualisée');
+    expect(formatRefreshedAt('2026-11-28T11:59:40', now)).toBe("Actualisée à l'instant");
+    expect(formatRefreshedAt('2026-11-28T11:57:00', now)).toBe('Actualisée il y a 3 min');
+    expect(formatRefreshedAt('2026-11-28T09:30:00', now)).toBe('Actualisée il y a 2 h');
+    expect(formatRefreshedAt('2026-11-26T09:30:00', now)).toBe('Actualisée le 26 novembre');
+    expect(formatRefreshedAt('pas une date', now)).toBe('Jamais actualisée');
   });
 });

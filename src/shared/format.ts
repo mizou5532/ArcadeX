@@ -46,3 +46,17 @@ export function isRecentlyPlayed(iso: string | null, now: Date = new Date()): bo
   const elapsed = now.getTime() - new Date(iso).getTime();
   return elapsed <= 14 * DAY_MS;
 }
+
+const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+
+/** N° 10 : « Actualisée il y a 3 min » (bouton Actualiser). */
+export function formatRefreshedAt(iso: string | null, now: Date = new Date()): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return 'Jamais actualisée';
+  const min = Math.floor((now.getTime() - t) / 60_000);
+  if (min < 1) return "Actualisée à l'instant";
+  if (min < 60) return `Actualisée il y a ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `Actualisée il y a ${h} h`;
+  return `Actualisée le ${dayMonth.format(new Date(t))}`;
+}

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Shell } from '../../src/renderer/App';
+import { api } from '../../src/renderer/bridge';
 
 function setup(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -17,7 +18,10 @@ function setup(path: string) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('barre du haut au défilement', () => {
   for (const path of ['/', '/game/steam%3A1030300']) {
@@ -107,4 +111,15 @@ describe('pastille « Bibliothèque » (n° 6)', () => {
       expect(screen.getByRole('link', { name: 'Bibliothèque' })).toHaveClass('bg-text');
     });
   }
+});
+
+describe('bouton Actualiser (n° 10)', () => {
+  it("dit depuis quand la bibliothèque est actualisée et l'avancement des infos", async () => {
+    const snap = await api.getLibrary();
+    vi.spyOn(api, 'getLibrary').mockResolvedValue({ ...snap, enrichment: { done: 120, total: 540 } });
+    setup('/library');
+    const btn = await screen.findByRole('button', { name: /Actualiser/ });
+    await waitFor(() => expect(btn).toHaveAccessibleName(/Infos des jeux : 120 \/ 540/));
+    expect(btn).toHaveAttribute('title', expect.stringMatching(/Actualisée à l'instant/));
+  });
 });

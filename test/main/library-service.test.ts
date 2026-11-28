@@ -73,7 +73,7 @@ describe('LibraryService — cache', () => {
 
   it('returns an empty library when there is no cache', async () => {
     const { service } = setup();
-    expect(await service.snapshot()).toEqual({ games: [], refreshedAt: null, refreshing: false, errors: [], steamRunning: false, demo: false });
+    expect(await service.snapshot()).toEqual({ games: [], refreshedAt: null, refreshing: false, errors: [], steamRunning: false, demo: false, enrichment: null });
   });
 
   it('(e) clearCache() removes the cache but keeps user-data.json', async () => {
@@ -277,6 +277,32 @@ describe('LibraryService — refresh', () => {
     expect(enrich.mock.calls[0][1].igdb).toBe(client);
     expect(counts.filter((n) => n > 0)).toEqual([10, 12]);
     expect((await storage.readCache())!.games.every((g) => g.meta)).toBe(true);
+  });
+
+  it('n° 10 : annonce l\'avancement de l\'enrichissement puis l\'efface', async () => {
+    const games = Array.from({ length: 12 }, (_, i) => game(`steam:${i + 1}`));
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games, errors: [] }));
+    const enrich = vi.fn<LibraryDeps['enrich']>(async (g) => ({ ...g, meta: meta() }));
+    const { service } = setup({ loadSteam, enrich });
+    const seen: (LibrarySnapshot['enrichment'] | undefined)[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s.enrichment));
+    await service.refresh();
+    await service.idle();
+    expect(seen).toContainEqual({ done: 10, total: 12 });
+    expect((await service.snapshot()).enrichment ?? null).toBeNull();
+  });
+
+  it('n° 10 : refreshIfStale n\'actualise que si la dernière actualisation est trop ancienne', async () => {
+    let now = NOW;
+    const { deps, service } = setup({ now: () => now });
+    await service.refresh();
+    expect(deps.loadSteam).toHaveBeenCalledTimes(1);
+    now = new Date(NOW.getTime() + 4 * 60_000);
+    await service.refreshIfStale(5 * 60_000);
+    expect(deps.loadSteam).toHaveBeenCalledTimes(1);
+    now = new Date(NOW.getTime() + 6 * 60_000);
+    await service.refreshIfStale(5 * 60_000);
+    expect(deps.loadSteam).toHaveBeenCalledTimes(2);
   });
 
   it('does not retry a game whose enrichment found nothing in the same session', async () => {

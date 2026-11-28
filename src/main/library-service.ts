@@ -112,6 +112,8 @@ export class LibraryService extends EventEmitter {
   private refreshQueued = false;
   private enriching: Promise<void> | null = null;
   private enrichAgain = false;
+  /** N° 10 : avancement de l'enrichissement en cours (annoncé dans l'instantané). */
+  private enrichProgress: { done: number; total: number } | null = null;
   private readonly tried = new Set<string>(); // enrichment attempted this session
   private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
   private writes: Promise<unknown> = Promise.resolve();
@@ -155,7 +157,7 @@ export class LibraryService extends EventEmitter {
     }
     return {
       games: this.games, refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
-      errors: this.errors, steamRunning: this.steamRunning, demo: false,
+      errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
     };
   }
 
@@ -236,6 +238,17 @@ export class LibraryService extends EventEmitter {
       this.emitChanged();
     }
     return this.inflight;
+  }
+
+  /**
+   * N° 10 : actualise seulement si la dernière actualisation date de plus de `maxAgeMs`
+   * (fenêtre qui reprend le focus après une session de jeu).
+   */
+  async refreshIfStale(maxAgeMs: number): Promise<void> {
+    await this.init();
+    if (this.isDemo || this.inflight) return;
+    const last = this.refreshedAt ? Date.parse(this.refreshedAt) : NaN;
+    if (Number.isNaN(last) || this.now().getTime() - last > maxAgeMs) await this.refresh();
   }
 
   /** Refresh after a settings change: never reuse a refresh started with the old settings. */
@@ -324,16 +337,25 @@ export class LibraryService extends EventEmitter {
     const steamDetails = this.deps.steamDetails ?? getAppDetails;
     const now = this.now();
     let pending = 0;
+    const total = this.games.filter((g) => !this.tried.has(g.id) && needsEnrichment(g, now)).length;
+    this.enrichProgress = total > 0 ? { done: 0, total } : null;
     const flush = async () => {
       pending = 0;
       await this.persistCache();
       this.emitChanged();
     };
     for (;;) {
-      if (this.isDemo) return;
+      if (this.isDemo) {
+        this.enrichProgress = null;
+        return;
+      }
       const next = this.games.find((g) => !this.tried.has(g.id) && needsEnrichment(g, now));
       if (!next) break;
       this.tried.add(next.id);
+      if (this.enrichProgress) {
+        const done = Math.min(this.enrichProgress.done + 1, this.enrichProgress.total);
+        this.enrichProgress = { done, total: Math.max(this.enrichProgress.total, done) };
+      }
       let enriched: Game;
       try {
         enriched = await this.deps.enrich(next, { steamDetails, igdb }, now);
@@ -345,7 +367,10 @@ export class LibraryService extends EventEmitter {
       if (this.patch(next.id, (g) => ({ ...g, meta: enriched.meta, art: enriched.art }))) pending++;
       if (pending >= ENRICH_BATCH) await flush();
     }
+    const announced = this.enrichProgress !== null;
+    this.enrichProgress = null;
     if (pending > 0) await flush();
+    else if (announced) this.emitChanged();
   }
 
   /**

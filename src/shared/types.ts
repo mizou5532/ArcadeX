@@ -20,7 +20,11 @@ export interface Game {
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
 export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null }
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
-export interface LibrarySnapshot { games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean }
+export interface LibrarySnapshot {
+  games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean;
+  /** N° 10 : récupération des infos des jeux en cours (genres, notes, captures), sinon null / absent. */
+  enrichment?: { done: number; total: number } | null;
+}
 export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
 export interface AppUpdateState {

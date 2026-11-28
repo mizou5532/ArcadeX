@@ -16,6 +16,8 @@ import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
+/** N° 10 : appelé quand la fenêtre reprend le focus (retour après une session de jeu). */
+let onWindowFocus: (() => void) | null = null;
 
 /** N° 9 : images servies depuis le cache disque (doit être déclaré avant `ready`). */
 const IMAGE_SCHEME = 'steammm-img';
@@ -58,6 +60,7 @@ function createWindow(): void {
     if (mainWindow === win) mainWindow = null;
   });
   win.once('ready-to-show', () => win.show());
+  win.on('focus', () => onWindowFocus?.());
   // External links open in the browser, never inside the app window (nor in a new one).
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isExternalUrl(url)) void shell.openExternal(url);
@@ -112,6 +115,7 @@ app.whenReady().then(() => {
     updater: packagedUpdater(app.isPackaged, () => autoUpdater),
     currentVersion: app.getVersion(),
   });
+  onWindowFocus = () => void service.refreshIfStale(5 * 60_000);
   registerImageProtocol();
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
