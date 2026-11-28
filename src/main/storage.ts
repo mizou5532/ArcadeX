@@ -28,6 +28,8 @@ export interface PlaytimeHistory {
   lastSeen: Record<string, number>;
   epicLastPlayed: Record<string, string>;
   days: Record<string, { minutes: number; games: string[] }>;
+  /** N° 47 : date ISO de première détection par jeu (pour le badge « Nouveau »). */
+  firstSeen?: Record<string, string>;
 }
 export interface Crypto { encrypt(s: string): Buffer; decrypt(b: Buffer): string }
 
@@ -145,7 +147,13 @@ export class Storage {
         days[d] = { minutes: Math.max(0, raw.minutes), games: isStringArray(raw.games) ? raw.games : [] };
       }
     }
-    return { lastSeen, epicLastPlayed, days };
+    const firstSeen: Record<string, string> = {};
+    if (isObject(o.firstSeen)) {
+      for (const [id, iso] of Object.entries(o.firstSeen)) if (typeof iso === 'string') firstSeen[id] = iso;
+    }
+    return Object.keys(firstSeen).length > 0
+      ? { lastSeen, epicLastPlayed, days, firstSeen }
+      : { lastSeen, epicLastPlayed, days };
   }
 
   async writeHistory(h: PlaytimeHistory): Promise<void> {

@@ -162,8 +162,11 @@ export class LibraryService extends EventEmitter {
     const hidden = new Set(this.userData.hidden);
     const notes = this.userData.notes ?? {};
     const epicLast = this.history.epicLastPlayed;
+    const firstSeen = this.history.firstSeen ?? {};
+    const nowMs = this.now().getTime();
+    const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
-      const { hidden: _h, status: _st, userRating: _r, userNote: _n, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
@@ -171,6 +174,11 @@ export class LibraryService extends EventEmitter {
       if (n?.status) out.status = n.status;
       if (n?.rating) out.userRating = n.rating;
       if (n?.note) out.userNote = n.note;
+      const seenIso = firstSeen[g.id];
+      if (seenIso) {
+        const seenMs = Date.parse(seenIso);
+        if (!Number.isNaN(seenMs) && nowMs - seenMs < SEVEN_DAYS_MS) out.isNew = true;
+      }
       return out;
     });
   }
@@ -371,12 +379,26 @@ export class LibraryService extends EventEmitter {
     await this.persistCache();
   }
 
-  /** N° 41 : enregistre les deltas quotidiens de temps de jeu et déduit la dernière session Epic. */
+  /** N° 41 & 47 : enregistre les deltas quotidiens, la dernière session Epic et la première détection. */
   private recordHistory(games: Game[]): boolean {
     const now = this.now();
     const today = dayKey(now);
     const isoNow = now.toISOString();
     let changed = false;
+    if (!this.history.firstSeen && games.length > 0) {
+      // Première initialisation : tous les jeux déjà présents sont marqués comme anciens (J-30).
+      const baseline = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+      this.history.firstSeen = {};
+      for (const g of games) this.history.firstSeen[g.id] = baseline;
+      changed = true;
+    } else if (this.history.firstSeen) {
+      for (const g of games) {
+        if (!this.history.firstSeen[g.id]) {
+          this.history.firstSeen[g.id] = isoNow;
+          changed = true;
+        }
+      }
+    }
     for (const g of games) {
       if (g.playtimeMinutes === null) continue;
       const prev = this.history.lastSeen[g.id];

@@ -28,6 +28,8 @@ export interface Game {
   meta: GameMeta | null; collections: string[]; favorite: boolean; hidden?: boolean;
   /** N° 40 : suivi personnel (omis si non renseigné). */
   status?: GameStatus; userRating?: number; userNote?: string;
+  /** N° 47 : jeu nouvellement détecté dans la bibliothèque (< 7 jours). */
+  isNew?: boolean;
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }

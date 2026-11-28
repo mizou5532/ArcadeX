@@ -693,4 +693,32 @@ describe('Storage', () => {
     expect(after.activeSession).toBeUndefined();
     expect(after.activity).toEqual([{ date: '2026-11-28', minutes: 35, games: ['steam:1'] }]);
   });
+
+  it('marks newly discovered games as isNew for 7 days after initial baseline (n° 47)', async () => {
+    let list = [game('steam:1')];
+    let clock = new Date('2026-11-28T12:00:00.000Z');
+    const { service } = setup({
+      loadSteam: async () => ({ games: list, errors: [] }),
+      now: () => clock,
+    });
+
+    // Premier scan : baseline, aucun jeu marqué Nouveau
+    await service.refresh();
+    await service.idle();
+    expect((await service.snapshot()).games[0].isNew).toBeUndefined();
+
+    // Un nouveau jeu arrive : marqué Nouveau
+    list = [game('steam:1'), game('steam:2')];
+    await service.refresh();
+    await service.idle();
+    const s2 = await service.snapshot();
+    expect(s2.games.find((g) => g.id === 'steam:1')?.isNew).toBeUndefined();
+    expect(s2.games.find((g) => g.id === 'steam:2')?.isNew).toBe(true);
+
+    // 8 jours plus tard : plus marqué Nouveau
+    clock = new Date('2026-12-06T12:00:00.000Z');
+    await service.refresh();
+    await service.idle();
+    expect((await service.snapshot()).games.find((g) => g.id === 'steam:2')?.isNew).toBeUndefined();
+  });
 });

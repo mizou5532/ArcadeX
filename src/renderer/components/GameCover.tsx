@@ -134,11 +134,15 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: 
           {platformLabel}
         </span>
 
-        {updatable && (
+        {updatable ? (
           <span className="absolute right-2 top-2 rounded-full bg-accent px-2 py-[3px] text-[11px] font-bold text-on-accent shadow">
             Mise à jour
           </span>
-        )}
+        ) : game.isNew ? (
+          <span className="absolute right-2 top-2 rounded-full bg-recent px-2 py-[3px] text-[11px] font-bold text-on-accent shadow">
+            Nouveau
+          </span>
+        ) : null}
 
         {onMenu && !selection && (
           <button
