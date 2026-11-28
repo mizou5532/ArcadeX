@@ -258,7 +258,8 @@ Ajoutée le 2026-11-28 à la demande de l'utilisateur (« une petite pastille qu
 l'ouvre, je clique et ça se met à jour »).
 - Source : **GitHub Releases** du dépôt public `mizou5532/steammm`, via `electron-updater`
   (aucun jeton). Une release est publiée par le workflow `release.yml` quand on pousse un tag
-  `vX.Y.Z` égal à la version de `package.json` (`.exe`, `.exe.blockmap`, `latest.yml`).
+  `vX.Y.Z` égal à la version de `package.json` (`.exe`, `.exe.blockmap`, `latest.yml`) :
+  créée en brouillon, elle n'est rendue publique qu'une fois ces fichiers envoyés.
 - Appli installée seulement : vérification 10 s après le démarrage puis toutes les 6 h ;
   rien n'est téléchargé sans clic (`autoDownload = false`) ; une mise à jour téléchargée
   s'installe aussi à la fermeture (`autoInstallOnAppQuit`).

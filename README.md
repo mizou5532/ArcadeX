@@ -86,7 +86,7 @@ Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workf
 
 1. Augmente `version` dans `package.json` (ex. `0.3.0`), commit et push.
 2. `git tag v0.3.0` puis `git push origin v0.3.0`.
-3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) vérifie que le tag correspond à `package.json`, lance les tests, construit l'installeur et le publie dans une release GitHub (`.exe`, `.exe.blockmap`, `latest.yml`). Les applis installées affichent alors la pastille.
+3. Le workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) vérifie que le tag correspond à `package.json`, lance les tests, construit l'installeur, l'envoie dans une release GitHub en brouillon (`.exe`, `.exe.blockmap`, `latest.yml`) puis rend la release publique une fois les fichiers en place. Les applis installées affichent alors la pastille.
 
 > L'exécutable n'étant pas signé numériquement en v1, Windows SmartScreen affichera un avertissement au premier lancement (*Informations complémentaires → Exécuter quand même*).
 

@@ -2,11 +2,13 @@ appId: com.steammm.app
 productName: Steammm
 # Mises à jour de l'appli (electron-updater) : GitHub Releases du dépôt public, sans jeton.
 # Génère app-update.yml dans l'appli installée ; seul release.yml (tags v*) publie (--publish always).
+# Release créée en brouillon : release.yml la rend publique une fois .exe / .blockmap / latest.yml envoyés,
+# pour que la dernière release ne soit jamais une release sans latest.yml.
 publish:
   provider: github
   owner: mizou5532
   repo: steammm
-  releaseType: release
+  releaseType: draft
 directories:
   buildResources: build
   output: dist

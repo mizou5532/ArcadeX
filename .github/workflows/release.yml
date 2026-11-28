@@ -41,7 +41,7 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build and publish the Windows installer
+      - name: Build and upload the Windows installer (draft release)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
@@ -50,3 +50,13 @@ jobs:
       - name: Check update files (.exe, .exe.blockmap, latest.yml)
         shell: bash
         run: ls -l dist/*.exe dist/*.exe.blockmap dist/latest.yml
+
+      # electron-builder publie un brouillon (releaseType: draft) : on ne le rend public qu'ici,
+      # une fois tous les fichiers de mise à jour envoyés.
+      - name: Publish the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          gh release edit "v$VERSION" --repo mizou5532/steammm --draft=false
