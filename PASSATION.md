@@ -72,6 +72,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
   - `npm run build`
   - `npm run dev` (appli Electron)
   - `npm run dev:web` (interface seule dans le navigateur, avec les données démo)
+  - `npm run qa` (parcours QA exploratoire du rendu web via Playwright : OK/FAIL + audits, captures dans `screenshots/qa/`, sortie non nulle si un pas échoue ou si une erreur console/page survient)
 - **Développement dans le cloud (Linux)** : impossible d'y tester Steam, Epic ou les protocoles `steam://`. Tout ce qui touche à Windows est isolé et surchargeable par variable d'environnement :
   - `STEAMMM_STEAM_PATH`
   - `STEAMMM_EPIC_MANIFESTS`
@@ -178,3 +179,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Correctifs des relectures des étapes 7 et 8 (`366a439` → `5ec167a`) : navigation, bandeau d'erreur, fiche rafraîchie, mode démo Electron, `SettingsService`, course enrichissement / session Epic, succès en arrière-plan, sauvegarde de `secrets.bin` (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
 - 2026-11-28 — Décisions sur la relecture : la fiche ouverte n'est plus rechargée à chaque changement (seul son jeu est remplacé depuis l'instantané, sans appel réseau) ; succès en arrière-plan limités aux 10 jeux Steam joués le plus récemment (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
 - 2026-11-28 — Finitions de relecture : la barre du haut ne passe plus à la ligne (champ de recherche qui rétrécit, pseudo tronqué) et le bandeau d'erreur flottant est calé à 82 px, vérifié en capture 1100×800 ; les succès déjà chargés sont gardés si le mode démo s'active pendant le chargement en arrière-plan ; `details()` renvoie l'état actuel du jeu (182 tests OK, typecheck et build propres, 6 captures 0 erreur console).
+- 2026-11-28 — Passe QA exploratoire (rendu web, démo) et correctifs : barre du haut opaque (fond `#07080c` 85 %, flou, filet) dès 24 px de défilement sur l'accueil et la fiche ; routes inconnues redirigées vers `/` ; `role="menuitem"` sur « Nouvelle collection… ». Script rejouable ajouté : `npm run qa` (`scripts/qa-explore.mjs`).

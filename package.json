@@ -12,6 +12,7 @@
     "build": "electron-vite build",
     "build:win": "electron-vite build && electron-builder --win --publish never",
     "test": "vitest run",
+    "qa": "node scripts/qa-explore.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {

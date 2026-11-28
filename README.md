@@ -35,6 +35,7 @@ npm install
 | `npm run typecheck` | Vérifie le typage TypeScript (`main`, `preload`, `renderer`) |
 | `npm run build` | Compile l'application Electron (`out/`) |
 | `npm run build:win` | Construit l'installeur Windows NSIS (`dist/Steammm-Setup-*.exe`) |
+| `npm run qa` | Parcours QA exploratoire du rendu web (Playwright requis) : OK/FAIL, audits, captures dans `screenshots/qa/`, code de sortie non nul en cas d'échec |
 | `node scripts/screenshots.mjs` | Génère 6 captures d'écran de vérification dans `screenshots/` |
 
 Variables d'environnement utiles en développement :
