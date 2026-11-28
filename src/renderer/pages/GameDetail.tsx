@@ -1,3 +1,314 @@
+import { useMemo, useState, type MouseEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { formatLastPlayed } from '@shared/format';
+import type { Game, NewsItem } from '@shared/types';
+import { api } from '../bridge';
+import { useAction, useGameDetails, useLibrary, useToast } from '../hooks';
+import { AchievementRing } from '../components/AchievementRing';
+import { Carousel } from '../components/Carousel';
+import type { GameAction } from '../components/GameCover';
+import { GameMenu } from '../components/GameMenu';
+import { Hero } from '../components/Hero';
+import { StatTiles } from '../components/StatTiles';
+
+type NewsFilter = 'all' | 'news' | 'patch';
+
+const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+function formatNewsDate(iso: string): string {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '—';
+  const diffDays = Math.floor((Date.now() - ts) / 86_400_000);
+  if (diffDays <= 6) {
+    const label = formatLastPlayed(iso, 1);
+    if (label.startsWith('Joué ')) {
+      const rest = label.slice(5);
+      return rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  if (diffDays > 6 && diffDays < 35) {
+    const weeks = Math.max(1, Math.round(diffDays / 7));
+    return `Il y a ${weeks} semaine${weeks > 1 ? 's' : ''}`;
+  }
+  return dateFmt.format(new Date(ts));
+}
+
 export default function GameDetail() {
-  return <h1 className="font-display text-3xl p-8 pt-28">Fiche du jeu</h1>;
+  const { id: rawId } = useParams();
+  const id = rawId ? decodeURIComponent(rawId) : '';
+  const { data: library } = useLibrary();
+  const { data: details, isLoading, error } = useGameDetails(id);
+  const actions = useAction();
+  const toast = useToast();
+
+  const [newsFilter, setNewsFilter] = useState<NewsFilter>('all');
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+
+  const games = library?.games ?? [];
+  const userCollections = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of games) for (const c of g.collections) set.add(c);
+    return [...set].sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [games]);
+
+  const gameFromLibrary = games.find((g) => g.id === id);
+  const game: Game | undefined = useMemo(() => {
+    if (!details?.game) return gameFromLibrary;
+    if (!gameFromLibrary) return details.game;
+    return {
+      ...details.game,
+      favorite: gameFromLibrary.favorite,
+      collections: gameFromLibrary.collections,
+      update: gameFromLibrary.update,
+    };
+  }, [details, gameFromLibrary]);
+
+  const filteredNews = useMemo(() => {
+    const items = details?.news ?? [];
+    if (newsFilter === 'all') return items;
+    return items.filter((n) => n.kind === newsFilter);
+  }, [details?.news, newsFilter]);
+
+  if (isLoading && !game) {
+    return <div className="h-[700px] animate-pulse bg-surface/40" />;
+  }
+
+  if (error || !game) {
+    return (
+      <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-6 pt-28 text-center">
+        <h1 className="m-0 font-display text-3xl font-extrabold">Jeu introuvable</h1>
+        <p className="m-0 text-sm text-[#a3a8b8]">Ce jeu n'existe pas dans ta bibliothèque.</p>
+        <Link to="/library" className="rounded-full bg-accent px-6 py-3 text-sm font-bold text-on-accent">
+          Retour à la bibliothèque
+        </Link>
+      </div>
+    );
+  }
+
+  const isSteam = game.platform === 'steam';
+  const showSteamBanner = isSteam && library?.steamRunning === false;
+  const tags = [...new Set([...(game.meta?.genres ?? []), ...(game.meta?.tags ?? [])])];
+  const screenshots = game.meta?.screenshots ?? [];
+
+  const handleAction = (action: GameAction, g: Game) => {
+    void actions[action](g.id);
+  };
+
+  const handleOpenMenu = (e: MouseEvent) => {
+    setMenuPos({ x: e.clientX, y: e.clientY });
+  };
+
+  const openStore = () => {
+    void api.openStorePage(game.id).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+  };
+
+  const steamBanner = showSteamBanner ? (
+    <div className="inline-flex items-center gap-3 rounded-full border border-white/[.08] bg-surface/70 py-1.5 pl-4 pr-1.5 text-sm text-[#d4d7e0] backdrop-blur-md">
+      <span className="h-[7px] w-[7px] rounded-full bg-[#a3a8b8]" aria-hidden />
+      <span>Steam n'est pas lancé — Jouer le démarre</span>
+      <button
+        type="button"
+        onClick={() =>
+          void api.startSteam().catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+        }
+        className="h-8 cursor-pointer rounded-full bg-text px-3.5 text-[13px] font-semibold text-[#0b0c10] transition-opacity hover:opacity-90"
+      >
+        Lancer Steam
+      </button>
+    </div>
+  ) : undefined;
+
+  const linkCls =
+    'ghost inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-transparent px-4 text-sm font-semibold text-text';
+
+  const newsPill = (active: boolean) =>
+    `h-9 cursor-pointer rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${
+      active
+        ? 'border-text bg-text text-[#0b0c10]'
+        : 'border-white/10 bg-surface text-[#d4d7e0] hover:bg-white/10'
+    }`;
+
+  return (
+    <div className="pb-16">
+      <Hero
+        game={game}
+        variant="detail"
+        onAction={handleAction}
+        onOpenMenu={handleOpenMenu}
+        topBanner={steamBanner}
+        rightContent={<StatTiles game={game} />}
+      />
+
+      <div className="flex flex-wrap gap-2.5 px-14 pt-2">
+        <button type="button" onClick={openStore} className={linkCls}>
+          Boutique ↗
+        </button>
+        {isSteam && (
+          <>
+            <a
+              href={`https://store.steampowered.com/dlc/${game.platformId}`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              DLC ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Communauté ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}/discussions/`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Discussions ↗
+            </a>
+            <a
+              href={`https://steamcommunity.com/app/${game.platformId}/guides/`}
+              target="_blank"
+              rel="noreferrer"
+              className={linkCls}
+            >
+              Guides ↗
+            </a>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-start gap-8 px-14 pt-10">
+        <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-10">
+          <section className="flex flex-col gap-[18px]">
+            <h2 className="m-0 font-display text-[26px] font-extrabold">À propos</h2>
+            <p className="m-0 max-w-[760px] text-base leading-relaxed text-[#d4d7e0]">
+              {game.meta?.description || 'Aucune description disponible pour ce jeu.'}
+            </p>
+            {tags.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-[#d4d7e0]"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+            <Carousel screenshots={screenshots} title={game.title} />
+          </section>
+
+          {isSteam ? (
+            <section className="flex flex-col gap-[18px]">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <h2 className="m-0 font-display text-[26px] font-extrabold">Actus</h2>
+                  <span className="text-sm text-[#a3a8b8]">
+                    {game.meta?.developer
+                      ? `De ${game.meta.developer}, les plus récentes d'abord`
+                      : "Les plus récentes d'abord"}
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setNewsFilter('all')} className={newsPill(newsFilter === 'all')}>
+                    Toutes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewsFilter('news')}
+                    className={newsPill(newsFilter === 'news')}
+                  >
+                    Actus
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewsFilter('patch')}
+                    className={newsPill(newsFilter === 'patch')}
+                  >
+                    Mises à jour
+                  </button>
+                </div>
+              </div>
+
+              {filteredNews.length === 0 ? (
+                <p className="m-0 rounded-[20px] border border-white/[.06] bg-surface p-6 text-sm text-[#a3a8b8]">
+                  Aucune actualité dans cette catégorie.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {filteredNews.map((item: NewsItem) => (
+                    <a
+                      key={item.id}
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex flex-wrap gap-5 rounded-[20px] border border-white/[.06] bg-surface p-4 transition-colors hover:border-white/15"
+                    >
+                      {item.image && (
+                        <img
+                          src={item.image}
+                          alt=""
+                          loading="lazy"
+                          className="aspect-video w-[260px] max-w-full shrink-0 rounded-[14px] object-cover"
+                        />
+                      )}
+                      <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2.5 py-1">
+                        <div className="flex items-center gap-2.5 text-[13px] text-[#a3a8b8]">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] ${
+                              item.kind === 'patch'
+                                ? 'bg-steam/15 text-steam'
+                                : 'bg-accent/15 text-accent'
+                            }`}
+                          >
+                            {item.kind === 'patch' ? 'MISE À JOUR' : 'ACTU'}
+                          </span>
+                          <span>{formatNewsDate(item.date)}</span>
+                        </div>
+                        <h3 className="m-0 font-display text-xl font-extrabold leading-snug text-text">
+                          {item.title}
+                        </h3>
+                        {item.excerpt && (
+                          <p className="m-0 line-clamp-3 text-sm leading-relaxed text-[#a3a8b8]">{item.excerpt}</p>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+          ) : (
+            <p className="m-0 rounded-[18px] border border-white/[.06] bg-surface/60 px-5 py-4 text-sm text-[#a3a8b8]">
+              Actus et succès : Non disponible pour les jeux Epic.
+            </p>
+          )}
+        </div>
+
+        {isSteam &&
+          (game.achievements && game.achievements.total > 0 ? (
+            <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
+          ) : (
+            <aside className="flex min-w-0 flex-1 basis-[360px] flex-col gap-2 rounded-[24px] border border-white/[.06] bg-surface p-[26px]">
+              <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
+              <p className="m-0 text-sm text-[#a3a8b8]">Aucun succès disponible pour ce jeu.</p>
+            </aside>
+          ))}
+      </div>
+
+      {menuPos && (
+        <GameMenu
+          game={game}
+          allCollections={userCollections}
+          position={menuPos}
+          onClose={() => setMenuPos(null)}
+          hideOpenDetail
+        />
+      )}
+    </div>
+  );
 }
