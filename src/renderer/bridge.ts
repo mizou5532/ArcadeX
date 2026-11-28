@@ -90,6 +90,21 @@ export function createDemoApi(): SteammmApi {
       const d = demoDetails(id);
       return { ...d, game: { ...d.game, ...overrides.get(id) } };
     },
+    getEpicFreeGames: async () => [
+      {
+        id: 'demo-free-1',
+        title: 'Control Ultimate Edition',
+        url: 'https://store.epicgames.com/fr/free-games',
+        endsAt: new Date(Date.now() + 4 * 86_400_000).toISOString(),
+      },
+      {
+        id: 'demo-free-2',
+        title: 'A Short Hike',
+        url: 'https://store.epicgames.com/fr/free-games',
+        endsAt: new Date(Date.now() + 4 * 86_400_000).toISOString(),
+      },
+    ],
+    openExternalUrl: (url) => simulated('openExternalUrl', url),
     play: (id) => simulated('play', id),
     install: (id) => simulated('install', id),
     update: (id) => simulated('update', id),

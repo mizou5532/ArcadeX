@@ -2,6 +2,7 @@ import { BrowserWindow, ipcMain, shell } from 'electron';
 import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
+import { getEpicFreeGames } from './epic/free-games';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
@@ -78,6 +79,12 @@ export function registerIpc(
     getLibrary: () => service.snapshot(),
     refresh: () => service.refresh(),
     getGameDetails: (id) => service.details(str(id)),
+    getEpicFreeGames: () => getEpicFreeGames(),
+    openExternalUrl: async (raw) => {
+      const u = str(raw);
+      if (!u.startsWith('https://store.epicgames.com/')) throw new Error('Lien non autorisé');
+      await shell.openExternal(u);
+    },
     play: async (id) => {
       const gid = str(id);
       await launch(gid, 'play');

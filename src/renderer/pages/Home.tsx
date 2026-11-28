@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Dices } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dices, ExternalLink, Gift } from 'lucide-react';
 import { isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
+import { api } from '../bridge';
 import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
+import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
@@ -208,6 +211,12 @@ export default function Home() {
   const actions = useAction();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
   const [randomOpen, setRandomOpen] = useState(false);
+  const { data: freeEpicGames = [] } = useQuery({
+    queryKey: ['epic-free-games'],
+    queryFn: () => api.getEpicFreeGames(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
 
   const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
   const userCollections = useMemo(() => {
@@ -467,6 +476,66 @@ export default function Home() {
           {installed.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
+        </RowSection>
+      )}
+
+      {freeEpicGames.length > 0 && (
+        <RowSection
+          title="Gratuit sur Epic cette semaine"
+          right={
+            <button
+              type="button"
+              onClick={() =>
+                void api
+                  .openExternalUrl('https://store.epicgames.com/fr/free-games')
+                  .catch((e) => emitToast(actionErrorMessage(e)))
+              }
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-soft hover:text-fg"
+            >
+              Ouvrir l'Epic Store
+              <ExternalLink size={14} aria-hidden />
+            </button>
+          }
+        >
+          {freeEpicGames.map((item) => {
+            const endLabel = item.endsAt
+              ? `Jusqu'au ${new Date(item.endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
+              : 'Offre limitée';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => void api.openExternalUrl(item.url).catch((e) => emitToast(actionErrorMessage(e)))}
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+              >
+                <div className="relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-shadow duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                  <ArtImage
+                    srcs={[item.image]}
+                    alt={item.title}
+                    fallback={
+                      <div
+                        style={{ background: titleGradient(item.title) }}
+                        className="flex h-full w-full items-end p-4"
+                      >
+                        <span className="truncate font-display text-base font-extrabold text-on-art">
+                          {item.title}
+                        </span>
+                      </div>
+                    }
+                    className="block h-full w-full object-cover"
+                  />
+                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent">
+                    <Gift size={12} aria-hidden />
+                    Gratuit
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1 px-1">
+                  <span className="truncate text-[15px] font-semibold text-text">{item.title}</span>
+                  <span className="truncate text-[13px] text-subtle">{endLabel}</span>
+                </div>
+              </button>
+            );
+          })}
         </RowSection>
       )}
       {randomOpen && <RandomGameModal games={games} onClose={() => setRandomOpen(false)} />}

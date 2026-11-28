@@ -18,6 +18,8 @@ const api: SteammmApi = {
   getLibrary: invoke('getLibrary'),
   refresh: invoke('refresh'),
   getGameDetails: invoke('getGameDetails'),
+  getEpicFreeGames: invoke('getEpicFreeGames'),
+  openExternalUrl: invoke('openExternalUrl'),
   play: invoke('play'),
   install: invoke('install'),
   update: invoke('update'),

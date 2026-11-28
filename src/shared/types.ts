@@ -61,9 +61,12 @@ export interface AppUpdateState {
   /** Avec 'error' : l'opération à relancer (« Réessayer »). */
   failedAction?: 'check' | 'download';
 }
+export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
+  getEpicFreeGames(): Promise<EpicFreeGame[]>;
+  openExternalUrl(url: string): Promise<void>;
   play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
