@@ -158,6 +158,7 @@ Elles complètent le plan. Les respecter.
 - **Actualisation (n° 10)** : `LibraryService.refreshIfStale(ms)` appelé au focus de la fenêtre (`index.ts`, 5 min) ; `LibrarySnapshot.enrichment` = avancement de l'enrichissement (`{ done, total }` ou null), affiché par l'anneau et l'infobulle du bouton Actualiser (`formatRefreshedAt`).
 - **Raccourcis (n° 11)** : `shortcuts.ts` (`useGlobalShortcuts`, monté dans `Shell` ; liste `SHORTCUTS` affichée par l'aide « ? » `ShortcutsHelp`). Tout nouveau raccourci va dans ce fichier ET dans `SHORTCUTS`. Grille : `GameCover` porte `data-index`, `Library.onGridKeyDown` gère les flèches. L'appli installée n'a plus de menu Electron (`Menu.setApplicationMenu(null)` si `app.isPackaged`).
 - **Palette Ctrl+K (n° 12)** : `SearchPalette` mélange jeux (`paletteSearch` : titre puis studio, éditeur, genre, catégorie, collection, avec la raison) et commandes (liste `commands` du composant : y ajouter les futures commandes).
+- **Filtres (n° 13)** : `LibraryQuery` + `queryGames` (`shared/library.ts` : plateformes en OU, le reste en ET), barre `LibraryFilters`, persistance et vues enregistrées dans `library-query.ts` (clés `steammm.library.query` et `steammm.library.views` ; l'ancien `steammm.library.filter` est relu une fois). `filterGames` / `autoCategories` ne servent plus à l'écran.
 - **Couleurs (n° 28)** : **aucune couleur en dur** dans `src/renderer` (test `color-tokens.test.ts`). Tout passe par les jetons de `styles.css` : classes `bg-surface`, `text-subtle`, `text-soft`, `bg-popover/96`, `border-fg/10`… ou `var(--…)` / `color-mix(…)` dans les styles en ligne. `--fg` = couleur de contraste (blanc sur thème sombre) pour voiles, filets et survols ; seul le noir (ombres, voiles de fond) reste écrit en dur. Un thème = redéfinir les variables de `:root`.
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
@@ -215,7 +216,7 @@ L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, consta
    - ✅ 28, ✅ 9, ✅ 30, ✅ 29, ✅ 34, ✅ 33, ✅ 31 faits. Suivant : 32.
 2. Fondations et apparence : 28 → 9 → 30 → 29 → 34 → 33 → 31 → 32.
 3. **En cours** — Fluidité et navigation : 8 → 10 → 11 → 12 → 13 → 14 → 15 → 16.
-   - ✅ 8, ✅ 10, ✅ 11, ✅ 12 faits. Suivant : 13.
+   - ✅ 8, ✅ 10, ✅ 11, ✅ 12, ✅ 13 faits. Suivant : 14.
 4. Bibliothèque et fiches : 17 → 18 → 46 → 19 → 20 → 21 → 22 → 23 → 24 → 26.
 5. Suivi du jeu : 40 → 41 → 42 → 25 → 27 → 43 → 44 → 45 → 47 → 48.
 6. Finitions : 35 → 36 → 37 → 38 → 39 → 49.
@@ -246,7 +247,7 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 | 10 | B | Actualisation automatique au focus, « Actualisé il y a… », avancement de l'enrichissement | — | petit | [#11](https://github.com/mizou5532/steammm/issues/11) | ✅ `66dd9b5` (parallaxe et découpage du paquet JS : pas faits, mineurs) |
 | 11 | C | Boutons latéraux de la souris et raccourcis clavier (+ aide « ? ») | — | moyen | [#12](https://github.com/mizou5532/steammm/issues/12) | ✅ `223d9f5` |
 | 12 | C | Ctrl+K en vraie palette de commandes | — | moyen | [#13](https://github.com/mizou5532/steammm/issues/13) | ✅ `a4eb953` |
-| 13 | C | Filtres combinables et compacts, vues enregistrées | 3 | moyen | [#14](https://github.com/mizou5532/steammm/issues/14) | ⬜ à faire |
+| 13 | C | Filtres combinables et compacts, vues enregistrées | 3 | moyen | [#14](https://github.com/mizou5532/steammm/issues/14) | ✅ `43ba48e` |
 | 14 | C | Gérer les collections (renommer, supprimer, sélection multiple) | 3 | moyen | [#15](https://github.com/mizou5532/steammm/issues/15) | ⬜ à faire |
 | 15 | C | Fiche précédente / suivante | — | petit | [#16](https://github.com/mizou5532/steammm/issues/16) | ⬜ à faire |
 | 16 | C | Rangées de l'accueil : flèches, fondu au bord, molette | — | petit | [#17](https://github.com/mizou5532/steammm/issues/17) | ⬜ à faire |
@@ -318,3 +319,4 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 - 2026-11-28 — **N° 10 fait** (`66dd9b5`) : actualisation au retour sur l'appli (si > 5 min), « Actualisée il y a … » et avancement de la récupération des infos des jeux sur le bouton Actualiser. Version **0.3.4** = n° 8 + 10. 278 tests OK.
 - 2026-11-28 — **N° 11 fait** (`223d9f5`) : boutons latéraux de la souris, Ctrl+1/2/3, Ctrl+,, Alt+←/→, F5, Ctrl+=/−/0, flèches dans la grille, Ctrl+Entrée, aide « ? ». Version **0.3.5**. 284 tests OK.
 - 2026-11-28 — 0.3.4 publiée, 0.3.5 lancée. **N° 12 fait** (`a4eb953`) : palette Ctrl+K (jeux récents, recherche par studio / genre / collection, commandes, Ctrl+Entrée = jouer). Version **0.3.6**. 289 tests OK.
+- 2026-11-28 — 0.3.5 publiée, 0.3.6 lancée. **N° 13 fait** (`43ba48e`) : filtres combinables, champ « Filtrer… », menus Genres / Collections, puces actives avec ✕, vues enregistrées. Version **0.3.7**. 297 tests OK.
