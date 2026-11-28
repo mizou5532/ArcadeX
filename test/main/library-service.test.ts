@@ -646,4 +646,28 @@ describe('Storage', () => {
     expect(cleared.userNote).toBeUndefined();
     expect((await storage.readUserData()).notes).toBeUndefined();
   });
+
+  it('records daily playtime deltas and infers lastPlayed for Epic games (n° 41)', async () => {
+    let mins = 60;
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({
+      games: [game('epic:A', { playtimeMinutes: mins, lastPlayed: null })],
+      errors: [],
+      session: null,
+    }));
+    const { storage, service } = setup({ loadEpic });
+    await storage.writeSecrets({ epic: session(1) });
+
+    // Premier refresh : mémorise 60 min (pas encore de delta)
+    await service.refresh();
+    await service.idle();
+    expect((await service.snapshot()).games[0].lastPlayed).toBeNull();
+
+    // Deuxième refresh : +45 min -> activité du jour enregistrée + lastPlayed Epic déduit !
+    mins = 105;
+    await service.refresh();
+    await service.idle();
+    const snap = await service.snapshot();
+    expect(snap.games[0].lastPlayed).toBe('2026-11-28T12:00:00.000Z');
+    expect(snap.activity).toEqual([{ date: '2026-11-28', minutes: 45, games: ['epic:A'] }]);
+  });
 });

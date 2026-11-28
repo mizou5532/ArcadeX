@@ -78,7 +78,11 @@ export function registerIpc(
     getLibrary: () => service.snapshot(),
     refresh: () => service.refresh(),
     getGameDetails: (id) => service.details(str(id)),
-    play: (id) => launch(str(id), 'play'),
+    play: async (id) => {
+      const gid = str(id);
+      await launch(gid, 'play');
+      await service.markLaunched(gid);
+    },
     install: (id) => launch(str(id), 'install'),
     update: (id) => launch(str(id), 'update'),
     startSteam: () => shell.openExternal(STEAM_MAIN_URL),

@@ -23,6 +23,12 @@ export interface Secrets {
   igdb?: { clientId: string; clientSecret: string };
 }
 export interface CachedLibrary { games: Game[]; refreshedAt: string | null }
+/** N° 41 : historique quotidien du temps de jeu et dernière session Epic déduite. */
+export interface PlaytimeHistory {
+  lastSeen: Record<string, number>;
+  epicLastPlayed: Record<string, string>;
+  days: Record<string, { minutes: number; games: string[] }>;
+}
 export interface Crypto { encrypt(s: string): Buffer; decrypt(b: Buffer): string }
 
 let tmpCounter = 0;
@@ -119,6 +125,31 @@ export class Storage {
 
   async writeUserData(u: UserData): Promise<void> {
     await this.write(path.join(this.dir, 'user-data.json'), JSON.stringify(u, null, 2));
+  }
+
+  async readHistory(): Promise<PlaytimeHistory> {
+    const v = await this.readJson(path.join(this.dir, 'history.json'));
+    const o = isObject(v) ? v : {};
+    const lastSeen: Record<string, number> = {};
+    if (isObject(o.lastSeen)) {
+      for (const [id, n] of Object.entries(o.lastSeen)) if (typeof n === 'number' && Number.isFinite(n)) lastSeen[id] = n;
+    }
+    const epicLastPlayed: Record<string, string> = {};
+    if (isObject(o.epicLastPlayed)) {
+      for (const [id, iso] of Object.entries(o.epicLastPlayed)) if (typeof iso === 'string') epicLastPlayed[id] = iso;
+    }
+    const days: PlaytimeHistory['days'] = {};
+    if (isObject(o.days)) {
+      for (const [d, raw] of Object.entries(o.days)) {
+        if (!isObject(raw) || typeof raw.minutes !== 'number') continue;
+        days[d] = { minutes: Math.max(0, raw.minutes), games: isStringArray(raw.games) ? raw.games : [] };
+      }
+    }
+    return { lastSeen, epicLastPlayed, days };
+  }
+
+  async writeHistory(h: PlaytimeHistory): Promise<void> {
+    await this.write(path.join(this.dir, 'history.json'), JSON.stringify(h));
   }
 
   /** null when the file cannot be decrypted or parsed. */

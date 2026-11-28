@@ -33,12 +33,16 @@ export interface Game {
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
 export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[] }
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
+/** N° 41 : activité enregistrée pour une journée (YYYY-MM-DD). */
+export interface ActivityDay { date: string; minutes: number; games: string[] }
 export interface LibrarySnapshot {
   games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean;
   /** N° 10 : récupération des infos des jeux en cours (genres, notes, captures), sinon null / absent. */
   enrichment?: { done: number; total: number } | null;
   /** N° 14 : collections dans l'ordre choisi, avec leur nombre de jeux et leur couleur. */
   collections?: CollectionInfo[];
+  /** N° 41 : historique quotidien de jeu enregistré. */
+  activity?: ActivityDay[];
 }
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string }

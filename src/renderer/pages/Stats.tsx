@@ -17,6 +17,7 @@ import {
 import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
 import { CoverArt } from '../components/ArtImage';
+import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
@@ -154,6 +155,8 @@ export default function Stats() {
           </span>
         </div>
       </div>
+
+      <ActivityCalendar games={games} activity={library?.activity ?? []} />
 
       {/* Row 1: Platform donut + Hours by genre */}
       <div className="flex flex-wrap gap-[18px]">

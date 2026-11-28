@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
+import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  Achievement, AchievementSummary, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, NewsItem, Platform, SourceError,
+  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { needsEnrichment, type enrichGame } from './enrich';
@@ -11,7 +12,7 @@ import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getNews, steamArt } from './steam/api';
 import { readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import type { loadSteamGames } from './steam/provider';
-import type { Secrets, Storage, UserData } from './storage';
+import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
 
 export interface LibraryDeps {
   storage: Storage;
@@ -133,11 +134,18 @@ export class LibraryService extends EventEmitter {
     return this.deps.forceDemo === true || this.userData.demo;
   }
 
+  private history: PlaytimeHistory = { lastSeen: {}, epicLastPlayed: {}, days: {} };
+
   private init(): Promise<void> {
     this.loaded ??= (async () => {
       const { storage } = this.deps;
-      const [cache, userData] = await Promise.all([storage.readCache(), storage.readUserData()]);
+      const [cache, userData, history] = await Promise.all([
+        storage.readCache(),
+        storage.readUserData(),
+        storage.readHistory(),
+      ]);
       this.userData = userData;
+      this.history = history;
       if (cache) {
         this.games = this.withUserData(cache.games);
         this.refreshedAt = cache.refreshedAt;
@@ -150,9 +158,11 @@ export class LibraryService extends EventEmitter {
     const favorites = new Set(this.userData.favorites);
     const hidden = new Set(this.userData.hidden);
     const notes = this.userData.notes ?? {};
+    const epicLast = this.history.epicLastPlayed;
     return games.map((g) => {
       const { hidden: _h, status: _st, userRating: _r, userNote: _n, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
+      if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
       const n = notes[g.id];
       if (n?.status) out.status = n.status;
@@ -162,6 +172,12 @@ export class LibraryService extends EventEmitter {
     });
   }
 
+  private activityList(): ActivityDay[] {
+    return Object.entries(this.history.days)
+      .map(([date, d]) => ({ date, minutes: d.minutes, games: d.games }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   private view(): LibrarySnapshot {
     if (this.isDemo) {
       return {
@@ -169,10 +185,12 @@ export class LibraryService extends EventEmitter {
         collections: this.collectionList(this.demoGames),
       };
     }
+    const activity = this.activityList();
     return {
       games: this.games, refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
       collections: this.collectionList(this.games),
+      ...(activity.length > 0 ? { activity } : {}),
     };
   }
 
@@ -308,12 +326,65 @@ export class LibraryService extends EventEmitter {
     }
 
     // Assign before any await: background enrichment may patch this.games meanwhile.
-    this.games = this.withUserData([...steamGames, ...epicGames]);
+    const rawGames = [...steamGames, ...epicGames];
+    const historyChanged = this.recordHistory(rawGames);
+    this.games = this.withUserData(rawGames);
     this.errors = errors;
     this.refreshedAt = this.now().toISOString();
     if (running.status === 'fulfilled') this.steamRunning = running.value;
     if (storeEpicSession) await storeEpicSession();
+    if (historyChanged) await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
     await this.persistCache();
+  }
+
+  /** N° 41 : enregistre les deltas quotidiens de temps de jeu et déduit la dernière session Epic. */
+  private recordHistory(games: Game[]): boolean {
+    const now = this.now();
+    const today = dayKey(now);
+    const isoNow = now.toISOString();
+    let changed = false;
+    for (const g of games) {
+      if (g.playtimeMinutes === null) continue;
+      const prev = this.history.lastSeen[g.id];
+      if (prev === undefined) {
+        this.history.lastSeen[g.id] = g.playtimeMinutes;
+        changed = true;
+      } else if (g.playtimeMinutes > prev) {
+        const delta = g.playtimeMinutes - prev;
+        this.history.lastSeen[g.id] = g.playtimeMinutes;
+        if (today) {
+          const entry = this.history.days[today] ?? { minutes: 0, games: [] };
+          entry.minutes += delta;
+          if (!entry.games.includes(g.id)) entry.games.push(g.id);
+          this.history.days[today] = entry;
+        }
+        if (g.platform === 'epic') this.history.epicLastPlayed[g.id] = isoNow;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** N° 41 : appelé au lancement d'un jeu (donne une date de dernière session aux jeux Epic). */
+  async markLaunched(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) return;
+    const g = this.games.find((x) => x.id === id);
+    if (!g) return;
+    const now = this.now();
+    const today = dayKey(now);
+    if (g.platform === 'epic') this.history.epicLastPlayed[id] = now.toISOString();
+    if (today) {
+      const entry = this.history.days[today] ?? { minutes: 0, games: [] };
+      if (!entry.games.includes(id)) entry.games.push(id);
+      this.history.days[today] = entry;
+    }
+    await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+    if (g.platform === 'epic') {
+      this.games = this.withUserData(this.games);
+      await this.persistCache();
+      this.emitChanged();
+    }
   }
 
   /** Stores a refreshed session or forgets a refused one, unless the user re-logged meanwhile. */
