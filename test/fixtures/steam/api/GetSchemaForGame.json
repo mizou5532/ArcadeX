@@ -1,0 +1,3 @@
+{"game":{"gameName":"X","availableGameStats":{"achievements":[
+{"name":"ACH_ONE","displayName":"Premier pas","description":"Termine le tutoriel","icon":"https://cdn/one.jpg","icongray":"https://cdn/one_g.jpg"},
+{"name":"ACH_TWO","displayName":"Maître","icon":"https://cdn/two.jpg","icongray":"https://cdn/two_g.jpg"}]}}}

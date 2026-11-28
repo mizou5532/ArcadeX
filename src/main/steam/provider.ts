@@ -1,0 +1,52 @@
+import type { Game, SourceError } from '@shared/types';
+import { HttpError } from '../http';
+import { getOwnedGames, steamArt, type OwnedGame } from './api';
+import { readInstalledSteamApps, type InstalledSteamApp } from './local';
+
+function toError(e: unknown): SourceError {
+  if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
+    return { source: 'steam', code: 'bad-key', message: 'Clé API Steam refusée : vérifie ta clé dans les réglages.' };
+  }
+  return { source: 'steam', code: 'network', message: 'Impossible de joindre Steam. Réessaie plus tard.' };
+}
+
+export async function loadSteamGames(
+  cfg: { apiKey: string; steamId: string } | null,
+  steamPath: string | null,
+): Promise<{ games: Game[]; errors: SourceError[] }> {
+  const errors: SourceError[] = [];
+  let owned: OwnedGame[] | null = null;
+  if (cfg) {
+    try {
+      const r = await getOwnedGames(cfg.apiKey, cfg.steamId);
+      if (r === 'private') {
+        errors.push({ source: 'steam', code: 'private-profile', message: 'Ton profil Steam est privé : passe « Détails du jeu » en public pour voir tes jeux.' });
+      } else owned = r;
+    } catch (e) {
+      errors.push(toError(e));
+    }
+  }
+  let installed: InstalledSteamApp[] = [];
+  if (steamPath) {
+    try { installed = await readInstalledSteamApps(steamPath); } catch { installed = []; }
+  }
+  const inst = new Map(installed.map((a) => [a.appId, a]));
+  const ownedMap = new Map((owned ?? []).map((g) => [g.appId, g]));
+  const ids = new Set([...ownedMap.keys(), ...inst.keys()]);
+  const games: Game[] = [...ids].map((appId) => {
+    const o = ownedMap.get(appId);
+    const i = inst.get(appId);
+    const game: Game = {
+      id: `steam:${appId}`, platform: 'steam', platformId: appId,
+      title: o?.name ?? i!.name,
+      installed: !!i,
+      playtimeMinutes: o ? o.playtimeMinutes : null,
+      lastPlayed: o?.lastPlayed ?? null,
+      achievements: null, art: steamArt(appId), meta: null, collections: [], favorite: false,
+      update: i ? i.update : null,
+    };
+    if (i) { game.installPath = i.installPath; game.sizeOnDisk = i.sizeOnDisk; }
+    return game;
+  });
+  return { games, errors };
+}

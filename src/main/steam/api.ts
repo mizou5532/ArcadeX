@@ -1,0 +1,137 @@
+import type { Achievement, Game, GameMeta, NewsItem } from '@shared/types';
+import { fetchJson, HttpError, RateLimiter } from '../http';
+
+const API = 'https://api.steampowered.com';
+const STORE = 'https://store.steampowered.com/api/appdetails';
+const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
+
+export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; lastPlayed: string | null }
+
+const storeLimiter = new RateLimiter(1600);
+const iso = (sec: number) => new Date(sec * 1000).toISOString();
+const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+function decodeEntities(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] === '#') {
+      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
+}
+function cleanText(s: string): string {
+  return decodeEntities(s.replace(/<\s*(?:br|\/p|\/div|\/li)[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\[\/?[a-z0-9_*]+(?:=[^\]]*)?\]/gi, ' ')).replace(/\s+/g, ' ').trim();
+}
+
+export async function resolveSteamId(apiKey: string, profile: string): Promise<{ steamId: string; personaName: string }> {
+  const p = profile.trim();
+  let steamId: string | null = null;
+  let vanity: string | null = null;
+  const prof = /\/profiles\/(\d{17})/.exec(p);
+  const id = /\/id\/([^/?#]+)/.exec(p);
+  if (/^\d{17}$/.test(p)) steamId = p;
+  else if (prof) steamId = prof[1];
+  else vanity = id ? decodeURIComponent(id[1]) : p;
+  if (!steamId) {
+    const r = await fetchJson<{ response: { success: number; steamid?: string } }>(
+      `${API}/ISteamUser/ResolveVanityURL/v1/?${qs({ key: apiKey, vanityurl: vanity! })}`,
+    );
+    if (r.response.success !== 1 || !r.response.steamid) throw new Error('Profil Steam introuvable.');
+    steamId = r.response.steamid;
+  }
+  const s = await fetchJson<{ response: { players?: { personaname?: string }[] } }>(
+    `${API}/ISteamUser/GetPlayerSummaries/v2/?${qs({ key: apiKey, steamids: steamId })}`,
+  );
+  return { steamId, personaName: s.response.players?.[0]?.personaname ?? steamId };
+}
+
+export async function getOwnedGames(apiKey: string, steamId: string): Promise<OwnedGame[] | 'private'> {
+  const r = await fetchJson<{ response: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] } }>(
+    `${API}/IPlayerService/GetOwnedGames/v1/?${qs({ key: apiKey, steamid: steamId, include_appinfo: 1, include_played_free_games: 1 })}`,
+  );
+  if (!r.response.games) return 'private';
+  return r.response.games.map((g) => ({
+    appId: String(g.appid),
+    name: g.name ?? `App ${g.appid}`,
+    playtimeMinutes: g.playtime_forever ?? 0,
+    lastPlayed: g.rtime_last_played ? iso(g.rtime_last_played) : null,
+  }));
+}
+
+export async function getAchievements(apiKey: string, steamId: string, appId: string): Promise<Achievement[] | null> {
+  type Schema = { game?: { availableGameStats?: { achievements?: { name: string; displayName?: string; description?: string; icon?: string; icongray?: string }[] } } };
+  type Player = { playerstats?: { success?: boolean; achievements?: { apiname: string; achieved: number; unlocktime: number }[] } };
+  try {
+    const [player, schema] = await Promise.all([
+      fetchJson<Player>(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?${qs({ key: apiKey, steamid: steamId, appid: appId, l: 'french' })}`),
+      fetchJson<Schema>(`${API}/ISteamUserStats/GetSchemaForGame/v2/?${qs({ key: apiKey, appid: appId, l: 'french' })}`),
+    ]);
+    const list = player.playerstats?.achievements;
+    if (!list?.length) return null;
+    const defs = new Map((schema.game?.availableGameStats?.achievements ?? []).map((a) => [a.name, a]));
+    return list.map((a) => {
+      const d = defs.get(a.apiname);
+      const unlocked = a.achieved === 1;
+      const out: Achievement = { id: a.apiname, name: d?.displayName ?? a.apiname, unlocked };
+      if (d?.description) out.description = d.description;
+      const icon = unlocked ? d?.icon : d?.icongray ?? d?.icon;
+      if (icon) out.icon = icon;
+      if (unlocked && a.unlocktime) out.unlockedAt = iso(a.unlocktime);
+      return out;
+    });
+  } catch (e) {
+    if (e instanceof HttpError && (e.status === 400 || e.status === 403)) return null;
+    throw e;
+  }
+}
+
+export async function getNews(appId: string, count = 10): Promise<NewsItem[]> {
+  const r = await fetchJson<{ appnews?: { newsitems?: { gid: string; title: string; url: string; contents?: string; feedlabel?: string; date: number; tags?: string[] }[] } }>(
+    `${API}/ISteamNews/GetNewsForApp/v2/?${qs({ appid: appId, count, maxlength: 600 })}`,
+  );
+  return (r.appnews?.newsitems ?? []).map((n) => {
+    const patch = [n.feedlabel ?? '', ...(n.tags ?? [])].some((t) => t.toLowerCase().replace(/[\s_-]/g, '').includes('patchnotes'));
+    const text = cleanText(n.contents ?? '');
+    return {
+      id: String(n.gid), title: n.title, url: n.url, date: iso(n.date),
+      excerpt: text.length > 300 ? text.slice(0, 299).trimEnd() + '…' : text,
+      kind: patch ? 'patch' : 'news',
+    };
+  });
+}
+
+export async function getAppDetails(appId: string): Promise<GameMeta | null> {
+  type Entry = { success: boolean; data?: {
+    short_description?: string; genres?: { description: string }[]; categories?: { description: string }[];
+    metacritic?: { score: number }; developers?: string[]; publishers?: string[];
+    screenshots?: { path_full: string }[]; release_date?: { date?: string };
+  } };
+  const r = await storeLimiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`));
+  const e = r[appId];
+  if (!e?.success || !e.data) return null;
+  const d = e.data;
+  const meta: GameMeta = {
+    genres: (d.genres ?? []).map((g) => g.description),
+    tags: (d.categories ?? []).map((c) => c.description),
+    screenshots: (d.screenshots ?? []).map((s) => s.path_full),
+    fetchedAt: new Date().toISOString(),
+  };
+  if (d.short_description) meta.description = cleanText(d.short_description);
+  if (d.developers?.[0]) meta.developer = d.developers[0];
+  if (d.publishers?.[0]) meta.publisher = d.publishers[0];
+  const year = /\b(\d{4})\b/.exec(d.release_date?.date ?? '');
+  if (year) meta.releaseYear = Number(year[1]);
+  if (d.metacritic?.score !== undefined) { meta.criticScore = d.metacritic.score; meta.criticSource = 'metacritic'; }
+  return meta;
+}
+
+export function steamArt(appId: string): Game['art'] {
+  return {
+    hero: `${CDN}/${appId}/library_hero.jpg`,
+    logo: `${CDN}/${appId}/logo.png`,
+    cover: `${CDN}/${appId}/library_600x900_2x.jpg`,
+    header: `${CDN}/${appId}/header.jpg`,
+  };
+}

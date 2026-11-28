@@ -1,0 +1,4 @@
+{"response":{"game_count":3,"games":[
+{"appid":220,"name":"Half-Life 2","playtime_forever":125,"rtime_last_played":1700000000},
+{"appid":440,"name":"Team Fortress 2","playtime_forever":0,"rtime_last_played":0},
+{"appid":730,"name":"Counter-Strike 2","playtime_forever":5000,"rtime_last_played":1710000000}]}}

@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getAchievements, getAppDetails, getNews, getOwnedGames, resolveSteamId, steamArt } from '../../../src/main/steam/api';
+
+const fx = (n: string) => readFileSync(path.join(__dirname, '../../fixtures/steam/api', n), 'utf8');
+function stub(routes: Record<string, string | number>) {
+  const fn = vi.fn(async (url: string) => {
+    for (const [k, v] of Object.entries(routes)) {
+      if (url.includes(k)) return typeof v === 'number' ? new Response('x', { status: v }) : new Response(fx(v), { status: 200 });
+    }
+    return new Response('nf', { status: 404 });
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+afterEach(() => vi.unstubAllGlobals());
+
+describe('resolveSteamId', () => {
+  it('resolves vanity from a profile URL', async () => {
+    const f = stub({ ResolveVanityURL: 'ResolveVanityURL.json', GetPlayerSummaries: 'GetPlayerSummaries.json' });
+    const r = await resolveSteamId('K', 'https://steamcommunity.com/id/benj/');
+    expect(f.mock.calls.some((c) => String(c[0]).includes('vanityurl=benj'))).toBe(true);
+    expect(r).toEqual({ steamId: '76561198000000001', personaName: 'Benj' });
+  });
+  it('accepts a SteamID64 and /profiles/ URLs without vanity lookup', async () => {
+    const f = stub({ GetPlayerSummaries: 'GetPlayerSummaries.json' });
+    expect((await resolveSteamId('K', '76561198000000001')).steamId).toBe('76561198000000001');
+    expect((await resolveSteamId('K', 'https://steamcommunity.com/profiles/76561198000000001/')).steamId).toBe('76561198000000001');
+    expect(f.mock.calls.some((c) => String(c[0]).includes('ResolveVanityURL'))).toBe(false);
+  });
+  it('throws when vanity not found', async () => {
+    stub({ ResolveVanityURL: 'ResolveVanityURL.json' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"response":{"success":42}}')));
+    await expect(resolveSteamId('K', 'nobody')).rejects.toThrow();
+  });
+});
+
+describe('getOwnedGames', () => {
+  it('maps owned games', async () => {
+    stub({ GetOwnedGames: 'GetOwnedGames.json' });
+    const g = await getOwnedGames('K', '1');
+    expect(g).toEqual([
+      { appId: '220', name: 'Half-Life 2', playtimeMinutes: 125, lastPlayed: new Date(1700000000 * 1000).toISOString() },
+      { appId: '440', name: 'Team Fortress 2', playtimeMinutes: 0, lastPlayed: null },
+      { appId: '730', name: 'Counter-Strike 2', playtimeMinutes: 5000, lastPlayed: new Date(1710000000 * 1000).toISOString() },
+    ]);
+  });
+  it("returns 'private' for an empty response", async () => {
+    stub({ GetOwnedGames: 'GetOwnedGames.private.json' });
+    expect(await getOwnedGames('K', '1')).toBe('private');
+  });
+});
+
+describe('getAchievements', () => {
+  it('merges player and schema', async () => {
+    stub({ GetPlayerAchievements: 'GetPlayerAchievements.json', GetSchemaForGame: 'GetSchemaForGame.json' });
+    const a = await getAchievements('K', '1', '220');
+    expect(a).toEqual([
+      { id: 'ACH_ONE', name: 'Premier pas', description: 'Termine le tutoriel', icon: 'https://cdn/one.jpg', unlocked: true, unlockedAt: new Date(1700000000 * 1000).toISOString() },
+      { id: 'ACH_TWO', name: 'Maître', icon: 'https://cdn/two_g.jpg', unlocked: false },
+    ]);
+  });
+  it('returns null for a game without achievements', async () => {
+    stub({ GetPlayerAchievements: 400, GetSchemaForGame: 'GetSchemaForGame.json' });
+    expect(await getAchievements('K', '1', '220')).toBeNull();
+  });
+});
+
+describe('getNews', () => {
+  it('cleans excerpt and classifies patches', async () => {
+    stub({ GetNewsForApp: 'GetNewsForApp.json' });
+    const n = await getNews('220');
+    expect(n).toHaveLength(2);
+    expect(n[0]).toMatchObject({ id: '1', kind: 'patch', date: new Date(1700000000 * 1000).toISOString() });
+    expect(n[0].excerpt).toBe('Fixes Bug fixed & more done');
+    expect(n[1].kind).toBe('news');
+  });
+});
+
+describe('getAppDetails', () => {
+  it('maps details', async () => {
+    stub({ appdetails: 'appdetails.json' });
+    const m = await getAppDetails('220');
+    expect(m).toMatchObject({
+      criticScore: 87, criticSource: 'metacritic', genres: ['Action'], developer: 'Valve', publisher: 'Valve',
+      screenshots: ['https://s/0.jpg'], releaseYear: 2004, description: 'Un jeu "culte" & fun.',
+    });
+    expect(m!.tags).toContain('Coopération');
+    expect(typeof m!.fetchedAt).toBe('string');
+  });
+  it('handles missing metacritic', async () => {
+    stub({ appdetails: 'appdetails.nometacritic.json' });
+    const m = await getAppDetails('220');
+    expect(m!.criticScore).toBeUndefined();
+    expect(m!.criticSource).toBeUndefined();
+    expect(m!.releaseYear).toBeUndefined();
+  });
+  it('returns null when success is false', async () => {
+    stub({ appdetails: 'appdetails.fail.json' });
+    expect(await getAppDetails('220')).toBeNull();
+  });
+});
+
+describe('steamArt', () => {
+  it('builds CDN urls', () => {
+    expect(steamArt('220')).toEqual({
+      hero: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/library_hero.jpg',
+      logo: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/logo.png',
+      cover: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/library_600x900_2x.jpg',
+      header: 'https://cdn.cloudflare.steamstatic.com/steam/apps/220/header.jpg',
+    });
+  });
+});
