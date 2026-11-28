@@ -156,6 +156,7 @@ Elles complètent le plan. Les respecter.
 - **Fond ambiant (n° 32)** : `AmbientBackdrop` dans `Library` et `Stats` (parent `relative isolate`, fond en `-z-10`), seulement si `ambient` et `blur` sont actifs.
 - **Transition jaquette → fiche (n° 8)** : `GameCover` enregistre sa position au clic (`recordCoverTransition`), `CoverZoom` (dans `GameDetail`) la lit avec `peekCoverTransition` puis la consomme dans un effet. Pour l'ajouter à d'autres cartes (accueil), appeler `recordCoverTransition(id, rect, image)` avant de naviguer.
 - **Actualisation (n° 10)** : `LibraryService.refreshIfStale(ms)` appelé au focus de la fenêtre (`index.ts`, 5 min) ; `LibrarySnapshot.enrichment` = avancement de l'enrichissement (`{ done, total }` ou null), affiché par l'anneau et l'infobulle du bouton Actualiser (`formatRefreshedAt`).
+- **Raccourcis (n° 11)** : `shortcuts.ts` (`useGlobalShortcuts`, monté dans `Shell` ; liste `SHORTCUTS` affichée par l'aide « ? » `ShortcutsHelp`). Tout nouveau raccourci va dans ce fichier ET dans `SHORTCUTS`. Grille : `GameCover` porte `data-index`, `Library.onGridKeyDown` gère les flèches. L'appli installée n'a plus de menu Electron (`Menu.setApplicationMenu(null)` si `app.isPackaged`).
 - **Couleurs (n° 28)** : **aucune couleur en dur** dans `src/renderer` (test `color-tokens.test.ts`). Tout passe par les jetons de `styles.css` : classes `bg-surface`, `text-subtle`, `text-soft`, `bg-popover/96`, `border-fg/10`… ou `var(--…)` / `color-mix(…)` dans les styles en ligne. `--fg` = couleur de contraste (blanc sur thème sombre) pour voiles, filets et survols ; seul le noir (ombres, voiles de fond) reste écrit en dur. Un thème = redéfinir les variables de `:root`.
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
@@ -213,7 +214,7 @@ L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, consta
    - ✅ 28, ✅ 9, ✅ 30, ✅ 29, ✅ 34, ✅ 33, ✅ 31 faits. Suivant : 32.
 2. Fondations et apparence : 28 → 9 → 30 → 29 → 34 → 33 → 31 → 32.
 3. **En cours** — Fluidité et navigation : 8 → 10 → 11 → 12 → 13 → 14 → 15 → 16.
-   - ✅ 8, ✅ 10 faits. Suivant : 11.
+   - ✅ 8, ✅ 10, ✅ 11 faits. Suivant : 12.
 4. Bibliothèque et fiches : 17 → 18 → 46 → 19 → 20 → 21 → 22 → 23 → 24 → 26.
 5. Suivi du jeu : 40 → 41 → 42 → 25 → 27 → 43 → 44 → 45 → 47 → 48.
 6. Finitions : 35 → 36 → 37 → 38 → 39 → 49.
@@ -242,7 +243,7 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 | 8 | B | Transition « jaquette → fiche » | 4 | moyen | [#9](https://github.com/mizou5532/steammm/issues/9) | ✅ `70b4be5` |
 | 9 | B | Cache d'images sur le disque + couleur dominante en attente | — | moyen | [#10](https://github.com/mizou5532/steammm/issues/10) | ✅ `17e95cd` |
 | 10 | B | Actualisation automatique au focus, « Actualisé il y a… », avancement de l'enrichissement | — | petit | [#11](https://github.com/mizou5532/steammm/issues/11) | ✅ `66dd9b5` (parallaxe et découpage du paquet JS : pas faits, mineurs) |
-| 11 | C | Boutons latéraux de la souris et raccourcis clavier (+ aide « ? ») | — | moyen | [#12](https://github.com/mizou5532/steammm/issues/12) | ⬜ à faire |
+| 11 | C | Boutons latéraux de la souris et raccourcis clavier (+ aide « ? ») | — | moyen | [#12](https://github.com/mizou5532/steammm/issues/12) | ✅ `223d9f5` |
 | 12 | C | Ctrl+K en vraie palette de commandes | — | moyen | [#13](https://github.com/mizou5532/steammm/issues/13) | ⬜ à faire |
 | 13 | C | Filtres combinables et compacts, vues enregistrées | 3 | moyen | [#14](https://github.com/mizou5532/steammm/issues/14) | ⬜ à faire |
 | 14 | C | Gérer les collections (renommer, supprimer, sélection multiple) | 3 | moyen | [#15](https://github.com/mizou5532/steammm/issues/15) | ⬜ à faire |
@@ -314,3 +315,4 @@ Sections : A correctifs · B fluidité · C navigation · D affichage · E thèm
 - 2026-11-28 — **N° 32 fait** (`f05ed27`) : fond ambiant (dernier jeu flouté) derrière Bibliothèque et Stats. **Étape « Fondations et apparence » terminée** (28, 9, 30, 29, 34, 33, 31, 32). Version **0.3.3**. 271 tests OK. Suivant : étape 3, n° 8 (transition jaquette → fiche).
 - 2026-11-28 — 0.3.2 publiée ; 0.3.3 lancée. **N° 8 fait** (`70b4be5`) : la jaquette cliquée grandit jusqu'à la bannière de la fiche puis s'efface. Version 0.3.4 (avec le n° 10). 274 tests OK.
 - 2026-11-28 — **N° 10 fait** (`66dd9b5`) : actualisation au retour sur l'appli (si > 5 min), « Actualisée il y a … » et avancement de la récupération des infos des jeux sur le bouton Actualiser. Version **0.3.4** = n° 8 + 10. 278 tests OK.
+- 2026-11-28 — **N° 11 fait** (`223d9f5`) : boutons latéraux de la souris, Ctrl+1/2/3, Ctrl+,, Alt+←/→, F5, Ctrl+=/−/0, flèches dans la grille, Ctrl+Entrée, aide « ? ». Version **0.3.5**. 284 tests OK.
