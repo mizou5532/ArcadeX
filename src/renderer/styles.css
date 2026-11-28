@@ -118,6 +118,15 @@
   --border: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
+/* Couleurs d'accent au choix (n° 29) : après les thèmes, pour primer sur leur accent. */
+[data-accent="or"] { --accent: #f5c542; --on-accent: #14110a; }
+[data-accent="cyan"] { --accent: #38d6f5; --on-accent: #04161b; }
+[data-accent="violet"] { --accent: #a78bfa; --on-accent: #140b26; }
+[data-accent="menthe"] { --accent: #4ade9a; --on-accent: #04170e; }
+[data-accent="corail"] { --accent: #ff7a59; --on-accent: #1f0b05; }
+[data-accent="rouge"] { --accent: #f2545b; --on-accent: #ffffff; }
+[data-accent="rose"] { --accent: #ff5bd1; --on-accent: #1a0614; }
+
 /*
  * Bannières (accueil, fiche) : les logos des jeux sont faits pour un fond sombre. Sur un thème
  * clair, la bannière garde donc des jetons sombres ; son bas se fond ensuite dans --page-bg.

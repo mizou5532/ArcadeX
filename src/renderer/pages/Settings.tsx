@@ -5,7 +5,7 @@ import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-rea
 import type { AppUpdateState, SettingsView } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
-import { THEMES, applyAppearance, loadAppearance, saveAppearance, type ThemeId } from '../appearance';
+import { ACCENTS, THEMES, applyAppearance, loadAppearance, saveAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -67,12 +67,14 @@ export default function Settings() {
 
   // Apparence (n° 30) : appliquée et retenue immédiatement
   const [appearance, setAppearance] = useState(loadAppearance);
-  const chooseTheme = (theme: ThemeId) => {
-    const next = { ...appearance, theme };
+  const updateAppearance = (patch: Partial<Appearance>) => {
+    const next = { ...appearance, ...patch };
     setAppearance(next);
     saveAppearance(next);
     applyAppearance(next);
   };
+  const chooseTheme = (theme: ThemeId) => updateAppearance({ theme });
+  const chooseAccent = (accent: AccentId) => updateAppearance({ accent });
 
   // Cache confirmation
   const [confirmClear, setConfirmClear] = useState(false);
@@ -233,7 +235,7 @@ export default function Settings() {
     <section aria-label="Apparence" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
       <div className="flex flex-col gap-0.5">
         <h2 className="m-0 font-display text-xl font-extrabold">Apparence</h2>
-        <p className="m-0 text-xs text-subtle">Le thème s'applique tout de suite à toute l'appli.</p>
+        <p className="m-0 text-xs text-subtle">Thème et couleur s'appliquent tout de suite à toute l'appli.</p>
       </div>
       <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {THEMES.map((t) => {
@@ -270,6 +272,33 @@ export default function Settings() {
             </button>
           );
         })}
+      </div>
+      <div className="flex flex-col gap-2.5">
+        <span className="text-sm font-semibold text-text">Couleur d'accent</span>
+        <div role="radiogroup" aria-label="Couleur d'accent" className="flex flex-wrap items-center gap-2.5">
+          {ACCENTS.map((a) => {
+            const selected = appearance.accent === a.id;
+            // La pastille montre la vraie couleur : celle du thème, ou celle du bloc [data-accent].
+            const scope = a.id === 'theme' ? { 'data-theme': appearance.theme } : { 'data-accent': a.id };
+            return (
+              <button
+                key={a.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={a.label}
+                title={a.label}
+                onClick={() => chooseAccent(a.id)}
+                className={`flex h-10 cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors ${
+                  selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 text-soft hover:border-fg/25'
+                }`}
+              >
+                <span {...scope} className="h-7 w-7 rounded-full bg-accent" aria-hidden />
+                {a.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

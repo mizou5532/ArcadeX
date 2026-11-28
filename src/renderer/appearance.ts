@@ -18,20 +18,39 @@ export const THEMES: ThemeInfo[] = [
   { id: 'clair', label: 'Clair', description: 'Fond clair pour jouer en journée' },
 ];
 
+export type AccentId = 'theme' | 'or' | 'cyan' | 'violet' | 'menthe' | 'corail' | 'rouge' | 'rose';
+
+/** N° 29 : « Celle du thème » garde l'accent du thème ; les autres sont dans styles.css ([data-accent="…"]). */
+export const ACCENTS: { id: AccentId; label: string }[] = [
+  { id: 'theme', label: 'Celle du thème' },
+  { id: 'or', label: 'Or' },
+  { id: 'cyan', label: 'Cyan' },
+  { id: 'violet', label: 'Violet' },
+  { id: 'menthe', label: 'Menthe' },
+  { id: 'corail', label: 'Corail' },
+  { id: 'rouge', label: 'Rouge' },
+  { id: 'rose', label: 'Rose' },
+];
+
 export interface Appearance {
   theme: ThemeId;
+  accent: AccentId;
 }
 
 export const APPEARANCE_KEY = 'steammm.appearance';
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'nuit' };
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'nuit', accent: 'theme' };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
+const isAccent = (v: unknown): v is AccentId => ACCENTS.some((a) => a.id === v);
 
 export function loadAppearance(): Appearance {
   try {
     const raw = localStorage.getItem(APPEARANCE_KEY);
     const parsed = raw ? (JSON.parse(raw) as Partial<Appearance>) : {};
-    return { theme: isTheme(parsed.theme) ? parsed.theme : DEFAULT_APPEARANCE.theme };
+    return {
+      theme: isTheme(parsed.theme) ? parsed.theme : DEFAULT_APPEARANCE.theme,
+      accent: isAccent(parsed.accent) ? parsed.accent : DEFAULT_APPEARANCE.accent,
+    };
   } catch {
     return { ...DEFAULT_APPEARANCE };
   }
@@ -47,4 +66,6 @@ export function saveAppearance(a: Appearance): void {
 
 export function applyAppearance(a: Appearance, root: HTMLElement = document.documentElement): void {
   root.dataset.theme = a.theme;
+  if (a.accent === 'theme') delete root.dataset.accent;
+  else root.dataset.accent = a.accent;
 }
