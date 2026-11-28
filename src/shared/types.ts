@@ -24,7 +24,12 @@ export interface LibrarySnapshot {
   games: Game[]; refreshedAt: string | null; refreshing: boolean; errors: SourceError[]; steamRunning: boolean; demo: boolean;
   /** N° 10 : récupération des infos des jeux en cours (genres, notes, captures), sinon null / absent. */
   enrichment?: { done: number; total: number } | null;
+  /** N° 14 : collections dans l'ordre choisi, avec leur nombre de jeux et leur couleur. */
+  collections?: CollectionInfo[];
 }
+/** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
+export interface CollectionInfo { name: string; count: number; color?: string }
+export type CollectionStyles = Record<string, { color?: string }>;
 export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
 export interface AppUpdateState {
@@ -40,6 +45,10 @@ export interface SteammmApi {
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
+  /** N° 14 : gestion des collections. */
+  renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
+  editCollection(ids: string[], name: string, add: boolean): Promise<void>;
+  setCollectionLayout(order: string[], styles: CollectionStyles): Promise<void>;
   getSettings(): Promise<SettingsView>;
   saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;

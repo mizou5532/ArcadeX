@@ -1,9 +1,16 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Game } from '@shared/types';
+import type { CollectionStyles, Game } from '@shared/types';
 import type { EpicSession } from './epic/auth';
 
-export interface UserData { favorites: string[]; collections: Record<string, string[]>; demo: boolean } // gameId → collections
+export interface UserData {
+  favorites: string[];
+  collections: Record<string, string[]>; // gameId → collections
+  demo: boolean;
+  /** N° 14 : ordre et couleur des collections. */
+  collectionOrder: string[];
+  collectionStyles: CollectionStyles;
+}
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string };
   epic?: EpicSession;
@@ -76,7 +83,19 @@ export class Storage {
     if (isObject(o.collections)) {
       for (const [id, list] of Object.entries(o.collections)) if (isStringArray(list)) collections[id] = list;
     }
-    return { favorites: isStringArray(o.favorites) ? o.favorites : [], collections, demo: o.demo === true };
+    const collectionStyles: CollectionStyles = {};
+    if (isObject(o.collectionStyles)) {
+      for (const [name, st] of Object.entries(o.collectionStyles)) {
+        if (isObject(st) && typeof st.color === 'string') collectionStyles[name] = { color: st.color };
+      }
+    }
+    return {
+      favorites: isStringArray(o.favorites) ? o.favorites : [],
+      collections,
+      demo: o.demo === true,
+      collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],
+      collectionStyles,
+    };
   }
 
   async writeUserData(u: UserData): Promise<void> {

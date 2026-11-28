@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent } from 'react';
-import { Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
+import { Check, Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -19,6 +19,8 @@ export interface GameCoverProps {
   onOpen: (game: Game) => void;
   onAction: (action: GameAction, game: Game) => void;
   onMenu?: (e: MouseEvent, game: Game) => void;
+  /** N° 14 : mode sélection : un clic coche ou décoche au lieu d'ouvrir la fiche. */
+  selection?: { selected: boolean; onToggle: () => void };
 }
 
 export function primaryGameAction(game: Game): { action: GameAction; label: string } {
@@ -39,7 +41,7 @@ export function formatCoverMeta(game: Game): string {
   return `${last} · ${playtime}`;
 }
 
-export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverProps) {
+export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: GameCoverProps) {
   const updatable = hasUpdate(game);
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
@@ -70,7 +72,9 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
     <article
       tabIndex={0}
       data-index={index}
+      aria-selected={selection ? selection.selected : undefined}
       onClick={() => {
+        if (selection) return selection.onToggle();
         // N° 8 : la fiche fera grandir la jaquette depuis cette position.
         const r = frameRef.current?.getBoundingClientRect();
         if (r && game.art.cover) recordCoverTransition(game.id, r, game.art.cover);
@@ -79,7 +83,10 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
       onMouseMove={tiltOn ? onTiltMove : undefined}
       onMouseLeave={tiltOn ? () => setTilt(0, 0, 50, 50) : undefined}
       onKeyDown={(e) => {
-        if (e.target === e.currentTarget && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        if (selection && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          selection.onToggle();
+        } else if (e.target === e.currentTarget && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           onAction(action, game);
         } else if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -107,6 +114,18 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
         <CoverArt game={game} className={game.installed ? '' : 'grayscale-[30%] brightness-[0.82]'} />
 
         {tiltOn && <span className="tilt-glare" aria-hidden />}
+        {selection && (
+          <span
+            aria-hidden
+            className={`absolute inset-0 z-10 flex items-end justify-end rounded-[16px] p-2.5 transition-colors ${
+              selection.selected ? 'bg-accent/20 ring-[3px] ring-inset ring-accent' : 'bg-black/10'
+            }`}
+          >
+            <span className={`flex h-7 w-7 items-center justify-center rounded-full border-2 ${selection.selected ? 'border-accent bg-accent text-on-accent' : 'border-fg/70 bg-black/30'}`}>
+              {selection.selected && <Check size={15} strokeWidth={3} />}
+            </span>
+          </span>
+        )}
 
         <span
           className="absolute left-2 top-2 rounded-full bg-bg/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
@@ -121,7 +140,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
           </span>
         )}
 
-        {onMenu && (
+        {onMenu && !selection && (
           <button
             type="button"
             aria-label={`Options pour ${game.title}`}
@@ -135,6 +154,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
           </button>
         )}
 
+        {!selection && (
         <button
           type="button"
           aria-label={`${label} ${game.title}`}
@@ -148,6 +168,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu }: GameCoverPr
           {action === 'install' && <Download size={18} aria-hidden />}
           {action === 'update' && <RefreshCw size={17} aria-hidden />}
         </button>
+        )}
       </div>
 
       <div className="flex min-w-0 flex-col gap-[3px] px-0.5">

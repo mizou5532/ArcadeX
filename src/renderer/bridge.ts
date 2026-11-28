@@ -1,5 +1,6 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
-import type { AppUpdateState, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
+import { collectionInfos, renameInList } from '@shared/library';
+import type { AppUpdateState, CollectionStyles, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -18,9 +19,13 @@ function demoAppUpdateWanted(): boolean {
 export function createDemoApi(): SteammmApi {
   const overrides = new Map<string, Pick<Game, 'favorite' | 'collections'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
+  let collectionOrder: string[] = [];
+  let collectionStyles: CollectionStyles = {};
 
+  const demoGames = () => DEMO_GAMES.map((g) => ({ ...g, ...overrides.get(g.id) }));
   const snapshot = (): LibrarySnapshot => ({
-    games: DEMO_GAMES.map((g) => ({ ...g, ...overrides.get(g.id) })),
+    games: demoGames(),
+    collections: collectionInfos(demoGames(), collectionOrder, collectionStyles),
     refreshedAt: new Date().toISOString(),
     refreshing: false,
     errors: [],
@@ -98,6 +103,37 @@ export function createDemoApi(): SteammmApi {
     },
     setCollections: async (id, collections) => {
       overrides.set(id, { ...current(id), collections });
+      emit();
+    },
+    renameCollection: async (from, to) => {
+      const name = to.trim();
+      if (!name || name === from) return;
+      for (const g of DEMO_GAMES) overrides.set(g.id, { ...current(g.id), collections: renameInList(current(g.id).collections, from, name) });
+      collectionOrder = renameInList(collectionOrder, from, name);
+      const { [from]: style, ...rest } = collectionStyles;
+      collectionStyles = style && !rest[name] ? { ...rest, [name]: style } : rest;
+      emit();
+    },
+    deleteCollection: async (name) => {
+      for (const g of DEMO_GAMES) overrides.set(g.id, { ...current(g.id), collections: current(g.id).collections.filter((c) => c !== name) });
+      collectionOrder = collectionOrder.filter((c) => c !== name);
+      const { [name]: _gone, ...rest } = collectionStyles;
+      collectionStyles = rest;
+      emit();
+    },
+    editCollection: async (ids, name, add) => {
+      const col = name.trim();
+      if (!col) return;
+      for (const id of ids) {
+        const list = current(id).collections;
+        const next = add ? (list.includes(col) ? list : [...list, col]) : list.filter((c) => c !== col);
+        overrides.set(id, { ...current(id), collections: next });
+      }
+      emit();
+    },
+    setCollectionLayout: async (order, styles) => {
+      collectionOrder = [...order];
+      collectionStyles = { ...styles };
       emit();
     },
     getSettings: async () => ({ ...state }),

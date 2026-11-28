@@ -1,8 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  Achievement, AchievementSummary, Game, GameDetails, GameMeta, LibrarySnapshot, NewsItem, Platform, SourceError,
+  Achievement, AchievementSummary, CollectionStyles, Game, GameDetails, GameMeta, LibrarySnapshot, NewsItem, Platform, SourceError,
 } from '@shared/types';
+import { collectionInfos, renameInList } from '@shared/library';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
 import { HttpError } from './http';
@@ -106,7 +107,7 @@ export class LibraryService extends EventEmitter {
   private refreshedAt: string | null = null;
   private errors: SourceError[] = [];
   private steamRunning = false;
-  private userData: UserData = { favorites: [], collections: {}, demo: false };
+  private userData: UserData = { favorites: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} };
 
   private inflight: Promise<LibrarySnapshot> | null = null;
   private refreshQueued = false;
@@ -153,12 +154,20 @@ export class LibraryService extends EventEmitter {
 
   private view(): LibrarySnapshot {
     if (this.isDemo) {
-      return { games: this.demoGames, refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true };
+      return {
+        games: this.demoGames, refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
+        collections: this.collectionList(this.demoGames),
+      };
     }
     return {
       games: this.games, refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
+      collections: this.collectionList(this.games),
     };
+  }
+
+  private collectionList(games: Game[]) {
+    return collectionInfos(games, this.userData.collectionOrder, this.userData.collectionStyles);
   }
 
   private emitChanged(): void {
@@ -552,6 +561,72 @@ export class LibraryService extends EventEmitter {
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }
+    this.emitChanged();
+  }
+
+  // ---- collections (n° 14) ---------------------------------------------------------------------
+
+  /** Applique `fn` à la liste de collections de chaque jeu (démo : jeux de démo ; sinon : user-data). */
+  private async mapCollections(fn: (id: string, list: string[]) => string[], layout?: (u: UserData) => UserData): Promise<void> {
+    await this.init();
+    if (layout) this.userData = layout(this.userData);
+    if (this.isDemo) {
+      this.demoGames = this.demoGames.map((g) => ({ ...g, collections: fn(g.id, g.collections) }));
+    } else {
+      const ids = new Set([...Object.keys(this.userData.collections), ...this.games.map((g) => g.id)]);
+      const collections: Record<string, string[]> = {};
+      for (const id of ids) {
+        const list = fn(id, this.userData.collections[id] ?? []);
+        if (list.length) collections[id] = list;
+      }
+      this.userData = { ...this.userData, collections };
+      this.games = this.withUserData(this.games);
+    }
+    await this.persistUserData();
+    this.emitChanged();
+  }
+
+  async renameCollection(from: string, to: string): Promise<void> {
+    const name = to.trim();
+    if (!name || name === from) return;
+    await this.mapCollections(
+      (_id, list) => renameInList(list, from, name),
+      (u) => {
+        const { [from]: style, ...styles } = u.collectionStyles;
+        return {
+          ...u,
+          collectionOrder: renameInList(u.collectionOrder, from, name),
+          collectionStyles: style && !styles[name] ? { ...styles, [name]: style } : styles,
+        };
+      },
+    );
+  }
+
+  async deleteCollection(name: string): Promise<void> {
+    await this.mapCollections(
+      (_id, list) => list.filter((c) => c !== name),
+      (u) => {
+        const { [name]: _gone, ...styles } = u.collectionStyles;
+        return { ...u, collectionOrder: u.collectionOrder.filter((c) => c !== name), collectionStyles: styles };
+      },
+    );
+  }
+
+  async editCollection(ids: string[], name: string, add: boolean): Promise<void> {
+    const col = name.trim();
+    if (!col) return;
+    const targets = new Set(ids);
+    await this.mapCollections((id, list) => {
+      if (!targets.has(id)) return list;
+      if (add) return list.includes(col) ? list : [...list, col];
+      return list.filter((c) => c !== col);
+    });
+  }
+
+  async setCollectionLayout(order: string[], styles: CollectionStyles): Promise<void> {
+    await this.init();
+    this.userData = { ...this.userData, collectionOrder: [...new Set(order)], collectionStyles: styles };
+    await this.persistUserData();
     this.emitChanged();
   }
 

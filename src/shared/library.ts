@@ -1,4 +1,4 @@
-import type { Game, Platform } from './types';
+import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
 
 export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'release' | 'achievements';
 export type Filter =
@@ -281,4 +281,26 @@ export function allCategories(games: Game[]): string[] {
     for (const c of new Set([...g.meta.genres, ...g.meta.tags])) counts.set(c, (counts.get(c) ?? 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).map(([c]) => c);
+}
+
+/** N° 14 : collections dans l'ordre choisi (puis par nom), avec nombre de jeux et couleur. */
+export function collectionInfos(games: Game[], order: string[], styles: CollectionStyles): CollectionInfo[] {
+  const counts = new Map<string, number>();
+  for (const g of games) for (const c of g.collections) counts.set(c, (counts.get(c) ?? 0) + 1);
+  const rank = (c: string) => {
+    const i = order.indexOf(c);
+    return i < 0 ? Number.MAX_SAFE_INTEGER : i;
+  };
+  return [...counts.keys()]
+    .sort((a, b) => rank(a) - rank(b) || collator.compare(a, b))
+    .map((name) => {
+      const info: CollectionInfo = { name, count: counts.get(name)! };
+      if (styles[name]?.color) info.color = styles[name].color;
+      return info;
+    });
+}
+
+/** N° 14 : renomme `from` en `to` dans une liste (sans doublon, ordre gardé). */
+export function renameInList(list: string[], from: string, to: string): string[] {
+  return [...new Set(list.map((c) => (c === from ? to : c)))];
 }

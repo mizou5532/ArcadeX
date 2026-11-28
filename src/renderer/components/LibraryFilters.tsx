@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Check, ChevronDown, Search, Trash2, X } from 'lucide-react';
 import { EMPTY_QUERY, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
-import type { Platform } from '@shared/types';
+import type { CollectionInfo, Platform } from '@shared/types';
+import { CollectionDot } from './CollectionsManager';
 import { loadViews, saveViews, type SavedView } from '../library-query';
 import { Chip } from './Chip';
 
@@ -52,12 +53,13 @@ function Dropdown({ label, count, children }: { label: string; count: number; ch
 
 const ITEM = 'flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]';
 
-function CheckItem({ label, checked, onToggle }: { label: string; checked: boolean; onToggle: () => void }) {
+function CheckItem({ label, checked, onToggle, dot }: { label: string; checked: boolean; onToggle: () => void; dot?: ReactNode }) {
   return (
     <button type="button" role="menuitemcheckbox" aria-checked={checked} onClick={onToggle} className={ITEM}>
       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
         {checked && <Check size={12} className="text-accent" aria-hidden />}
       </span>
+      {dot}
       <span className="flex-1 truncate">{label}</span>
     </button>
   );
@@ -75,14 +77,16 @@ export function LibraryFilters({
   categories,
   collections,
   updatesCount,
+  onManageCollections,
 }: {
   query: LibraryQuery;
   onChange: (q: LibraryQuery) => void;
   sort: SortKey;
   onApplyView: (v: SavedView) => void;
   categories: string[];
-  collections: string[];
+  collections: CollectionInfo[];
   updatesCount: number;
+  onManageCollections: () => void;
 }) {
   const [views, setViews] = useState<SavedView[]>(loadViews);
   const [naming, setNaming] = useState(false);
@@ -120,15 +124,35 @@ export function LibraryFilters({
           }
         </Dropdown>
         <Dropdown label="Collections" count={query.collections.length}>
-          {() =>
-            collections.length ? (
-              collections.map((c) => (
-                <CheckItem key={c} label={c} checked={query.collections.includes(c)} onToggle={() => set({ collections: toggle(query.collections, c) })} />
-              ))
-            ) : (
-              <p className="m-0 px-3 py-2 text-sm text-subtle">Crée une collection depuis le menu « … » d'une jaquette.</p>
-            )
-          }
+          {(close) => (
+            <>
+              {collections.length ? (
+                collections.map((c) => (
+                  <CheckItem
+                    key={c.name}
+                    label={c.name}
+                    dot={<CollectionDot color={c.color} />}
+                    checked={query.collections.includes(c.name)}
+                    onToggle={() => set({ collections: toggle(query.collections, c.name) })}
+                  />
+                ))
+              ) : (
+                <p className="m-0 px-3 py-2 text-sm text-subtle">Crée une collection depuis le menu « … » d'une jaquette ou avec « Sélectionner ».</p>
+              )}
+              <div className="my-1.5 h-px bg-fg/[.08]" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  close();
+                  onManageCollections();
+                }}
+                className={ITEM}
+              >
+                Gérer les collections…
+              </button>
+            </>
+          )}
         </Dropdown>
         <Dropdown label="Vues" count={0}>
           {(close) => (

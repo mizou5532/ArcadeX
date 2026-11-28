@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
-import { Check, ChevronDown } from 'lucide-react';
-import { allCategories, EMPTY_QUERY, hasUpdate, queryGames, sortGames, type LibraryQuery, type SortKey } from '@shared/library';
+import { Check, CheckSquare, ChevronDown } from 'lucide-react';
+import { allCategories, collectionInfos, EMPTY_QUERY, hasUpdate, queryGames, sortGames, type LibraryQuery, type SortKey } from '@shared/library';
 import type { Game } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
+import { CollectionsManager } from '../components/CollectionsManager';
+import { SelectionBar } from '../components/SelectionBar';
 import { loadQuery, saveQuery } from '../library-query';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
@@ -57,6 +59,9 @@ export default function Library() {
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
   const [query, setQuery] = useState<LibraryQuery>(() => (sortRequested ? { ...EMPTY_QUERY } : loadQuery()));
   const [sortOpen, setSortOpen] = useState(false);
+  // N° 14 : gestion des collections et sélection multiple.
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [selected, setSelected] = useState<string[] | null>(null);
   // Densité choisie dans Réglages → Apparence (n° 34).
   const { density } = useAppearance();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
@@ -126,6 +131,7 @@ export default function Library() {
     return [...set].sort((a, b) => collator.compare(a, b));
   }, [games]);
 
+  const collectionList = useMemo(() => library?.collections ?? collectionInfos(games, [], {}), [library?.collections, games]);
   const visible = useMemo(() => sortGames(queryGames(games, query), sort), [games, query, sort]);
 
   const columns = gridColumns(gridWidth, density);
@@ -191,6 +197,18 @@ export default function Library() {
           </span>
         </div>
 
+        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          aria-pressed={selected !== null}
+          onClick={() => setSelected((s) => (s ? null : []))}
+          className={`ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-[18px] text-sm font-semibold ${
+            selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 bg-surface text-text'
+          }`}
+        >
+          <CheckSquare size={15} aria-hidden />
+          {selected ? 'Terminer' : 'Sélectionner'}
+        </button>
         <div ref={sortMenuRef} className="relative">
           <button
             type="button"
@@ -231,6 +249,7 @@ export default function Library() {
             </div>
           )}
         </div>
+        </div>
       </div>
 
       <LibraryFilters
@@ -242,8 +261,9 @@ export default function Library() {
           setSort(v.sort);
         }}
         categories={categories}
-        collections={userCollections}
+        collections={collectionList}
         updatesCount={updatesCount}
+        onManageCollections={() => setManagerOpen(true)}
       />
 
       <div ref={gridRef} className="relative w-full" onKeyDown={onGridKeyDown}>
@@ -288,6 +308,15 @@ export default function Library() {
                         onOpen={handleOpen}
                         onAction={handleAction}
                         onMenu={handleMenu}
+                        selection={
+                          selected
+                            ? {
+                                selected: selected.includes(game.id),
+                                onToggle: () =>
+                                  setSelected((s) => (s ? (s.includes(game.id) ? s.filter((x) => x !== game.id) : [...s, game.id]) : s)),
+                              }
+                            : undefined
+                        }
                       />
                     );
                     if (globalIndex < 30 && !reduced) {
@@ -311,6 +340,16 @@ export default function Library() {
         )}
       </div>
 
+      {selected && (
+        <SelectionBar
+          selected={selected}
+          games={games}
+          collections={collectionList}
+          onSelectAll={() => setSelected(visible.map((g) => g.id))}
+          onDone={() => setSelected(null)}
+        />
+      )}
+      {managerOpen && <CollectionsManager collections={collectionList} onClose={() => setManagerOpen(false)} />}
       {activeMenuGame && menu && (
         <GameMenu
           game={activeMenuGame}

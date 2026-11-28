@@ -95,6 +95,21 @@ export function registerIpc(
       if (!Array.isArray(collections)) throw new Error('Argument invalide');
       return service.setCollections(str(id), collections.map(str));
     },
+    renameCollection: (from, to) => service.renameCollection(str(from), str(to)),
+    deleteCollection: (name) => service.deleteCollection(str(name)),
+    editCollection: (ids, name, add) => {
+      if (!Array.isArray(ids)) throw new Error('Argument invalide');
+      return service.editCollection(ids.map(str), str(name), add === true);
+    },
+    setCollectionLayout: (order, styles) => {
+      if (!Array.isArray(order) || typeof styles !== 'object' || styles === null) throw new Error('Argument invalide');
+      const clean: Record<string, { color?: string }> = {};
+      for (const [name, st] of Object.entries(styles as Record<string, unknown>)) {
+        const color = (st as { color?: unknown } | null)?.color;
+        if (typeof color === 'string') clean[name] = { color };
+      }
+      return service.setCollectionLayout(order.map(str), clean);
+    },
     getSettings: () => settings.getSettings(),
     saveSteam: (input) => settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) }),
     epicLogin: async () => settings.epicLoginWithCode(await captureEpicCode(getWindow())),
