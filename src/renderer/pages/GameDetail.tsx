@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, FolderOpen } from 'lucide-react';
-import { formatLastPlayed } from '@shared/format';
-import { isTechnicalCategory, queryGames, sortGames } from '@shared/library';
+import { formatBytes, formatLastPlayed } from '@shared/format';
+import { isTechnicalCategory, queryGames, similarGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
 import { imageSrc } from '../image-src';
@@ -12,7 +12,7 @@ import { loadQuery, loadSort } from '../library-query';
 import { gamePath, useAction, useGameDetails, useLibrary, useToast } from '../hooks';
 import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
-import type { GameAction } from '../components/GameCover';
+import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
@@ -419,16 +419,116 @@ export default function GameDetail() {
           )}
         </div>
 
-        {isSteam &&
-          (game.achievements && game.achievements.total > 0 ? (
-            <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
-          ) : (
-            <aside className="flex min-w-0 flex-1 basis-[360px] flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
-              <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
-              <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
-            </aside>
-          ))}
+        <div className="flex min-w-0 flex-1 basis-[360px] flex-col gap-6">
+          {isSteam &&
+            (game.achievements && game.achievements.total > 0 ? (
+              <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
+            ) : (
+              <aside className="flex flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+                <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
+                <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
+              </aside>
+            ))}
+
+          {/* N° 20 : panneau Infos (données locales + métadonnées). */}
+          <aside
+            aria-label="Infos"
+            className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]"
+          >
+            <h2 className="m-0 font-display text-2xl font-extrabold">Infos</h2>
+            <dl className="m-0 flex flex-col divide-y divide-fg/[.06] text-sm">
+              <div className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0">
+                <dt className="shrink-0 text-subtle">Plateforme</dt>
+                <dd className="m-0 text-right font-semibold text-text">
+                  {isSteam ? 'Steam' : 'Epic Games'}
+                </dd>
+              </div>
+              {game.meta?.developer && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Développeur</dt>
+                  <dd className="m-0 truncate text-right font-semibold text-text" title={game.meta.developer}>
+                    {game.meta.developer}
+                  </dd>
+                </div>
+              )}
+              {game.meta?.publisher && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Éditeur</dt>
+                  <dd className="m-0 truncate text-right font-semibold text-text" title={game.meta.publisher}>
+                    {game.meta.publisher}
+                  </dd>
+                </div>
+              )}
+              {game.meta?.releaseYear && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Sortie</dt>
+                  <dd className="m-0 text-right font-semibold tabular-nums text-text">{game.meta.releaseYear}</dd>
+                </div>
+              )}
+              {game.sizeOnDisk != null && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Taille sur le disque</dt>
+                  <dd className="m-0 text-right font-semibold tabular-nums text-text">
+                    {formatBytes(game.sizeOnDisk)}
+                  </dd>
+                </div>
+              )}
+              {game.version && (
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className="shrink-0 text-subtle">Version</dt>
+                  <dd className="m-0 truncate text-right font-semibold text-text" title={game.version}>
+                    {game.version}
+                  </dd>
+                </div>
+              )}
+              {game.installPath && (
+                <div className="flex flex-col gap-1.5 pt-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-subtle">Dossier</dt>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void api
+                          .openFolder(game.id)
+                          .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+                      }
+                      className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                    >
+                      Ouvrir
+                    </button>
+                  </div>
+                  <dd className="m-0 truncate font-mono text-xs text-soft" title={game.installPath}>
+                    {game.installPath}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </aside>
+        </div>
       </div>
+
+      {/* N° 20 : Dans ta bibliothèque aussi (jusqu'à 6 jeux proches). */}
+      {(() => {
+        const similar = similarGames(game, games, 6);
+        if (similar.length === 0) return null;
+        return (
+          <section aria-label="Dans ta bibliothèque aussi" className="flex flex-col gap-[18px] px-14 pt-12">
+            <h2 className="m-0 font-display text-[26px] font-extrabold">Dans ta bibliothèque aussi</h2>
+            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
+              {similar.map((g, i) => (
+                <GameCover
+                  key={g.id}
+                  game={g}
+                  index={i}
+                  onOpen={(target) => navigate(gamePath(target.id))}
+                  onAction={handleAction}
+                  onMenu={(e) => setMenuPos({ x: e.clientX, y: e.clientY })}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {menuPos && (
         <GameMenu

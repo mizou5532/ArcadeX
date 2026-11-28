@@ -497,3 +497,31 @@ export function dedupeGames(games: Game[]): { games: Game[]; alternates: Map<str
   }
   return { games: games.filter((g) => !drop.has(g.id)), alternates };
 }
+
+/** N° 20 : jusqu'à `max` jeux proches par genres, tags (non techniques) et studio. */
+export function similarGames(game: Game, all: Game[], max = 6): Game[] {
+  const genres = new Set((game.meta?.genres ?? []).filter((g) => !isTechnicalCategory(g)));
+  const tags = new Set((game.meta?.tags ?? []).filter((t) => !isTechnicalCategory(t)));
+  const dev = game.meta?.developer ? normalize(game.meta.developer) : '';
+  if (genres.size === 0 && tags.size === 0 && !dev) return [];
+
+  const scored: { game: Game; score: number }[] = [];
+  for (const cand of all) {
+    if (cand.id === game.id || cand.hidden) continue;
+    let score = 0;
+    for (const g of cand.meta?.genres ?? []) if (genres.has(g)) score += 2;
+    for (const t of cand.meta?.tags ?? []) if (tags.has(t)) score += 1;
+    if (dev && cand.meta?.developer && normalize(cand.meta.developer) === dev) score += 2;
+    if (score > 0) scored.push({ game: cand, score });
+  }
+  return scored
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (b.game.meta?.criticScore ?? 0) - (a.game.meta?.criticScore ?? 0) ||
+        (b.game.playtimeMinutes ?? 0) - (a.game.playtimeMinutes ?? 0) ||
+        collator.compare(a.game.title, b.game.title),
+    )
+    .slice(0, max)
+    .map((s) => s.game);
+}

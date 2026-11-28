@@ -145,4 +145,16 @@ describe('page Fiche de jeu', () => {
     await user.keyboard('{ArrowRight}');
     expect(await screen.findByText(`2 / ${cards.length}`)).toBeInTheDocument();
   });
+
+  it('affiche le panneau Infos et la section Dans ta bibliothèque aussi (n° 20)', async () => {
+    setup('steam:1030300'); // Hollow Knight: Silksong (Team Cherry, Metroidvania, 2025)
+
+    const infos = await screen.findByRole('complementary', { name: 'Infos' });
+    expect(infos).toHaveTextContent('Team Cherry');
+    expect(infos).toHaveTextContent('2025');
+    expect(infos).toHaveTextContent(/Go/);
+
+    const similar = await screen.findByRole('region', { name: 'Dans ta bibliothèque aussi' });
+    expect(similar).toHaveTextContent('Hollow Knight');
+  });
 });

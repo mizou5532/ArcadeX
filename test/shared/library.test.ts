@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { allCategories, autoCategories, bestUnplayed, dedupeGames, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
+import { allCategories, autoCategories, bestUnplayed, dedupeGames, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, isTechnicalCategory, libraryStats, queryGames, searchGames, similarGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -281,5 +281,17 @@ describe('regroupement des doublons Steam / Epic (n° 46)', () => {
     expect(alternates.get('epic:1')?.map((x) => x.id)).toEqual(['steam:1']);
     expect(alternates.get('steam:2')?.map((x) => x.id)).toEqual(['epic:2']);
     expect(alternates.has('steam:3')).toBe(false);
+  });
+});
+
+describe('jeux proches similarGames (n° 20)', () => {
+  it('classe les jeux proches par genres communs et studio, sans inclure le jeu lui-même ni les masqués', () => {
+    const base = g({ id: 'steam:1', title: 'Silksong', meta: meta({ genres: ['Metroidvania', 'Action'], developer: 'Team Cherry' }) });
+    const hk = g({ id: 'steam:2', title: 'Hollow Knight', meta: meta({ genres: ['Metroidvania', 'Action'], developer: 'Team Cherry', criticScore: 90 }) });
+    const action = g({ id: 'steam:3', title: 'Hades', meta: meta({ genres: ['Action', 'Roguelite'], criticScore: 93 }) });
+    const hidden = g({ id: 'steam:4', title: 'Hidden MV', hidden: true, meta: meta({ genres: ['Metroidvania', 'Action'] }) });
+    const unrelated = g({ id: 'steam:5', title: 'Chess', meta: meta({ genres: ['Stratégie'] }) });
+
+    expect(similarGames(base, [base, hk, action, hidden, unrelated], 6).map((x) => x.id)).toEqual(['steam:2', 'steam:3']);
   });
 });
