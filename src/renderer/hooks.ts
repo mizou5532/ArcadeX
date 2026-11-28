@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LibrarySnapshot } from '@shared/types';
+import type { GameDetails, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -11,8 +11,8 @@ export function useLibrary(): { data?: LibrarySnapshot; isLoading: boolean } {
 
 /**
  * Seul abonnement aux changements de la bibliothèque (monté une fois, dans Shell) : remplace
- * l'instantané et fait relire les fiches de jeu, qui sinon resteraient figées (installation,
- * métadonnées enrichies…).
+ * l'instantané et met à jour le jeu des fiches en cache (installation, métadonnées, favori…),
+ * sans les recharger : succès et actus en cache sont gardés, aucun appel réseau.
  */
 export function useLibrarySync(): void {
   const client = useQueryClient();
@@ -20,7 +20,11 @@ export function useLibrarySync(): void {
     () =>
       api.onLibraryChanged((s) => {
         client.setQueryData(['library'], s);
-        void client.invalidateQueries({ queryKey: ['game'] });
+        const byId = new Map(s.games.map((g) => [g.id, g]));
+        for (const [key, details] of client.getQueriesData<GameDetails>({ queryKey: ['game'] })) {
+          const game = byId.get(String(key[1]));
+          if (details && game) client.setQueryData<GameDetails>(key, { ...details, game });
+        }
       }),
     [client],
   );

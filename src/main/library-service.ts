@@ -349,18 +349,20 @@ export class LibraryService extends EventEmitter {
   }
 
   /**
-   * Spec §7.2: achievements of the most recently played Steam games are loaded in the background
-   * (one game at a time, failures ignored), not only when their page is opened.
+   * Spec §7.2: achievements of the 10 most recently played Steam games are loaded in the background
+   * (one game at a time, each tried once per session, failures ignored), not only when their page is opened.
    */
   private async loadRecentAchievements(): Promise<void> {
     if (this.isDemo) return;
     const { steam } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
     if (!steam) return;
     const playedAt = (g: Game) => (g.lastPlayed ? Date.parse(g.lastPlayed) || 0 : 0);
+    // Only the most recently played games; the others load when their page is opened.
     const recent = this.games
-      .filter((g) => g.platform === 'steam' && g.achievements === null && playedAt(g) > 0 && !this.achievementsTried.has(g.id))
+      .filter((g) => g.platform === 'steam' && playedAt(g) > 0)
       .sort((a, b) => playedAt(b) - playedAt(a))
-      .slice(0, RECENT_ACHIEVEMENTS);
+      .slice(0, RECENT_ACHIEVEMENTS)
+      .filter((g) => g.achievements === null && !this.achievementsTried.has(g.id));
     const load = this.deps.steamAchievements ?? getAchievements;
     let changed = false;
     for (const g of recent) {
@@ -407,7 +409,7 @@ export class LibraryService extends EventEmitter {
     if (achievements) {
       const summary = summarize(achievements);
       game = { ...g, achievements: summary };
-      // Unchanged summary: no 'changed', or the renderer (which refetches details on change) would loop.
+      // Unchanged summary: nothing to store or announce.
       if (JSON.stringify(summary) !== JSON.stringify(g.achievements)) {
         game = this.patch(id, (x) => ({ ...x, achievements: summary })) ?? game;
         await this.persistCache();

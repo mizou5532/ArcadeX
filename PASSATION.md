@@ -125,7 +125,7 @@ Elles complètent le plan. Les respecter.
   - LibraryService doit se réabonner à `watchSteamApps` si la liste des bibliothèques Steam change ;
   - les imports `electron` sont confinés à `src/main/index.ts`, `ipc.ts` (et éventuellement `electron-deps.ts`).
 - **Réglages** : les opérations des réglages (`getSettings`, `saveSteam`, `epicLoginWithCode`, `epicLogout`, `saveIgdb`, `setDemo`) sont dans `src/main/settings-service.ts` (`SettingsService`). Il écrit via `LibraryService` (`updateSecrets`, `setDemoMode`) puis appelle `refreshSoon()` / `retryEnrichment()`.
-- **Abonnement aux changements** : un seul `onLibraryChanged`, monté dans `Shell` via `useLibrarySync()` (`hooks.ts`). Il remplace `['library']` et invalide `['game']`. `useLibrary()` ne s'abonne plus. Une page testée seule doit appeler `useLibrarySync()` si le test attend des mises à jour en direct.
+- **Abonnement aux changements** : un seul `onLibraryChanged`, monté dans `Shell` via `useLibrarySync()` (`hooks.ts`). Il remplace `['library']` et remplace seulement le `.game` des fiches `['game', id]` en cache par le jeu de l'instantané (succès et actus gardés, **aucun rechargement ni appel réseau**). `useLibrary()` ne s'abonne plus. Une page testée seule doit appeler `useLibrarySync()` si le test attend des mises à jour en direct.
 - **Mode démo dans Electron** : `play` / `install` / `update` rejettent avec `Error('demo')`. Le rendu traduit toute erreur d'action avec `actionErrorMessage` (`toast.ts`) : « Mode démo : action simulée » ou « L'action a échoué. Réessaie. ».
 - **Navigation** : la fenêtre principale ne quitte jamais la page de l'appli (`src/main/navigation.ts`, `will-navigate`). Les liens https s'ouvrent dans le navigateur, le reste est bloqué.
 
@@ -142,14 +142,13 @@ Elles complètent le plan. Les respecter.
 - ✅ Correctifs des relectures des étapes 7 et 8, restés non appliqués lors du changement d'IA (`366a439` → `5ec167a`) :
   - garde `will-navigate` sur la fenêtre principale (`366a439`) ;
   - bandeau d'erreur placé sous la barre du haut flottante sur l'accueil et la fiche (`ba3b79c`) ;
-  - fiche de jeu rafraîchie quand la bibliothèque change ; `details()` n'émet plus `changed` si le résumé des succès est inchangé, pour éviter une boucle (`36db828`) ;
+  - fiche de jeu mise à jour quand la bibliothèque change (`36db828`, puis sans rechargement réseau dans le dernier correctif) ; `details()` n'émet plus `changed` si le résumé des succès est inchangé ;
   - toast « Mode démo : action simulée » dans Electron (`3bbee05`) ;
   - réglages déplacés dans `SettingsService` (`ce49e36`), avec tests du mappage d'erreurs (`288b9c7`) ;
   - course entre l'enrichissement et l'enregistrement de la session Epic (`0027c7e`) ;
-  - succès Steam chargés en arrière-plan pour les 10 jeux joués le plus récemment, spec §7.2 (`1657230`) ;
+  - succès Steam chargés en arrière-plan pour les 10 jeux joués le plus récemment, et eux seuls (les autres à l'ouverture de leur fiche), spec §7.2 (`1657230`) ;
   - `secrets.bin` illisible sauvegardé en `secrets.bin.bak` avant écrasement, avertissement si `safeStorage` est indisponible (`5ec167a`).
 - `library-service.ts` fait encore ~550 lignes : les réglages sont sortis, mais les succès en arrière-plan ont été ajoutés.
-- La fiche ouverte se recharge à chaque `changed`. Pendant un téléchargement Steam, cela arrive toutes les 5 s (succès + actus redemandés). C'est acceptable, mais on pourra filtrer plus tard.
 
 ## 8. Ce qui reste à faire après les 16 étapes
 
@@ -177,3 +176,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Correctif CI Windows (`9254f2f`) : `--publish never` + `publish: null` pour empêcher la publication GitHub implicite d'`electron-builder` (l'installeur `Steammm-Setup-0.1.0.exe` est bien généré).
 - 2026-11-28 — Build Windows GitHub Actions **vert** (run `46127822924`, https://github.com/mizou5532/steammm/actions/runs/46127822924) : 161 tests OK sous Windows, artefact `Steammm-Windows-Installer` (~128 Mo, `.exe` NSIS) prêt à télécharger et tester.
 - 2026-11-28 — Correctifs des relectures des étapes 7 et 8 (`366a439` → `5ec167a`) : navigation, bandeau d'erreur, fiche rafraîchie, mode démo Electron, `SettingsService`, course enrichissement / session Epic, succès en arrière-plan, sauvegarde de `secrets.bin` (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).
+- 2026-11-28 — Décisions sur la relecture : la fiche ouverte n'est plus rechargée à chaque changement (seul son jeu est remplacé depuis l'instantané, sans appel réseau) ; succès en arrière-plan limités aux 10 jeux Steam joués le plus récemment (180 tests OK, typecheck et build propres, 6 captures 0 erreur console).

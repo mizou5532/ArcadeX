@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { LibrarySnapshot } from '@shared/types';
+import type { GameDetails, LibrarySnapshot } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
 import { Shell } from '../../src/renderer/App';
 
@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 describe('synchronisation de la bibliothèque', () => {
-  it("un seul abonnement (dans Shell) met à jour la bibliothèque et rafraîchit la fiche ouverte", async () => {
+  it("un seul abonnement (dans Shell) met à jour la bibliothèque et la fiche ouverte, sans la recharger", async () => {
     let push: ((s: LibrarySnapshot) => void) | null = null;
     const subscribe = vi.spyOn(api, 'onLibraryChanged').mockImplementation((cb) => {
       push = cb;
@@ -31,16 +31,27 @@ describe('synchronisation de la bibliothèque', () => {
     );
 
     await screen.findByRole('heading', { name: 'Succès' });
+    expect(screen.getByText(/40,1/)).toBeInTheDocument();
     expect(details).toHaveBeenCalledTimes(1);
     // TopBar, ErrorBanner et la fiche lisent tous la bibliothèque : un seul abonnement quand même.
     expect(subscribe).toHaveBeenCalledTimes(1);
+    const before = client.getQueryData<GameDetails>(['game', 'steam:1030300'])!;
 
     const snap = await api.getLibrary();
-    const next = { ...snap, games: snap.games.slice(0, 5) };
+    const next: LibrarySnapshot = {
+      ...snap,
+      games: snap.games.map((g) =>
+        g.id === 'steam:1030300' ? { ...g, favorite: true, collections: ['À finir'], playtimeMinutes: 3006 } : g,
+      ),
+    };
     await act(async () => push!(next));
 
     expect(client.getQueryData(['library'])).toEqual(next);
-    await vi.waitFor(() => expect(details).toHaveBeenCalledTimes(2));
-    expect(details).toHaveBeenLastCalledWith('steam:1030300');
+    const after = client.getQueryData<GameDetails>(['game', 'steam:1030300'])!;
+    expect(after.game).toMatchObject({ favorite: true, collections: ['À finir'], playtimeMinutes: 3006 });
+    expect(after.achievements).toBe(before.achievements); // succès et actus en cache gardés
+    expect(after.news).toBe(before.news);
+    expect(await screen.findByText(/50,1/)).toBeInTheDocument(); // temps de jeu lu dans la fiche
+    expect(details).toHaveBeenCalledTimes(1); // aucun nouvel appel réseau
   });
 });
