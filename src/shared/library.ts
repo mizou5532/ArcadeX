@@ -19,6 +19,13 @@ export interface LibraryStats {
 
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 
+/** Epoch ms of an ISO date, or null when missing or unparsable (e.g. corrupted cache). */
+function dateMs(iso: string | null): number | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? null : t;
+}
+
 export function hasUpdate(g: Game): boolean {
   const s = g.update?.status;
   return s === 'available' || s === 'queued' || s === 'downloading' || s === 'paused';
@@ -42,7 +49,7 @@ function achievementRatio(g: Game): number | null {
 function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
   switch (key) {
     case 'recent':
-      return g.lastPlayed ? new Date(g.lastPlayed).getTime() : null;
+      return dateMs(g.lastPlayed);
     case 'playtime':
       return g.playtimeMinutes;
     case 'critic':
@@ -141,8 +148,9 @@ export function libraryStats(games: Game[]): LibraryStats {
     }
     const genre = g.meta?.genres[0];
     if (genre) genres.set(genre, (genres.get(genre) ?? 0) + m);
-    if (g.lastPlayed) {
-      const y = new Date(g.lastPlayed).getFullYear();
+    const lastPlayed = dateMs(g.lastPlayed);
+    if (lastPlayed !== null) {
+      const y = new Date(lastPlayed).getFullYear();
       years.set(y, (years.get(y) ?? 0) + 1);
     }
     const critic = g.meta?.criticScore;

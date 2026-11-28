@@ -1,0 +1,468 @@
+import { access, mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Achievement, Game, LibrarySnapshot, NewsItem } from '@shared/types';
+import { DEMO_GAMES } from '@shared/demo';
+import { HttpError } from '../../src/main/http';
+import type { EpicSession } from '../../src/main/epic/auth';
+import type { IgdbClient } from '../../src/main/igdb/client';
+import { Storage, type UserData } from '../../src/main/storage';
+import { LibraryService, type LibraryDeps } from '../../src/main/library-service';
+
+const NOW = new Date('2026-11-28T12:00:00.000Z');
+const crypto = { encrypt: (s: string) => Buffer.from(s, 'utf8'), decrypt: (b: Buffer) => b.toString('utf8') };
+const STEAM = { apiKey: 'KEY', steamId: '76561198000000001', personaName: 'Benj' };
+const session = (n: number): EpicSession => ({
+  accessToken: `ACC${n}`, refreshToken: `REF${n}`, expiresAt: '2030-01-01T00:00:00.000Z',
+  refreshExpiresAt: '2030-02-01T00:00:00.000Z', accountId: 'acct', displayName: 'Joueur',
+});
+const meta = (fetchedAt = NOW.toISOString()) => ({ genres: ['RPG'], tags: [], screenshots: [], fetchedAt });
+
+function game(id: string, p: Partial<Game> = {}): Game {
+  const [platform, platformId] = id.split(':') as [Game['platform'], string];
+  return {
+    id, platform, platformId, title: `Jeu ${platformId}`, installed: false, playtimeMinutes: null, lastPlayed: null,
+    achievements: null, art: {}, meta: null, collections: [], favorite: false, update: null, ...p,
+  };
+}
+
+let dir: string;
+let services: LibraryService[] = [];
+
+beforeEach(async () => { dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-')); });
+afterEach(async () => {
+  for (const s of services) { s.stopWatching(); await s.idle(); }
+  services = [];
+  await rm(dir, { recursive: true, force: true });
+});
+
+function setup(over: Partial<LibraryDeps> = {}) {
+  const storage = new Storage(dir, crypto);
+  const deps = {
+    storage,
+    loadSteam: vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [], errors: [] })),
+    loadEpic: vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [], errors: [], session: null })),
+    enrich: vi.fn<LibraryDeps['enrich']>(async (g) => g),
+    igdbFactory: vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient),
+    steamPath: async () => null,
+    isSteamRunning: async () => false,
+    now: () => NOW,
+    ...over,
+  } satisfies LibraryDeps;
+  const service = new LibraryService(deps);
+  services.push(service);
+  return { storage, deps, service };
+}
+
+const ids = (s: LibrarySnapshot) => s.games.map((g) => g.id).sort();
+
+describe('LibraryService — cache', () => {
+  it('(a) serves the cache from snapshot() without calling providers', async () => {
+    const { storage, deps, service } = setup();
+    await storage.writeCache({ games: [game('steam:1'), game('epic:A')], refreshedAt: '2026-11-27T10:00:00.000Z' });
+    const s = await service.snapshot();
+    expect(ids(s)).toEqual(['epic:A', 'steam:1']);
+    expect(s.refreshedAt).toBe('2026-11-27T10:00:00.000Z');
+    expect(s.demo).toBe(false);
+    expect(s.refreshing).toBe(false);
+    expect(deps.loadSteam).not.toHaveBeenCalled();
+    expect(deps.loadEpic).not.toHaveBeenCalled();
+  });
+
+  it('returns an empty library when there is no cache', async () => {
+    const { service } = setup();
+    expect(await service.snapshot()).toEqual({ games: [], refreshedAt: null, refreshing: false, errors: [], steamRunning: false, demo: false });
+  });
+
+  it('(e) clearCache() removes the cache but keeps user-data.json', async () => {
+    const { storage, service } = setup();
+    const ud: UserData = { favorites: ['steam:1'], collections: { 'steam:1': ['À finir'] }, demo: false };
+    await storage.writeUserData(ud);
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: NOW.toISOString() });
+    await service.clearCache();
+    await service.idle();
+    expect(await storage.readCache()).toEqual({ games: [], refreshedAt: NOW.toISOString() }); // rewritten by the refresh that follows
+    expect(await storage.readUserData()).toEqual(ud);
+    await storage.clearCache();
+    expect(await storage.readCache()).toBeNull();
+    await expect(access(path.join(dir, 'user-data.json'))).resolves.toBeUndefined();
+  });
+});
+
+describe('LibraryService — refresh', () => {
+  it('(b) offline: keeps cached Steam games and reports a network error', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => { throw new HttpError(0, 'Network error (timeout)'); });
+    const { storage, service } = setup({ loadSteam });
+    await storage.writeSecrets({ steam: STEAM });
+    const cached = [game('steam:1', { playtimeMinutes: 120 }), game('steam:2', { installed: true })];
+    await storage.writeCache({ games: cached, refreshedAt: '2026-11-27T10:00:00.000Z' });
+    const s = await service.refresh();
+    expect(loadSteam).toHaveBeenCalledWith({ apiKey: 'KEY', steamId: STEAM.steamId }, null);
+    expect(s.games).toEqual(cached);
+    expect(s.errors).toEqual([expect.objectContaining({ source: 'steam', code: 'network' })]);
+    expect((await storage.readCache())!.games).toEqual(cached);
+  });
+
+  it('keeps cached owned games when only the Steam API failed', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({
+      games: [game('steam:1', { installed: true, update: { status: 'up-to-date' } })],
+      errors: [{ source: 'steam', code: 'network', message: 'x' }],
+    }));
+    const { storage, service } = setup({ loadSteam, steamPath: async () => '/steam' });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({
+      games: [game('steam:1', { playtimeMinutes: 120, lastPlayed: '2026-11-01T00:00:00.000Z', meta: meta() }), game('steam:2', { installed: true, playtimeMinutes: 30, update: { status: 'available' }, installPath: 'X', sizeOnDisk: 9 })],
+      refreshedAt: null,
+    });
+    const s = await service.refresh();
+    const one = s.games.find((g) => g.id === 'steam:1')!;
+    expect(one).toMatchObject({ installed: true, playtimeMinutes: 120, lastPlayed: '2026-11-01T00:00:00.000Z', meta: meta() });
+    const two = s.games.find((g) => g.id === 'steam:2')!;
+    expect(two).toMatchObject({ installed: false, playtimeMinutes: 30, update: null });
+    expect(two.installPath).toBeUndefined();
+  });
+
+  it('drops games no longer owned after a successful load but keeps their metadata otherwise', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1', { playtimeMinutes: 200 })], errors: [] }));
+    const { storage, deps, service } = setup({ loadSteam });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({ games: [game('steam:1', { meta: meta(), achievements: { unlocked: 1, total: 2, recent: [] } }), game('steam:2')], refreshedAt: null });
+    const s = await service.refresh();
+    expect(ids(s)).toEqual(['steam:1']);
+    expect(s.games[0]).toMatchObject({ playtimeMinutes: 200, meta: meta(), achievements: { unlocked: 1, total: 2 } });
+    expect(s.refreshedAt).toBe(NOW.toISOString());
+    await service.idle();
+    expect(deps.enrich).not.toHaveBeenCalled(); // metadata fresh
+  });
+
+  it('(c) expired Epic login: falls back to installed Epic games, keeps Steam, clears the Epic secret', async () => {
+    const steamGames = [game('steam:1', { playtimeMinutes: 60 })];
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: steamGames, errors: [] }));
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({
+      games: [game('epic:A', { installed: true })],
+      errors: [{ source: 'epic', code: 'auth', message: 'Reconnecte-toi à Epic pour voir toute ta bibliothèque.' }],
+      session: null,
+    }));
+    const { storage, service } = setup({ loadSteam, loadEpic });
+    await storage.writeSecrets({ steam: STEAM, epic: session(1) });
+    await storage.writeCache({ games: [game('steam:1'), game('epic:A'), game('epic:B')], refreshedAt: null });
+    const s = await service.refresh();
+    expect(loadEpic).toHaveBeenCalledWith(session(1));
+    expect(s.games.find((g) => g.id === 'steam:1')).toMatchObject({ playtimeMinutes: 60 });
+    expect(s.games.find((g) => g.id === 'epic:A')).toMatchObject({ installed: true });
+    expect(s.errors).toEqual([expect.objectContaining({ source: 'epic', code: 'auth' })]);
+    expect(await storage.readSecrets()).toEqual({ steam: STEAM, epicExpired: true });
+
+    // Still reported (and owned games still kept) on the next refresh, until the user logs in again.
+    const again = await service.refresh();
+    expect(loadEpic).toHaveBeenLastCalledWith(null);
+    expect(again.errors).toEqual([expect.objectContaining({ source: 'epic', code: 'auth' })]);
+    expect(ids(again)).toEqual(['epic:A', 'epic:B', 'steam:1']);
+    expect(again.games.find((g) => g.id === 'epic:B')).toMatchObject({ installed: false });
+  });
+
+  it('persists a refreshed Epic session', async () => {
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [], errors: [], session: session(2) }));
+    const { storage, service } = setup({ loadEpic });
+    await storage.writeSecrets({ epic: session(1) });
+    await service.refresh();
+    expect((await storage.readSecrets()).epic).toEqual(session(2));
+  });
+
+  it('ignores the Epic "auth" error when Epic was never connected', async () => {
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({
+      games: [game('epic:A', { installed: true })],
+      errors: [{ source: 'epic', code: 'auth', message: 'x' }],
+      session: null,
+    }));
+    const { storage, service } = setup({ loadEpic });
+    await storage.writeCache({ games: [game('epic:Old')], refreshedAt: null });
+    const s = await service.refresh();
+    expect(loadEpic).toHaveBeenCalledWith(null);
+    expect(s.errors).toEqual([]);
+    expect(ids(s)).toEqual(['epic:A']);
+  });
+
+  it('(d) applies favorites and collections from user-data.json', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1'), game('steam:2')], errors: [] }));
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [game('epic:A')], errors: [], session: null }));
+    const { storage, service } = setup({ loadSteam, loadEpic });
+    await storage.writeUserData({ favorites: ['steam:1'], collections: { 'epic:A': ['À finir'] }, demo: false });
+    const s = await service.refresh();
+    const byId = new Map(s.games.map((g) => [g.id, g]));
+    expect(byId.get('steam:1')).toMatchObject({ favorite: true, collections: [] });
+    expect(byId.get('steam:2')).toMatchObject({ favorite: false, collections: [] });
+    expect(byId.get('epic:A')).toMatchObject({ favorite: false, collections: ['À finir'] });
+  });
+
+  it('setFavorite / setCollections persist to user-data.json and emit changed', async () => {
+    const { storage, service } = setup();
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+    const seen: LibrarySnapshot[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s));
+    await service.setFavorite('steam:1', true);
+    await service.setCollections('steam:1', ['À finir', 'Coop']);
+    expect(await storage.readUserData()).toEqual({ favorites: ['steam:1'], collections: { 'steam:1': ['À finir', 'Coop'] }, demo: false });
+    expect(seen.at(-1)!.games[0]).toMatchObject({ favorite: true, collections: ['À finir', 'Coop'] });
+    await service.setFavorite('steam:1', false);
+    await service.setCollections('steam:1', []);
+    expect(await storage.readUserData()).toEqual({ favorites: [], collections: {}, demo: false });
+  });
+
+  it('shares one in-flight refresh and flags refreshing', async () => {
+    let release!: () => void;
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(() => new Promise((r) => { release = () => r({ games: [], errors: [] }); }));
+    const { service } = setup({ loadSteam });
+    const seen: boolean[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s.refreshing));
+    const p1 = service.refresh();
+    const p2 = service.refresh();
+    await vi.waitFor(() => expect(loadSteam).toHaveBeenCalled());
+    expect((await service.snapshot()).refreshing).toBe(true);
+    release();
+    await Promise.all([p1, p2]);
+    expect(loadSteam).toHaveBeenCalledTimes(1);
+    expect(seen[0]).toBe(true);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it('enriches in the background, emitting changed every 10 games', async () => {
+    const games = Array.from({ length: 12 }, (_, i) => game(`steam:${i + 1}`));
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games, errors: [] }));
+    const client = { findGame: async () => null } as unknown as IgdbClient;
+    const igdbFactory = vi.fn<LibraryDeps['igdbFactory']>(() => client);
+    const enrich = vi.fn<LibraryDeps['enrich']>(async (g) => ({ ...g, meta: meta() }));
+    const { storage, service } = setup({ loadSteam, enrich, igdbFactory });
+    await storage.writeSecrets({ igdb: { clientId: 'cid', clientSecret: 'sec' } });
+    const counts: number[] = [];
+    service.on('changed', (s: LibrarySnapshot) => counts.push(s.games.filter((g) => g.meta).length));
+    await service.refresh();
+    await service.idle();
+    expect(igdbFactory).toHaveBeenCalledWith({ clientId: 'cid', clientSecret: 'sec' });
+    expect(enrich).toHaveBeenCalledTimes(12);
+    expect(enrich.mock.calls[0][1].igdb).toBe(client);
+    expect(counts.filter((n) => n > 0)).toEqual([10, 12]);
+    expect((await storage.readCache())!.games.every((g) => g.meta)).toBe(true);
+  });
+
+  it('does not retry a game whose enrichment found nothing in the same session', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1')], errors: [] }));
+    const { deps, service } = setup({ loadSteam });
+    await service.refresh();
+    await service.idle();
+    await service.refresh();
+    await service.idle();
+    expect(deps.enrich).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LibraryService — demo', () => {
+  it('(f) demo mode serves DEMO_GAMES without calling providers', async () => {
+    const { storage, deps, service } = setup();
+    await storage.writeUserData({ favorites: [], collections: {}, demo: true });
+    const s = await service.snapshot();
+    expect(s.games).toBe(DEMO_GAMES);
+    expect(s.demo).toBe(true);
+    const r = await service.refresh();
+    expect(r.games).toBe(DEMO_GAMES);
+    expect(deps.loadSteam).not.toHaveBeenCalled();
+    expect(deps.loadEpic).not.toHaveBeenCalled();
+    const d = await service.details('steam:1030300');
+    expect(d.achievements!.filter((a) => a.unlocked)).toHaveLength(16);
+  });
+
+  it('forceDemo (STEAMMM_DEMO=1) wins over user data, setDemo toggles otherwise', async () => {
+    const forced = setup({ forceDemo: true });
+    expect((await forced.service.snapshot()).demo).toBe(true);
+    expect((await forced.service.getSettings()).demo).toBe(true);
+
+    const { storage, service } = setup();
+    expect((await service.setDemo(true)).demo).toBe(true);
+    expect((await service.snapshot()).games).toBe(DEMO_GAMES);
+    expect((await storage.readUserData()).demo).toBe(true);
+    expect((await service.setDemo(false)).demo).toBe(false);
+    await service.idle();
+    expect((await service.snapshot()).demo).toBe(false);
+  });
+});
+
+describe('LibraryService — details', () => {
+  const achievements: Achievement[] = [
+    { id: 'a', name: 'A', unlocked: true, unlockedAt: '2026-11-01T00:00:00.000Z' },
+    { id: 'b', name: 'B', unlocked: true, unlockedAt: '2026-11-20T00:00:00.000Z' },
+    { id: 'c', name: 'C', unlocked: false },
+  ];
+  const news: NewsItem[] = [{ id: 'n', title: 'Patch', url: 'https://x', date: NOW.toISOString(), excerpt: '', kind: 'patch' }];
+
+  it('loads Steam achievements and news on demand and updates the game', async () => {
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => achievements);
+    const steamNews = vi.fn<NonNullable<LibraryDeps['steamNews']>>(async () => news);
+    const { storage, service } = setup({ steamAchievements, steamNews });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+    const d = await service.details('steam:1');
+    expect(steamAchievements).toHaveBeenCalledWith('KEY', STEAM.steamId, '1');
+    expect(steamNews).toHaveBeenCalledWith('1');
+    expect(d.achievements).toEqual(achievements);
+    expect(d.news).toEqual(news);
+    expect(d.game.achievements).toEqual({ unlocked: 2, total: 3, recent: [achievements[1], achievements[0]] });
+    expect((await service.snapshot()).games[0].achievements).toMatchObject({ unlocked: 2, total: 3 });
+    expect((await storage.readCache())!.games[0].achievements).toMatchObject({ unlocked: 2 });
+  });
+
+  it('tolerates failing Steam calls and returns nulls for Epic', async () => {
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => { throw new HttpError(0, 'x'); });
+    const steamNews = vi.fn<NonNullable<LibraryDeps['steamNews']>>(async () => { throw new HttpError(0, 'x'); });
+    const { storage, service } = setup({ steamAchievements, steamNews });
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeCache({ games: [game('steam:1', { achievements: { unlocked: 1, total: 4, recent: [] } }), game('epic:A')], refreshedAt: null });
+    const d = await service.details('steam:1');
+    expect(d).toMatchObject({ achievements: null, news: null, game: { achievements: { unlocked: 1, total: 4 } } });
+    expect(await service.details('epic:A')).toEqual({ game: game('epic:A'), achievements: null, news: null });
+    await expect(service.details('steam:404')).rejects.toThrow();
+  });
+});
+
+describe('LibraryService — update states and watching', () => {
+  it('refreshUpdateStates re-reads only the local manifests', async () => {
+    const readSteamApps = vi.fn<NonNullable<LibraryDeps['readSteamApps']>>(async () => [
+      { appId: '1', name: 'Jeu 1', installPath: 'C:\\g\\1', sizeOnDisk: 10, update: { status: 'downloading', bytesDone: 4, bytesTotal: 10 } },
+      { appId: '3', name: 'Nouveau', installPath: 'C:\\g\\3', sizeOnDisk: 5, update: { status: 'up-to-date' } },
+    ]);
+    const { storage, deps, service } = setup({ readSteamApps, steamPath: async () => '/steam' });
+    await storage.writeCache({ games: [game('steam:1', { installed: true, update: { status: 'up-to-date' } }), game('steam:2', { installed: true, installPath: 'Y', update: { status: 'up-to-date' } }), game('epic:A', { installed: true })], refreshedAt: null });
+    const seen: LibrarySnapshot[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s));
+    await service.refreshUpdateStates();
+    expect(readSteamApps).toHaveBeenCalledWith('/steam');
+    expect(deps.loadSteam).not.toHaveBeenCalled();
+    const s = await service.snapshot();
+    const byId = new Map(s.games.map((g) => [g.id, g]));
+    expect(byId.get('steam:1')).toMatchObject({ installed: true, update: { status: 'downloading', bytesDone: 4, bytesTotal: 10 }, installPath: 'C:\\g\\1' });
+    expect(byId.get('steam:2')).toMatchObject({ installed: false, update: null });
+    expect(byId.get('steam:2')!.installPath).toBeUndefined();
+    expect(byId.get('steam:3')).toMatchObject({ title: 'Nouveau', installed: true, playtimeMinutes: null });
+    expect(byId.get('epic:A')).toMatchObject({ installed: true });
+    expect(seen).toHaveLength(1);
+  });
+
+  it('re-subscribes the Steam watcher when the library folders change', async () => {
+    const folders = [['/steam'], ['/steam'], ['/steam', '/d/SteamLibrary'], ['/steam', '/d/SteamLibrary']];
+    const libraryFolders = vi.fn<NonNullable<LibraryDeps['libraryFolders']>>(async () => folders.shift() ?? []);
+    const unsubscribes: ReturnType<typeof vi.fn>[] = [];
+    const watch = vi.fn<NonNullable<LibraryDeps['watch']>>(() => { const u = vi.fn(); unsubscribes.push(u); return u; });
+    const readSteamApps = vi.fn<NonNullable<LibraryDeps['readSteamApps']>>(async () => []);
+    const { service } = setup({ libraryFolders, watch, readSteamApps, steamPath: async () => '/steam' });
+    await service.startWatching();
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(watch.mock.calls[0][0]).toBe('/steam');
+    await service.refresh(); // same folders
+    expect(watch).toHaveBeenCalledTimes(1);
+    await service.refresh(); // a library was added
+    expect(unsubscribes[0]).toHaveBeenCalled();
+    expect(watch).toHaveBeenCalledTimes(2);
+    watch.mock.calls[1][1](); // the watcher fires
+    await vi.waitFor(() => expect(readSteamApps).toHaveBeenCalled());
+    service.stopWatching();
+    expect(unsubscribes[1]).toHaveBeenCalled();
+  });
+
+  it('pollDownloads re-reads manifests only while a Steam download runs', async () => {
+    const readSteamApps = vi.fn<NonNullable<LibraryDeps['readSteamApps']>>(async () => []);
+    const { storage, service } = setup({ readSteamApps, steamPath: async () => '/steam' });
+    await storage.writeCache({ games: [game('steam:1', { installed: true, update: { status: 'up-to-date' } })], refreshedAt: null });
+    await service.pollDownloads();
+    expect(readSteamApps).not.toHaveBeenCalled();
+    await storage.writeCache({ games: [game('steam:1', { installed: true, update: { status: 'downloading' } })], refreshedAt: null });
+    const other = setup({ readSteamApps, steamPath: async () => '/steam' });
+    await other.service.pollDownloads();
+    expect(readSteamApps).toHaveBeenCalledTimes(1);
+  });
+
+  it('pollSteamRunning emits only when the state changes', async () => {
+    let running = false;
+    const { service } = setup({ isSteamRunning: async () => running });
+    const seen: boolean[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s.steamRunning));
+    await service.pollSteamRunning();
+    running = true;
+    await service.pollSteamRunning();
+    await service.pollSteamRunning();
+    expect(seen).toEqual([true]);
+  });
+});
+
+describe('LibraryService — settings', () => {
+  it('getSettings reflects secrets and the locally detected Steam account', async () => {
+    const detectSteamId = vi.fn<NonNullable<LibraryDeps['detectSteamId']>>(async () => '76561198000000009');
+    const { storage, service } = setup({ detectSteamId, steamPath: async () => '/steam' });
+    expect(await service.getSettings()).toEqual({
+      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, demo: false,
+    });
+    expect(detectSteamId).toHaveBeenCalledWith('/steam');
+    await storage.writeSecrets({ steam: STEAM, epic: session(1), igdb: { clientId: 'a', clientSecret: 'b' } });
+    expect(await service.getSettings()).toEqual({
+      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, demo: false,
+    });
+  });
+
+  it('saveSteam resolves the profile, stores it and refreshes', async () => {
+    const resolveSteamId = vi.fn<NonNullable<LibraryDeps['resolveSteamId']>>(async () => ({ steamId: STEAM.steamId, personaName: 'Benj' }));
+    const { storage, deps, service } = setup({ resolveSteamId });
+    const v = await service.saveSteam({ apiKey: ' KEY ', profile: 'https://steamcommunity.com/id/benj/' });
+    expect(resolveSteamId).toHaveBeenCalledWith('KEY', 'https://steamcommunity.com/id/benj/');
+    expect(v.steam).toEqual({ configured: true, steamId: STEAM.steamId, personaName: 'Benj' });
+    expect((await storage.readSecrets()).steam).toEqual(STEAM);
+    await service.idle();
+    expect(deps.loadSteam).toHaveBeenCalledWith({ apiKey: 'KEY', steamId: STEAM.steamId }, null);
+  });
+
+  it('saveSteam maps a refused key and an unknown profile', async () => {
+    const resolveSteamId = vi.fn<NonNullable<LibraryDeps['resolveSteamId']>>()
+      .mockRejectedValueOnce(new HttpError(403, 'HTTP 403'))
+      .mockRejectedValueOnce(new HttpError(401, 'HTTP 401'))
+      .mockRejectedValueOnce(new Error('Profil Steam introuvable.'));
+    const { storage, service } = setup({ resolveSteamId });
+    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
+    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^bad-key$/);
+    await expect(service.saveSteam({ apiKey: 'K', profile: 'p' })).rejects.toThrow(/^profile-not-found$/);
+    expect(await storage.readSecrets()).toEqual({});
+  });
+
+  it('logs in to Epic with a pasted code and logs out', async () => {
+    const exchangeAuthCode = vi.fn<NonNullable<LibraryDeps['exchangeAuthCode']>>(async () => session(1));
+    const { storage, service } = setup({ exchangeAuthCode });
+    await expect(service.epicLoginWithCode('not a code!')).rejects.toThrow(/^invalid-code$/);
+    const v = await service.epicLoginWithCode('{"authorizationCode":"abc"}');
+    expect(exchangeAuthCode).toHaveBeenCalledWith('abc');
+    expect(v.epic).toEqual({ loggedIn: true, displayName: 'Joueur' });
+    expect((await storage.readSecrets()).epic).toEqual(session(1));
+    expect((await service.epicLogout()).epic).toEqual({ loggedIn: false });
+    expect((await storage.readSecrets()).epic).toBeUndefined();
+  });
+
+  it('saveIgdb stores the credentials', async () => {
+    const { storage, service } = setup();
+    expect((await service.saveIgdb({ clientId: ' id ', clientSecret: ' s ' })).igdb).toEqual({ configured: true });
+    expect((await storage.readSecrets()).igdb).toEqual({ clientId: 'id', clientSecret: 's' });
+  });
+});
+
+describe('Storage', () => {
+  it('encrypts secrets and survives corrupted files', async () => {
+    const enc = { encrypt: (s: string) => Buffer.from(s, 'utf8').reverse(), decrypt: (b: Buffer) => Buffer.from(b).reverse().toString('utf8') };
+    const storage = new Storage(dir, enc);
+    await storage.writeSecrets({ steam: STEAM });
+    const { readFile, writeFile, mkdir } = await import('node:fs/promises');
+    expect((await readFile(path.join(dir, 'secrets.bin'))).toString('utf8')).not.toContain('KEY');
+    expect(await storage.readSecrets()).toEqual({ steam: STEAM });
+    await writeFile(path.join(dir, 'secrets.bin'), 'garbage');
+    expect(await storage.readSecrets()).toEqual({});
+    await mkdir(path.join(dir, 'cache'), { recursive: true });
+    await writeFile(path.join(dir, 'cache', 'library.json'), '{oops');
+    expect(await storage.readCache()).toBeNull();
+    await writeFile(path.join(dir, 'user-data.json'), '{"favorites":"nope"}');
+    expect(await storage.readUserData()).toEqual({ favorites: [], collections: {}, demo: false });
+  });
+});

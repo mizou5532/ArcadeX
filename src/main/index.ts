@@ -1,5 +1,16 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, safeStorage, shell } from 'electron';
 import { join } from 'node:path';
+import { enrichGame } from './enrich';
+import { loadEpicGames } from './epic/provider';
+import { IgdbClient } from './igdb/client';
+import { registerIpc } from './ipc';
+import { isSteamRunning } from './launcher';
+import { LibraryService } from './library-service';
+import { findSteamPath } from './steam/local';
+import { loadSteamGames } from './steam/provider';
+import { Storage } from './storage';
+
+let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -17,7 +28,16 @@ function createWindow(): void {
       sandbox: true,
     },
   });
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
   win.once('ready-to-show', () => win.show());
+  // External links open in the browser, never inside the app window.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   if (process.env['ELECTRON_RENDERER_URL']) {
     void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
   } else {
@@ -25,8 +45,37 @@ function createWindow(): void {
   }
 }
 
+/** The registry lookup spawns a process: remember the path once found. */
+function cachedSteamPath(): () => Promise<string | null> {
+  let found: string | null = null;
+  return async () => (found ??= await findSteamPath());
+}
+
 app.whenReady().then(() => {
+  const storage = new Storage(app.getPath('userData'), {
+    encrypt: (s) => safeStorage.encryptString(s),
+    decrypt: (b) => safeStorage.decryptString(b),
+  });
+  const service = new LibraryService({
+    storage,
+    loadSteam: loadSteamGames,
+    loadEpic: loadEpicGames,
+    enrich: enrichGame,
+    igdbFactory: (creds) => new IgdbClient(creds),
+    steamPath: cachedSteamPath(),
+    isSteamRunning: () => isSteamRunning(),
+    forceDemo: process.env.STEAMMM_DEMO === '1',
+  });
+  registerIpc(service, () => mainWindow);
   createWindow();
+
+  void service.snapshot().then(() => service.refresh());
+  void service.startWatching();
+  void service.pollSteamRunning();
+  setInterval(() => void service.pollSteamRunning(), 10_000);
+  setInterval(() => void service.pollDownloads(), 5_000);
+  app.on('before-quit', () => service.stopWatching());
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

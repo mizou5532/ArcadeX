@@ -36,6 +36,14 @@ describe('sortGames', () => {
     expect(sortGames(games, 'release').map((x) => x.id)).toEqual(['2', '1', '3']);
     expect(sortGames(games, 'achievements').map((x) => x.id)).toEqual(['2', '1', '3']);
   });
+  it('treats an unparsable lastPlayed as unknown when sorting by recent', () => {
+    const games = [
+      g({ id: '1', title: 'A', lastPlayed: 'garbage' }),
+      g({ id: '2', title: 'B', lastPlayed: '2026-01-01' }),
+      g({ id: '3', title: 'C' }),
+    ];
+    expect(sortGames(games, 'recent').map((x) => x.id)).toEqual(['2', '1', '3']);
+  });
 });
 
 describe('filterGames', () => {
@@ -99,7 +107,7 @@ describe('libraryStats', () => {
     const games = [
       g({ id: '1', title: 'A', installed: true, playtimeMinutes: 120, lastPlayed: '2024-05-01', achievements: { unlocked: 2, total: 10, recent: [] }, meta: meta({ genres: ['RPG'], criticScore: 90 }) }),
       g({ id: '2', title: 'B', platform: 'epic', playtimeMinutes: 60, lastPlayed: '2025-05-01', achievements: { unlocked: 3, total: 5, recent: [] }, meta: meta({ genres: ['RPG'] }) }),
-      g({ id: '3', title: 'C', playtimeMinutes: null }),
+      g({ id: '3', title: 'C', playtimeMinutes: null, lastPlayed: 'garbage' }),
     ];
     const s = libraryStats(games);
     expect(s.totalGames).toBe(3);

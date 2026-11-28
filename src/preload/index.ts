@@ -1,2 +1,50 @@
-// L'API `window.steammm` (SteammmApi) est exposée ici dans une tâche ultérieure.
-export {};
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { LibrarySnapshot, SteammmApi } from '@shared/types';
+
+type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
+
+// ipcRenderer.invoke wraps errors as "Error invoking remote method 'x': Error: bad-key"; keep "bad-key".
+const REMOTE_PREFIX = /^Error invoking remote method '[^']*': (?:[A-Za-z]*Error: )?/;
+
+function invoke<K extends Invokable>(name: K): SteammmApi[K] {
+  return ((...args: unknown[]) =>
+    ipcRenderer.invoke(`steammm:${name}`, ...args).catch((e: unknown) => {
+      const message = e instanceof Error ? e.message : String(e);
+      throw new Error(message.replace(REMOTE_PREFIX, ''));
+    })) as SteammmApi[K];
+}
+
+const api: SteammmApi = {
+  getLibrary: invoke('getLibrary'),
+  refresh: invoke('refresh'),
+  getGameDetails: invoke('getGameDetails'),
+  play: invoke('play'),
+  install: invoke('install'),
+  update: invoke('update'),
+  startSteam: invoke('startSteam'),
+  openSteamDownloads: invoke('openSteamDownloads'),
+  openStorePage: invoke('openStorePage'),
+  openFolder: invoke('openFolder'),
+  setFavorite: invoke('setFavorite'),
+  setCollections: invoke('setCollections'),
+  getSettings: invoke('getSettings'),
+  saveSteam: invoke('saveSteam'),
+  epicLogin: invoke('epicLogin'),
+  epicLoginWithCode: invoke('epicLoginWithCode'),
+  epicLogout: invoke('epicLogout'),
+  saveIgdb: invoke('saveIgdb'),
+  setDemo: invoke('setDemo'),
+  clearCache: invoke('clearCache'),
+  onLibraryChanged(cb) {
+    const listener = (_e: IpcRendererEvent, s: LibrarySnapshot) => cb(s);
+    ipcRenderer.on('steammm:libraryChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:libraryChanged', listener);
+    };
+  },
+  windowControl(action) {
+    ipcRenderer.send('steammm:windowControl', action);
+  },
+};
+
+contextBridge.exposeInMainWorld('steammm', api);

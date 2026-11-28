@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { Game } from '@shared/types';
+import { isSteamRunning, launchUrl, storeUrl } from '../../src/main/launcher';
+
+const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
+  installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
+  collections: [], favorite: false, update: null,
+};
+const steamGame: Game = { ...base, id: 'steam:367520', platform: 'steam', platformId: '367520', title: 'Hollow Knight' };
+const epicGame: Game = {
+  ...base, id: 'epic:app', platform: 'epic', platformId: 'app', title: 'Jeu Epic',
+  epic: { namespace: 'ns', catalogItemId: 'cat', appName: 'app' },
+};
+
+describe('launchUrl', () => {
+  it('builds Steam protocol urls', () => {
+    expect(launchUrl(steamGame, 'play')).toBe('steam://rungameid/367520');
+    expect(launchUrl(steamGame, 'install')).toBe('steam://install/367520');
+    expect(launchUrl(steamGame, 'update')).toBe('steam://open/downloads');
+  });
+  it('builds Epic launcher urls', () => {
+    expect(launchUrl(epicGame, 'install')).toBe('com.epicgames.launcher://apps/ns%3Acat%3Aapp?action=install');
+    expect(launchUrl(epicGame, 'play')).toBe('com.epicgames.launcher://apps/ns%3Acat%3Aapp?action=launch&silent=true');
+    expect(launchUrl(epicGame, 'update')).toBe('com.epicgames.launcher://apps/ns%3Acat%3Aapp?action=launch&silent=true');
+  });
+  it('rejects an Epic game without launcher ids', () => {
+    expect(() => launchUrl({ ...epicGame, epic: undefined }, 'play')).toThrow();
+  });
+});
+
+describe('storeUrl', () => {
+  it('points to the Steam store page or an Epic store search', () => {
+    expect(storeUrl(steamGame)).toBe('https://store.steampowered.com/app/367520/');
+    expect(storeUrl(epicGame)).toBe('https://store.epicgames.com/fr/browse?q=Jeu%20Epic');
+  });
+});
+
+describe('isSteamRunning', () => {
+  it('is false outside Windows without spawning anything', async () => {
+    const run = vi.fn();
+    expect(await isSteamRunning('linux', run)).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+  it('reads tasklist output on Windows', async () => {
+    const run = vi.fn(async () => 'steam.exe                    1234 Console                    1     45 000 Ko');
+    expect(await isSteamRunning('win32', run)).toBe(true);
+    expect(run).toHaveBeenCalledWith('tasklist', ['/FI', 'IMAGENAME eq steam.exe', '/NH']);
+    expect(await isSteamRunning('win32', async () => 'INFO: Aucune tâche en service ne correspond aux critères spécifiés.')).toBe(false);
+    expect(await isSteamRunning('win32', async () => { throw new Error('boom'); })).toBe(false);
+  });
+});

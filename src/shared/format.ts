@@ -21,6 +21,7 @@ function daysAgo(d: Date, now: Date): number {
 export function formatLastPlayed(iso: string | null, playtimeMin: number | null, now: Date = new Date()): string {
   if (!iso) return playtimeMin === 0 ? 'Jamais joué' : '—';
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
   const days = daysAgo(d, now);
   if (days <= 0) return "Joué aujourd'hui";
   if (days === 1) return 'Joué hier';

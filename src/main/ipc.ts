@@ -1,0 +1,118 @@
+import { BrowserWindow, ipcMain, shell } from 'electron';
+import type { LibrarySnapshot, SteammmApi } from '@shared/types';
+import { EPIC_LOGIN_URL } from './epic/constants';
+import { extractAuthCode } from './epic/auth';
+import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
+import type { LibraryService } from './library-service';
+
+type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
+
+const str = (v: unknown): string => {
+  if (typeof v !== 'string') throw new Error('Argument invalide');
+  return v;
+};
+
+/**
+ * Opens Epic's login page in a separate window and waits for the redirect page, whose body is
+ * `{"redirectUrl":…,"authorizationCode":"…"}`. Closing the window first rejects.
+ */
+function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const win = new BrowserWindow({
+      width: 560,
+      height: 780,
+      parent: parent ?? undefined,
+      modal: parent !== null,
+      autoHideMenuBar: true,
+      title: 'Connexion à Epic Games',
+      backgroundColor: '#121212',
+      webPreferences: { partition: 'epic-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    let done = false;
+    const check = async (): Promise<void> => {
+      if (done || win.isDestroyed()) return;
+      let path: string;
+      try {
+        path = new URL(win.webContents.getURL()).pathname;
+      } catch {
+        return;
+      }
+      if (!path.startsWith('/id/api/redirect')) return;
+      try {
+        const text: unknown = await win.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
+        const code = typeof text === 'string' ? extractAuthCode(text) : null;
+        if (!code || done) return; // not logged in yet: Epic shows its form again
+        done = true;
+        resolve(code);
+        win.close();
+      } catch {
+        /* page navigated away meanwhile */
+      }
+    };
+    win.webContents.on('did-finish-load', () => void check());
+    win.on('closed', () => {
+      if (!done) reject(new Error('Connexion annulée'));
+      done = true;
+    });
+    void win.loadURL(EPIC_LOGIN_URL);
+  });
+}
+
+/** Binds every SteammmApi method to the `steammm:<name>` channel. */
+export function registerIpc(service: LibraryService, getWindow: () => BrowserWindow | null): void {
+  const launch = async (id: string, action: LaunchAction): Promise<void> => {
+    const game = await service.game(id);
+    if ((await service.snapshot()).demo) return; // demo games are not really owned
+    await shell.openExternal(launchUrl(game, action));
+  };
+
+  const handlers: Handlers = {
+    getLibrary: () => service.snapshot(),
+    refresh: () => service.refresh(),
+    getGameDetails: (id) => service.details(str(id)),
+    play: (id) => launch(str(id), 'play'),
+    install: (id) => launch(str(id), 'install'),
+    update: (id) => launch(str(id), 'update'),
+    startSteam: () => shell.openExternal(STEAM_MAIN_URL),
+    openSteamDownloads: () => shell.openExternal(STEAM_DOWNLOADS_URL),
+    openStorePage: async (id) => shell.openExternal(storeUrl(await service.game(str(id)))),
+    openFolder: async (id) => {
+      const game = await service.game(str(id));
+      if (!game.installPath) throw new Error("Ce jeu n'est pas installé.");
+      const err = await shell.openPath(game.installPath);
+      if (err) throw new Error(err);
+    },
+    setFavorite: (id, favorite) => service.setFavorite(str(id), favorite === true),
+    setCollections: (id, collections) => {
+      if (!Array.isArray(collections)) throw new Error('Argument invalide');
+      return service.setCollections(str(id), collections.map(str));
+    },
+    getSettings: () => service.getSettings(),
+    saveSteam: (input) => service.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) }),
+    epicLogin: async () => service.epicLoginWithCode(await captureEpicCode(getWindow())),
+    epicLoginWithCode: (code) => service.epicLoginWithCode(str(code)),
+    epicLogout: () => service.epicLogout(),
+    saveIgdb: (input) => service.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
+    setDemo: (on) => service.setDemo(on === true),
+    clearCache: () => service.clearCache(),
+  };
+
+  for (const [name, fn] of Object.entries(handlers) as [string, (...args: unknown[]) => Promise<unknown>][]) {
+    ipcMain.handle(`steammm:${name}`, (_e, ...args: unknown[]) => fn(...args));
+  }
+
+  ipcMain.on('steammm:windowControl', (e, action: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win) return;
+    if (action === 'minimize') win.minimize();
+    else if (action === 'maximize') {
+      if (win.isMaximized()) win.unmaximize();
+      else win.maximize();
+    } else if (action === 'close') win.close();
+  });
+
+  service.on('changed', (s: LibrarySnapshot) => {
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('steammm:libraryChanged', s);
+  });
+}

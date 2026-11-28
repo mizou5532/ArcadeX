@@ -27,6 +27,9 @@ describe('formatLastPlayed', () => {
     expect(formatLastPlayed('2025-12-30T09:00:00', 10, new Date('2026-01-02T12:00:00'))).toBe('Joué il y a 3 jours');
     expect(formatLastPlayed('2025-11-01T09:00:00', 10, now)).toBe('Joué en novembre 2025');
   });
+  it('returns — for an unparsable date instead of throwing', () => {
+    expect(formatLastPlayed('pas-une-date', 10, now)).toBe('—');
+  });
 });
 
 describe('formatBytes', () => {

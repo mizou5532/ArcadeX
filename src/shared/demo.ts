@@ -1,0 +1,152 @@
+import type { Achievement, AchievementSummary, Game, GameDetails, NewsItem, UpdateState } from './types';
+
+// Demo dataset: real Steam appids (art from the Steam CDN), dates relative to 2026-11-28.
+// Epic entries carry fake launcher ids but borrow the Steam CDN art of the same game.
+
+const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
+const GB = 1024 ** 3;
+const DAY_MS = 86_400_000;
+
+interface Row {
+  platform: 'steam' | 'epic';
+  id: string; // Steam appid or fake Epic appName
+  art: string; // Steam appid whose CDN art is used
+  title: string;
+  genres: string[];
+  tags: string[];
+  developer: string;
+  year: number;
+  critic: number | null;
+  sizeGb: number | null; // null = not installed
+  playtime: number | null;
+  lastPlayed: string | null;
+  ach: [number, number] | null;
+  update?: UpdateState;
+  description: string;
+}
+
+const UP: UpdateState = { status: 'up-to-date' };
+
+const ROWS: Row[] = [
+  { platform: 'steam', id: '367520', art: '367520', title: 'Hollow Knight', genres: ['Metroidvania', 'Action', 'Indépendant'], tags: ['Solo'], developer: 'Team Cherry', year: 2017, critic: 87, sizeGb: 9.1, playtime: 3120, lastPlayed: '2026-10-14T21:05:00', ach: [41, 63], update: UP, description: "Explore un royaume d'insectes en ruine, affronte des créatures corrompues et perce les mystères d'Hallownest." },
+  { platform: 'steam', id: '1030300', art: '1030300', title: 'Hollow Knight: Silksong', genres: ['Metroidvania', 'Action', 'Aventure', 'Indépendant'], tags: ['Solo'], developer: 'Team Cherry', year: 2025, critic: 91, sizeGb: 7.6, playtime: 2406, lastPlayed: '2026-11-28T09:40:00', ach: [16, 52], update: UP, description: 'Incarne Hornet, princesse protectrice, et grimpe jusqu’au sommet d’un royaume gouverné par la soie et le chant.' },
+  { platform: 'steam', id: '1145360', art: '1145360', title: 'Hades', genres: ['Roguelite', 'Action', 'Indépendant'], tags: ['Solo'], developer: 'Supergiant Games', year: 2020, critic: 93, sizeGb: 15, playtime: 5840, lastPlayed: '2026-11-25T22:30:00', ach: [38, 49], update: { status: 'downloading', bytesDone: 186_000_000, bytesTotal: 465_000_000 }, description: "Défie le dieu des morts et taille-toi un chemin hors des Enfers dans ce rogue-like d'action." },
+  { platform: 'steam', id: '1145350', art: '1145350', title: 'Hades II', genres: ['Roguelite', 'Action', 'Indépendant'], tags: ['Solo'], developer: 'Supergiant Games', year: 2025, critic: 94, sizeGb: 10.2, playtime: 0, lastPlayed: null, ach: [0, 49], update: UP, description: 'Princesse des Enfers, Melinoë part affronter le Titan du Temps avec la magie de la sorcellerie.' },
+  { platform: 'steam', id: '262060', art: '262060', title: 'Darkest Dungeon', genres: ['Roguelite', 'RPG', 'Stratégie', 'Indépendant'], tags: ['Solo'], developer: 'Red Hook Studios', year: 2016, critic: 84, sizeGb: 3, playtime: 4210, lastPlayed: '2026-09-02T20:10:00', ach: [22, 41], update: UP, description: 'Recrute, entraîne et mène une équipe de héros imparfaits dans des donjons qui mettent leur santé mentale à rude épreuve.' },
+  { platform: 'steam', id: '1562430', art: '1562430', title: 'DREDGE', genres: ['Aventure', 'Indépendant'], tags: ['Solo'], developer: 'Black Salt Games', year: 2023, critic: 80, sizeGb: 1.4, playtime: 780, lastPlayed: '2026-11-22T19:15:00', ach: [18, 34], update: { status: 'available' }, description: 'Capitaine d’un chalutier, pêche dans un archipel isolé… et découvre pourquoi personne ne sort la nuit.' },
+  { platform: 'steam', id: '632470', art: '632470', title: 'Disco Elysium - The Final Cut', genres: ['RPG', 'Aventure'], tags: ['Solo'], developer: 'ZA/UM', year: 2019, critic: 97, sizeGb: null, playtime: 2290, lastPlayed: '2025-03-11T23:00:00', ach: [30, 45], description: 'Un policier amnésique enquête sur un meurtre dans un jeu de rôle sans combat à la narration foisonnante.' },
+  { platform: 'steam', id: '1794680', art: '1794680', title: 'Vampire Survivors', genres: ['Roguelite', 'Action', 'Indépendant'], tags: ['Solo', 'Coopération'], developer: 'poncle', year: 2022, critic: 86, sizeGb: 0.6, playtime: 1650, lastPlayed: '2026-11-20T18:45:00', ach: [140, 235], update: UP, description: 'Survis aux hordes de créatures nocturnes jusqu’à l’aube dans ce shoot’em up minimaliste et addictif.' },
+  { platform: 'steam', id: '1868140', art: '1868140', title: 'DAVE THE DIVER', genres: ['Aventure', 'RPG', 'Indépendant'], tags: ['Solo'], developer: 'MINTROCKET', year: 2023, critic: 90, sizeGb: 4.8, playtime: 1980, lastPlayed: '2026-08-17T16:20:00', ach: [25, 43], update: { status: 'paused', bytesDone: 920_000_000, bytesTotal: 2_300_000_000 }, description: 'Plongeur le jour, gérant de restaurant de sushis le soir : explore le Trou Bleu et ses secrets.' },
+  { platform: 'steam', id: '1092790', art: '1092790', title: 'Inscryption', genres: ['Stratégie', 'Aventure', 'Indépendant'], tags: ['Solo'], developer: 'Daniel Mullins Games', year: 2021, critic: 85, sizeGb: 2.1, playtime: 1120, lastPlayed: '2026-06-05T22:00:00', ach: [12, 18], update: UP, description: 'Un jeu de cartes rogue-like teinté d’horreur psychologique, d’énigmes et de surprises.' },
+  { platform: 'steam', id: '1282730', art: '1282730', title: 'Loop Hero', genres: ['Roguelite', 'Stratégie', 'RPG', 'Indépendant'], tags: ['Solo'], developer: 'Four Quarters', year: 2021, critic: null, sizeGb: null, playtime: 1430, lastPlayed: '2024-12-28T15:30:00', ach: [31, 54], description: 'Place des cartes pour reconstruire le monde autour de la boucle que parcourt ton héros.' },
+  { platform: 'steam', id: '391540', art: '391540', title: 'Undertale', genres: ['RPG', 'Indépendant'], tags: ['Solo'], developer: 'tobyfox', year: 2015, critic: 92, sizeGb: 0.2, playtime: 640, lastPlayed: '2023-10-31T20:00:00', ach: null, update: UP, description: 'Un RPG où personne n’est obligé de mourir : épargne ou affronte les monstres du monde souterrain.' },
+  { platform: 'steam', id: '413150', art: '413150', title: 'Stardew Valley', genres: ['RPG', 'Indépendant'], tags: ['Solo', 'Coopération', 'Multijoueur'], developer: 'ConcernedApe', year: 2016, critic: 89, sizeGb: 0.7, playtime: 9240, lastPlayed: '2026-11-10T21:40:00', ach: [27, 49], update: UP, description: 'Hérite de la vieille ferme de ton grand-père et construis une nouvelle vie à Pélican Ville.' },
+  { platform: 'steam', id: '504230', art: '504230', title: 'Celeste', genres: ['Action', 'Indépendant'], tags: ['Solo'], developer: 'Maddy Makes Games', year: 2018, critic: 88, sizeGb: 1.2, playtime: 1260, lastPlayed: '2025-07-19T14:10:00', ach: [20, 32], update: UP, description: 'Aide Madeline à affronter ses démons intérieurs dans son ascension du mont Celeste.' },
+  { platform: 'steam', id: '646570', art: '646570', title: 'Slay the Spire', genres: ['Roguelite', 'Stratégie', 'Indépendant'], tags: ['Solo'], developer: 'Mega Crit', year: 2019, critic: 89, sizeGb: 1, playtime: 6120, lastPlayed: '2026-11-26T21:00:00', ach: [35, 46], update: UP, description: 'Construis ton deck et gravis la Flèche dans ce mélange de jeu de cartes et de rogue-like.' },
+  { platform: 'steam', id: '588650', art: '588650', title: 'Dead Cells', genres: ['Roguelite', 'Metroidvania', 'Action', 'Indépendant'], tags: ['Solo'], developer: 'Motion Twin', year: 2018, critic: 89, sizeGb: null, playtime: 3480, lastPlayed: '2025-11-02T19:00:00', ach: [60, 122], description: 'Explore un château en perpétuel changement dans ce rogue-lite metroidvania nerveux.' },
+  { platform: 'steam', id: '753640', art: '753640', title: 'Outer Wilds', genres: ['Aventure', 'Indépendant'], tags: ['Solo'], developer: 'Mobius Digital', year: 2020, critic: 85, sizeGb: null, playtime: 0, lastPlayed: null, ach: [0, 31], description: 'Un système solaire piégé dans une boucle temporelle de 22 minutes : à toi d’en percer le secret.' },
+  { platform: 'steam', id: '1313140', art: '1313140', title: 'Cult of the Lamb', genres: ['Roguelite', 'Action', 'Aventure', 'Indépendant'], tags: ['Solo', 'Coopération'], developer: 'Massive Monster', year: 2022, critic: null, sizeGb: 1.9, playtime: 1320, lastPlayed: '2026-10-30T20:30:00', ach: [26, 56], update: UP, description: 'Fonde ta secte, rassemble des fidèles et purge les terres des faux prophètes.' },
+  { platform: 'steam', id: '2379780', art: '2379780', title: 'Balatro', genres: ['Roguelite', 'Stratégie', 'Indépendant'], tags: ['Solo'], developer: 'LocalThunk', year: 2024, critic: 90, sizeGb: 0.2, playtime: 3950, lastPlayed: '2026-11-27T23:10:00', ach: [18, 30], update: UP, description: 'Un deck-builder rogue-like inspiré du poker, où les jokers changent toutes les règles.' },
+  { platform: 'steam', id: '374320', art: '374320', title: 'DARK SOULS™ III', genres: ['Action', 'RPG'], tags: ['Solo', 'Multijoueur'], developer: 'FromSoftware', year: 2016, critic: 89, sizeGb: null, playtime: 4870, lastPlayed: '2024-05-14T22:45:00', ach: [33, 43], description: 'Le feu s’éteint et le monde sombre dans les ténèbres : relève le défi de Lothric.' },
+  { platform: 'steam', id: '105600', art: '105600', title: 'Terraria', genres: ['Action', 'Aventure', 'Indépendant'], tags: ['Solo', 'Coopération', 'Multijoueur'], developer: 'Re-Logic', year: 2011, critic: 83, sizeGb: 0.5, playtime: 7210, lastPlayed: '2026-07-22T17:00:00', ach: [54, 115], update: UP, description: 'Creuse, combats, explore et construis : le monde est à toi de façonner.' },
+  { platform: 'steam', id: '892970', art: '892970', title: 'Valheim', genres: ['Aventure', 'Action', 'Indépendant'], tags: ['Coopération', 'Multijoueur'], developer: 'Iron Gate AB', year: 2021, critic: null, sizeGb: null, playtime: 2640, lastPlayed: '2025-02-20T21:15:00', ach: [17, 43], description: 'Guerrier viking tombé au combat, prouve ta valeur dans un purgatoire nordique à survivre entre amis.' },
+  { platform: 'steam', id: '250900', art: '250900', title: 'The Binding of Isaac: Rebirth', genres: ['Roguelite', 'Action', 'Indépendant'], tags: ['Solo', 'Coopération'], developer: 'Nicalis', year: 2014, critic: 86, sizeGb: null, playtime: 4400, lastPlayed: '2023-08-12T23:30:00', ach: [210, 637], description: 'Isaac fuit dans la cave pour échapper à sa mère : un rogue-like d’action aux milliers d’objets.' },
+  { platform: 'steam', id: '268910', art: '268910', title: 'Cuphead', genres: ['Action', 'Indépendant'], tags: ['Solo', 'Coopération'], developer: 'Studio MDHR', year: 2017, critic: 88, sizeGb: 4, playtime: 0, lastPlayed: null, ach: [0, 28], update: UP, description: 'Un run & gun aux boss redoutables, dessiné à la main dans le style des dessins animés des années 30.' },
+  { platform: 'epic', id: 'Calluna', art: '870780', title: 'Control', genres: ['Action', 'Aventure'], tags: ['Solo'], developer: 'Remedy Entertainment', year: 2019, critic: 85, sizeGb: 42.6, playtime: null, lastPlayed: null, ach: null, update: UP, description: 'Directrice du Bureau Fédéral du Contrôle, reprends un bâtiment envahi par une force surnaturelle.' },
+  { platform: 'epic', id: 'Mallow', art: '1190460', title: 'Death Stranding', genres: ['Aventure', 'Action'], tags: ['Solo'], developer: 'Kojima Productions', year: 2019, critic: 82, sizeGb: null, playtime: null, lastPlayed: null, ach: null, description: 'Reconnecte une Amérique fracturée, colis après colis, dans l’œuvre singulière de Hideo Kojima.' },
+  { platform: 'epic', id: 'Sparrow', art: '1954200', title: 'Kena: Bridge of Spirits', genres: ['Aventure', 'Action'], tags: ['Solo'], developer: 'Ember Lab', year: 2021, critic: null, sizeGb: 24.8, playtime: 540, lastPlayed: null, ach: null, update: UP, description: 'Guide des esprits, Kena aide les âmes égarées à trouver la paix dans un village abandonné.' },
+  { platform: 'epic', id: 'Bramble', art: '2138710', title: 'Sifu', genres: ['Action', 'Indépendant'], tags: ['Solo'], developer: 'Sloclap', year: 2022, critic: 81, sizeGb: 11.2, playtime: 1210, lastPlayed: null, ach: null, update: UP, description: 'Maîtrise le kung-fu Pak Mei et venge ta famille : chaque défaite te fait vieillir.' },
+  { platform: 'epic', id: 'Lantana', art: '990080', title: 'Hogwarts Legacy', genres: ['RPG', 'Aventure', 'Action'], tags: ['Solo'], developer: 'Avalanche Software', year: 2023, critic: 84, sizeGb: null, playtime: null, lastPlayed: null, ach: null, description: 'Vis ta propre aventure à Poudlard dans le monde des sorciers des années 1800.' },
+  { platform: 'epic', id: 'Oriole', art: '1286680', title: "Tiny Tina's Wonderlands", genres: ['Action', 'RPG'], tags: ['Coopération', 'Multijoueur'], developer: 'Gearbox Software', year: 2022, critic: null, sizeGb: 60.4, playtime: 0, lastPlayed: null, ach: null, update: UP, description: 'Un looter-shooter fantastique où Tiny Tina est la maîtresse du jeu de rôle.' },
+];
+
+const ACHIEVEMENT_NAMES = [
+  'Premiers pas', 'Explorateur', 'Sans une égratignure', 'Collectionneur', 'Maître d’armes', 'Infatigable',
+  'Chasseur de secrets', 'Cartographe', 'Survivant', 'Légende', 'Perfectionniste', 'Pacifiste', 'Marathonien',
+  'Fortuné', 'Stratège', 'Intrépide', 'Éclaireur', 'Artisan', 'Gardien', 'Conquérant',
+];
+
+function art(appId: string): Game['art'] {
+  return {
+    hero: `${CDN}/${appId}/library_hero.jpg`,
+    logo: `${CDN}/${appId}/logo.png`,
+    cover: `${CDN}/${appId}/library_600x900_2x.jpg`,
+    header: `${CDN}/${appId}/header.jpg`,
+  };
+}
+
+/** Deterministic list: the first `unlocked` are unlocked, 3 days apart, the last one on lastPlayed. */
+function achievementList(r: Row): Achievement[] | null {
+  if (!r.ach) return null;
+  const [unlocked, total] = r.ach;
+  const end = r.lastPlayed ? new Date(r.lastPlayed).getTime() : 0;
+  return Array.from({ length: total }, (_, i) => {
+    const n = ACHIEVEMENT_NAMES.length;
+    const name = ACHIEVEMENT_NAMES[i % n] + (i >= n ? ` ${Math.floor(i / n) + 1}` : '');
+    const a: Achievement = { id: `ACH_${String(i + 1).padStart(3, '0')}`, name, description: `Succès n° ${i + 1} de ${r.title}.`, unlocked: i < unlocked };
+    if (a.unlocked) a.unlockedAt = new Date(end - (unlocked - 1 - i) * 3 * DAY_MS).toISOString();
+    return a;
+  });
+}
+
+function summary(list: Achievement[] | null): AchievementSummary | null {
+  if (!list) return null;
+  const unlocked = list.filter((a) => a.unlocked);
+  const recent = [...unlocked].sort((a, b) => Date.parse(b.unlockedAt!) - Date.parse(a.unlockedAt!)).slice(0, 3);
+  return { unlocked: unlocked.length, total: list.length, recent };
+}
+
+function toGame(r: Row): Game {
+  const installed = r.sizeGb !== null;
+  const shots = art(r.art);
+  const game: Game = {
+    id: `${r.platform}:${r.id}`, platform: r.platform, platformId: r.id, title: r.title,
+    installed, playtimeMinutes: r.playtime, lastPlayed: r.lastPlayed,
+    achievements: summary(achievementList(r)),
+    art: shots,
+    meta: {
+      description: r.description, genres: r.genres, tags: r.tags, developer: r.developer, releaseYear: r.year,
+      screenshots: [shots.hero!, `${CDN}/${r.art}/capsule_616x353.jpg`, shots.header!],
+      fetchedAt: '2026-11-28T08:00:00.000Z',
+    },
+    collections: [], favorite: false,
+    update: installed ? (r.update ?? UP) : null,
+  };
+  if (r.critic !== null) {
+    game.meta!.criticScore = r.critic;
+    game.meta!.criticSource = r.platform === 'steam' ? 'metacritic' : 'igdb';
+  }
+  if (installed) {
+    game.sizeOnDisk = Math.round(r.sizeGb! * GB);
+    game.installPath = r.platform === 'steam'
+      ? `C:\\Program Files (x86)\\Steam\\steamapps\\common\\${r.title.replace(/[^\p{L}\p{N} ]/gu, '')}`
+      : `C:\\Program Files\\Epic Games\\${r.id}`;
+  }
+  if (r.platform === 'epic') {
+    game.epic = { namespace: `demo${r.id.toLowerCase()}ns`, catalogItemId: `demo${r.id.toLowerCase()}item`, appName: r.id };
+  }
+  return game;
+}
+
+export const DEMO_GAMES: Game[] = ROWS.map(toGame);
+
+function demoNews(g: Game): NewsItem[] {
+  const url = `https://store.steampowered.com/news/app/${g.platformId}`;
+  const image = g.art.header;
+  return [
+    { id: `${g.platformId}-3`, title: 'Patch 1.0.3 : corrections et équilibrage', url, date: '2026-11-26T17:00:00.000Z', kind: 'patch', image,
+      excerpt: `Cette mise à jour de ${g.title} corrige plusieurs plantages, améliore les performances et ajuste l’équilibrage de certains affrontements.` },
+    { id: `${g.platformId}-2`, title: 'Feuille de route de l’hiver', url, date: '2026-11-12T15:00:00.000Z', kind: 'news', image,
+      excerpt: `L’équipe de ${g.title} dévoile ses projets pour les prochains mois : nouveaux contenus, options d’accessibilité et surprises.` },
+    { id: `${g.platformId}-1`, title: 'La communauté à l’honneur', url, date: '2026-10-30T12:00:00.000Z', kind: 'news', image,
+      excerpt: `Fan arts, speedruns et créations : retour sur un mois de partages autour de ${g.title}.` },
+  ];
+}
+
+export function demoDetails(id: string): GameDetails {
+  const i = DEMO_GAMES.findIndex((g) => g.id === id);
+  if (i < 0) throw new Error(`Jeu introuvable : ${id}`);
+  const game = DEMO_GAMES[i];
+  if (game.platform !== 'steam') return { game, achievements: null, news: null };
+  return { game, achievements: achievementList(ROWS[i]), news: demoNews(game) };
+}
