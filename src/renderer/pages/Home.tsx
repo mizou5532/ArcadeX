@@ -12,6 +12,7 @@ import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
+import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { useReducedMotionPref } from '../appearance';
@@ -72,10 +73,12 @@ function LandscapeCard({
             className="block h-full w-full object-cover"
           />
           <span
-            className="absolute left-2.5 top-2.5 rounded-full bg-bg/75 px-2.5 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
+            title={PLATFORM_NAME[game.platform]}
+            className="absolute left-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-bg/75 backdrop-blur-sm"
             style={{ color: platformColor }}
           >
-            {game.platform === 'steam' ? 'Steam' : 'Epic'}
+            <PlatformIcon platform={game.platform} size={13} />
+            <span className="sr-only">{PLATFORM_NAME[game.platform]}</span>
           </span>
           {updateStatus && (
             <span className="absolute right-2.5 top-2.5 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent">

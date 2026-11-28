@@ -4,6 +4,7 @@ import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/form
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 import { CoverArt } from './ArtImage';
+import { PLATFORM_NAME, PlatformIcon } from './PlatformBadge';
 import { useAppearance, useReducedMotionPref } from '../appearance';
 import { recordCoverTransition } from '../cover-transition';
 
@@ -46,7 +47,6 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: 
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
   const meta = formatCoverMeta(game);
-  const platformLabel = game.platform === 'steam' ? 'Steam' : 'Epic';
   const platformColor = game.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
   const { tilt } = useAppearance();
   const reduced = useReducedMotionPref();
@@ -128,10 +128,12 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: 
         )}
 
         <span
-          className="absolute left-2 top-2 rounded-full bg-bg/75 px-2 py-[3px] text-[11px] font-semibold backdrop-blur-sm"
+          title={PLATFORM_NAME[game.platform]}
+          className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-bg/75 backdrop-blur-sm"
           style={{ color: platformColor }}
         >
-          {platformLabel}
+          <PlatformIcon platform={game.platform} size={13} />
+          <span className="sr-only">{PLATFORM_NAME[game.platform]}</span>
         </span>
 
         {updatable ? (

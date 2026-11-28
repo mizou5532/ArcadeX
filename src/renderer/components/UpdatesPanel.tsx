@@ -6,6 +6,7 @@ import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
+import { PlatformBadge } from './PlatformBadge';
 import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
 
@@ -68,7 +69,6 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                         ? `En pause · ${pct} %`
                         : 'En pause'
                       : "En file d'attente";
-                const platformLabel = g.platform === 'steam' ? 'Steam' : 'Epic';
                 return (
                   <div key={g.id} className="flex items-center gap-3">
                     <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
@@ -94,10 +94,9 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="text-xs text-subtle">
-                        {hasBytes
-                          ? `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)} · ${platformLabel}`
-                          : platformLabel}
+                      <div className="flex items-center gap-1.5 text-xs text-subtle">
+                        <PlatformBadge platform={g.platform} size={11} />
+                        {hasBytes && `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`}
                       </div>
                     </div>
                   </div>
@@ -110,7 +109,6 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
             <div className="flex flex-col gap-3">
               <div className="text-xs font-bold tracking-[0.1em] text-subtle">DISPONIBLES</div>
               {available.map((g) => {
-                const platformLabel = g.platform === 'steam' ? 'Steam' : 'Epic';
                 const btnLabel = g.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour';
                 return (
                   <div key={g.id} className="flex items-center gap-3">
@@ -119,9 +117,9 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-semibold text-text">{g.title}</span>
-                      <span className="text-xs text-subtle">
-                        {platformLabel}
-                        {g.sizeOnDisk ? ` · ${formatBytes(g.sizeOnDisk)}` : ''}
+                      <span className="flex items-center gap-1.5 text-xs text-subtle">
+                        <PlatformBadge platform={g.platform} size={11} />
+                        {g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
                       </span>
                     </div>
                     <button
