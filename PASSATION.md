@@ -85,7 +85,7 @@ Elle propose aussi des stats avec graphiques, des catégories, un tri, et les ac
 
 ## 4 bis. Publier une nouvelle version
 
-1. Augmenter `version` dans `package.json` (ex. `0.2.0` → `0.3.0`) ; commit + push.
+1. Augmenter `version` dans `package.json` (ex. `0.2.0` → `0.3.0`) et réécrire `build/release-notes.md` (notes en français, courtes : electron-builder les met dans la release, l'appli les montre dans la pastille) ; commit + push.
 2. `git tag vX.Y.Z` (exactement la version de `package.json`), puis `git push origin vX.Y.Z`.
    **Si l'environnement refuse de pousser des tags** (cas des sessions IA dans le cloud) : lancer le workflow à la main,
    soit via l'API/outil GitHub (`workflow_dispatch` de `release.yml` sur la branche), soit dans GitHub › Actions › « Release (GitHub Releases) » › **Run workflow**.
@@ -201,8 +201,20 @@ L'utilisateur prévoit de **toutes** les faire, **une par une**. Détail, consta
 `docs/propositions/2026-11-28-ameliorations.md`. Sur GitHub : ticket « feuille de route »
 [#1](https://github.com/mizou5532/steammm/issues/1), avec un sous-ticket par idée (**idée n° N = ticket #N+1**).
 
-**Ordre** : lot 1 (n° 1 à 7) → lot 2 apparence (28, puis 29, 30, 31, 34, puis le reste de E) →
-lot 3 grosse bibliothèque (13, 14, 18, 46) → lot 4 coups de cœur (8, 41, 22) → le reste, section par section.
+**Ordre** (décidé avec l'utilisateur le 2026-11-28 : on suit les dépendances, pas les numéros) :
+1. ✅ Lot 1 — correctifs : 1 → 7.
+2. Fondations et apparence : 28 → 9 → 30 → 29 → 34 → 33 → 31 → 32.
+3. Fluidité et navigation : 8 → 10 → 11 → 12 → 13 → 14 → 15 → 16.
+4. Bibliothèque et fiches : 17 → 18 → 46 → 19 → 20 → 21 → 22 → 23 → 24 → 26.
+5. Suivi du jeu : 40 → 41 → 42 → 25 → 27 → 43 → 44 → 45 → 47 → 48.
+6. Finitions : 35 → 36 → 37 → 38 → 39 → 49.
+
+Pourquoi : 28 (couleurs centralisées) avant toute nouvelle interface, sinon chaque nouvel écran ajoute des couleurs en dur à reprendre ;
+9 (cache disque) avant 31 (lire les pixels des images Steam) ; 30 (section Apparence) avant 33-34 ; 22 et 40 avant 25 ;
+41 (historique) avant 27 et 44 ; 11 (clavier) avant 49.
+
+**Versions** : l'utilisateur veut des versions **régulières** : publier une version (voir §4 bis) à la fin de chaque idée ou petit lot,
+avec des notes en français dans `build/release-notes.md` (affichées dans la pastille « Nouvelle version »).
 
 **Règles** : tests d'abord ; un commit par idée ou par petit lot ; à la livraison, cocher ici (✅ + commit),
 mettre le journal à jour, commenter puis fermer le ticket GitHub correspondant.
