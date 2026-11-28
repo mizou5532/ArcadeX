@@ -2,11 +2,16 @@ import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLibrary } from '../hooks';
 
-export function ErrorBanner() {
+/**
+ * `overlay` : la barre du haut flotte en `absolute` (accueil, fiche) ; le bandeau se place alors
+ * juste en dessous (76 px = hauteur de la barre) au lieu d'être recouvert par elle.
+ */
+export function ErrorBanner({ overlay = false }: { overlay?: boolean }) {
   const { data } = useLibrary();
   if (!data?.errors.length) return null;
+  const position = overlay ? 'absolute inset-x-0 top-[76px] z-10' : '';
   return (
-    <div className="flex flex-col gap-2 px-6 pt-3" role="alert">
+    <div className={`flex flex-col gap-2 px-6 pt-3 ${position}`} role="alert">
       {data.errors.map((e) => (
         <div
           key={`${e.source}-${e.code}`}

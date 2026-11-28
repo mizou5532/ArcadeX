@@ -51,7 +51,7 @@ export function Shell() {
     <MotionConfig reducedMotion="user">
       <div className="relative flex h-full flex-col overflow-hidden">
         <TopBar overlay={overlay} onOpenSearch={() => setSearchOpen(true)} />
-        <ErrorBanner />
+        <ErrorBanner overlay={overlay} />
         <main className="relative min-h-0 flex-1 overflow-y-auto">
           <AnimatePresence mode="wait">
             <motion.div
