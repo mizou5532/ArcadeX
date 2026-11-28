@@ -1,0 +1,5 @@
+{"records":[
+{"namespace":"nsA","catalogItemId":"catA","appName":"AlphaApp","sandboxType":"PUBLIC"},
+{"namespace":"ue","catalogItemId":"catUE","appName":"UEApp","sandboxType":"PUBLIC"},
+{"namespace":"nsP","catalogItemId":"catP","appName":"PrivApp","sandboxType":"PRIVATE"}],
+"responseMetadata":{"nextCursor":"CUR2"}}

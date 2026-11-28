@@ -1,0 +1,162 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readEpicInstalled } from '../../../src/main/epic/manifests';
+import { ensureFresh, exchangeAuthCode, extractAuthCode, type EpicSession } from '../../../src/main/epic/auth';
+import { epicArt, getLatestVersions, getPlaytime, listLibraryItems } from '../../../src/main/epic/api';
+import { loadEpicGames } from '../../../src/main/epic/provider';
+
+const FX = path.join(__dirname, '../../fixtures/epic');
+const api = (n: string) => readFileSync(path.join(FX, 'api', n), 'utf8');
+const json = (b: string, status = 200) => new Response(b, { status });
+const session: EpicSession = {
+  accessToken: 'ACC0', refreshToken: 'REF0', expiresAt: '2030-01-01T00:00:00.000Z',
+  refreshExpiresAt: '2030-02-01T00:00:00.000Z', accountId: 'acct1', displayName: 'Joueur',
+};
+const NOW = new Date('2029-12-31T00:00:00.000Z');
+
+afterEach(() => { vi.unstubAllGlobals(); delete process.env.STEAMMM_EPIC_MANIFESTS; });
+
+describe('readEpicInstalled', () => {
+  it('reads complete manifests and ignores bad/incomplete ones', async () => {
+    const r = await readEpicInstalled(path.join(FX, 'manifests'));
+    expect(r.map((g) => g.appName)).toEqual(['AlphaApp', 'LocalApp']);
+    expect(r[0]).toEqual({ appName: 'AlphaApp', displayName: 'Alpha Quest', namespace: 'nsA', catalogItemId: 'catA', installPath: 'C:\\Games\\Alpha', version: '1.0.0', sizeOnDisk: 1000 });
+  });
+  it('returns [] for a missing dir', async () => {
+    expect(await readEpicInstalled(path.join(FX, 'nope'))).toEqual([]);
+  });
+});
+
+describe('extractAuthCode', () => {
+  it('handles raw, quoted and JSON input', () => {
+    expect(extractAuthCode('{"redirectUrl":"https://x","authorizationCode":"abc"}')).toBe('abc');
+    expect(extractAuthCode('  abc123 ')).toBe('abc123');
+    expect(extractAuthCode('"abc123"')).toBe('abc123');
+    expect(extractAuthCode('')).toBeNull();
+    expect(extractAuthCode('{"authorizationCode":null}')).toBeNull();
+    expect(extractAuthCode('not a code!')).toBeNull();
+  });
+});
+
+describe('auth', () => {
+  it('exchanges a code with basic auth and form body', async () => {
+    const f = vi.fn(async () => json(api('token.json')));
+    vi.stubGlobal('fetch', f);
+    const s = await exchangeAuthCode('CODE');
+    expect(s).toEqual({ accessToken: 'ACC1', refreshToken: 'REF1', expiresAt: '2030-01-01T02:00:00.000Z', refreshExpiresAt: '2030-01-02T00:00:00.000Z', accountId: 'acct1', displayName: 'Joueur' });
+    const [, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    const h = init.headers as Record<string, string>;
+    expect(h['Content-Type']).toBe('application/x-www-form-urlencoded');
+    expect(h.Authorization).toBe('basic ' + Buffer.from('34a02cf8f4414e29b15921876da36f9a:daafbccc737745039dffe53d94fc76cf').toString('base64'));
+    expect(init.body).toBe('grant_type=authorization_code&code=CODE&token_type=eg1');
+  });
+  it('does not call the network when the token is fresh', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    expect(await ensureFresh(session, NOW)).toBe(session);
+    expect(f).not.toHaveBeenCalled();
+  });
+  it('refreshes when expiring within 5 minutes', async () => {
+    const f = vi.fn(async () => json(api('token.json')));
+    vi.stubGlobal('fetch', f);
+    const s = await ensureFresh(session, new Date('2029-12-31T23:57:00.000Z'));
+    expect(s.accessToken).toBe('ACC1');
+    expect((f.mock.calls[0] as unknown as [string, RequestInit])[1].body).toBe('grant_type=refresh_token&refresh_token=REF0&token_type=eg1');
+  });
+  it('throws HttpError when refresh is refused', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json('{}', 400)));
+    await expect(ensureFresh(session, new Date('2031-01-01'))).rejects.toMatchObject({ name: 'HttpError', status: 400 });
+  });
+});
+
+describe('api', () => {
+  it('follows pagination and drops private/nameless items', async () => {
+    const f = vi.fn(async (url: string) => json(url.includes('cursor=CUR2') ? api('library-2.json') : api('library-1.json')));
+    vi.stubGlobal('fetch', f);
+    const items = await listLibraryItems(session);
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(items.map((i) => i.appName)).toEqual(['AlphaApp', 'UEApp', 'AlphaDLC', 'BetaApp']);
+  });
+  it('converts playtime seconds to minutes and swallows failures', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(api('playtime.json'))));
+    expect(await getPlaytime(session)).toEqual({ AlphaApp: 121, BetaApp: 0 });
+    vi.stubGlobal('fetch', vi.fn(async () => json('{}', 500)));
+    expect(await getPlaytime(session)).toEqual({});
+  });
+  it('maps latest versions', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(api('assets.json'))));
+    expect(await getLatestVersions(session)).toEqual({ AlphaApp: '1.1.0', LocalApp: '2.0.0' });
+  });
+  it('maps key images to art', () => {
+    const c = JSON.parse(api('catalog-nsA.json')).catA;
+    expect(epicArt(c)).toEqual({ cover: 'https://img/alpha-tall.jpg', hero: 'https://img/alpha-wide.jpg', header: 'https://img/alpha-wide.jpg', logo: 'https://img/alpha-logo.png' });
+  });
+});
+
+describe('loadEpicGames', () => {
+  beforeEach(() => { process.env.STEAMMM_EPIC_MANIFESTS = path.join(FX, 'manifests'); });
+  const route = (over: Record<string, () => Response> = {}) => vi.fn(async (url: string) => {
+    for (const [k, v] of Object.entries(over)) if (url.includes(k)) return v();
+    if (url.includes('/oauth/token')) return json(api('token.json'));
+    if (url.includes('/library/api/public/items')) return json(url.includes('cursor=') ? api('library-2.json') : api('library-1.json'));
+    if (url.includes('/namespace/nsA/')) return json(api('catalog-nsA.json'));
+    if (url.includes('/namespace/nsB/')) return json(api('catalog-nsB.json'));
+    if (url.includes('/playtime/')) return json(api('playtime.json'));
+    if (url.includes('/assets/Windows')) return json(api('assets.json'));
+    return json('{}', 404);
+  });
+  const fresh: EpicSession = { ...session, expiresAt: '2999-01-01T00:00:00.000Z' };
+
+  it('merges owned + installed, excludes ue and DLC, flags updates', async () => {
+    const f = route();
+    vi.stubGlobal('fetch', f);
+    const { games, errors, session: s } = await loadEpicGames(fresh);
+    expect(errors).toEqual([]);
+    expect(s).toBe(fresh);
+    expect(games.map((g) => g.id).sort()).toEqual(['epic:AlphaApp', 'epic:BetaApp', 'epic:LocalApp']);
+    expect(games.find((g) => g.id === 'epic:AlphaApp')).toMatchObject({
+      platform: 'epic', platformId: 'AlphaApp', title: 'Alpha Quest', installed: true, installPath: 'C:\\Games\\Alpha', sizeOnDisk: 1000,
+      playtimeMinutes: 121, update: { status: 'available' }, lastPlayed: null, achievements: null, meta: null, collections: [], favorite: false,
+      epic: { namespace: 'nsA', catalogItemId: 'catA', appName: 'AlphaApp' },
+    });
+    expect(games.find((g) => g.id === 'epic:BetaApp')).toMatchObject({ installed: false, update: null, playtimeMinutes: 0 });
+    expect(games.find((g) => g.id === 'epic:LocalApp')).toMatchObject({ title: 'Local Only', installed: true, update: { status: 'up-to-date' }, playtimeMinutes: null });
+    const catalogCalls = f.mock.calls.filter(([u]) => String(u).includes('/bulk/items'));
+    expect(catalogCalls).toHaveLength(2);
+    expect(catalogCalls.some(([u]) => String(u).includes('/namespace/ue/'))).toBe(false);
+  });
+
+  it('gives null playtime when the playtime call fails', async () => {
+    vi.stubGlobal('fetch', route({ '/playtime/': () => json('{}', 500) }));
+    const { games } = await loadEpicGames(fresh);
+    expect(games.every((g) => g.playtimeMinutes === null)).toBe(true);
+  });
+
+  it('refresh refused -> auth error, installed only, session null', async () => {
+    vi.stubGlobal('fetch', route({ '/oauth/token': () => json('{}', 400) }));
+    const { games, errors, session: s } = await loadEpicGames({ ...session, expiresAt: '2000-01-01T00:00:00.000Z' });
+    expect(s).toBeNull();
+    expect(errors).toEqual([{ source: 'epic', code: 'auth', message: 'Reconnecte-toi à Epic pour voir toute ta bibliothèque.' }]);
+    expect(games.map((g) => g.id).sort()).toEqual(['epic:AlphaApp', 'epic:LocalApp']);
+    expect(games.every((g) => g.update === null && g.playtimeMinutes === null)).toBe(true);
+  });
+
+  it('no session -> auth error and installed games', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    const { games, errors, session: s } = await loadEpicGames(null);
+    expect(f).not.toHaveBeenCalled();
+    expect(s).toBeNull();
+    expect(errors[0].code).toBe('auth');
+    expect(games).toHaveLength(2);
+  });
+
+  it('network failure keeps the session and reports network', async () => {
+    vi.stubGlobal('fetch', route({ '/library/api/public/items': () => json('{}', 503) }));
+    const { errors, session: s, games } = await loadEpicGames(fresh);
+    expect(s).toBe(fresh);
+    expect(errors[0].code).toBe('network');
+    expect(games).toHaveLength(2);
+  });
+});

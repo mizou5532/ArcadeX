@@ -1,0 +1,2 @@
+{"catA":{"id":"catA","title":"Alpha Quest","developer":"Alpha Dev","description":"Une quête.","categories":[{"path":"games"},{"path":"applications"}],"keyImages":[{"type":"DieselGameBoxTall","url":"https://img/alpha-tall.jpg"},{"type":"DieselGameBox","url":"https://img/alpha-wide.jpg"},{"type":"DieselGameBoxLogo","url":"https://img/alpha-logo.png"},{"type":"Thumbnail","url":"https://img/t.jpg"}]},
+"catDLC":{"id":"catDLC","title":"Alpha DLC","categories":[{"path":"games"}],"mainGameItem":{"id":"catA"},"keyImages":[]}}

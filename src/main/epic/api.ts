@@ -1,0 +1,75 @@
+import type { Game } from '@shared/types';
+import { fetchJson } from '../http';
+import type { EpicSession } from './auth';
+
+const LIBRARY = 'https://library-service.live.use1a.on.epicgames.com/library/api/public';
+const CATALOG = 'https://catalog-public-service-prod06.ol.epicgames.com/catalog/api/shared/namespace';
+const ASSETS = 'https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/public/assets/Windows?label=Live';
+
+export interface CatalogItem {
+  title: string;
+  keyImages?: { type: string; url: string }[];
+  categories?: { path: string }[];
+  mainGameItem?: unknown;
+  developer?: string;
+  description?: string;
+}
+export interface EpicLibraryItem { namespace: string; catalogItemId: string; appName: string }
+
+const auth = (s: EpicSession) => ({ headers: { Authorization: `bearer ${s.accessToken}` } });
+
+export async function listLibraryItems(s: EpicSession): Promise<EpicLibraryItem[]> {
+  interface Page {
+    records?: { namespace?: string; catalogItemId?: string; appName?: string; sandboxType?: string }[];
+    responseMetadata?: { nextCursor?: string };
+  }
+  const out: EpicLibraryItem[] = [];
+  let cursor: string | undefined;
+  do {
+    const url = `${LIBRARY}/items?includeMetadata=true${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+    const page = await fetchJson<Page>(url, auth(s));
+    for (const r of page.records ?? []) {
+      if (r.sandboxType === 'PRIVATE' || !r.appName || !r.namespace || !r.catalogItemId) continue;
+      out.push({ namespace: r.namespace, catalogItemId: r.catalogItemId, appName: r.appName });
+    }
+    cursor = page.responseMetadata?.nextCursor || undefined;
+  } while (cursor);
+  return out;
+}
+
+export async function getCatalogItems(s: EpicSession, namespace: string, ids: string[]): Promise<Record<string, CatalogItem>> {
+  if (!ids.length) return {};
+  const q = new URLSearchParams();
+  for (const id of ids) q.append('id', id);
+  q.set('includeMainGameDetails', 'true');
+  q.set('country', 'FR');
+  q.set('locale', 'fr');
+  return fetchJson<Record<string, CatalogItem>>(`${CATALOG}/${encodeURIComponent(namespace)}/bulk/items?${q}`, auth(s));
+}
+
+export async function getPlaytime(s: EpicSession): Promise<Record<string, number>> {
+  try {
+    const rows = await fetchJson<{ artifactId?: string; totalTime?: number }[]>(
+      `${LIBRARY}/playtime/account/${encodeURIComponent(s.accountId)}/all`, auth(s));
+    const out: Record<string, number> = {};
+    for (const r of rows) if (r.artifactId && typeof r.totalTime === 'number') out[r.artifactId] = Math.round(r.totalTime / 60);
+    return out;
+  } catch { return {}; }
+}
+
+export async function getLatestVersions(s: EpicSession): Promise<Record<string, string>> {
+  const rows = await fetchJson<{ appName?: string; buildVersion?: string }[]>(ASSETS, auth(s));
+  const out: Record<string, string> = {};
+  for (const r of rows) if (r.appName && r.buildVersion) out[r.appName] = r.buildVersion;
+  return out;
+}
+
+export function epicArt(item: CatalogItem): Game['art'] {
+  const url = (t: string) => item.keyImages?.find((k) => k.type === t)?.url;
+  const art: Game['art'] = {};
+  const cover = url('DieselGameBoxTall'), box = url('DieselGameBox'), logo = url('DieselGameBoxLogo');
+  if (cover) art.cover = cover;
+  if (box) { art.hero = box; art.header = box; }
+  if (logo) art.logo = logo;
+  return art;
+}

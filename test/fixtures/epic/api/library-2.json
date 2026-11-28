@@ -1,0 +1,4 @@
+{"records":[
+{"namespace":"nsA","catalogItemId":"catDLC","appName":"AlphaDLC","sandboxType":"PUBLIC"},
+{"namespace":"nsB","catalogItemId":"catB","appName":"BetaApp","sandboxType":"PUBLIC"},
+{"namespace":"nsB","catalogItemId":"catNoName","sandboxType":"PUBLIC"}]}
