@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale terminées, vérification du build Windows en cours.
+Dernière mise à jour : 2026-11-28 — 16 étapes + relecture finale + build Windows `.exe` validés (prêt pour test réel sous Windows).
 
 ---
 
@@ -160,3 +160,4 @@ Elles complètent le plan. Les respecter.
 - 2026-11-28 — Étape 16 (`scripts/screenshots.mjs`, `electron-builder.yml`, workflow Windows `.exe`, `README.md`, icônes `build/icon.{png,ico}`, correctifs visuels issus des 6 captures, `2a2d0bb`) faite et vérifiée.
 - 2026-11-28 — Relecture finale et durcissement (`5ee0a3c`) : lots de 50 ids catalogue Epic, filtrage manifests UE/DLC, logs `console.warn` sans secret, test anti-fuite Steam 32 car., accélération tests Steam, pont démo réactif et bouton Accueil dans `TopBar` (161 tests OK, 6 captures 0 erreur console).
 - 2026-11-28 — Correctif CI Windows (`9254f2f`) : `--publish never` + `publish: null` pour empêcher la publication GitHub implicite d'`electron-builder` (l'installeur `Steammm-Setup-0.1.0.exe` est bien généré).
+- 2026-11-28 — Build Windows GitHub Actions **vert** (run `46127822924`, https://github.com/mizou5532/steammm/actions/runs/46127822924) : 161 tests OK sous Windows, artefact `Steammm-Windows-Installer` (~128 Mo, `.exe` NSIS) prêt à télécharger et tester.
