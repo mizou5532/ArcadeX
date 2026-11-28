@@ -2,13 +2,27 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
-import { Check, CheckSquare, ChevronDown } from 'lucide-react';
-import { allCategories, collectionInfos, EMPTY_QUERY, hasUpdate, queryGames, sortGames, type LibraryQuery, type SortKey } from '@shared/library';
+import { Check, CheckSquare, ChevronDown, Layers, LayoutGrid, List } from 'lucide-react';
+import {
+  allCategories,
+  collectionInfos,
+  defaultSortDir,
+  EMPTY_QUERY,
+  groupGames,
+  hasUpdate,
+  queryGames,
+  sortGames,
+  type GroupBy,
+  type LibraryQuery,
+  type SortDir,
+  type SortKey,
+} from '@shared/library';
 import type { Game } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { CollectionsManager } from '../components/CollectionsManager';
 import { SelectionBar } from '../components/SelectionBar';
-import { loadQuery, loadSort, saveQuery, saveSort } from '../library-query';
+import { LibraryListHeader, LibraryListRow } from '../components/LibraryList';
+import { loadDisplay, loadQuery, loadSort, saveDisplay, saveQuery, saveSort, type LibraryDisplay } from '../library-query';
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
@@ -22,17 +36,35 @@ const SORT_LABELS: Record<SortKey, string> = {
   critic: 'Note de la critique',
   release: 'Année de sortie',
   achievements: 'Progression des succès',
+  size: 'Taille sur le disque',
 };
 
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements', 'size'];
+
+const GROUP_LABELS: Record<GroupBy, string> = {
+  none: 'Aucun regroupement',
+  platform: 'Plateforme',
+  genre: 'Genre',
+  status: 'Statut',
+  year: 'Année',
+  alpha: 'A–Z',
+};
+
+const GROUP_KEYS: GroupBy[] = ['none', 'platform', 'genre', 'status', 'year', 'alpha'];
 
 const numberFmt = new Intl.NumberFormat('fr-FR');
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
 
-
 const GAP_X = 22;
 const GAP_Y = 28;
 const DEFAULT_WIDTH = 1200;
+const HEADER_HEIGHT = 54;
+const LIST_ROW_HEIGHT = 70;
+
+type VirtualRow =
+  | { kind: 'header'; key: string; label: string; count: number }
+  | { kind: 'grid'; key: string; games: Game[]; startIndex: number }
+  | { kind: 'list'; key: string; game: Game; index: number };
 
 export default function Library() {
   const navigate = useNavigate();
@@ -45,8 +77,12 @@ export default function Library() {
   const requestedSort = (location.state as { sort?: SortKey } | null)?.sort;
   const sortRequested = !!requestedSort && requestedSort in SORT_LABELS;
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
+  const [sortDir, setSortDir] = useState<SortDir>(() => defaultSortDir(sortRequested ? requestedSort! : loadSort()));
   const [query, setQuery] = useState<LibraryQuery>(() => (sortRequested ? { ...EMPTY_QUERY } : loadQuery()));
+  // N° 17 : mode d'affichage (grille réglable / liste / regroupements).
+  const [display, setDisplay] = useState<LibraryDisplay>(() => loadDisplay());
   const [sortOpen, setSortOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
   // N° 14 : gestion des collections et sélection multiple.
   const [managerOpen, setManagerOpen] = useState(false);
   const [selected, setSelected] = useState<string[] | null>(null);
@@ -55,22 +91,27 @@ export default function Library() {
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
 
   const sortMenuRef = useRef<HTMLDivElement>(null);
+  const groupMenuRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridWidth, setGridWidth] = useState(DEFAULT_WIDTH);
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
 
   useEffect(() => saveQuery(query), [query]);
-
   useEffect(() => saveSort(sort), [sort]);
+  useEffect(() => saveDisplay(display), [display]);
 
   useEffect(() => {
-    if (!sortOpen) return;
+    if (!sortOpen && !groupOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSortOpen(false);
+      if (e.key === 'Escape') {
+        setSortOpen(false);
+        setGroupOpen(false);
+      }
     };
     const onDown = (e: globalThis.MouseEvent) => {
       if (sortMenuRef.current && !sortMenuRef.current.contains(e.target as Node)) setSortOpen(false);
+      if (groupMenuRef.current && !groupMenuRef.current.contains(e.target as Node)) setGroupOpen(false);
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
@@ -78,7 +119,7 @@ export default function Library() {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
     };
-  }, [sortOpen]);
+  }, [sortOpen, groupOpen]);
 
   useEffect(() => {
     const el = gridRef.current;
@@ -102,7 +143,7 @@ export default function Library() {
     const ro = new ResizeObserver(updateMetrics);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [display.mode, display.groupBy]);
 
   const games = library?.games ?? [];
   const updatesCount = useMemo(() => games.filter(hasUpdate).length, [games]);
@@ -114,17 +155,57 @@ export default function Library() {
   }, [games]);
 
   const collectionList = useMemo(() => library?.collections ?? collectionInfos(games, [], {}), [library?.collections, games]);
-  const visible = useMemo(() => sortGames(queryGames(games, query), sort), [games, query, sort]);
+  const sorted = useMemo(() => sortGames(queryGames(games, query), sort, sortDir), [games, query, sort, sortDir]);
+  const groups = useMemo(() => groupGames(sorted, display.groupBy), [sorted, display.groupBy]);
+  // Ordre réellement affiché (suivi par la navigation fiche précédente / suivante, n° 15).
+  const visible = useMemo(() => groups.flatMap((gr) => gr.games), [groups]);
 
-  const columns = gridColumns(gridWidth, density);
+  // En mode grille : curseur perso si réglé, sinon densité des Réglages (n° 34).
+  const defaultCardSize = density === 'compact' ? 160 : density === 'large' ? 240 : 195;
+  const effectiveCardSize = display.cardSize ?? defaultCardSize;
+  const columns = display.cardSize
+    ? Math.max(2, Math.floor((gridWidth + GAP_X) / (display.cardSize + GAP_X)))
+    : gridColumns(gridWidth, density);
   const cardWidth = (gridWidth - (columns - 1) * GAP_X) / columns;
-  const rowHeight = Math.max(220, Math.round(cardWidth * 1.5 + 56 + GAP_Y));
-  const rowCount = Math.ceil(visible.length / columns);
+  const gridRowHeight = Math.max(220, Math.round(cardWidth * 1.5 + 56 + GAP_Y));
+
+  const { rows, groupRowIndex } = useMemo(() => {
+    const out: VirtualRow[] = [];
+    const indexByGroup = new Map<string, number>();
+    let globalIndex = 0;
+    for (const gr of groups) {
+      if (display.groupBy !== 'none') {
+        indexByGroup.set(gr.key, out.length);
+        out.push({ kind: 'header', key: `h:${gr.key}`, label: gr.label, count: gr.games.length });
+      }
+      if (display.mode === 'list') {
+        for (const g of gr.games) {
+          out.push({ kind: 'list', key: `l:${g.id}`, game: g, index: globalIndex++ });
+        }
+      } else {
+        for (let i = 0; i < gr.games.length; i += columns) {
+          out.push({
+            kind: 'grid',
+            key: `g:${gr.key}:${i}`,
+            games: gr.games.slice(i, i + columns),
+            startIndex: globalIndex,
+          });
+          globalIndex += Math.min(columns, gr.games.length - i);
+        }
+      }
+    }
+    return { rows: out, groupRowIndex: indexByGroup };
+  }, [groups, display.groupBy, display.mode, columns]);
 
   const virtualizer = useVirtualizer({
-    count: rowCount,
+    count: rows.length,
     getScrollElement: () => scrollEl,
-    estimateSize: () => rowHeight,
+    estimateSize: (i) => {
+      const r = rows[i];
+      if (!r) return gridRowHeight;
+      if (r.kind === 'header') return HEADER_HEIGHT;
+      return r.kind === 'list' ? LIST_ROW_HEIGHT : gridRowHeight;
+    },
     overscan: 2,
     scrollMargin,
     initialRect: { width: DEFAULT_WIDTH, height: 900 },
@@ -132,7 +213,7 @@ export default function Library() {
 
   useEffect(() => {
     virtualizer.measure();
-  }, [virtualizer, rowHeight, columns]);
+  }, [virtualizer, gridRowHeight, columns, display.mode, display.groupBy]);
 
   // Keep menu game object fresh after favorite/collection edits
   const activeMenuGame = menu ? games.find((g) => g.id === menu.game.id) ?? menu.game : null;
@@ -145,11 +226,27 @@ export default function Library() {
   const handleMenu = (e: MouseEvent, game: Game) => {
     setMenu({ game, position: { x: e.clientX, y: e.clientY } });
   };
+  const toggleSelected = (game: Game) => {
+    setSelected((s) => (s ? (s.includes(game.id) ? s.filter((x) => x !== game.id) : [...s, game.id]) : s));
+  };
 
-  // N° 11 : flèches entre les jaquettes (la ligne visée est d'abord amenée à l'écran si besoin).
+  const handleColumnSort = (key: SortKey) => {
+    if (key === sort) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSort(key);
+      setSortDir(defaultSortDir(key));
+    }
+  };
+
+  // N° 11 : flèches entre les jaquettes (ou lignes en vue Liste).
   const onGridKeyDown = (e: React.KeyboardEvent) => {
     const from = Number((e.target as HTMLElement).getAttribute?.('data-index'));
-    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key];
+    const stepMap =
+      display.mode === 'list'
+        ? { ArrowDown: 1, ArrowUp: -1 }
+        : { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
+    const step = (stepMap as Record<string, number | undefined>)[e.key];
     if (!step || Number.isNaN(from) || e.altKey || e.ctrlKey) return;
     const to = from + step;
     if (to < 0 || to >= visible.length) return;
@@ -160,7 +257,12 @@ export default function Library() {
       return !!el;
     };
     if (!focus()) {
-      virtualizer.scrollToIndex(Math.floor(to / columns), { align: 'auto' });
+      const targetRow = rows.findIndex((r) =>
+        r.kind === 'list'
+          ? r.index === to
+          : r.kind === 'grid' && to >= r.startIndex && to < r.startIndex + r.games.length,
+      );
+      if (targetRow >= 0) virtualizer.scrollToIndex(targetRow, { align: 'auto' });
       requestAnimationFrame(() => requestAnimationFrame(focus));
     }
   };
@@ -180,58 +282,159 @@ export default function Library() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          aria-pressed={selected !== null}
-          onClick={() => setSelected((s) => (s ? null : []))}
-          className={`ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-[18px] text-sm font-semibold ${
-            selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 bg-surface text-text'
-          }`}
-        >
-          <CheckSquare size={15} aria-hidden />
-          {selected ? 'Terminer' : 'Sélectionner'}
-        </button>
-        <div ref={sortMenuRef} className="relative">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* N° 17 : bascule Grille / Liste + taille des jaquettes */}
+          <div className="inline-flex h-11 items-center rounded-full border border-fg/10 bg-surface p-1">
+            <button
+              type="button"
+              aria-label="Vue grille"
+              aria-pressed={display.mode === 'grid'}
+              onClick={() => setDisplay((d) => ({ ...d, mode: 'grid' }))}
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                display.mode === 'grid' ? 'bg-text text-on-light' : 'text-subtle hover:text-text'
+              }`}
+            >
+              <LayoutGrid size={16} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Vue liste"
+              aria-pressed={display.mode === 'list'}
+              onClick={() => setDisplay((d) => ({ ...d, mode: 'list' }))}
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                display.mode === 'list' ? 'bg-text text-on-light' : 'text-subtle hover:text-text'
+              }`}
+            >
+              <List size={16} aria-hidden />
+            </button>
+          </div>
+
+          {display.mode === 'grid' && (
+            <label className="inline-flex h-11 items-center gap-2 rounded-full border border-fg/10 bg-surface px-3.5 text-xs text-subtle">
+              <span className="sr-only">Taille des jaquettes</span>
+              <span aria-hidden className="text-[11px] font-bold">
+                −
+              </span>
+              <input
+                type="range"
+                min={130}
+                max={260}
+                step={10}
+                aria-label="Taille des jaquettes"
+                value={effectiveCardSize}
+                onChange={(e) => setDisplay((d) => ({ ...d, cardSize: Number(e.target.value) }))}
+                className="w-20 cursor-pointer accent-accent"
+              />
+              <span aria-hidden className="text-[11px] font-bold">
+                +
+              </span>
+            </label>
+          )}
+
           <button
             type="button"
-            aria-label={`Trier par : ${SORT_LABELS[sort]}`}
-            aria-haspopup="menu"
-            aria-expanded={sortOpen}
-            onClick={() => setSortOpen((o) => !o)}
-            className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-fg/10 bg-surface px-[18px] text-sm font-semibold text-text"
+            aria-pressed={selected !== null}
+            onClick={() => setSelected((s) => (s ? null : []))}
+            className={`ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-[18px] text-sm font-semibold ${
+              selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 bg-surface text-text'
+            }`}
           >
-            {SORT_LABELS[sort]}
-            <ChevronDown size={15} className={`transition-transform ${sortOpen ? 'rotate-180' : ''}`} aria-hidden />
+            <CheckSquare size={15} aria-hidden />
+            {selected ? 'Terminer' : 'Sélectionner'}
           </button>
-          {sortOpen && (
-            <div
-              role="menu"
-              aria-label="Tri"
-              className="absolute right-0 top-[calc(100%+8px)] z-40 w-[230px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+
+          {/* N° 17 : Regroupement */}
+          <div ref={groupMenuRef} className="relative">
+            <button
+              type="button"
+              aria-label={`Regrouper : ${GROUP_LABELS[display.groupBy]}`}
+              aria-haspopup="menu"
+              aria-expanded={groupOpen}
+              onClick={() => {
+                setGroupOpen((o) => !o);
+                setSortOpen(false);
+              }}
+              className={`ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-[18px] text-sm font-semibold text-text ${
+                display.groupBy !== 'none' ? 'border-accent bg-accent/10' : 'border-fg/10 bg-surface'
+              }`}
             >
-              {SORT_KEYS.map((key) => {
-                const selected = key === sort;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selected}
-                    onClick={() => {
-                      setSort(key);
-                      setSortOpen(false);
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
-                  >
-                    <span>{SORT_LABELS[key]}</span>
-                    {selected && <Check size={15} className="text-accent" aria-hidden />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+              <Layers size={15} aria-hidden />
+              <span>{display.groupBy === 'none' ? 'Regrouper' : GROUP_LABELS[display.groupBy]}</span>
+              <ChevronDown size={15} className={`transition-transform ${groupOpen ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {groupOpen && (
+              <div
+                role="menu"
+                aria-label="Regrouper par"
+                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[220px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+              >
+                {GROUP_KEYS.map((key) => {
+                  const active = key === display.groupBy;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setDisplay((d) => ({ ...d, groupBy: key }));
+                        setGroupOpen(false);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
+                    >
+                      <span>{GROUP_LABELS[key]}</span>
+                      {active && <Check size={15} className="text-accent" aria-hidden />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div ref={sortMenuRef} className="relative">
+            <button
+              type="button"
+              aria-label={`Trier par : ${SORT_LABELS[sort]}`}
+              aria-haspopup="menu"
+              aria-expanded={sortOpen}
+              onClick={() => {
+                setSortOpen((o) => !o);
+                setGroupOpen(false);
+              }}
+              className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-fg/10 bg-surface px-[18px] text-sm font-semibold text-text"
+            >
+              {SORT_LABELS[sort]}
+              <ChevronDown size={15} className={`transition-transform ${sortOpen ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {sortOpen && (
+              <div
+                role="menu"
+                aria-label="Tri"
+                className="absolute right-0 top-[calc(100%+8px)] z-40 w-[230px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
+              >
+                {SORT_KEYS.map((key) => {
+                  const isCurrent = key === sort;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isCurrent}
+                      onClick={() => {
+                        setSort(key);
+                        setSortDir(defaultSortDir(key));
+                        setSortOpen(false);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
+                    >
+                      <span>{SORT_LABELS[key]}</span>
+                      {isCurrent && <Check size={15} className="text-accent" aria-hidden />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -242,12 +445,31 @@ export default function Library() {
         onApplyView={(v) => {
           setQuery(v.query);
           setSort(v.sort);
+          setSortDir(defaultSortDir(v.sort));
         }}
         categories={categories}
         collections={collectionList}
         updatesCount={updatesCount}
         onManageCollections={() => setManagerOpen(true)}
       />
+
+      {display.groupBy === 'alpha' && groups.length > 0 && (
+        <nav aria-label="Index alphabétique" className="flex flex-wrap items-center gap-1">
+          {groups.map((gr) => (
+            <button
+              key={gr.key}
+              type="button"
+              onClick={() => {
+                const idx = groupRowIndex.get(gr.key);
+                if (idx !== undefined) virtualizer.scrollToIndex(idx, { align: 'start' });
+              }}
+              className="ghost flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg border border-fg/10 bg-surface/80 px-2 text-xs font-bold text-soft hover:border-accent hover:text-text"
+            >
+              {gr.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       <div ref={gridRef} className="relative w-full" onKeyDown={onGridKeyDown}>
         {visible.length === 0 ? (
@@ -261,14 +483,81 @@ export default function Library() {
               Afficher tous les jeux
             </button>
           </div>
+        ) : display.mode === 'list' ? (
+          <div role="table" aria-label="Liste des jeux" className="flex flex-col gap-2">
+            <div role="rowgroup">
+              <LibraryListHeader sort={sort} sortDir={sortDir} onSort={handleColumnSort} />
+            </div>
+            <div role="rowgroup" style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
+              {virtualizer.getVirtualItems().map((vRow) => {
+                const row = rows[vRow.index];
+                if (!row) return null;
+                const style = {
+                  position: 'absolute' as const,
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${vRow.start - virtualizer.options.scrollMargin}px)`,
+                };
+                if (row.kind === 'header') {
+                  return (
+                    <div key={row.key} style={style} className="flex items-end justify-between pb-2 pt-4">
+                      <h2 className="m-0 font-display text-xl font-extrabold text-text">{row.label}</h2>
+                      <span className="text-xs font-semibold text-subtle">
+                        {row.count} {row.count > 1 ? 'jeux' : 'jeu'}
+                      </span>
+                    </div>
+                  );
+                }
+                if (row.kind !== 'list') return null;
+                return (
+                  <div key={row.key} style={style} className="pb-2">
+                    <LibraryListRow
+                      game={row.game}
+                      index={row.index}
+                      onOpen={handleOpen}
+                      onAction={handleAction}
+                      onContextMenu={handleMenu}
+                      selection={
+                        selected
+                          ? { selected: selected.includes(row.game.id), onToggle: toggleSelected }
+                          : undefined
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         ) : (
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative', width: '100%' }}>
             {virtualizer.getVirtualItems().map((vRow) => {
-              const startIdx = vRow.index * columns;
-              const rowGames = visible.slice(startIdx, startIdx + columns);
+              const row = rows[vRow.index];
+              if (!row) return null;
+              if (row.kind === 'header') {
+                return (
+                  <div
+                    key={row.key}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${vRow.start - virtualizer.options.scrollMargin}px)`,
+                    }}
+                    className="flex items-end justify-between border-b border-fg/[.06] pb-2 pt-3"
+                  >
+                    <h2 className="m-0 font-display text-xl font-extrabold text-text">{row.label}</h2>
+                    <span className="text-xs font-semibold text-subtle">
+                      {row.count} {row.count > 1 ? 'jeux' : 'jeu'}
+                    </span>
+                  </div>
+                );
+              }
+              if (row.kind !== 'grid') return null;
               return (
                 <div
-                  key={vRow.key}
+                  key={row.key}
                   style={{
                     position: 'absolute',
                     top: 0,
@@ -281,8 +570,8 @@ export default function Library() {
                     paddingBottom: `${GAP_Y}px`,
                   }}
                 >
-                  {rowGames.map((game, colIdx) => {
-                    const globalIndex = startIdx + colIdx;
+                  {row.games.map((game, colIdx) => {
+                    const globalIndex = row.startIndex + colIdx;
                     const card = (
                       <GameCover
                         key={game.id}
@@ -295,8 +584,7 @@ export default function Library() {
                           selected
                             ? {
                                 selected: selected.includes(game.id),
-                                onToggle: () =>
-                                  setSelected((s) => (s ? (s.includes(game.id) ? s.filter((x) => x !== game.id) : [...s, game.id]) : s)),
+                                onToggle: () => toggleSelected(game),
                               }
                             : undefined
                         }

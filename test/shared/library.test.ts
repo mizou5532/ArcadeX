@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, hasUpdate, isEmptyQuery, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
+import { autoCategories, bestUnplayed, EMPTY_QUERY, filterGames, groupGames, hasUpdate, isEmptyQuery, libraryStats, queryGames, searchGames, sortGames, type LibraryQuery } from '@shared/library';
 
 function g(p: Partial<Game> & { id: string; title: string }): Game {
   return {
@@ -199,5 +199,48 @@ describe('queryGames (n° 13)', () => {
     expect(isEmptyQuery(EMPTY_QUERY)).toBe(true);
     expect(isEmptyQuery({ ...EMPTY_QUERY, text: '  ' })).toBe(true);
     expect(isEmptyQuery({ ...EMPTY_QUERY, platforms: ['epic'] })).toBe(false);
+  });
+});
+
+describe('sortGames étendu et groupGames (n° 17)', () => {
+  const games = [
+    g({ id: 'steam:1', title: 'Élite', platform: 'steam', installed: true, sizeOnDisk: 20_000, meta: meta({ genres: ['Action'], releaseYear: 2023 }) }),
+    g({ id: 'epic:2', title: 'Balatro', platform: 'epic', installed: true, sizeOnDisk: 500, update: { status: 'available' }, meta: meta({ genres: ['Roguelite'], releaseYear: 2024 }) }),
+    g({ id: 'steam:3', title: '1001 Spikes', platform: 'steam', installed: false, meta: meta({ genres: ['Action'], releaseYear: 2023 }) }),
+    g({ id: 'epic:4', title: 'Abzû', platform: 'epic', installed: false, sizeOnDisk: 8_000 }),
+  ];
+
+  it('trie par taille sur le disque et gère asc / desc en laissant les inconnus à la fin', () => {
+    expect(sortGames(games, 'size').map((x) => x.id)).toEqual(['steam:1', 'epic:4', 'epic:2', 'steam:3']);
+    expect(sortGames(games, 'size', 'asc').map((x) => x.id)).toEqual(['epic:2', 'epic:4', 'steam:1', 'steam:3']);
+    expect(sortGames(games, 'name', 'desc').map((x) => x.id)).toEqual(['steam:1', 'epic:2', 'epic:4', 'steam:3']);
+  });
+
+  it('regroupe par plateforme, genre, statut, année et A–Z', () => {
+    expect(groupGames(games, 'platform').map((gr) => [gr.label, gr.games.length])).toEqual([
+      ['Steam', 2],
+      ['Epic Games', 2],
+    ]);
+    expect(groupGames(games, 'genre').map((gr) => [gr.label, gr.games.length])).toEqual([
+      ['Action', 2],
+      ['Roguelite', 1],
+      ['Sans genre', 1],
+    ]);
+    expect(groupGames(games, 'status').map((gr) => [gr.label, gr.games.length])).toEqual([
+      ['Mises à jour disponibles', 1],
+      ['Installés', 1],
+      ['Non installés', 2],
+    ]);
+    expect(groupGames(games, 'year').map((gr) => [gr.label, gr.games.length])).toEqual([
+      ['2024', 1],
+      ['2023', 2],
+      ['Année inconnue', 1],
+    ]);
+    expect(groupGames(games, 'alpha').map((gr) => [gr.label, gr.games.map((x) => x.id)])).toEqual([
+      ['A', ['epic:4']],
+      ['B', ['epic:2']],
+      ['E', ['steam:1']],
+      ['#', ['steam:3']],
+    ]);
   });
 });

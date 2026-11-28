@@ -1,4 +1,4 @@
-import { EMPTY_QUERY, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
+import { EMPTY_QUERY, type GameState, type GroupBy, type LibraryQuery, type SortKey } from '@shared/library';
 import type { Platform } from '@shared/types';
 
 // N° 13 : filtres de la bibliothèque gardés sur ce PC, et vues enregistrées.
@@ -80,7 +80,7 @@ export function saveViews(views: SavedView[]): void {
 }
 
 const SORT_KEY = 'steammm.library.sort';
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'release', 'achievements', 'size'];
 
 export function loadSort(): SortKey {
   try {
@@ -95,6 +95,43 @@ export function loadSort(): SortKey {
 export function saveSort(sort: SortKey): void {
   try {
     localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // ignoré
+  }
+}
+
+export type LibraryViewMode = 'grid' | 'list';
+export interface LibraryDisplay {
+  mode: LibraryViewMode;
+  groupBy: GroupBy;
+  /** Largeur cible d'une jaquette en px (130–260), ou null pour suivre la densité d'Apparence. */
+  cardSize: number | null;
+}
+
+const DISPLAY_KEY = 'steammm.library.display';
+const GROUP_KEYS: GroupBy[] = ['none', 'platform', 'genre', 'status', 'year', 'alpha'];
+
+export function loadDisplay(): LibraryDisplay {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DISPLAY_KEY) ?? 'null') as Record<string, unknown> | null;
+    if (raw && typeof raw === 'object') {
+      const mode: LibraryViewMode = raw.mode === 'list' ? 'list' : 'grid';
+      const groupBy: GroupBy = GROUP_KEYS.includes(raw.groupBy as GroupBy) ? (raw.groupBy as GroupBy) : 'none';
+      const cardSize =
+        typeof raw.cardSize === 'number' && raw.cardSize >= 130 && raw.cardSize <= 260
+          ? Math.round(raw.cardSize)
+          : null;
+      return { mode, groupBy, cardSize };
+    }
+  } catch {
+    // ignoré
+  }
+  return { mode: 'grid', groupBy: 'none', cardSize: null };
+}
+
+export function saveDisplay(d: LibraryDisplay): void {
+  try {
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(d));
   } catch {
     // ignoré
   }

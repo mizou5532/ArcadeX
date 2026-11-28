@@ -1,6 +1,7 @@
 import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
 
-export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'release' | 'achievements';
+export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'release' | 'achievements' | 'size';
+export type SortDir = 'asc' | 'desc';
 export type Filter =
   | { kind: 'all' | 'installed' | 'steam' | 'epic' | 'favorites' | 'updates' }
   | { kind: 'category' | 'collection'; value: string };
@@ -34,7 +35,7 @@ export function hasUpdate(g: Game): boolean {
 export function normalize(s: string): string {
   return s
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[™®©]/g, '')
     .toLowerCase()
     .trim();
@@ -45,7 +46,7 @@ function achievementRatio(g: Game): number | null {
   return a && a.total > 0 ? a.unlocked / a.total : null;
 }
 
-/** Numeric value to sort on, descending; null sorts last. */
+/** Numeric value to sort on; null always sorts last. */
 function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
   switch (key) {
     case 'recent':
@@ -58,19 +59,26 @@ function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
       return g.meta?.releaseYear ?? null;
     case 'achievements':
       return achievementRatio(g);
+    case 'size':
+      return g.sizeOnDisk ?? null;
   }
 }
 
-export function sortGames(games: Game[], key: SortKey): Game[] {
+export function defaultSortDir(key: SortKey): SortDir {
+  return key === 'name' ? 'asc' : 'desc';
+}
+
+export function sortGames(games: Game[], key: SortKey, dir: SortDir = defaultSortDir(key)): Game[] {
   const byName = (a: Game, b: Game) => collator.compare(a.title, b.title);
-  if (key === 'name') return [...games].sort(byName);
+  if (key === 'name') return [...games].sort((a, b) => (dir === 'asc' ? byName(a, b) : byName(b, a)));
+  const mult = dir === 'desc' ? -1 : 1;
   return [...games].sort((a, b) => {
     const va = sortValue(a, key);
     const vb = sortValue(b, key);
     if (va === null && vb === null) return byName(a, b);
     if (va === null) return 1;
     if (vb === null) return -1;
-    return vb - va || byName(a, b);
+    return (va - vb) * mult || byName(a, b);
   });
 }
 
@@ -303,4 +311,92 @@ export function collectionInfos(games: Game[], order: string[], styles: Collecti
 /** N° 14 : renomme `from` en `to` dans une liste (sans doublon, ordre gardé). */
 export function renameInList(list: string[], from: string, to: string): string[] {
   return [...new Set(list.map((c) => (c === from ? to : c)))];
+}
+
+/** N° 17 : regroupements de la bibliothèque. */
+export type GroupBy = 'none' | 'platform' | 'genre' | 'status' | 'year' | 'alpha';
+
+export interface GameGroup {
+  key: string;
+  label: string;
+  games: Game[];
+}
+
+function alphaBucket(title: string): string {
+  const first = normalize(title).charAt(0).toUpperCase();
+  return first >= 'A' && first <= 'Z' ? first : '#';
+}
+
+export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
+  if (games.length === 0) return [];
+  if (by === 'none') return [{ key: 'all', label: '', games }];
+
+  const map = new Map<string, { label: string; games: Game[] }>();
+  const push = (key: string, label: string, game: Game) => {
+    let bucket = map.get(key);
+    if (!bucket) {
+      bucket = { label, games: [] };
+      map.set(key, bucket);
+    }
+    bucket.games.push(game);
+  };
+
+  if (by === 'platform') {
+    for (const g of games) push(g.platform, g.platform === 'steam' ? 'Steam' : 'Epic Games', g);
+    return (['steam', 'epic'] as Platform[])
+      .filter((k) => map.has(k))
+      .map((k) => ({ key: k, ...map.get(k)! }));
+  }
+
+  if (by === 'status') {
+    for (const g of games) {
+      if (hasUpdate(g)) push('updates', 'Mises à jour disponibles', g);
+      else if (g.installed) push('installed', 'Installés', g);
+      else push('notInstalled', 'Non installés', g);
+    }
+    return ['updates', 'installed', 'notInstalled']
+      .filter((k) => map.has(k))
+      .map((k) => ({ key: k, ...map.get(k)! }));
+  }
+
+  if (by === 'genre') {
+    for (const g of games) {
+      const genre = g.meta?.genres[0];
+      push(genre ?? '__none__', genre ?? 'Sans genre', g);
+    }
+    return [...map.entries()]
+      .sort(([ka, a], [kb, b]) => {
+        if (ka === '__none__') return 1;
+        if (kb === '__none__') return -1;
+        return b.games.length - a.games.length || collator.compare(a.label, b.label);
+      })
+      .map(([key, v]) => ({ key, ...v }));
+  }
+
+  if (by === 'year') {
+    for (const g of games) {
+      const y = g.meta?.releaseYear;
+      push(y ? String(y) : '__none__', y ? String(y) : 'Année inconnue', g);
+    }
+    return [...map.entries()]
+      .sort(([ka], [kb]) => {
+        if (ka === '__none__') return 1;
+        if (kb === '__none__') return -1;
+        return Number(kb) - Number(ka);
+      })
+      .map(([key, v]) => ({ key, ...v }));
+  }
+
+  // alpha (A–Z puis #)
+  for (const g of games) {
+    const letter = alphaBucket(g.title);
+    push(letter, letter, g);
+  }
+  return [...map.entries()]
+    .sort(([ka], [kb]) => {
+      if (ka === '#') return 1;
+      if (kb === '#') return -1;
+      return ka.localeCompare(kb);
+    })
+    .map(([key, v]) => ({ key, ...v }));
 }
