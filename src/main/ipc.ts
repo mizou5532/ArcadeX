@@ -62,7 +62,8 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 export function registerIpc(service: LibraryService, getWindow: () => BrowserWindow | null): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
-    if ((await service.snapshot()).demo) return; // demo games are not really owned
+    // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
+    if ((await service.snapshot()).demo) throw new Error('demo');
     await shell.openExternal(launchUrl(game, action));
   };
 

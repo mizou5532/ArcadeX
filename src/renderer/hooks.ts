@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
-import { emitToast } from './toast';
+import { actionErrorMessage, emitToast } from './toast';
 
 export function useLibrary(): { data?: LibrarySnapshot; isLoading: boolean } {
   const { data, isLoading } = useQuery({ queryKey: ['library'], queryFn: () => api.getLibrary() });
@@ -40,7 +40,7 @@ export function useToast(): (msg: string) => void {
 
 export function useAction() {
   const run = (fn: (id: string) => Promise<void>) => (id: string) =>
-    fn(id).catch((e: unknown) => emitToast(e instanceof Error ? e.message : String(e)));
+    fn(id).catch((e: unknown) => emitToast(actionErrorMessage(e)));
   return {
     play: run((id) => api.play(id)),
     install: run((id) => api.install(id)),

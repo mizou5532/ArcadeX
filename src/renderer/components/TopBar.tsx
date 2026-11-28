@@ -5,6 +5,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
 import { useLibrary, useSettings } from '../hooks';
+import { actionErrorMessage, emitToast } from '../toast';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 
@@ -97,7 +98,7 @@ export function TopBar({ overlay, onOpenSearch }: { overlay: boolean; onOpenSear
             )}
           </AnimatePresence>
         </div>
-        <button type="button" aria-label="Actualiser" className={`${ICON_BTN} ${glass}`} onClick={() => void api.refresh()}>
+        <button type="button" aria-label="Actualiser" className={`${ICON_BTN} ${glass}`} onClick={() => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e)))}>
           <RefreshCw size={18} className={refreshing ? 'animate-spin' : ''} />
         </button>
         <button

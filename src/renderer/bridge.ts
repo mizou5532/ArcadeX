@@ -1,8 +1,6 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type { Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
-import { emitToast } from './toast';
-
-const DEMO_MESSAGE = 'Mode démo : action simulée';
+import { DEMO_MESSAGE, emitToast } from './toast';
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {

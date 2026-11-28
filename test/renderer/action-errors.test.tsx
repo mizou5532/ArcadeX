@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { api } from '../../src/renderer/bridge';
+import { TopBar } from '../../src/renderer/components/TopBar';
+import GameDetail from '../../src/renderer/pages/GameDetail';
+import { actionErrorMessage, DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
+
+const GENERIC = "L'action a échoué. Réessaie.";
+let toasts: string[] = [];
+let unsubscribe: () => void = () => undefined;
+
+beforeEach(() => {
+  toasts = [];
+  unsubscribe = onToast((m) => toasts.push(m));
+});
+
+afterEach(() => {
+  unsubscribe();
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function renderAt(path: string, element: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/game/:id" element={element} />
+          <Route path="*" element={element} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('actionErrorMessage', () => {
+  it("traduit Error('demo') en « Mode démo : action simulée » et le reste en message court", () => {
+    expect(DEMO_MESSAGE).toBe('Mode démo : action simulée');
+    expect(actionErrorMessage(new Error('demo'))).toBe(DEMO_MESSAGE);
+    expect(actionErrorMessage(new Error('spawn steam ENOENT'))).toBe(GENERIC);
+    expect(actionErrorMessage('oops')).toBe(GENERIC);
+  });
+});
+
+describe('erreurs des actions', () => {
+  it('Installer (fiche) : démo → toast démo, autre erreur → toast court en français', async () => {
+    const user = userEvent.setup();
+    const install = vi.spyOn(api, 'install').mockRejectedValueOnce(new Error('demo')).mockRejectedValueOnce(new Error('ENOENT'));
+    renderAt('/game/steam%3A753640', <GameDetail />); // Outer Wilds, non installé
+    const btn = await screen.findByRole('button', { name: /Installer/ });
+    await user.click(btn);
+    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+    await user.click(btn);
+    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC]));
+    expect(install).toHaveBeenCalledTimes(2);
+  });
+
+  it('Actualiser et Ouvrir les téléchargements Steam (barre du haut) passent par le même message', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'refresh').mockRejectedValue(new Error('demo'));
+    vi.spyOn(api, 'openSteamDownloads').mockRejectedValue(new Error('demo'));
+    vi.spyOn(api, 'update').mockRejectedValue(new Error('timeout'));
+    renderAt('/library', <TopBar overlay={false} onOpenSearch={() => undefined} />);
+
+    await user.click(await screen.findByRole('button', { name: 'Actualiser' }));
+    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+
+    await user.click(await screen.findByRole('button', { name: /Mises à jour : 3/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mises à jour' });
+    await user.click(within(dialog).getByRole('button', { name: 'Mettre à jour' }));
+    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC]));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Ouvrir les téléchargements Steam' }));
+    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC, DEMO_MESSAGE]));
+  });
+});

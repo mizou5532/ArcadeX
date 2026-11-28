@@ -5,6 +5,7 @@ import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
+import { actionErrorMessage } from '../toast';
 import { ArtImage, CoverFallback, coverSrcs } from './ArtImage';
 
 function progressPercent(g: Game): number {
@@ -31,8 +32,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
   );
   const available = updatable.filter((g) => g.update?.status === 'available');
 
-  const run = (p: Promise<void>) =>
-    p.catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+  const run = (p: Promise<void>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
 
   return (
     <motion.div
