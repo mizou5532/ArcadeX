@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { formatLastPlayed } from '@shared/format';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
+import { imageSrc } from '../image-src';
 import { useAction, useGameDetails, useLibrary, useToast } from '../hooks';
 import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
@@ -251,7 +252,7 @@ export default function GameDetail() {
                     >
                       {item.image && (
                         <img
-                          src={item.image}
+                          src={imageSrc(item.image)}
                           alt=""
                           loading="lazy"
                           className="aspect-video w-[260px] max-w-full shrink-0 rounded-[14px] object-cover"

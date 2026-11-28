@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { imageSrc } from '../image-src';
 
 export function Carousel({ screenshots, title }: { screenshots: string[]; title: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -69,7 +70,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
             className="w-[calc((100%-28px)/3)] min-w-[240px] shrink-0 cursor-pointer overflow-hidden rounded-[14px] bg-surface p-0 transition-transform duration-200 hover:scale-[1.02]"
           >
             <img
-              src={src}
+              src={imageSrc(src)}
               alt={`Capture d'écran ${i + 1}`}
               loading="lazy"
               draggable={false}
@@ -129,7 +130,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
           )}
 
           <img
-            src={screenshots[lightboxIndex]}
+            src={imageSrc(screenshots[lightboxIndex])}
             alt={`Capture d'écran ${lightboxIndex + 1}`}
             className="max-h-[84vh] max-w-[88vw] rounded-[18px] object-contain shadow-[0_30px_90px_rgba(0,0,0,.8)]"
           />

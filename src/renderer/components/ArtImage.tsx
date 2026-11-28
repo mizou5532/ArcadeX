@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Game } from '@shared/types';
+import { imageSrc } from '../image-src';
 
 export interface ArtImageProps {
   srcs: (string | undefined)[];
@@ -34,7 +35,7 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
   useEffect(() => {
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
-      loadedSrcs.add(el.currentSrc || el.src);
+      if (current) loadedSrcs.add(current);
       setState((prev) => (prev.key === key && prev.index === index ? { ...prev, loaded: true } : { key, index, loaded: true }));
     }
   }, [key, index, current]);
@@ -44,7 +45,7 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
   return (
     <img
       ref={imgRef}
-      src={current}
+      src={imageSrc(current)}
       alt={alt}
       loading={loading}
       style={style}

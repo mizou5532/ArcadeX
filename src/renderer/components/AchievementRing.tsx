@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Lock, Trophy, X } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
 import type { Achievement, AchievementSummary } from '@shared/types';
+import { imageSrc } from '../image-src';
 
 const RADIUS = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -109,7 +110,7 @@ export function AchievementRing({
               {summary.recent.slice(0, 3).map((a, i) => (
                 <div key={a.id} className="flex items-center gap-3.5">
                   {a.icon ? (
-                    <img src={a.icon} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
+                    <img src={imageSrc(a.icon)} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
                   ) : (
                     <span
                       style={{ background: BADGE_GRADIENTS[i % BADGE_GRADIENTS.length] }}
@@ -165,7 +166,7 @@ export function AchievementRing({
                   {unlockedList.map((a, i) => (
                     <div key={a.id} className="flex items-center gap-3.5 rounded-[14px] bg-surface-2/60 p-3">
                       {a.icon ? (
-                        <img src={a.icon} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+                        <img src={imageSrc(a.icon)} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
                       ) : (
                         <span
                           style={{ background: BADGE_GRADIENTS[i % BADGE_GRADIENTS.length] }}
@@ -192,7 +193,7 @@ export function AchievementRing({
                   {lockedList.map((a) => (
                     <div key={a.id} className="flex items-center gap-3.5 rounded-[14px] bg-fg/[.03] p-3 opacity-70">
                       {a.icon ? (
-                        <img src={a.icon} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover grayscale" />
+                        <img src={imageSrc(a.icon)} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover grayscale" />
                       ) : (
                         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
                           <Lock size={16} aria-hidden />

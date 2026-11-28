@@ -579,7 +579,7 @@ export default function Settings() {
           <div className="flex flex-col gap-0.5">
             <span className="text-base font-bold text-text">Cache de la bibliothèque</span>
             <span className="text-xs text-subtle">
-              Force le rechargement complet des métadonnées. Tes favoris et collections personnelles sont conservés.
+              Force le rechargement complet des métadonnées et des images. Tes favoris et collections personnelles sont conservés.
             </span>
           </div>
 

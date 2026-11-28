@@ -1,9 +1,10 @@
-import { app, BrowserWindow, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, net, protocol, safeStorage, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
+import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
 import { isSteamRunning } from './launcher';
 import { LibraryService } from './library-service';
@@ -15,6 +16,26 @@ import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
+
+/** N° 9 : images servies depuis le cache disque (doit être déclaré avant `ready`). */
+const IMAGE_SCHEME = 'steammm-img';
+protocol.registerSchemesAsPrivileged([
+  { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
+
+function registerImageProtocol(): void {
+  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url) => net.fetch(url) });
+  void cache.prune();
+  protocol.handle(IMAGE_SCHEME, async (request) => {
+    const target = new URL(request.url).searchParams.get('u') ?? '';
+    const r = await cache.get(target);
+    if (r.status !== 200 || !r.body) return new Response(null, { status: r.status });
+    return new Response(r.body, {
+      status: 200,
+      headers: { 'content-type': r.contentType ?? 'application/octet-stream', 'access-control-allow-origin': '*', 'cache-control': 'max-age=31536000' },
+    });
+  });
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -91,6 +112,7 @@ app.whenReady().then(() => {
     updater: packagedUpdater(app.isPackaged, () => autoUpdater),
     currentVersion: app.getVersion(),
   });
+  registerImageProtocol();
   registerIpc(service, settings, appUpdate, () => mainWindow);
   createWindow();
 
