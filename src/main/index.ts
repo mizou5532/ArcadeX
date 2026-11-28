@@ -1,13 +1,15 @@
-import { app, BrowserWindow, Menu, net, protocol, safeStorage, screen, shell } from 'electron';
+import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
+import trayIconPath from '../../build/icon.png?asset';
+import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
-import { detectRunningSteamAppId, isSteamRunning } from './launcher';
+import { detectRunningSteamAppId, isSteamRunning, launchUrl } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
@@ -15,10 +17,17 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
+import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
 
 let mainWindow: BrowserWindow | null = null;
+/** N° 38 : vrai quand l'appli quitte (sinon « Fermer » peut seulement cacher la fenêtre). */
+let quitting = false;
+/** N° 38 : « Fermer » cache la fenêtre dans la zone de notification. */
+let hideOnClose = (): boolean => false;
+/** N° 38 : une seule instance ; un raccourci « Jouer à … » relancé passe par elle. */
+const gotLock = app.requestSingleInstanceLock();
 /** N° 10 : appelé quand la fenêtre reprend le focus (retour après une session de jeu). */
 let onWindowFocus: (() => void) | null = null;
 
@@ -67,7 +76,7 @@ function registerImageProtocol(getSteamPath: () => Promise<string | null>, custo
   });
 }
 
-function createWindow(store: WindowStateStore, saved: WindowState | null): void {
+function createWindow(store: WindowStateStore, saved: WindowState | null, startHidden = false): void {
   // N° 37 : reprend la taille, la position et l'état agrandi du dernier lancement.
   const start = initialBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
   const win = new BrowserWindow({
@@ -89,6 +98,7 @@ function createWindow(store: WindowStateStore, saved: WindowState | null): void 
     if (mainWindow === win) mainWindow = null;
   });
   win.once('ready-to-show', () => {
+    if (startHidden) return; // lancé avec Windows : reste dans la zone de notification
     if (start.maximized) win.maximize();
     win.show();
   });
@@ -100,9 +110,13 @@ function createWindow(store: WindowStateStore, saved: WindowState | null): void 
   win.on('move', remember);
   win.on('maximize', remember);
   win.on('unmaximize', remember);
-  win.on('close', () => {
+  win.on('close', (e) => {
     remember();
     void store.flush();
+    if (!quitting && hideOnClose()) {
+      e.preventDefault();
+      win.hide();
+    }
   });
   win.on('focus', () => onWindowFocus?.());
   // N° 36 : icône « Agrandir » / « Restaurer » des boutons dessinés par l'appli (hors Windows).
@@ -135,7 +149,17 @@ function cachedSteamPath(): () => Promise<string | null> {
   return async () => (found ??= await findSteamPath());
 }
 
-app.whenReady().then(async () => {
+/** Ramène la fenêtre au premier plan (icône, raccourci, seconde instance). */
+function showMainWindow(): void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  if (!win.isVisible()) win.show();
+  win.focus();
+}
+
+if (!gotLock) app.quit();
+else app.whenReady().then(async () => {
   const windowStore = new WindowStateStore(app.getPath('userData'));
   const savedWindow = await windowStore.load();
   // Secrets are only ever stored encrypted (DPAPI on Windows, so this should not happen there).
@@ -175,10 +199,100 @@ app.whenReady().then(async () => {
   // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
   if (app.isPackaged) Menu.setApplicationMenu(null);
   registerImageProtocol(steamPath, customArt);
-  registerIpc(service, settings, appUpdate, () => mainWindow);
-  createWindow(windowStore, savedWindow);
+  // N° 38 : préférences système ; lancement au démarrage = élément de connexion de Windows.
+  const loginArgs = [HIDDEN_ARG];
+  const systemPrefs = new SystemPrefsStore(
+    app.getPath('userData'),
+    process.platform === 'win32' && app.isPackaged
+      ? {
+          get: () => app.getLoginItemSettings({ args: loginArgs }).openAtLogin,
+          set: (on) => app.setLoginItemSettings({ openAtLogin: on, args: loginArgs }),
+        }
+      : null,
+  );
+  const prefs = await systemPrefs.load();
+  hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
+  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs);
+  const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
+  createWindow(windowStore, savedWindow, startHidden);
 
-  void service.snapshot().then(() => service.refresh());
+  // N° 38 : « Jouer à … » depuis la barre des tâches ou l'icône de notification.
+  const play = async (id: string): Promise<void> => {
+    try {
+      const game = await service.game(id);
+      if ((await service.snapshot()).demo) return;
+      await shell.openExternal(launchUrl(game, 'play'));
+      await service.markLaunched?.(id);
+    } catch {
+      showMainWindow();
+    }
+  };
+  app.on('second-instance', (_e, argv) => {
+    const id = playArgFrom(argv);
+    if (id) void play(id);
+    else showMainWindow();
+  });
+  const firstPlay = playArgFrom(process.argv);
+  if (firstPlay) void service.snapshot().then(() => play(firstPlay));
+
+  // Icône dans la zone de notification (menu : ouvrir, jeux récents, quitter).
+  let tray: Tray | null = null;
+  try {
+    tray = new Tray(nativeImage.createFromPath(trayIconPath).resize({ width: 16, height: 16 }));
+    tray.setToolTip('Steammm');
+    tray.on('click', showMainWindow);
+  } catch {
+    tray = null;
+  }
+  const extraArgs = app.isPackaged ? [] : [app.getAppPath()];
+  let systemKey = '';
+  const updateSystemMenus = (games: Game[]) => {
+    const recent = recentPlayable(games);
+    const key = recent.map((g) => `${g.id}|${g.title}`).join('\n');
+    if (key === systemKey) return;
+    systemKey = key;
+    if (tray) {
+      tray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: 'Ouvrir Steammm', click: showMainWindow },
+          { type: 'separator' },
+          ...(recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }]),
+          { type: 'separator' },
+          { label: 'Quitter', click: () => app.quit() },
+        ]),
+      );
+    }
+    if (process.platform === 'win32') {
+      try {
+        app.setUserTasks(jumpListTasks(games, process.execPath, extraArgs));
+      } catch {
+        /* liste de raccourcis indisponible */
+      }
+    }
+  };
+  // Notification Windows quand la mise à jour d'un jeu se termine.
+  let lastGames: Game[] | null = null;
+  service.on('changed', (s: LibrarySnapshot) => {
+    updateSystemMenus(s.demo ? [] : s.games);
+    if (s.demo) {
+      lastGames = null;
+      return;
+    }
+    if (lastGames && systemPrefs.get().notifications && Notification.isSupported()) {
+      for (const g of finishedUpdates(lastGames, s.games).slice(0, 3)) {
+        const n = new Notification({ title: 'Mise à jour terminée', body: `${g.title} est prêt à jouer.` });
+        n.on('click', showMainWindow);
+        n.show();
+      }
+    }
+    lastGames = s.games;
+  });
+
+  void service.snapshot().then((s) => {
+    updateSystemMenus(s.demo ? [] : s.games);
+    if (!s.demo) lastGames = s.games;
+    return service.refresh();
+  });
   void service.startWatching();
   void service.pollSteamRunning();
   void service.pollRunningGame();
@@ -189,6 +303,7 @@ app.whenReady().then(async () => {
   setInterval(() => void service.pollDownloads(), 5_000);
   const stopUpdateChecks = appUpdate.schedule(10_000, 6 * 60 * 60_000);
   app.on('before-quit', () => {
+    quitting = true;
     service.stopWatching();
     stopUpdateChecks();
   });

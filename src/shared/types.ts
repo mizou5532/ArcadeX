@@ -69,6 +69,8 @@ export interface AppUpdateState {
   /** Avec 'error' : l'opération à relancer (« Réessayer »). */
   failedAction?: 'check' | 'download';
 }
+/** N° 38 : intégration Windows (zone de notification, démarrage, notifications). */
+export interface SystemPrefs { launchAtStartup: boolean; closeToTray: boolean; notifications: boolean; supported: boolean }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
@@ -97,6 +99,9 @@ export interface SteammmApi {
   /** N° 35 : clé API SteamGridDB (vide = supprimer). */
   saveSteamGridDb(apiKey: string): Promise<SettingsView>;
   setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
+  /** N° 38 : préférences système. */
+  getSystemPrefs(): Promise<SystemPrefs>;
+  setSystemPrefs(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs>;
   getAppUpdate(): Promise<AppUpdateState>; checkAppUpdate(): Promise<AppUpdateState>;
   downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;

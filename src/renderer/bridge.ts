@@ -1,6 +1,6 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import { collectionInfos, renameInList } from '@shared/library';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -54,6 +54,7 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true };
   // Mise à jour de l'appli : non prise en charge hors de l'appli installée, sauf simulation QA.
   let appUpdate: AppUpdateState | null = null;
   const appUpdateListeners = new Set<(s: AppUpdateState) => void>();
@@ -235,6 +236,11 @@ export function createDemoApi(): SteammmApi {
       return { ...state };
     },
     clearCache: async () => undefined,
+    getSystemPrefs: async () => ({ ...systemPrefs }),
+    setSystemPrefs: async (patch) => {
+      systemPrefs = { ...systemPrefs, ...patch, supported: true };
+      return { ...systemPrefs };
+    },
     getAppUpdate: async () => ({ ...appUpdateState() }),
     checkAppUpdate: async () => ({ ...appUpdateState() }),
     downloadAppUpdate: async () => {

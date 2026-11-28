@@ -1,0 +1,103 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { hasUpdate } from '@shared/library';
+import type { Game, SystemPrefs } from '@shared/types';
+
+/**
+ * N° 38 : intégration au système (Windows) : liste de raccourcis de la barre des tâches (jeux
+ * récents), icône dans la zone de notification, lancement au démarrage, notifications « mise à jour
+ * terminée ». Ce module ne touche pas à Electron : `index.ts` branche Tray, Notification, etc.
+ */
+
+export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true };
+
+/** Argument de ligne de commande qui lance un jeu (raccourcis de la barre des tâches). */
+export const PLAY_ARG = '--play=';
+/** Lancé avec Windows : démarre caché dans la zone de notification. */
+export const HIDDEN_ARG = '--hidden';
+const GAME_ID_RE = /^(steam|epic):[A-Za-z0-9._:-]{1,120}$/;
+
+export function playArgFrom(argv: readonly string[]): string | null {
+  for (const a of argv) {
+    if (!a.startsWith(PLAY_ARG)) continue;
+    const id = a.slice(PLAY_ARG.length);
+    if (GAME_ID_RE.test(id)) return id;
+  }
+  return null;
+}
+
+/** Jeux installés joués le plus récemment (raccourcis et menu de l'icône). */
+export function recentPlayable(games: readonly Game[], n = 5): Game[] {
+  const at = (g: Game) => (g.lastPlayed ? Date.parse(g.lastPlayed) || 0 : 0);
+  return games
+    .filter((g) => g.installed && !g.hidden && at(g) > 0)
+    .sort((a, b) => at(b) - at(a))
+    .slice(0, n);
+}
+
+export interface JumpTask { program: string; arguments: string; title: string; description: string; iconPath: string; iconIndex: number }
+
+export function jumpListTasks(games: readonly Game[], execPath: string, extraArgs: readonly string[] = []): JumpTask[] {
+  const prefix = extraArgs.map((a) => `"${a.replace(/"/g, '')}" `).join('');
+  return recentPlayable(games).map((g) => ({
+    program: execPath,
+    arguments: `${prefix}${PLAY_ARG}${g.id}`,
+    title: g.title.slice(0, 80),
+    description: `Jouer à ${g.title}`.slice(0, 120),
+    iconPath: execPath,
+    iconIndex: 0,
+  }));
+}
+
+/** Jeux dont la mise à jour vient de se terminer (pour une notification). */
+export function finishedUpdates(prev: readonly Game[], next: readonly Game[]): Game[] {
+  const before = new Map(prev.map((g) => [g.id, g]));
+  return next.filter((g) => {
+    const p = before.get(g.id);
+    return !!p && hasUpdate(p) && !hasUpdate(g) && g.installed;
+  });
+}
+
+export interface LoginItem { get(): boolean; set(on: boolean): void }
+
+export class SystemPrefsStore {
+  private readonly file: string;
+  private prefs: Omit<SystemPrefs, 'supported'> = { ...DEFAULT_SYSTEM_PREFS };
+
+  constructor(dir: string, private readonly loginItem: LoginItem | null) {
+    this.file = path.join(dir, 'system-prefs.json');
+  }
+
+  async load(): Promise<SystemPrefs> {
+    try {
+      const v = JSON.parse(await readFile(this.file, 'utf8')) as Record<string, unknown>;
+      if (typeof v.closeToTray === 'boolean') this.prefs.closeToTray = v.closeToTray;
+      if (typeof v.notifications === 'boolean') this.prefs.notifications = v.notifications;
+    } catch {
+      /* valeurs par défaut */
+    }
+    return this.get();
+  }
+
+  /** Le lancement au démarrage est lu dans Windows lui-même (l'utilisateur peut le couper ailleurs). */
+  get(): SystemPrefs {
+    let launchAtStartup = false;
+    try {
+      launchAtStartup = this.loginItem?.get() ?? false;
+    } catch {
+      /* non pris en charge */
+    }
+    return { ...this.prefs, launchAtStartup, supported: this.loginItem !== null };
+  }
+
+  async update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> {
+    if (typeof patch.closeToTray === 'boolean') this.prefs.closeToTray = patch.closeToTray;
+    if (typeof patch.notifications === 'boolean') this.prefs.notifications = patch.notifications;
+    if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
+    await mkdir(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications }));
+    await rename(tmp, this.file);
+    return this.get();
+  }
+}

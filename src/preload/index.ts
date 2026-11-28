@@ -48,6 +48,8 @@ const api: SteammmApi = {
   saveSteamGridDb: invoke('saveSteamGridDb'),
   setDemo: invoke('setDemo'),
   clearCache: invoke('clearCache'),
+  getSystemPrefs: invoke('getSystemPrefs'),
+  setSystemPrefs: invoke('setSystemPrefs'),
   getAppUpdate: invoke('getAppUpdate'),
   checkAppUpdate: invoke('checkAppUpdate'),
   downloadAppUpdate: invoke('downloadAppUpdate'),

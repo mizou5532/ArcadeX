@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
-import type { AppUpdateState, SettingsView } from '@shared/types';
+import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
 import { ACCENTS, DENSITIES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
@@ -88,6 +88,21 @@ export default function Settings() {
   const [igdbSecret, setIgdbSecret] = useState('');
   const [igdbBusy, setIgdbBusy] = useState(false);
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
+  // N° 38 : intégration Windows
+  const [systemPrefs, setSystemPrefs] = useState<SystemPrefs | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api.getSystemPrefs().then((p) => alive && setSystemPrefs(p)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const changeSystem = (patch: Partial<Omit<SystemPrefs, 'supported'>>) => {
+    void api
+      .setSystemPrefs(patch)
+      .then(setSystemPrefs)
+      .catch(() => toast("L'action a échoué. Réessaie."));
+  };
   // N° 35 : SteamGridDB
   const [sgdbKey, setSgdbKey] = useState('');
   const [sgdbBusy, setSgdbBusy] = useState(false);
@@ -809,6 +824,36 @@ export default function Settings() {
           </div>
         </form>
       </section>
+
+      {/* N° 38 : Windows */}
+      {!isWelcome && systemPrefs?.supported && (
+        <section aria-labelledby="system-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+          <div>
+            <h2 id="system-title" className="m-0 font-display text-xl font-extrabold">Windows</h2>
+            <p className="m-0 text-xs text-subtle">
+              Clic droit sur l’icône de Steammm dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.
+            </p>
+          </div>
+          <AppearanceSwitch
+            label="Lancer au démarrage de Windows"
+            hint="Steammm démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)"
+            on={systemPrefs.launchAtStartup}
+            onChange={(on) => changeSystem({ launchAtStartup: on })}
+          />
+          <AppearanceSwitch
+            label="Garder Steammm dans la zone de notification"
+            hint="« Fermer » cache la fenêtre au lieu de quitter ; « Quitter » depuis l’icône"
+            on={systemPrefs.closeToTray}
+            onChange={(on) => changeSystem({ closeToTray: on })}
+          />
+          <AppearanceSwitch
+            label="Notifications"
+            hint="Prévenir quand la mise à jour d’un jeu est terminée"
+            on={systemPrefs.notifications}
+            onChange={(on) => changeSystem({ notifications: on })}
+          />
+        </section>
+      )}
 
       {isWelcome && appearanceSection}
 

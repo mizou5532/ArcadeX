@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, shell } from 'electron';
-import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
+import type { AppUpdateState, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
@@ -74,6 +74,7 @@ export function registerIpc(
   settings: SettingsService,
   appUpdate: AppUpdateService,
   getWindow: () => BrowserWindow | null,
+  system?: { get(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -151,6 +152,15 @@ export function registerIpc(
     saveSteamGridDb: (apiKey) => settings.saveSteamGridDb(str(apiKey)),
     setDemo: (on) => settings.setDemo(on === true),
     clearCache: () => service.clearCache(),
+    getSystemPrefs: async () => system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false },
+    setSystemPrefs: async (patch) => {
+      if (!system) throw new Error('Non pris en charge');
+      if (typeof patch !== 'object' || patch === null) throw new Error('Argument invalide');
+      const p = patch as Record<string, unknown>;
+      const clean: Partial<Omit<SystemPrefs, 'supported'>> = {};
+      for (const k of ['launchAtStartup', 'closeToTray', 'notifications'] as const) if (typeof p[k] === 'boolean') clean[k] = p[k] as boolean;
+      return system.update(clean);
+    },
     getAppUpdate: async () => appUpdate.state(),
     checkAppUpdate: () => appUpdate.check(),
     downloadAppUpdate: () => appUpdate.download(),
