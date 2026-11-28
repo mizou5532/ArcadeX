@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Game } from '@shared/types';
 import type { EpicSession } from './epic/auth';
@@ -83,18 +83,30 @@ export class Storage {
     await this.write(path.join(this.dir, 'user-data.json'), JSON.stringify(u, null, 2));
   }
 
-  async readSecrets(): Promise<Secrets> {
-    const buf = await this.read(path.join(this.dir, 'secrets.bin'));
-    if (!buf) return {};
+  /** null when the file cannot be decrypted or parsed. */
+  private decodeSecrets(buf: Buffer): Secrets | null {
     try {
       const v: unknown = JSON.parse(this.crypto.decrypt(buf));
-      return isObject(v) ? (v as Secrets) : {};
+      return isObject(v) ? (v as Secrets) : null;
     } catch {
-      return {};
+      return null;
     }
   }
 
+  /** An unreadable file counts as empty (the user re-enters what is missing); see writeSecrets. */
+  async readSecrets(): Promise<Secrets> {
+    const buf = await this.read(path.join(this.dir, 'secrets.bin'));
+    return (buf && this.decodeSecrets(buf)) ?? {};
+  }
+
+  /**
+   * Writes are read-modify-write of what readSecrets returned, so an undecryptable file would
+   * silently lose its other keys: it is first copied to secrets.bin.bak.
+   */
   async writeSecrets(s: Secrets): Promise<void> {
-    await this.write(path.join(this.dir, 'secrets.bin'), this.crypto.encrypt(JSON.stringify(s)));
+    const file = path.join(this.dir, 'secrets.bin');
+    const current = await this.read(file);
+    if (current && this.decodeSecrets(current) === null) await copyFile(file, `${file}.bak`);
+    await this.write(file, this.crypto.encrypt(JSON.stringify(s)));
   }
 }

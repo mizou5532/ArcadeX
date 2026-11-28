@@ -492,4 +492,27 @@ describe('Storage', () => {
     await writeFile(path.join(dir, 'user-data.json'), '{"favorites":"nope"}');
     expect(await storage.readUserData()).toEqual({ favorites: [], collections: {}, demo: false });
   });
+
+  it('backs up an undecryptable secrets file to secrets.bin.bak before overwriting it', async () => {
+    const { readFile, writeFile, access } = await import('node:fs/promises');
+    const storage = new Storage(dir, crypto);
+    const file = path.join(dir, 'secrets.bin');
+    const bak = path.join(dir, 'secrets.bin.bak');
+
+    await storage.writeSecrets({ steam: STEAM });
+    await storage.writeSecrets({ steam: STEAM, igdb: { clientId: 'a', clientSecret: 'b' } });
+    await expect(access(bak)).rejects.toThrow(); // readable file: no backup
+
+    const unreadable = new Storage(dir, { ...crypto, decrypt: () => { throw new Error('Error while decrypting the ciphertext'); } });
+    expect(await unreadable.readSecrets()).toEqual({});
+    const before = await readFile(file);
+    await unreadable.writeSecrets({ igdb: { clientId: 'c', clientSecret: 'd' } });
+    expect(await readFile(bak)).toEqual(before); // the other keys are not lost for good
+    expect(await storage.readSecrets()).toEqual({ igdb: { clientId: 'c', clientSecret: 'd' } });
+
+    await writeFile(file, 'garbage');
+    await storage.writeSecrets({ epic: session(1) });
+    expect((await readFile(bak)).toString('utf8')).toBe('garbage');
+    expect(await storage.readSecrets()).toEqual({ epic: session(1) });
+  });
 });

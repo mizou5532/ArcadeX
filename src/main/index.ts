@@ -60,6 +60,13 @@ function cachedSteamPath(): () => Promise<string | null> {
 }
 
 app.whenReady().then(() => {
+  // Secrets are only ever stored encrypted (DPAPI on Windows, so this should not happen there).
+  // Without OS encryption safeStorage throws: stored secrets read as empty (Steam / Epic / IGDB
+  // look unconfigured, secrets.bin is left untouched) and saving them fails with an error shown
+  // in the settings. There is deliberately no clear-text fallback.
+  if (!safeStorage.isEncryptionAvailable()) {
+    console.warn('[steammm] safeStorage: chiffrement indisponible, les identifiants ne peuvent pas être enregistrés.');
+  }
   const storage = new Storage(app.getPath('userData'), {
     encrypt: (s) => safeStorage.encryptString(s),
     decrypt: (b) => safeStorage.decryptString(b),
