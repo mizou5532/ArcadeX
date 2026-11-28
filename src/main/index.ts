@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, net, protocol, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, Menu, net, protocol, safeStorage, screen, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { join } from 'node:path';
 import { CustomArtFiles } from './custom-art';
@@ -16,6 +16,7 @@ import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { AppUpdateService, packagedUpdater } from './updater';
 import { windowChromeOptions } from './window-chrome';
+import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
 
 let mainWindow: BrowserWindow | null = null;
 /** N° 10 : appelé quand la fenêtre reprend le focus (retour après une session de jeu). */
@@ -66,12 +67,13 @@ function registerImageProtocol(getSteamPath: () => Promise<string | null>, custo
   });
 }
 
-function createWindow(): void {
+function createWindow(store: WindowStateStore, saved: WindowState | null): void {
+  // N° 37 : reprend la taille, la position et l'état agrandi du dernier lancement.
+  const start = initialBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
   const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 700,
+    ...start.bounds,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     ...windowChromeOptions(process.platform),
     show: false,
     backgroundColor: '#07080c',
@@ -86,7 +88,22 @@ function createWindow(): void {
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (start.maximized) win.maximize();
+    win.show();
+  });
+  const remember = () => {
+    if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+    store.saveSoon({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
+  };
+  win.on('resize', remember);
+  win.on('move', remember);
+  win.on('maximize', remember);
+  win.on('unmaximize', remember);
+  win.on('close', () => {
+    remember();
+    void store.flush();
+  });
   win.on('focus', () => onWindowFocus?.());
   // N° 36 : icône « Agrandir » / « Restaurer » des boutons dessinés par l'appli (hors Windows).
   const sendState = () => {
@@ -118,7 +135,9 @@ function cachedSteamPath(): () => Promise<string | null> {
   return async () => (found ??= await findSteamPath());
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  const windowStore = new WindowStateStore(app.getPath('userData'));
+  const savedWindow = await windowStore.load();
   // Secrets are only ever stored encrypted (DPAPI on Windows, so this should not happen there).
   // Without OS encryption safeStorage throws: stored secrets read as empty (Steam / Epic / IGDB
   // look unconfigured, secrets.bin is left untouched) and saving them fails with an error shown
@@ -157,7 +176,7 @@ app.whenReady().then(() => {
   if (app.isPackaged) Menu.setApplicationMenu(null);
   registerImageProtocol(steamPath, customArt);
   registerIpc(service, settings, appUpdate, () => mainWindow);
-  createWindow();
+  createWindow(windowStore, savedWindow);
 
   void service.snapshot().then(() => service.refresh());
   void service.startWatching();
@@ -175,7 +194,7 @@ app.whenReady().then(() => {
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) void windowStore.load().then((st) => createWindow(windowStore, st));
   });
 });
 
