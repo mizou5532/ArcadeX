@@ -33,6 +33,8 @@ export interface LibraryDeps {
 }
 
 const ENRICH_BATCH = 10;
+/** Recently played Steam games whose achievements are loaded in the background after enrichment. */
+const RECENT_ACHIEVEMENTS = 10;
 
 const ERRORS = {
   steamNetwork: { source: 'steam', code: 'network', message: 'Impossible de joindre Steam. Réessaie plus tard.' },
@@ -111,6 +113,7 @@ export class LibraryService extends EventEmitter {
   private enriching: Promise<void> | null = null;
   private enrichAgain = false;
   private readonly tried = new Set<string>(); // enrichment attempted this session
+  private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -306,7 +309,7 @@ export class LibraryService extends EventEmitter {
       this.enrichAgain = true;
       return;
     }
-    this.enriching = this.enrichAll().finally(() => {
+    this.enriching = this.enrichAll().then(() => this.loadRecentAchievements()).finally(() => {
       this.enriching = null;
       if (this.enrichAgain) {
         this.enrichAgain = false;
@@ -343,6 +346,35 @@ export class LibraryService extends EventEmitter {
       if (pending >= ENRICH_BATCH) await flush();
     }
     if (pending > 0) await flush();
+  }
+
+  /**
+   * Spec §7.2: achievements of the most recently played Steam games are loaded in the background
+   * (one game at a time, failures ignored), not only when their page is opened.
+   */
+  private async loadRecentAchievements(): Promise<void> {
+    if (this.isDemo) return;
+    const { steam } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
+    if (!steam) return;
+    const playedAt = (g: Game) => (g.lastPlayed ? Date.parse(g.lastPlayed) || 0 : 0);
+    const recent = this.games
+      .filter((g) => g.platform === 'steam' && g.achievements === null && playedAt(g) > 0 && !this.achievementsTried.has(g.id))
+      .sort((a, b) => playedAt(b) - playedAt(a))
+      .slice(0, RECENT_ACHIEVEMENTS);
+    const load = this.deps.steamAchievements ?? getAchievements;
+    let changed = false;
+    for (const g of recent) {
+      if (this.isDemo) return;
+      this.achievementsTried.add(g.id);
+      const list = await load(steam.apiKey, steam.steamId, g.platformId).catch(() => null);
+      if (!list) continue;
+      const summary = summarize(list);
+      if (this.patch(g.id, (x) => ({ ...x, achievements: summary }))) changed = true;
+    }
+    if (changed) {
+      await this.persistCache();
+      this.emitChanged();
+    }
   }
 
   private patch(id: string, fn: (g: Game) => Game): Game | null {
@@ -501,6 +533,7 @@ export class LibraryService extends EventEmitter {
     this.refreshedAt = null;
     this.errors = [];
     this.tried.clear();
+    this.achievementsTried.clear();
     this.emitChanged();
     this.refreshSoon();
   }

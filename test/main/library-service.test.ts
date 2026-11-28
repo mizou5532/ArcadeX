@@ -47,6 +47,7 @@ function setup(over: Partial<LibraryDeps> = {}) {
     igdbFactory: vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient),
     steamPath: async () => null,
     isSteamRunning: async () => false,
+    steamAchievements: async () => null, // never reach the real Steam API from tests
     now: () => NOW,
     ...over,
   } satisfies LibraryDeps;
@@ -340,6 +341,57 @@ describe('LibraryService — details', () => {
     await service.details('steam:1');
     expect(steamAchievements).toHaveBeenCalledTimes(2);
     expect(changes).toBe(1);
+  });
+
+  it('loads achievements in the background for the 10 most recently played Steam games without them', async () => {
+    const day = (d: number) => `2026-11-${String(d).padStart(2, '0')}T20:00:00.000Z`;
+    const played = Array.from({ length: 12 }, (_, i) => game(`steam:${i + 1}`, { lastPlayed: day(i + 1) })); // steam:12 = most recent
+    const library = [
+      ...played,
+      game('steam:50', { lastPlayed: day(27), achievements: { unlocked: 1, total: 2, recent: [] } }), // already known
+      game('steam:60'), // never played
+      game('epic:A', { lastPlayed: day(28) }),
+    ];
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: library.filter((g) => g.platform === 'steam'), errors: [] }));
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: library.filter((g) => g.platform === 'epic'), errors: [], session: null }));
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async (_k, _s, appId) => {
+      if (appId === '11') throw new HttpError(0, 'x'); // ignored
+      if (appId === '10') return null; // game without achievements
+      return achievements;
+    });
+    const { storage, service } = setup({ loadSteam, loadEpic, steamAchievements });
+    await storage.writeSecrets({ steam: STEAM });
+    const seen: LibrarySnapshot[] = [];
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s));
+
+    await service.refresh();
+    await service.idle();
+
+    const asked = steamAchievements.mock.calls.map((c) => c[2]);
+    expect(asked).toEqual(['12', '11', '10', '9', '8', '7', '6', '5', '4', '3']);
+    expect(steamAchievements).toHaveBeenCalledWith('KEY', STEAM.steamId, '12');
+    const byId = new Map(seen.at(-1)!.games.map((g) => [g.id, g]));
+    expect(byId.get('steam:12')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
+    expect(byId.get('steam:3')!.achievements).toMatchObject({ unlocked: 2, total: 3 });
+    expect(byId.get('steam:11')!.achievements).toBeNull();
+    expect(byId.get('steam:10')!.achievements).toBeNull();
+    expect(byId.get('steam:2')!.achievements).toBeNull(); // 11th most recent: not loaded
+    expect(byId.get('steam:50')!.achievements).toMatchObject({ unlocked: 1, total: 2 });
+    expect((await storage.readCache())!.games.find((g) => g.id === 'steam:12')!.achievements).toMatchObject({ unlocked: 2 });
+
+    // Tried once per session: the next refresh does not ask again for the same games.
+    await service.refresh();
+    await service.idle();
+    expect(steamAchievements.mock.calls.slice(10).map((c) => c[2])).toEqual(['2', '1']);
+  });
+
+  it('does not load background achievements without a Steam account', async () => {
+    const loadSteam = vi.fn<LibraryDeps['loadSteam']>(async () => ({ games: [game('steam:1', { lastPlayed: NOW.toISOString() })], errors: [] }));
+    const steamAchievements = vi.fn<NonNullable<LibraryDeps['steamAchievements']>>(async () => achievements);
+    const { service } = setup({ loadSteam, steamAchievements });
+    await service.refresh();
+    await service.idle();
+    expect(steamAchievements).not.toHaveBeenCalled();
   });
 
   it('tolerates failing Steam calls and returns nulls for Epic', async () => {

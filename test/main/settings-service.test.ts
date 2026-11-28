@@ -38,6 +38,7 @@ function setup(over: Partial<Omit<SettingsDeps, 'storage' | 'library'>> = {}, li
     igdbFactory: vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient),
     steamPath,
     isSteamRunning: async () => false,
+    steamAchievements: async () => null, // never reach the real Steam API from tests
     now: () => new Date('2026-11-28T12:00:00.000Z'),
     ...libraryOver,
   } satisfies LibraryDeps;
