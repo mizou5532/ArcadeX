@@ -1,5 +1,6 @@
 appId: com.steammm.app
 productName: Steammm
+publish: null
 directories:
   buildResources: build
   output: dist
