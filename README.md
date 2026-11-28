@@ -1,0 +1,88 @@
+# Steammm
+
+**Steammm** est une application de bureau **Windows** (Electron + React) qui réunit dans une seule interface sombre et fluide toute ta bibliothèque **Steam** et **Epic Games**, avec fiches de jeu détaillées, suivi des mises à jour, collections personnelles et statistiques graphiques.
+
+> Usage strictement personnel. Steammm ne télécharge pas les fichiers de jeu : les actions **Jouer**, **Installer** et **Mettre à jour** délèguent au launcher officiel (Steam ou Epic Games Launcher).
+
+---
+
+## Fonctionnalités
+
+- **Accueil** : grande bannière « Reprendre » sur ton dernier jeu joué, rangées *Reprendre*, *Mises à jour disponibles*, *Mieux notés, jamais lancés* et *Installés*.
+- **Bibliothèque unifiée** : grille de jaquettes 2:3 virtualisée (fluide même avec 2 000+ jeux), filtres plateforme / installés / favoris / mises à jour / genres auto / collections personnelles, tri persisté, recherche instantanée (`Ctrl+K`).
+- **Fiches de jeu riches** : bannière plein écran, barre de stats (dernière session, temps de jeu, succès, note critique Metacritic/IGDB), captures en carrousel plein écran, actus Steam filtrables, anneau et liste complète des succès.
+- **Mises à jour** : détection locale pour Steam (`StateFlags` + barre de progression en direct) et comparaison des versions publiées pour Epic, panneau dédié dans la barre du haut.
+- **Stats** : heures par plateforme, heures par genre, top 10, activité par année de dernière session et nuage de points note critique vs heures jouées.
+- **Mode démo** : 30 jeux d'exemple utilisables sans aucune clé API (`STEAMMM_DEMO=1` ou interrupteur dans les Réglages).
+
+---
+
+## Installation et développement
+
+Prérequis : **Node.js 22+**.
+
+```bash
+npm install
+```
+
+### Commandes utiles
+
+| Commande | Description |
+|---|---|
+| `npm run dev` | Lance l'application Electron en développement |
+| `npm run dev:web` | Lance uniquement l'interface dans le navigateur (mode démo) |
+| `npm test` | Exécute la suite de tests unitaires et d'interface (Vitest) |
+| `npm run typecheck` | Vérifie le typage TypeScript (`main`, `preload`, `renderer`) |
+| `npm run build` | Compile l'application Electron (`out/`) |
+| `npm run build:win` | Construit l'installeur Windows NSIS (`dist/Steammm-Setup-*.exe`) |
+| `node scripts/screenshots.mjs` | Génère 6 captures d'écran de vérification dans `screenshots/` |
+
+Variables d'environnement utiles en développement :
+- `STEAMMM_DEMO=1` : force le mode démo au démarrage.
+- `STEAMMM_STEAM_PATH` : surcharge le dossier d'installation Steam.
+- `STEAMMM_EPIC_MANIFESTS` : surcharge le dossier des manifests Epic (`.item`).
+
+---
+
+## Configuration des comptes (dans l'appli → Réglages)
+
+Les clés et jetons sont chiffrés localement avec `safeStorage` (DPAPI sous Windows) et ne sont jamais stockés en clair ni envoyés à un tiers.
+
+### 1. Steam
+1. Crée ta clé Steam Web API sur [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey).
+2. Dans tes paramètres de confidentialité Steam, passe **« Détails du jeu »** en **Public** (obligatoire pour que l'API renvoie ta bibliothèque et ton temps de jeu).
+3. Dans Steammm → **Réglages**, indique l'URL de ton profil ou ton SteamID64 (pré-rempli automatiquement si Steam est installé localement) puis ta clé API.
+
+### 2. Epic Games (facultatif)
+- Sans connexion, Steammm détecte déjà tes jeux Epic installés via les manifests locaux (`C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests`).
+- Pour voir **toute** ta bibliothèque Epic (y compris non installés) et détecter les mises à jour :
+  - Clique sur **« Se connecter à Epic »** dans Réglages et connecte-toi dans la fenêtre dédiée.
+  - En cas de souci avec la fenêtre, utilise **« Coller le code »** en collant soit le code d'autorisation brut, soit tout le JSON renvoyé par Epic.
+
+### 3. Notes de la critique IGDB (facultatif)
+Steammm affiche en priorité la note **Metacritic** (via Steam). Pour compléter les jeux sans note Metacritic (notamment Epic) :
+1. Crée une application sur la [console développeur Twitch](https://dev.twitch.tv/console/apps).
+2. Renseigne le **Client ID** et le **Client Secret** dans Réglages → *Notes de la critique*.
+
+---
+
+## Build Windows (`.exe`)
+
+Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tourne sur `windows-latest` à chaque push (ou manuellement via *Run workflow*) et publie l'installeur `Steammm-Setup-*.exe` en artefact téléchargeable.
+
+> L'exécutable n'étant pas signé numériquement en v1, Windows SmartScreen affichera un avertissement au premier lancement (*Informations complémentaires → Exécuter quand même*).
+
+---
+
+## Checklist de test sous Windows
+
+À vérifier lors du premier essai réel sur PC Windows :
+
+- [ ] **Jeux Steam installés détectés** (y compris sur une bibliothèque secondaire si tu as plusieurs disques)
+- [ ] **« Jouer » lance un jeu Steam** (`steam://rungameid/<appid>`)
+- [ ] **« Installer » ouvre Steam sur le bon jeu** (`steam://install/<appid>`)
+- [ ] **Connexion Epic réussie** (fenêtre intégrée ou méthode « Coller le code »)
+- [ ] **Jeux Epic non installés visibles** dans la bibliothèque
+- [ ] **« Installer » / « Jouer » Epic** ouvre bien l'Epic Games Launcher sur le bon jeu
+- [ ] **Badge MAJ Steam apparaît pendant une MAJ et la barre avance** en direct dans le panneau Mises à jour
+- [ ] **MAJ Epic détectée** lorsqu'un jeu Epic installé n'est pas sur la dernière version

@@ -356,7 +356,7 @@ export default function Settings() {
         {settings?.epic.loggedIn ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-[#d4d7e0]">
-              Connecté en tant que <strong>{settings.epic.displayName || 'Epic'}</strong>
+              Synchronisation complète de ta bibliothèque Epic activée.
             </span>
             <button
               type="button"

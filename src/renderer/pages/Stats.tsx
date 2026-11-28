@@ -180,6 +180,8 @@ export default function Stats() {
                     outerRadius={82}
                     strokeWidth={0}
                     isAnimationActive={anim}
+                    animationBegin={0}
+                    animationDuration={450}
                   >
                     {platformChart.map((entry) => (
                       <Cell key={entry.platform} fill={entry.color} />
