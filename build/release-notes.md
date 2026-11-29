@@ -1,6 +1,7 @@
-### Nouveautés : durées, backlog et argent
+### Nouveautés : mises à jour Steam sans quitter Steammm
 
-- **Durée pour finir** (sur chaque fiche) : temps moyen pour l'histoire, avec les extras et à 100 %, et **ta progression** en % d'après ton temps de jeu. Source : IGDB (connecte tes identifiants Twitch dans les Réglages) ; lien vers HowLongToBeat.
-- **Backlog** (Stats) : le temps qu'il te faut pour finir tous tes jeux en cours, la date de fin estimée à ton rythme, et les jeux les plus courts à finir.
-- **Prix et DLC** (sur chaque fiche) : prix actuel avec réduction, liens vers l'historique des prix (SteamDB) et le meilleur prix (IsThereAnyDeal), liste des DLC avec image et prix.
-- **Argent** (Stats) : valeur de ta bibliothèque au prix actuel, coût par heure jouée, ce qui dort sur l'étagère, tes meilleurs investissements et les jeux les plus chers à l'heure.
+- **« Mettre à jour » un jeu Steam** demande maintenant directement à Steam de le mettre à jour (Steam vérifie les fichiers puis télécharge la mise à jour), **sans ouvrir sa page Téléchargements ni lancer le jeu**. Si tu préfères l'ancien comportement : Réglages › Windows › « Mise à jour des jeux Steam ».
+- **Progression détaillée** dans le panneau des mises à jour : étape en cours (vérification, préparation, téléchargement, installation, finalisation), **vitesse** et **temps restant**.
+- **« Tout mettre à jour »** : lance d'un clic toutes les mises à jour Steam disponibles.
+
+Les jeux Epic seront mis à jour directement par Steammm dans une prochaine version.
