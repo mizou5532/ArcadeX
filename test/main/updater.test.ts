@@ -253,6 +253,7 @@ describe('releaseNotesText', () => {
 
   it('joins the notes of a list and returns undefined when empty', () => {
     expect(releaseNotesText([{ version: '0.3.0', note: 'Un' }, { version: '0.2.1', note: null }, { version: '0.2.0', note: 'Deux' }])).toBe('Un Deux');
+    expect(releaseNotesText('### Nouveautés\n\n- **Steam** en `arrière-plan`\n- Epic')).toBe('Nouveautés : • Steam en arrière-plan • Epic');
     expect(releaseNotesText(null)).toBeUndefined();
     expect(releaseNotesText('  <p> </p> ')).toBeUndefined();
   });

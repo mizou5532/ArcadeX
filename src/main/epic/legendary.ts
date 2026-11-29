@@ -1,8 +1,9 @@
 import { spawn as nodeSpawn } from 'node:child_process';
-import { access } from 'node:fs/promises';
+import { access, copyFile, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { UpdatePhase } from '@shared/types';
 import { fetchJson } from '../http';
+import { epicManifestsDir } from './manifests';
 
 /**
  * N° 69 : mises à jour des jeux Epic faites par Steammm, avec Legendary (outil libre utilisé par le
@@ -69,6 +70,72 @@ export const defaultSpawn: SpawnFn = (exe, args, env, onLine) => {
   };
 };
 
+/** Fiche d'un jeu dans `<config Legendary>/installed.json`. */
+export interface LegendaryInstalled { install_path: string; version: string; egl_guid?: string; [k: string]: unknown }
+
+/** Installation d'un jeu par le lanceur Epic (fichier `<InstallationGuid>.item`). */
+export interface EglInstall { guid: string; installLocation: string; version: string; itemFile: string }
+
+export interface FsLike {
+  readFile(file: string): Promise<string>;
+  writeFile(file: string, data: string): Promise<void>;
+  readdir(dir: string): Promise<string[]>;
+  copyFile(from: string, to: string): Promise<void>;
+}
+
+const readText = (f: string) => readFile(f, 'utf8');
+const writeText = async (f: string, d: string) => {
+  const tmp = `${f}.steammm-tmp`;
+  await writeFile(tmp, d, 'utf8');
+  await rename(tmp, f);
+};
+
+export const samePath = (a: string, b: string): boolean =>
+  path.win32.normalize(a).replace(/[\\/]+$/, '').toLowerCase() === path.win32.normalize(b).replace(/[\\/]+$/, '').toLowerCase();
+
+/** Cherche la fiche du lanceur Epic d'un jeu (même AppName, installation complète). */
+export async function findEglInstall(appName: string, dir: string, fs?: FsLike): Promise<EglInstall | null> {
+  let names: string[];
+  try {
+    names = await (fs?.readdir ?? readdir)(dir);
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    if (!/^[0-9A-F]{32}\.item$/i.test(name)) continue;
+    const itemFile = path.join(dir, name);
+    try {
+      const m = JSON.parse(await (fs?.readFile ?? readText)(itemFile)) as Record<string, unknown>;
+      if (m.AppName !== appName || m.bIsIncompleteInstall === true) continue;
+      if (typeof m.InstallLocation !== 'string' || !m.InstallLocation) continue;
+      return {
+        guid: typeof m.InstallationGuid === 'string' && m.InstallationGuid ? m.InstallationGuid : name.slice(0, 32),
+        installLocation: m.InstallLocation,
+        version: typeof m.AppVersionString === 'string' ? m.AppVersionString : '',
+        itemFile,
+      };
+    } catch {
+      /* fiche illisible */
+    }
+  }
+  return null;
+}
+
+/**
+ * Met le lanceur Epic au courant d'une nouvelle version installée par Legendary, comme l'export de
+ * Legendary : manifeste de la version dans `<jeu>/.egstore/<guid>.manifest` et `AppVersionString`.
+ */
+export async function exportToEgl(appName: string, version: string, egl: EglInstall, configDir: string, fs?: FsLike): Promise<void> {
+  const manifests = path.join(configDir, 'manifests');
+  const files = await (fs?.readdir ?? readdir)(manifests);
+  const wanted = files.find((f) => f.startsWith(`${appName}_`) && f.endsWith(`_${version}.manifest`));
+  if (!wanted) throw new Error('manifest-missing');
+  await (fs?.copyFile ?? copyFile)(path.join(manifests, wanted), path.join(egl.installLocation, '.egstore', `${egl.guid}.manifest`));
+  const item = JSON.parse(await (fs?.readFile ?? readText)(egl.itemFile)) as Record<string, unknown>;
+  item.AppVersionString = version;
+  await (fs?.writeFile ?? writeText)(egl.itemFile, JSON.stringify(item, null, '\t'));
+}
+
 export interface LegendaryDeps {
   /** Chemin de legendary.exe (null : absent, mises à jour Epic par le lanceur Epic). */
   exePath: string | null;
@@ -78,6 +145,9 @@ export interface LegendaryDeps {
   spawn?: SpawnFn;
   exchange?: (accessToken: string) => Promise<string>;
   exists?: (file: string) => Promise<boolean>;
+  /** Dossier des fiches du lanceur Epic (défaut : ProgramData). */
+  eglManifestsDir?: string;
+  fs?: FsLike;
 }
 
 const fileExists = (f: string) => access(f).then(() => true, () => false);
@@ -115,21 +185,59 @@ export class LegendaryUpdater {
     if ((await this.run(['auth', '--token', code])) !== 0) throw new Error('legendary-auth');
   }
 
-  /** Met à jour un jeu Epic installé par le lanceur Epic ; `onProgress` reçoit la progression. */
+  private async readInstalled(): Promise<Record<string, LegendaryInstalled>> {
+    try {
+      return JSON.parse(await (this.deps.fs?.readFile ?? readText)(path.join(this.deps.configDir, 'installed.json'))) as Record<string, LegendaryInstalled>;
+    } catch {
+      return {};
+    }
+  }
+
+  /**
+   * Met à jour un jeu Epic installé par le lanceur Epic, **dans son dossier** ; `onProgress` reçoit la progression.
+   *
+   * `egl-sync` de Legendary n'importe pas les jeux du lanceur Epic quand `MainGameAppName` est vide
+   * (cas réel : il les prend pour des DLC), et `legendary update` installait alors une 2ᵉ copie du
+   * jeu ailleurs. On lie donc nous-mêmes Legendary à l'installation d'Epic :
+   *  1. `import` du dossier d'Epic si Legendary ne connaît pas ce jeu à cet endroit et dans cette version ;
+   *  2. contrôle : Legendary doit pointer sur le dossier d'Epic, sinon on s'arrête sans rien télécharger ;
+   *  3. `repair` après un import (Legendary note la dernière version sans que les fichiers le soient : la
+   *     vérification retélécharge seulement les fichiers changés), sinon `update` ;
+   *  4. le lanceur Epic est mis au courant comme le fait l'export de Legendary (manifeste dans
+   *     `.egstore` et `AppVersionString` de sa fiche).
+   */
   async update(appName: string, onProgress: (p: LegendaryProgress) => void): Promise<void> {
     if (!/^[\w.-]{1,120}$/.test(appName)) throw new Error('Argument invalide');
     if (this.running.has(appName)) return;
     onProgress({ phase: 'preallocating' });
+    const egl = await findEglInstall(appName, this.deps.eglManifestsDir ?? epicManifestsDir(), this.deps.fs);
+    if (!egl) throw new Error('epic-not-installed');
     await this.ensureLoggedIn();
     if (!this.synced) {
-      // Liste des jeux (base de Legendary) puis import des jeux installés par le lanceur Epic.
+      // Base de Legendary (métadonnées des jeux possédés), nécessaire à l'import.
       await this.run(['list-games', '--json']);
-      if ((await this.run(['-y', 'egl-sync', '--one-shot'])) !== 0) throw new Error('legendary-sync');
       this.synced = true;
     }
-    let state: LegendaryProgress = { phase: 'preallocating' };
+
+    let known = (await this.readInstalled())[appName];
+    const linked = !!known && samePath(known.install_path, egl.installLocation) && known.version === egl.version;
+    if (!linked) {
+      // Une fiche Legendary ailleurs ou dans une autre version : on l'oublie sans toucher aux fichiers.
+      if (known) await this.run(['-y', 'uninstall', '--keep-files', appName]);
+      if ((await this.run(['-y', 'import', '--skip-dlcs', appName, egl.installLocation])) !== 0) throw new Error('legendary-import');
+      known = (await this.readInstalled())[appName];
+    }
+    if (!known || !samePath(known.install_path, egl.installLocation)) throw new Error('legendary-path');
+    if (known.egl_guid !== egl.guid) {
+      const all = await this.readInstalled();
+      all[appName] = { ...all[appName], egl_guid: egl.guid };
+      await (this.deps.fs?.writeFile ?? writeText)(path.join(this.deps.configDir, 'installed.json'), JSON.stringify(all, null, 2));
+    }
+
+    let state: LegendaryProgress = { phase: linked ? 'preallocating' : 'verifying' };
+    onProgress(state);
     const code = await this.run(
-      ['-y', 'update', appName, '--skip-sdl'],
+      ['-y', linked ? 'update' : 'repair', appName, '--skip-sdl'],
       (line) => {
         const p = parseLegendaryLine(line);
         if (!p) return;
@@ -140,8 +248,9 @@ export class LegendaryUpdater {
     );
     if (code !== 0) throw new Error(this.cancelled.delete(appName) ? 'cancelled' : 'legendary-update');
     onProgress({ ...state, phase: 'finishing', percent: 100 });
-    // Garde le lanceur Epic au courant de la nouvelle version (sinon il croirait le jeu à mettre à jour).
-    await this.run(['-y', 'egl-sync', '--one-shot']).catch(() => -1);
+    // Le lanceur Epic doit voir la nouvelle version (sinon il croirait le jeu encore à mettre à jour).
+    const done = (await this.readInstalled())[appName];
+    if (done?.version) await exportToEgl(appName, done.version, egl, this.deps.configDir, this.deps.fs).catch(() => undefined);
   }
 
   private readonly cancelled = new Set<string>();

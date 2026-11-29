@@ -45,6 +45,10 @@ export function releaseNotesText(notes: UpdateInfoLike['releaseNotes']): string 
       }
       return ENTITIES[name!.toLowerCase()] ?? m;
     })
+    // Notes écrites en Markdown (build/release-notes.md) : titres, gras, code et puces en texte simple.
+    .replace(/^\s*#{1,6}\s+(.*)$/gm, '$1 :')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/\*\*|__|`/g, '')
     .replace(/\s+/g, ' ')
     .trim();
   if (!text) return undefined;
