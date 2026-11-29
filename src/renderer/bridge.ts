@@ -413,6 +413,27 @@ export function createDemoApi(): SteammmApi {
       collectionStyles = rest;
       emit();
     },
+    setFullScreen: async (on) => {
+      try {
+        if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+          return true;
+        }
+        if (!on && document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+          return false;
+        }
+      } catch {
+        // Ignoré si le navigateur refuse le plein écran hors geste utilisateur
+      }
+      return Boolean(document.fullscreenElement);
+    },
+    getSalonInfo: async () => ({
+      sunshineInstalled: true,
+      sunshinePath: 'C:\\Program Files\\Sunshine\\sunshine.exe',
+      launchCommand: '"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon',
+      platform: 'win32',
+    }),
     getSettings: async () => ({ ...state }),
     saveSteam: async ({ profile }) => {
       state = { ...state, steam: { configured: true, steamId: profile, personaName: profile || 'Démo' } };

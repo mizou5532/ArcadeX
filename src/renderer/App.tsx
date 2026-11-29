@@ -25,6 +25,7 @@ import FriendProfile from './pages/FriendProfile';
 import FriendsHub from './pages/FriendsHub';
 import Settings from './pages/Settings';
 import Wishlist from './pages/Wishlist';
+import Salon from './pages/Salon';
 import { useAppearance, useReducedMotionPref } from './appearance';
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
@@ -103,11 +104,17 @@ export function Shell() {
   // Fondu d'entrée court, sans attendre la sortie de l'ancienne page (~150 ms au lieu de ~470 ms, n° 7).
   const duration = reduced ? 0 : 0.15;
 
+  const isSalon = location.pathname === '/salon';
+
   const contentColumn = (
     <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-      <TopBar overlay={overlay} scrolled={overlay && scrolled} minimal={brume} onOpenSearch={() => setSearchOpen(true)} />
-      <ErrorBanner overlay={overlay} />
-      <main ref={mainRef} onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">
+      {!isSalon && (
+        <>
+          <TopBar overlay={overlay} scrolled={overlay && scrolled} minimal={brume} onOpenSearch={() => setSearchOpen(true)} />
+          <ErrorBanner overlay={overlay} />
+        </>
+      )}
+      <main ref={mainRef} onScroll={onMainScroll} className={`relative min-h-0 flex-1 ${isSalon ? 'overflow-hidden' : 'overflow-y-auto'}`}>
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: reduced ? 0 : 6 }}
@@ -123,6 +130,7 @@ export function Shell() {
             <Route path="/friend/:steamId" element={<FriendProfile />} />
             <Route path="/friends" element={<FriendsHub />} />
             <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/salon" element={<Salon />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
@@ -133,9 +141,9 @@ export function Shell() {
 
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
-      <div className={`relative flex h-full overflow-hidden ${brume ? 'flex-row' : 'flex-col'}`}>
-        <ThemeBackdrop />
-        {brume && <BrumeSidebar />}
+      <div className={`relative flex h-full overflow-hidden ${brume && !isSalon ? 'flex-row' : 'flex-col'}`}>
+        {!isSalon && <ThemeBackdrop />}
+        {brume && !isSalon && <BrumeSidebar />}
         {contentColumn}
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} onOpenHelp={openHelp} />}
         {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}

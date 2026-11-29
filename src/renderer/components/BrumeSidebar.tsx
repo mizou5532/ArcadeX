@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Heart, Home, Library, Settings, Tag, Users } from 'lucide-react';
+import { BarChart3, Heart, Home, Library, Settings, Tag, Tv, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
@@ -101,6 +101,10 @@ export function BrumeSidebar() {
                 {wishlistAlerts}
               </span>
             )}
+          </NavLink>
+          <NavLink to="/salon" className={({ isActive }) => itemCls(isActive)}>
+            <Tv size={16} aria-hidden />
+            <span>Mode salon</span>
           </NavLink>
           <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
             <Settings size={16} aria-hidden />

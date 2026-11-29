@@ -6,6 +6,7 @@ import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
+import { detectSalonInfo } from './salon';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { FriendProfileService } from './friend-profile-service';
 import type { SyncService } from './sync-service';
@@ -131,7 +132,10 @@ export function registerIpc(
         !u.startsWith('https://store.epicgames.com/') &&
         !u.startsWith('https://store.steampowered.com/') &&
         !u.startsWith('https://isthereanydeal.com/') &&
-        !u.startsWith('https://steamcommunity.com/')
+        !u.startsWith('https://steamcommunity.com/') &&
+        !u.startsWith('https://github.com/LizardByte/Sunshine') &&
+        !u.startsWith('https://moonlight-stream.org/') &&
+        !u.startsWith('https://localhost:47990')
       ) {
         throw new Error('Lien non autorisé');
       }
@@ -239,6 +243,13 @@ export function registerIpc(
       });
     },
     deleteSmartCollection: (id) => service.deleteSmartCollection(str(id)),
+    setFullScreen: async (on) => {
+      const win = getWindow();
+      if (!win) return false;
+      win.setFullScreen(on === true);
+      return win.isFullScreen();
+    },
+    getSalonInfo: async () => detectSalonInfo(process.execPath),
     getSettings: () => settings.getSettings(),
     saveSteam: async (input) => {
       const view = await settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) });

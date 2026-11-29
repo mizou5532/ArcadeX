@@ -56,6 +56,8 @@ const api: SteammmApi = {
   setCollectionLayout: invoke('setCollectionLayout'),
   saveSmartCollection: invoke('saveSmartCollection'),
   deleteSmartCollection: invoke('deleteSmartCollection'),
+  setFullScreen: invoke('setFullScreen'),
+  getSalonInfo: invoke('getSalonInfo'),
   getSettings: invoke('getSettings'),
   saveSteam: invoke('saveSteam'),
   epicLogin: invoke('epicLogin'),

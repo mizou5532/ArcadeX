@@ -221,6 +221,13 @@ export interface HistoricalLow {
   at?: string;
   isCurrentLow: boolean;
 }
+/** N° 77 : état de Sunshine et commande de lancement pour le mode salon. */
+export interface SalonInfo {
+  sunshineInstalled: boolean;
+  sunshinePath?: string;
+  launchCommand: string;
+  platform: string;
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
@@ -262,6 +269,9 @@ export interface SteammmApi {
   /** N° 88 : collections intelligentes (créer / modifier / supprimer). */
   saveSmartCollection(col: SmartCollection): Promise<void>;
   deleteSmartCollection(id: string): Promise<void>;
+  /** N° 77 : mode salon (plein écran + infos Sunshine / Moonlight). */
+  setFullScreen(on: boolean): Promise<boolean>;
+  getSalonInfo(): Promise<SalonInfo>;
   getSettings(): Promise<SettingsView>;
   saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;

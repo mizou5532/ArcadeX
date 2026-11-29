@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 publié (`v0.3.52`)**. **En attente d'OK** avant d'attaquer le Lot 3 (validation préalable du n° 91).
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), Lot 2 publié (`v0.3.52`, run `46317993148` vert), **Lot 3 en cours** (n° 77 Mode salon fait à la demande de l'utilisateur ; reste : 91 à valider, 75, 74, 73).
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -434,15 +434,15 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 80 | Prix réellement payé par jeu | ✅ fait (`5d193ad`) — `paidPrice` (centimes) + `purchasedAt` (`YYYY-MM-DD`) dans `UserData.purchases` + synchro PC/Mac (`sync-merge.ts`), saisie sur la fiche (`GamePrices.tsx`), distinction « Total réellement dépensé » vs « Valeur actuelle » et vrai coût par heure dans `computeMoney` (`src/shared/money.ts`) et `MoneyBlock` (`StatsInsights.tsx`). |
 | 81 | Suivi des mods Workshop | ✅ fait (`c4196ee`) — lecture locale `appworkshop_<appId>.acf` (`src/main/steam/workshop.ts`, 0 appel réseau), badge `N mods` sur les jaquettes (`GameCover.tsx`), section « Mods Workshop » sur la fiche Steam (`GameDetail.tsx` + `detail-layout.ts`) avec taille, date de mise à jour et lien direct Workshop (`steamcommunity.com` autorisé dans `openExternalUrl`). |
 
-### Lot 3 — gros chantiers ou à valider avant de coder (en attente de l'OK après le lot 2)
+### Lot 3 — gros chantiers ou à valider avant de coder (en cours — cible : version 0.3.53)
 
 | N° | Titre | État |
 |---|---|---|
+| 77 | Mode salon : jouer sur la télé (Sunshine + Moonlight) | ✅ fait — page plein écran `/salon` (`src/renderer/pages/Salon.tsx`, 10-foot UI, fond immersif, carrousel géant, catégories LB/RB, lancement Steam/Epic, horloge, légende manette, modale Guide TV Sunshine + Moonlight avec commande `--salon` prête à copier), détection Sunshine (`src/main/salon.ts`), argument CLI `--salon` au démarrage et sur `second-instance`, `setFullScreen` IPC, boutons TV dans `TopBar` et `BrumeSidebar`. À tester en réel avec Sunshine + Moonlight + manette. |
 | 91 | Succès Epic sur les fiches (valider d'abord ce qu'Epic expose ; sinon arrêter) | ⬜ à valider |
 | 75 | Sauvegarde des parties (backup des saves) | ⬜ à faire |
 | 74 | Autres sources : GOG, Xbox / Game Pass, ajout manuel | ⬜ à faire |
 | 73 | Émulation / rétro comme plateforme locale | ⬜ à faire |
-| 77 | Mode salon : jouer sur la télé (Sunshine + Moonlight) | ⬜ à faire |
 
 ## 9. Journal
 
@@ -543,3 +543,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 80 fait (Lot 2, cible v0.3.52)** : prix réellement payé par jeu (`paidPrice` + `purchasedAt` persistés dans `UserData.purchases` et synchronisés PC/Mac, saisie/effacement sur la fiche dans `GamePrices.tsx`, distinction « Total réellement dépensé » vs « Valeur actuelle » et vrai coût par heure dans `computeMoney` et `MoneyBlock` avec repli sur le prix boutique quand non renseigné). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 81** (suivi des mods Workshop).
 - 2026-11-29 — **N° 81 fait (Lot 2 terminé, v0.3.52)** : suivi des mods Steam Workshop (`src/main/steam/workshop.ts` lisant localement `steamapps/workshop/appworkshop_<appId>.acf` sans appel réseau, badge `N` mods sur `GameCover.tsx`, section « Mods Workshop » dans `GameDetail.tsx` et `detail-layout.ts` avec taille, date de mise à jour et liens directs Workshop). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Étape suivante : suite complète + publication `v0.3.52`, puis attendre l'OK avant le Lot 3.
 - 2026-11-29 — **Version 0.3.52 (Lot 2 complet)** : 104 fichiers / **662 tests OK** (correctif de référence `DEMO_GAMES` dans `LibraryService.view()`), typecheck et build propres. Notes de version dans `build/release-notes.md`, workflow `release.yml` déclenché sur `main`. **En attente de l'OK de l'utilisateur avant d'attaquer le Lot 3** (en commençant par valider ce qu'Epic expose pour les succès n° 91 avant d'écrire du code).
+- 2026-11-29 — **Release v0.3.52 publiée (verte)** : run `46317993148` réussi (Windows + Mac). **N° 77 fait (Lot 3 démarré par le Mode salon à la demande de l'utilisateur)** : interface plein écran `/salon` (`src/renderer/pages/Salon.tsx`, 10-foot UI, fond immersif, carrousel géant, catégories Récents/Installés/Favoris/Soirée entre amis/Tous sur LB/RB, horloge, légende manette, modale Guide TV Sunshine + Moonlight avec détection locale `src/main/salon.ts` et commande `"<exe>" --salon` prête à copier), argument `--salon` au démarrage et sur `second-instance`, `setFullScreen` IPC, accès rapide TV dans `TopBar` et `BrumeSidebar`. Tests ciblés, typecheck, build et captures 1920×1080 OK (0 erreur console). À tester en réel avec Sunshine + Moonlight + manette.

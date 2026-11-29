@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Download, Home, RefreshCw, Search, Tag } from 'lucide-react';
+import { ArrowLeft, Download, Home, RefreshCw, Search, Tag, Tv } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
@@ -159,6 +159,17 @@ export function TopBar({
                 {wishlistAlerts}
               </span>
             )}
+          </button>
+        )}
+        {!minimal && (
+          <button
+            type="button"
+            aria-label="Mode salon (TV)"
+            title="Mode salon (interface TV & manette)"
+            className={`${ICON_BTN} ${glass}`}
+            onClick={() => navigate('/salon')}
+          >
+            <Tv size={17} />
           </button>
         )}
         <div ref={updatesWrapRef} className="relative">

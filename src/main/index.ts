@@ -33,6 +33,7 @@ import { AppUpdateService, packagedUpdater } from './updater';
 import { githubCheckOnlyUpdater, releasePageUrl } from './github-release';
 import { fetchJson } from './http';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
+import { hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
 
@@ -165,10 +166,13 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
     e.preventDefault();
     if (decision === 'external') void shell.openExternal(e.url);
   });
+  const startInSalon = hasSalonArg(process.argv);
+  if (startInSalon) win.setFullScreen(true);
   if (process.env['ELECTRON_RENDERER_URL']) {
-    void win.loadURL(process.env['ELECTRON_RENDERER_URL']);
+    const base = process.env['ELECTRON_RENDERER_URL'];
+    void win.loadURL(startInSalon ? `${base}#/salon` : base);
   } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'));
+    void win.loadFile(join(__dirname, '../renderer/index.html'), startInSalon ? { hash: '/salon' } : undefined);
   }
 }
 
@@ -429,8 +433,17 @@ else app.whenReady().then(async () => {
   };
   app.on('second-instance', (_e, argv) => {
     const id = playArgFrom(argv);
-    if (id) void play(id);
-    else showMainWindow();
+    if (id) {
+      void play(id);
+    } else if (hasSalonArg(argv)) {
+      showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.setFullScreen(true);
+        void mainWindow.webContents.executeJavaScript('window.location.hash = "#/salon"').catch(() => undefined);
+      }
+    } else {
+      showMainWindow();
+    }
   });
   const firstPlay = playArgFrom(process.argv);
   if (firstPlay) void service.snapshot().then(() => play(firstPlay));
