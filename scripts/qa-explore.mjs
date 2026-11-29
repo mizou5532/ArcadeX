@@ -120,7 +120,11 @@ try {
     if ((await header.getAttribute('data-scrolled')) !== 'false') throw new Error('data-scrolled not reset');
   });
   await step('game detail scroll', async () => { await p.mouse.wheel(0, 900); await p.waitForTimeout(700); await shot('04-game-scrolled'); await p.mouse.wheel(0, 900); await p.waitForTimeout(700); await shot('05-game-bottom'); });
-  await step('carousel next', async () => { const n = p.getByRole('button', { name: 'Captures suivantes' }); if (await n.count()) { await n.click(); await p.waitForTimeout(500); } });
+  await step('carousel next', async () => {
+    const media = p.getByRole('region', { name: 'Médias' }).getByRole('button', { expanded: false });
+    if (await media.count()) { await media.first().click(); await p.waitForTimeout(500); }
+    const n = p.getByRole('button', { name: 'Captures suivantes' }); if (await n.count()) { await n.click(); await p.waitForTimeout(500); }
+  });
   await step('lightbox open/arrow/escape', async () => {
     await p.getByRole('button', { name: /Agrandir la capture 1/ }).first().click(); await p.waitForTimeout(500);
     await shot('06-lightbox'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
@@ -179,8 +183,10 @@ try {
     await p.keyboard.press('Escape');
     const favChip = p.getByRole('toolbar', { name: 'Filtres' }).getByRole('button', { name: /^Favoris/ }); await favChip.click(); await p.waitForTimeout(300);
     log.push(`     favoris after toggle: ${await count()}`);
-    const col = p.getByRole('toolbar', { name: 'Filtres' }).getByRole('button', { name: /À finir/ });
-    if (!(await col.count())) throw new Error('collection chip missing'); await col.click(); await p.waitForTimeout(300);
+    await p.getByRole('toolbar', { name: 'Filtres' }).getByRole('button', { name: /^Collections/ }).click(); await p.waitForTimeout(300);
+    const col = p.getByRole('menuitemcheckbox', { name: /À finir/ });
+    if (!(await col.count())) throw new Error('collection missing in the Collections menu'); await col.click(); await p.waitForTimeout(300);
+    await p.keyboard.press('Escape');
     log.push(`     "À finir": ${await count()}`); await shot('14-collection');
   });
 
@@ -260,8 +266,8 @@ try {
     await p.evaluate(() => localStorage.setItem('steammm.demoAppUpdate', '1'));
     await go('#/library'); await p.reload(); await p.waitForTimeout(1200);
     await pastille().click(); await p.waitForTimeout(400);
-    const dlg = p.getByRole('dialog', { name: /Nouvelle version de Steammm/ });
-    if (!(await dlg.getByText('Steammm 0.9.9 est disponible').count())) throw new Error('popover title missing');
+    const dlg = p.getByRole('dialog', { name: /Nouvelle version d.ArcadeX/ });
+    if (!(await dlg.getByText('ArcadeX 0.9.9 est disponible').count())) throw new Error('popover title missing');
     await shot('33-app-update'); await audit('app-update');
     await dlg.getByRole('button', { name: 'Télécharger et installer' }).click(); await p.waitForTimeout(600);
     if (!(await dlg.getByRole('progressbar', { name: /Téléchargement/ }).count())) throw new Error('no progress bar');
@@ -274,7 +280,7 @@ try {
   });
   await step('app update: settings card shows the ready version', async () => {
     await go('#/settings');
-    if (!(await p.getByText(/Steammm 0\.9\.9 est prêt/).count())) throw new Error('settings status missing');
+    if (!(await p.getByText(/ArcadeX 0\.9\.9 est prêt/).count())) throw new Error('settings status missing');
     await p.mouse.wheel(0, 3000); await p.waitForTimeout(400); await shot('36-settings-app-update');
   });
   await step('app update: top bar stays on one line at 1100 px with the pastille', async () => {
