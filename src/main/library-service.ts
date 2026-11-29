@@ -20,6 +20,7 @@ import { borrowTwinArt, epicGamesNeedingArt, searchSteamArt, type StoreSearch } 
 import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { openSteamQuietly } from './steam/quiet';
+import { isSteamTool } from './steam/tools';
 import { SteamUpdateQueue } from './steam/update-queue';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
@@ -522,7 +523,7 @@ export class LibraryService extends EventEmitter {
     }
 
     // Assign before any await: background enrichment may patch this.games meanwhile.
-    const rawGames = borrowTwinArt([...steamGames, ...epicGames]);
+    const rawGames = borrowTwinArt([...steamGames.filter((g) => !isSteamTool(g.platformId, g.title)), ...epicGames]);
     const historyChanged = this.recordHistory(rawGames);
     this.games = this.withUserData(rawGames);
     this.errors = errors;
@@ -850,6 +851,7 @@ export class LibraryService extends EventEmitter {
       return u;
     });
     for (const a of byId.values()) {
+      if (isSteamTool(a.appId, a.name)) continue;
       changed = true;
       next.push({
         id: `steam:${a.appId}`, platform: 'steam', platformId: a.appId, title: a.name, installed: true,

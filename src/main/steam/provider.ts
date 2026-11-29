@@ -2,6 +2,7 @@ import type { Game, SourceError } from '@shared/types';
 import { HttpError } from '../http';
 import { getOwnedGames, getStoreAssets, steamArt, type OwnedGame } from './api';
 import { readInstalledSteamApps, type InstalledSteamApp } from './local';
+import { isSteamTool } from './tools';
 
 function toError(e: unknown): SourceError {
   if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
@@ -38,7 +39,7 @@ export async function loadSteamGames(
   }
   const inst = new Map(installed.map((a) => [a.appId, a]));
   const ownedMap = new Map((owned ?? []).map((g) => [g.appId, g]));
-  const ids = new Set([...ownedMap.keys(), ...inst.keys()]);
+  const ids = new Set([...ownedMap.keys(), ...inst.keys()].filter((id) => !isSteamTool(id, ownedMap.get(id)?.name ?? inst.get(id)?.name)));
   // Ticket #6 : vraies adresses des images (jeux récents) ; en cas d'échec, chemins fixes.
   const assets = await (opts.storeAssets ?? getStoreAssets)([...ids]).catch(() => new Map<string, Partial<Game['art']>>());
   const games: Game[] = [...ids].map((appId) => {

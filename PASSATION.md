@@ -32,7 +32,7 @@ Dernière mise à jour : 2026-11-28 — Lots 1–5 terminés (43/49 idées) ; de
 - **CHANTIER EN COURS (2026-11-28, soir) — lot « A » choisi par l'utilisateur** parmi les propositions faites après la 0.3.39 :
   - **A1 Fiches Epic enrichies** : description, année, genres, captures, note de la critique, via la fiche Steam du même jeu (même correspondance de titre que les jaquettes de secours), sans IGDB ; le tri par année doit marcher pour les jeux Epic.
   - **A2 Temps de jeu Epic mesuré par Steammm** : Epic ne donne le temps que pour 7 jeux sur 104 ; repérer les processus des jeux Epic installés (dossier `InstallLocation`) et compter les sessions.
-  - **A3 Masquer les outils Steam** (SteamVR, Steamworks Common Redistributables…) par défaut : ils faussent les stats.
+  - **A3 Masquer les outils Steam** — ✅ FAIT : `src/main/steam/tools.ts` (`isSteamTool` : liste d'AppID + motif de nom ; SteamVR, Steamworks Common Redistributables, Proton, Steam Linux Runtime…), filtré dans `loadSteamGames`, dans `LibraryService.load` (cache) et `refreshUpdateStates`. Wallpaper Engine reste (vrai logiciel utilisé).
   - **A4 MAJ Steam sans vérification complète** : `steam://validate` relit tout le jeu ; chercher une commande qui lance seulement la MAJ.
   - **A6 Pastille « Nouvelle version »** : vérifier aussi au démarrage et au retour dans l'appli (le 2026-11-28 il a fallu cliquer « Rechercher »).
   - Aussi demandés : **3 propositions de logo** et **5 propositions de nom** (« Steammm » est un nom temporaire).
