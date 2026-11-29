@@ -109,15 +109,16 @@ export default function GameDetail() {
     [navigate, browseIds],
   );
 
-  // N° 15 : ← → pour parcourir les fiches (sans conflit avec Alt+←/→ ni les modales/champs).
+  // N° 15 : Page préc. / Page suiv. (LB / RB à la manette) pour parcourir les fiches ; les flèches servent
+  // à la navigation au clavier (spatial-nav.ts).
   useEffect(() => {
     if (browseIds.length <= 1) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.key !== 'PageUp' && e.key !== 'PageDown') return;
       if (isTyping(e.target)) return;
       if (document.querySelector('[role="dialog"]')) return;
-      const target = e.key === 'ArrowLeft' ? prevGame : nextGame;
+      const target = e.key === 'PageUp' ? prevGame : nextGame;
       if (!target) return;
       e.preventDefault();
       goTo(target);

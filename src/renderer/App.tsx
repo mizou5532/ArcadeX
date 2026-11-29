@@ -12,6 +12,8 @@ import { emitToast } from './toast';
 import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
 import { useGlobalShortcuts } from './shortcuts';
+import { useSpatialNavigation } from './spatial-nav';
+import { useGamepadNavigation } from './gamepad';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
 import { ThemeBackdrop } from './components/ThemeBackdrop';
 import { BrumeSidebar } from './components/BrumeSidebar';
@@ -65,6 +67,8 @@ export function Shell() {
   const openSearch = useCallback(() => setSearchOpen(true), []);
   const openHelp = useCallback(() => setHelpOpen(true), []);
   useGlobalShortcuts({ openSearch, openHelp });
+  useSpatialNavigation();
+  useGamepadNavigation({ openSearch });
 
   const overlay = !brume && isOverlayRoute(location.pathname);
   const onMainScroll = (e: React.UIEvent<HTMLElement>) => {

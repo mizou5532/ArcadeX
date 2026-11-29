@@ -93,7 +93,7 @@ describe('page Fiche de jeu', () => {
     expect(startSpy).toHaveBeenCalled();
   });
 
-  it('parcourt les fiches avec les boutons et les flèches ← → dans l’ordre de la liste filtrée (n° 15)', async () => {
+  it('parcourt les fiches avec les boutons et Page préc. / Page suiv. dans l’ordre de la liste filtrée (n° 15)', async () => {
     const user = userEvent.setup();
     const list = ['epic:Calluna', 'steam:1030300', 'steam:753640'];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -116,18 +116,18 @@ describe('page Fiche de jeu', () => {
     expect((await screen.findAllByText('16/52'))[0]).toBeInTheDocument();
 
     // Flèche → → Outer Wilds (3 / 3)
-    await user.keyboard('{ArrowRight}');
+    await user.keyboard('{PageDown}');
     expect(await screen.findByText('3 / 3')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Fiche suivante/ })).toBeDisabled();
 
     // Flèche ← → retour sur Silksong (2 / 3)
-    await user.keyboard('{ArrowLeft}');
+    await user.keyboard('{PageUp}');
     expect(await screen.findByText('2 / 3')).toBeInTheDocument();
 
     // Quand une fenêtre modale (succès) est ouverte, → ne change pas de fiche
     await user.click(screen.getByRole('button', { name: /Tous les 52/ }));
     expect(await screen.findByRole('dialog', { name: /Succès/ })).toBeInTheDocument();
-    await user.keyboard('{ArrowRight}');
+    await user.keyboard('{PageDown}');
     expect(screen.getByText('2 / 3')).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('page Fiche de jeu', () => {
     await user.click(cards[0]);
 
     expect(await screen.findByText(`1 / ${cards.length}`)).toBeInTheDocument();
-    await user.keyboard('{ArrowRight}');
+    await user.keyboard('{PageDown}');
     expect(await screen.findByText(`2 / ${cards.length}`)).toBeInTheDocument();
   });
 

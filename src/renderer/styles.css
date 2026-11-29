@@ -463,3 +463,16 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Navigation au clavier / à la manette : contour bien visible sur l'élément sélectionné (spatial-nav.ts). */
+html[data-nav='keys'] :focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+html[data-nav='keys'] [role='menuitem']:focus,
+html[data-nav='keys'] [role='menuitemcheckbox']:focus,
+html[data-nav='keys'] [role='menuitemradio']:focus,
+html[data-nav='keys'] [role='option']:focus {
+  outline-offset: -2px;
+}

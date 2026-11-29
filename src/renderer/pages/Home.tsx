@@ -53,6 +53,7 @@ function LandscapeCard({
     >
       <Link
         to={gamePath(game.id)}
+        data-nav-default
         onClick={(e) => {
           e.preventDefault();
           onOpen(game);

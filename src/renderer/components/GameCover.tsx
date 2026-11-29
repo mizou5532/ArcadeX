@@ -79,6 +79,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
     <article
       tabIndex={0}
       data-index={index}
+      data-nav-default
       aria-selected={selection ? selection.selected : undefined}
       onClick={() => {
         if (selection) return selection.onToggle();

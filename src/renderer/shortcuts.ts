@@ -12,10 +12,11 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'Alt ← · Alt →', label: 'Page précédente · suivante (ou boutons latéraux de la souris)' },
   { keys: 'F5', label: 'Actualiser la bibliothèque' },
   { keys: 'Ctrl + · Ctrl − · Ctrl 0', label: "Agrandir · réduire · taille normale de l'interface" },
-  { keys: '← ↑ → ↓', label: 'Se déplacer entre les jaquettes' },
-  { keys: '← · →', label: 'Fiche précédente · suivante (sur une fiche)' },
-  { keys: 'Entrée · Ctrl Entrée', label: 'Ouvrir la fiche · Jouer (ou installer)' },
-  { keys: 'Échap', label: 'Fermer un menu ou une fenêtre' },
+  { keys: '← ↑ → ↓', label: 'Se déplacer partout (jaquettes, boutons, menus) ; la 1re flèche sélectionne' },
+  { keys: 'Page préc. · Page suiv.', label: 'Fiche précédente · suivante (sur une fiche)' },
+  { keys: 'Entrée · Ctrl Entrée', label: 'Ouvrir / valider · Jouer (ou installer)' },
+  { keys: 'Échap', label: 'Fermer un menu ou une fenêtre, sinon revenir en arrière' },
+  { keys: 'Manette', label: 'Croix ou stick : se déplacer · A : valider · B : retour · LB / RB : fiche précédente / suivante · Menu : rechercher' },
   { keys: '?', label: 'Afficher cette aide' },
 ];
 
