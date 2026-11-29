@@ -7,7 +7,14 @@ export interface Achievement {
   hidden?: boolean;
 }
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
-export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
+/** N° 68 : étape d'une mise à jour Steam (d'après les StateFlags de l'ACF). */
+export type UpdatePhase = 'verifying' | 'preallocating' | 'downloading' | 'installing' | 'finishing';
+export interface UpdateState {
+  status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number;
+  phase?: UpdatePhase;
+  /** N° 68 : vitesse lissée (octets/s) pendant le téléchargement. */
+  bytesPerSecond?: number;
+}
 export interface SteamReviews { score: number; label: string; total: number }
 /** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit. */
 export interface Price { currency: string; initial: number; final: number; discount: number; free?: boolean }
@@ -103,7 +110,11 @@ export interface AppUpdateState {
   failedAction?: 'check' | 'download';
 }
 /** N° 38 : intégration Windows (zone de notification, démarrage, notifications). */
-export interface SystemPrefs { launchAtStartup: boolean; closeToTray: boolean; notifications: boolean; supported: boolean }
+export interface SystemPrefs {
+  launchAtStartup: boolean; closeToTray: boolean; notifications: boolean; supported: boolean;
+  /** N° 68 : « Mettre à jour » un jeu Steam : déclencher directement, ou ouvrir les Téléchargements de Steam. */
+  steamUpdateMode?: 'direct' | 'downloads';
+}
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;

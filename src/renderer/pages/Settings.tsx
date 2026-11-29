@@ -883,6 +883,24 @@ export default function Settings() {
             on={systemPrefs.notifications}
             onChange={(on) => changeSystem({ notifications: on })}
           />
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold text-text">Mise à jour des jeux Steam</span>
+              <span className="text-xs text-subtle">
+                « Directe » demande à Steam de mettre le jeu à jour sans ouvrir sa fenêtre ; la progression s’affiche dans Steammm.
+              </span>
+            </div>
+            <div role="radiogroup" aria-label="Mise à jour des jeux Steam" className="flex flex-wrap gap-2">
+              {([['direct', 'Directe (recommandé)'], ['downloads', 'Ouvrir les téléchargements de Steam']] as const).map(([id, label]) => {
+                const on = (systemPrefs.steamUpdateMode ?? 'direct') === id;
+                return (
+                  <button key={id} type="button" role="radio" aria-checked={on} onClick={() => changeSystem({ steamUpdateMode: id })} className={PILL(on)}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </section>
       )}
 

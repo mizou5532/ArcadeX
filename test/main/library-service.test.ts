@@ -910,3 +910,24 @@ describe('LibraryService — durées pour finir (n° 64)', () => {
     expect(timeToBeat).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('LibraryService — vitesse de téléchargement (n° 68)', () => {
+  it('calcule une vitesse lissée entre deux relevés des manifestes', async () => {
+    let done = 100_000_000;
+    let clock = new Date('2026-11-28T12:00:00.000Z');
+    const { storage, service } = setup({
+      now: () => clock,
+      steamPath: async () => '/steam',
+      readSteamApps: async () => [{ appId: '1', name: 'Jeu 1', installPath: '/g', sizeOnDisk: 1, update: { status: 'downloading', phase: 'downloading', bytesDone: done, bytesTotal: 500_000_000 } }],
+      libraryFolders: async () => ['/steam'],
+      watch: () => () => undefined,
+    });
+    await storage.writeCache({ games: [game('steam:1', { installed: true })], refreshedAt: null });
+    await service.refreshUpdateStates();
+    expect((await service.snapshot()).games[0].update?.bytesPerSecond).toBeUndefined();
+    done = 200_000_000;
+    clock = new Date('2026-11-28T12:00:10.000Z');
+    await service.refreshUpdateStates();
+    expect((await service.snapshot()).games[0].update).toMatchObject({ status: 'downloading', bytesDone: 200_000_000, bytesPerSecond: 10_000_000 });
+  });
+});

@@ -23,7 +23,11 @@ describe('decodeStateFlags', () => {
     expect(decodeStateFlags(4)).toEqual({ status: 'up-to-date' });
     expect(decodeStateFlags(6)).toEqual({ status: 'available' });
     expect(decodeStateFlags(1026, 10, 100)).toMatchObject({ status: 'queued' });
-    expect(decodeStateFlags(1048582, 40, 100)).toEqual({ status: 'downloading', bytesDone: 40, bytesTotal: 100 });
+    expect(decodeStateFlags(1048582, 40, 100)).toEqual({ status: 'downloading', phase: 'downloading', bytesDone: 40, bytesTotal: 100 });
+    // N° 68 : étapes et progression de l'installation (staging).
+    expect(decodeStateFlags(2 + 256 + 2097152, 100, 100, 30, 60)).toEqual({ status: 'downloading', phase: 'installing', bytesDone: 30, bytesTotal: 60 });
+    expect(decodeStateFlags(2 + 256 + 131072)).toEqual({ status: 'downloading', phase: 'verifying' });
+    expect(decodeStateFlags(2 + 1024 + 524288)).toEqual({ status: 'queued', phase: 'preallocating' });
     expect(decodeStateFlags(518)).toEqual({ status: 'paused' });
     expect(decodeStateFlags(0)).toEqual({ status: 'up-to-date' });
   });
@@ -83,7 +87,7 @@ describe('library folders and apps', () => {
     });
     expect(apps[1].name).toBe('Beta "Quest"');
     expect(apps[1].update.status).toBe('available');
-    expect(apps[2].update).toEqual({ status: 'downloading', bytesDone: 40, bytesTotal: 100 });
+    expect(apps[2].update).toEqual({ status: 'downloading', phase: 'downloading', bytesDone: 40, bytesTotal: 100 });
     expect(apps[2].installPath).toBe(path.join(fixture, 'library2', 'steamapps', 'common', 'Gamma'));
     expect(apps[3].update.status).toBe('paused');
   });

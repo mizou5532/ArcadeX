@@ -80,7 +80,7 @@ export function registerIpc(
     const game = await service.game(id);
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
-    await shell.openExternal(launchUrl(game, action));
+    await shell.openExternal(launchUrl(game, action, { steamUpdate: system?.get().steamUpdateMode ?? 'direct' }));
   };
 
   const handlers: Handlers = {
@@ -166,6 +166,7 @@ export function registerIpc(
       const p = patch as Record<string, unknown>;
       const clean: Partial<Omit<SystemPrefs, 'supported'>> = {};
       for (const k of ['launchAtStartup', 'closeToTray', 'notifications'] as const) if (typeof p[k] === 'boolean') clean[k] = p[k] as boolean;
+      if (p.steamUpdateMode === 'direct' || p.steamUpdateMode === 'downloads') clean.steamUpdateMode = p.steamUpdateMode;
       return system.update(clean);
     },
     getAppUpdate: async () => appUpdate.state(),

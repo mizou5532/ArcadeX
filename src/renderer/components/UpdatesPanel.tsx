@@ -1,14 +1,32 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { formatBytes } from '@shared/format';
 import { hasUpdate } from '@shared/library';
-import type { Game } from '@shared/types';
+import type { Game, UpdatePhase, UpdateState } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
 import { PlatformBadge } from './PlatformBadge';
 import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
+
+const PHASE_LABEL: Record<UpdatePhase, string> = {
+  verifying: 'Vérification',
+  preallocating: 'Préparation',
+  downloading: 'Téléchargement',
+  installing: 'Installation',
+  finishing: 'Finalisation',
+};
+
+/** N° 68 : « 12,3 Mo/s · 4 min » (vitesse et temps restant). */
+export function speedAndEta(u: UpdateState | null | undefined): string | null {
+  if (!u?.bytesPerSecond || u.bytesPerSecond <= 0) return null;
+  const speed = `${formatBytes(u.bytesPerSecond)}/s`;
+  if (!u.bytesTotal || u.bytesDone === undefined) return speed;
+  const sec = Math.max(0, (u.bytesTotal - u.bytesDone) / u.bytesPerSecond);
+  const eta = sec < 60 ? '< 1 min' : sec < 3600 ? `${Math.round(sec / 60)} min` : `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
+  return `${speed} · ${eta}`;
+}
 
 function progressPercent(g: Game): number {
   const u = g.update;
@@ -36,6 +54,22 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
 
   const run = (p: Promise<void>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
 
+  // N° 67 : lance les mises à jour Steam une par une (Steam les met en file d'attente). Les jeux Epic
+  // gardent leur bouton : leur mise à jour passe encore par le lanceur Epic, qui lance aussi le jeu.
+  const steamAvailable = available.filter((g) => g.platform === 'steam');
+  const [updatingAll, setUpdatingAll] = useState(false);
+  const updateAll = async () => {
+    setUpdatingAll(true);
+    try {
+      for (const g of steamAvailable) await api.update(g.id);
+      toast(`${steamAvailable.length} mises à jour lancées dans Steam`);
+    } catch (e) {
+      toast(actionErrorMessage(e));
+    } finally {
+      setUpdatingAll(false);
+    }
+  };
+
   return (
     <motion.div
       role="dialog"
@@ -61,9 +95,10 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                 const status = g.update!.status;
                 const pct = progressPercent(g);
                 const hasBytes = (g.update?.bytesTotal ?? 0) > 0;
+                const phase = g.update?.phase;
                 const statusText =
                   status === 'downloading'
-                    ? `${pct} %`
+                    ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes ? `${pct} %` : ''}`.replace(/ · $/, '') || 'En cours'
                     : status === 'paused'
                       ? hasBytes
                         ? `En pause · ${pct} %`
@@ -94,9 +129,10 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-subtle">
+                      <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
                         <PlatformBadge platform={g.platform} size={11} />
                         {hasBytes && `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`}
+                        {speedAndEta(g.update) && <span className="ml-auto tabular-nums text-soft" title="Vitesse · temps restant">{speedAndEta(g.update)}</span>}
                       </div>
                     </div>
                   </div>
@@ -107,7 +143,19 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
 
           {available.length > 0 && (
             <div className="flex flex-col gap-3">
-              <div className="text-xs font-bold tracking-[0.1em] text-subtle">DISPONIBLES</div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-xs font-bold tracking-[0.1em] text-subtle">DISPONIBLES</div>
+                {steamAvailable.length > 1 && (
+                  <button
+                    type="button"
+                    disabled={updatingAll}
+                    onClick={() => void updateAll()}
+                    className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent transition-colors hover:bg-accent/10 disabled:opacity-60"
+                  >
+                    {updatingAll ? 'Lancement…' : `Tout mettre à jour (${steamAvailable.length})`}
+                  </button>
+                )}
+              </div>
               {available.map((g) => {
                 const btnLabel = g.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour';
                 return (

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { watch, type FSWatcher } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { InstallInfo, UpdateState } from '@shared/types';
+import type { InstallInfo, UpdatePhase, UpdateState } from '@shared/types';
 import { parseVdf } from './vdf';
 
 export interface InstalledSteamApp { appId: string; name: string; installPath: string; sizeOnDisk: number; update: UpdateState; install?: InstallInfo }
@@ -29,7 +29,17 @@ export async function findSteamPath(): Promise<string | null> {
   });
 }
 
-export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?: number): UpdateState {
+/** N° 68 : étape en cours d'après les StateFlags (Validating, Preallocating, Downloading, Staging, Committing). */
+export function updatePhase(flags: number): UpdatePhase | undefined {
+  if (flags & 4194304) return 'finishing';
+  if (flags & 2097152) return 'installing';
+  if (flags & 1048576) return 'downloading';
+  if (flags & 524288) return 'preallocating';
+  if (flags & 131072) return 'verifying';
+  return undefined;
+}
+
+export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?: number, bytesStaged?: number, bytesToStage?: number): UpdateState {
   let status: UpdateState['status'];
   if (flags & 512) status = 'paused';
   else if (flags & 256 || flags & 1048576) status = 'downloading';
@@ -37,7 +47,13 @@ export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?:
   else if (flags & 2) status = 'available';
   else status = 'up-to-date';
   const state: UpdateState = { status };
-  if (bytesTotal !== undefined && bytesTotal > 0) {
+  const phase = status === 'downloading' || status === 'paused' || status === 'queued' ? updatePhase(flags) : undefined;
+  if (phase) state.phase = phase;
+  // Pendant l'installation (staging), la progression est celle des octets installés.
+  if (phase === 'installing' && bytesToStage !== undefined && bytesToStage > 0) {
+    state.bytesDone = bytesStaged ?? 0;
+    state.bytesTotal = bytesToStage;
+  } else if (bytesTotal !== undefined && bytesTotal > 0) {
     state.bytesDone = bytesDone ?? 0;
     state.bytesTotal = bytesTotal;
   }
@@ -101,7 +117,7 @@ export async function readInstalledSteamApps(steamPath: string): Promise<Install
         name: String(s.name),
         installPath: path.join(dir, 'common', String(s.installdir ?? '')),
         sizeOnDisk: Number(s.sizeondisk) || 0,
-        update: decodeStateFlags(Number(s.stateflags) || 0, Number(s.bytesdownloaded) || 0, Number(s.bytestodownload) || 0),
+        update: decodeStateFlags(Number(s.stateflags) || 0, Number(s.bytesdownloaded) || 0, Number(s.bytestodownload) || 0, Number(s.bytesstaged) || 0, Number(s.bytestostage) || 0),
       });
     }
   }

@@ -7,12 +7,14 @@ export const STEAM_MAIN_URL = 'steam://open/main';
 export const STEAM_DOWNLOADS_URL = 'steam://open/downloads';
 
 /** Protocol URL handing the action to the game's launcher (the app never downloads anything itself). */
-export function launchUrl(g: Game, action: LaunchAction): string {
+export function launchUrl(g: Game, action: LaunchAction, opts: { steamUpdate?: 'direct' | 'downloads' } = {}): string {
   if (g.platform === 'steam') {
     if (action === 'play') return `steam://rungameid/${g.platformId}`;
     if (action === 'install') return `steam://install/${g.platformId}`;
     if (action === 'uninstall') return `steam://uninstall/${g.platformId}`;
-    return STEAM_DOWNLOADS_URL;
+    // N° 68 : « validate » fait vérifier les fichiers par Steam, qui télécharge alors la mise à jour en
+    // attente sans ouvrir sa page Téléchargements ni lancer le jeu. Repli : ouvrir les Téléchargements.
+    return opts.steamUpdate === 'downloads' ? STEAM_DOWNLOADS_URL : `steam://validate/${g.platformId}`;
   }
   if (action === 'uninstall') return 'com.epicgames.launcher://store/library';
   if (!g.epic) throw new Error(`Identifiants Epic manquants pour ${g.id}`);

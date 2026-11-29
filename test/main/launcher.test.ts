@@ -16,7 +16,8 @@ describe('launchUrl', () => {
   it('builds Steam protocol urls', () => {
     expect(launchUrl(steamGame, 'play')).toBe('steam://rungameid/367520');
     expect(launchUrl(steamGame, 'install')).toBe('steam://install/367520');
-    expect(launchUrl(steamGame, 'update')).toBe('steam://open/downloads');
+    expect(launchUrl(steamGame, 'update')).toBe('steam://validate/367520');
+    expect(launchUrl(steamGame, 'update', { steamUpdate: 'downloads' })).toBe('steam://open/downloads');
   });
   it('builds Epic launcher urls', () => {
     expect(launchUrl(epicGame, 'install')).toBe('com.epicgames.launcher://apps/ns%3Acat%3Aapp?action=install');

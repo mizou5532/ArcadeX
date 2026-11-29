@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat,
+  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -153,6 +153,7 @@ export class LibraryService extends EventEmitter {
   private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
   private readonly ttbTried = new Set<string>(); // n° 64 : durées pour finir tentées cette session
   private pricesTried = false; // n° 66 : prix chargés cette session
+  private readonly rateSamples = new Map<string, { bytes: number; t: number; rate?: number }>();
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -798,7 +799,7 @@ export class LibraryService extends EventEmitter {
       const a = byId.get(g.platformId);
       byId.delete(g.platformId);
       const u = a
-        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: a.update, ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
+        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.withRate(g.id, a.update), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
         : g.installed ? notInstalled(g) : g;
       if (installKey(u) !== installKey(g)) changed = true;
       return u;
@@ -817,6 +818,23 @@ export class LibraryService extends EventEmitter {
       this.emitChanged();
     }
     await this.syncWatch();
+  }
+
+  /** N° 68 : vitesse lissée d'un téléchargement à partir des relevés successifs des octets. */
+  private withRate(id: string, u: UpdateState | null): UpdateState | null {
+    if (!u || u.status !== 'downloading' || u.phase === 'installing' || u.bytesDone === undefined) {
+      this.rateSamples.delete(id);
+      return u;
+    }
+    const t = this.now().getTime();
+    const prev = this.rateSamples.get(id);
+    let rate = prev?.rate;
+    if (prev && t > prev.t && u.bytesDone >= prev.bytes) {
+      const instant = ((u.bytesDone - prev.bytes) * 1000) / (t - prev.t);
+      rate = rate === undefined ? instant : rate * 0.6 + instant * 0.4;
+    }
+    this.rateSamples.set(id, { bytes: u.bytesDone, t, rate });
+    return rate !== undefined && rate > 0 ? { ...u, bytesPerSecond: Math.round(rate) } : u;
   }
 
   /** Fallback polling while a Steam download is running (file watching can miss writes). */
