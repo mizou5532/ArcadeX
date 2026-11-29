@@ -13,10 +13,12 @@ export const TITLE_BAR_OVERLAY_HEIGHT = 40;
 const DEFAULT_SYMBOL_COLOR = '#f4f5f7';
 
 export function usesNativeWindowControls(platform: NodeJS.Platform): boolean {
-  return platform === 'win32';
+  return platform === 'win32' || platform === 'darwin';
 }
 
 export function windowChromeOptions(platform: NodeJS.Platform): BrowserWindowConstructorOptions {
+  // Mac : feux tricolores natifs par-dessus la barre du haut (place réservée à gauche par le rendu).
+  if (platform === 'darwin') return { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 } };
   if (!usesNativeWindowControls(platform)) return { frame: false };
   return {
     titleBarStyle: 'hidden',

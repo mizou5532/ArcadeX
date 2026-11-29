@@ -104,7 +104,8 @@ const api: SteammmApi = {
       ipcRenderer.removeListener('steammm:windowState', listener);
     };
   },
-  nativeWindowControls: () => process.platform === 'win32',
+  nativeWindowControls: () => process.platform === 'win32' || process.platform === 'darwin',
+  platform: () => (process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux'),
   windowMaterialSupported: () => supportsBackgroundMaterial(process.platform, process.getSystemVersion?.() ?? ''),
   setWindowMaterial(material, dark) {
     ipcRenderer.send('steammm:windowMaterial', material, dark === true);

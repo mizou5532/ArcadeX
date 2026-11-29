@@ -21,6 +21,15 @@ function demoAppUpdateWanted(): boolean {
   }
 }
 
+function demoPlatform(): string | null {
+  try {
+    if (typeof location !== 'undefined' && /[?&]platform=mac/.test(location.search)) return 'darwin';
+    return globalThis.localStorage?.getItem('steammm.demoPlatform') ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
   const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links' | 'journal' | 'todos'>>();
@@ -322,6 +331,8 @@ export function createDemoApi(): SteammmApi {
     },
     windowControl: (action) => console.info('[demo] windowControl', action),
     nativeWindowControls: () => false,
+    // Aperçu web : `?platform=mac` (ou localStorage['steammm.demoPlatform'] = 'darwin') simule un Mac pour la QA.
+    platform: () => (demoPlatform() === 'darwin' ? 'darwin' : 'web'),
     windowMaterialSupported: () => false,
     setWindowMaterial: () => undefined,
     setTitleBarSymbolColor: () => undefined,

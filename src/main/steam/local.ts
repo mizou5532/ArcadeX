@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { watch, type FSWatcher } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { access, readdir, readFile, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import type { InstallInfo, UpdatePhase, UpdateState } from '@shared/types';
 import { parseVdf } from './vdf';
@@ -18,10 +19,22 @@ export function parseRegQuerySteamPath(stdout: string): string | null {
   return m ? path.normalize(m[1].trim()) : null;
 }
 
-export async function findSteamPath(): Promise<string | null> {
+/** Mac : dossier Steam par défaut (`~/Library/Application Support/Steam`). */
+export function macSteamPath(home: string = homedir()): string {
+  return path.join(home, 'Library', 'Application Support', 'Steam');
+}
+
+export async function findSteamPath(platform: NodeJS.Platform = process.platform): Promise<string | null> {
   const env = process.env.STEAMMM_STEAM_PATH;
   if (env) return env;
-  if (process.platform !== 'win32') return null;
+  if (platform === 'darwin') {
+    const p = macSteamPath();
+    return access(path.join(p, 'steamapps')).then(
+      () => p,
+      () => null,
+    );
+  }
+  if (platform !== 'win32') return null;
   return new Promise((resolve) => {
     execFile('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], { windowsHide: true }, (err, stdout) => {
       resolve(err ? null : parseRegQuerySteamPath(stdout));

@@ -231,7 +231,13 @@ else app.whenReady().then(async () => {
           get: () => app.getLoginItemSettings({ args: loginArgs }).openAtLogin,
           set: (on) => app.setLoginItemSettings({ openAtLogin: on, args: loginArgs }),
         }
-      : null,
+      : process.platform === 'darwin' && app.isPackaged
+        ? {
+            // Mac : ouverture à la connexion (Réglages Système › Ouverture), sans argument.
+            get: () => app.getLoginItemSettings().openAtLogin,
+            set: (on) => app.setLoginItemSettings({ openAtLogin: on }),
+          }
+        : null,
   );
   const prefs = await systemPrefs.load();
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
@@ -332,6 +338,18 @@ else app.whenReady().then(async () => {
         ]),
       );
     }
+    // Mac : jeux récents dans le menu de l'icône du Dock (clic droit).
+    if (process.platform === 'darwin' && app.dock) {
+      try {
+        app.dock.setMenu(
+          Menu.buildFromTemplate(
+            recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }],
+          ),
+        );
+      } catch {
+        /* menu du Dock indisponible */
+      }
+    }
     if (process.platform === 'win32') {
       try {
         app.setUserTasks(jumpListTasks(games, process.execPath, extraArgs));
@@ -382,7 +400,9 @@ else app.whenReady().then(async () => {
   });
 
   app.on('activate', () => {
+    // Mac : clic sur l'icône du Dock. Fenêtre fermée → on la recrée ; cachée → on la montre.
     if (BrowserWindow.getAllWindows().length === 0) void windowStore.load().then((st) => createWindow(windowStore, st));
+    else showMainWindow();
   });
 });
 

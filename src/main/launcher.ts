@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { macSteamPath } from './steam/local';
 import { execFile } from 'node:child_process';
 import type { Game } from '@shared/types';
 
@@ -37,7 +40,18 @@ const runCommand: Run = (cmd, args) =>
     execFile(cmd, args, { windowsHide: true }, (err, stdout) => (err ? reject(err) : resolve(stdout)));
   });
 
+/** Mac : un programme dont le nom est exactement `name` tourne-t-il ? (`pgrep -x`, code 1 = aucun) */
+async function macProcessRunning(name: string, run: Run): Promise<boolean> {
+  try {
+    const out = await run('pgrep', ['-x', name]);
+    return out.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function isSteamRunning(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<boolean> {
+  if (platform === 'darwin') return macProcessRunning('steam_osx', run);
   if (platform !== 'win32') return false;
   try {
     const out = await run('tasklist', ['/FI', 'IMAGENAME eq steam.exe', '/NH']);
@@ -49,6 +63,7 @@ export async function isSteamRunning(platform: NodeJS.Platform = process.platfor
 
 /** « Jouer » discret : le lanceur Epic tourne-t-il déjà ? (Windows seulement) */
 export async function isEpicLauncherRunning(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<boolean> {
+  if (platform === 'darwin') return macProcessRunning('EpicGamesLauncher', run);
   if (platform !== 'win32') return false;
   try {
     const out = await run('tasklist', ['/FI', 'IMAGENAME eq EpicGamesLauncher.exe', '/NH']);
@@ -63,6 +78,15 @@ export async function isEpicLauncherRunning(platform: NodeJS.Platform = process.
  * (Epic ne publie pas le jeu en cours comme Steam le fait avec RunningAppID).
  */
 export async function runningProcessPaths(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<string[]> {
+  if (platform === 'darwin') {
+    // Mac : `ps` donne le chemin complet de chaque programme (…/Jeu.app/Contents/MacOS/Jeu).
+    try {
+      const out = await run('ps', ['-axo', 'comm=']);
+      return out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('/'));
+    } catch {
+      return [];
+    }
+  }
   if (platform !== 'win32') return [];
   try {
     const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }']);
@@ -74,6 +98,7 @@ export async function runningProcessPaths(platform: NodeJS.Platform = process.pl
 
 /** A2 : le jeu Epic installé dont le dossier contient un programme en cours (le plus long dossier gagne). */
 export function epicGameFromPaths(paths: string[], games: { id: string; installPath?: string }[]): string | null {
+  // Séparateurs unifiés (« \\ » Windows, « / » Mac) et casse ignorée (systèmes de fichiers insensibles à la casse).
   const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
   const running = paths.map(norm);
   let best: { id: string; len: number } | null = null;
@@ -95,7 +120,18 @@ export function parseRunningAppId(stdout: string): string | null {
 }
 
 /** N° 42 : lit l'AppID du jeu Steam actuellement lancé (Windows seulement). */
-export async function detectRunningSteamAppId(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<string | null> {
+/** Mac : `RunningAppID` dans `<Steam>/registry.vdf` (équivalent du registre Windows). */
+export function parseRegistryVdfRunningAppId(text: string): string | null {
+  const m = /"RunningAppID"\s+"(\d+)"/i.exec(text);
+  return m && m[1] !== '0' ? m[1] : null;
+}
+
+export async function detectRunningSteamAppId(
+  platform: NodeJS.Platform = process.platform,
+  run: Run = runCommand,
+  readRegistryVdf: () => Promise<string> = () => readFile(path.join(macSteamPath(), 'registry.vdf'), 'utf8'),
+): Promise<string | null> {
+  if (platform === 'darwin') return readRegistryVdf().then(parseRegistryVdfRunningAppId, () => null);
   if (platform !== 'win32') return null;
   try {
     const out = await run('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'RunningAppID']);

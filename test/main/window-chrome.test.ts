@@ -11,7 +11,7 @@ describe('window chrome (n° 36)', () => {
 
   it('keeps a frameless window elsewhere', () => {
     expect(windowChromeOptions('linux')).toEqual({ frame: false });
-    expect(windowChromeOptions('darwin')).toEqual({ frame: false });
+    expect(windowChromeOptions('darwin')).toEqual({ titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 18 } });
   });
 
   it('only accepts hex colours from the renderer', () => {

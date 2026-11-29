@@ -1,3 +1,4 @@
+import { homedir } from 'node:os';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -8,8 +9,11 @@ export interface EpicInstalled {
   installedAt?: string;
 }
 
-export function epicManifestsDir(): string {
-  return process.env.STEAMMM_EPIC_MANIFESTS || 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests';
+export function epicManifestsDir(platform: NodeJS.Platform = process.platform, home: string = homedir()): string {
+  if (process.env.STEAMMM_EPIC_MANIFESTS) return process.env.STEAMMM_EPIC_MANIFESTS;
+  // Mac : le lanceur Epic range ses fiches dans la bibliothèque de l'utilisateur.
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
+  return 'C:\\ProgramData\\Epic\\EpicGamesLauncher\\Data\\Manifests';
 }
 
 export async function readEpicInstalled(dir: string = epicManifestsDir()): Promise<EpicInstalled[]> {

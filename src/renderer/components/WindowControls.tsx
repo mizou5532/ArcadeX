@@ -26,6 +26,8 @@ export function WindowControls() {
     };
   }, [native]);
 
+  // Mac : les feux tricolores sont à gauche (place réservée par la barre du haut) : rien à droite.
+  if (native && api.platform() === 'darwin') return null;
   if (native) return <div aria-hidden data-testid="native-controls-space" className="-mr-6 shrink-0 self-stretch" style={{ width: NATIVE_CONTROLS_WIDTH }} />;
 
   return (

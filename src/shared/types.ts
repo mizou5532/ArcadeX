@@ -183,6 +183,8 @@ export interface SteammmApi {
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
   /** N° 36 : boutons de fenêtre natifs (Windows) : l'appli ne dessine pas les siens. */
   nativeWindowControls(): boolean;
+  /** Système de l'ordinateur ('web' dans l'aperçu navigateur) : adaptations Mac (feux tricolores, compatibilité). */
+  platform(): 'win32' | 'darwin' | 'linux' | 'web';
   /** N° 36 : couleur des symboles des boutons natifs (texte du thème). */
   setTitleBarSymbolColor(color: string): void;
   /** N° 36 : fenêtre agrandie ou non (boutons dessinés par l'appli). */

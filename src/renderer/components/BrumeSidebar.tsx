@@ -3,6 +3,7 @@ import { BarChart3, Heart, Home, Library, Settings, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useFriends, useLibrary, useSettings } from '../hooks';
 import { imageSrc } from '../image-src';
+import { api } from '../bridge';
 
 /**
  * Colonne latérale douce du thème « Brume du Matin » :
@@ -47,7 +48,7 @@ export function BrumeSidebar() {
     <aside
       aria-label="Barre latérale"
       data-testid="brume-sidebar"
-      className="drag z-20 flex w-[224px] shrink-0 flex-col justify-between border-r border-fg/[.08] bg-popover px-4 pb-4 pt-5"
+      className={`drag z-20 flex w-[224px] shrink-0 flex-col justify-between border-r border-fg/[.08] bg-popover px-4 pb-4 ${api.platform() === 'darwin' ? 'pt-12' : 'pt-5'}`}
     >
       <div className="flex flex-col gap-6">
         <button

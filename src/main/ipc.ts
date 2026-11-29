@@ -252,7 +252,8 @@ export function registerIpc(
   ipcMain.on('steammm:titleBarSymbolColor', (e, color: unknown) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     const symbolColor = sanitizeSymbolColor(color);
-    if (!win || !symbolColor || !usesNativeWindowControls(process.platform)) return;
+    // Couleur des symboles : boutons Windows seulement (les feux tricolores du Mac ont leurs couleurs).
+    if (!win || !symbolColor || !usesNativeWindowControls(process.platform) || process.platform !== 'win32') return;
     try {
       win.setTitleBarOverlay({ color: '#00000000', symbolColor });
     } catch {

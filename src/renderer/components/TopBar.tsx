@@ -92,6 +92,7 @@ export function TopBar({
           : ''
       }`}
     >
+      {api.platform() === 'darwin' && !minimal && <div aria-hidden data-testid="mac-traffic-lights-space" className="w-[64px] shrink-0 self-stretch" />}
       <div className="flex shrink-0 items-center gap-2">
         <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
           <ArrowLeft size={18} />
