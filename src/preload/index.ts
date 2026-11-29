@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron';
-import type { AppUpdateState, LibrarySnapshot, SteammmApi } from '@shared/types';
+import type { AppUpdateState, FriendsSnapshot, LibrarySnapshot, SteammmApi } from '@shared/types';
 import { supportsBackgroundMaterial } from '@shared/window';
 
 type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
@@ -81,6 +81,16 @@ const api: SteammmApi = {
     ipcRenderer.on('steammm:libraryChanged', listener);
     return () => {
       ipcRenderer.removeListener('steammm:libraryChanged', listener);
+    };
+  },
+  getFriends: invoke('getFriends'),
+  refreshFriends: invoke('refreshFriends'),
+  getFriendsForGame: invoke('getFriendsForGame'),
+  onFriendsChanged(cb) {
+    const listener = (_e: IpcRendererEvent, s: FriendsSnapshot) => cb(s);
+    ipcRenderer.on('steammm:friendsChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:friendsChanged', listener);
     };
   },
   getWindowState: invoke('getWindowState'),

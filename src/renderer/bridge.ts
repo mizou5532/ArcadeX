@@ -1,11 +1,12 @@
 import { DEMO_GAMES, demoActivity, demoDetails, demoSessions } from '@shared/demo';
+import { demoFriends, demoFriendsForGame } from '@shared/demo-friends';
 
 const DEMO_SESSIONS = demoSessions();
 const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -61,7 +62,13 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, supported: true };
+  // Amis Steam factices (mêmes données que le mode démo de l'appli).
+  const friendsListeners = new Set<(s: FriendsSnapshot) => void>();
+  const friendsSnapshot = (): FriendsSnapshot =>
+    systemPrefs.showFriends === false
+      ? { state: 'disabled', friends: [], updatedAt: null }
+      : { state: 'ok', friends: demoFriends(), updatedAt: new Date().toISOString(), demo: true };
   // Mise à jour de l'appli : non prise en charge hors de l'appli installée, sauf simulation QA.
   let appUpdate: AppUpdateState | null = null;
   const appUpdateListeners = new Set<(s: AppUpdateState) => void>();
@@ -271,6 +278,10 @@ export function createDemoApi(): SteammmApi {
     getSystemPrefs: async () => ({ ...systemPrefs }),
     setSystemPrefs: async (patch) => {
       systemPrefs = { ...systemPrefs, ...patch, supported: true };
+      if (patch.showFriends !== undefined) {
+        const s = friendsSnapshot();
+        friendsListeners.forEach((l) => l(s));
+      }
       return { ...systemPrefs };
     },
     getAppUpdate: async () => ({ ...appUpdateState() }),
@@ -286,6 +297,16 @@ export function createDemoApi(): SteammmApi {
       };
     },
     onNotice: () => () => undefined,
+    getFriends: async () => friendsSnapshot(),
+    refreshFriends: async () => friendsSnapshot(),
+    getFriendsForGame: async (appId, withAchievements) =>
+      systemPrefs.showFriends === false ? { status: 'unavailable', owners: [], privateCount: 0 } : demoFriendsForGame(appId, withAchievements),
+    onFriendsChanged(cb) {
+      friendsListeners.add(cb);
+      return () => {
+        friendsListeners.delete(cb);
+      };
+    },
     cancelUpdate: async () => undefined,
     onLibraryChanged(cb) {
       listeners.add(cb);

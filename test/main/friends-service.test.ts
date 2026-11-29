@@ -1,0 +1,212 @@
+import { describe, expect, it, vi } from 'vitest';
+import { FriendsService, type FriendsDeps } from '../../src/main/friends-service';
+import type { RawSummary } from '../../src/shared/friends';
+import type { Achievement } from '../../src/shared/types';
+
+const MIN = 60_000;
+
+function setup(over: Partial<FriendsDeps> = {}, opts: { friends?: string[]; listPrivate?: boolean } = {}) {
+  let t = Date.parse('2026-11-29T12:00:00.000Z');
+  const ids = opts.friends ?? ['a', 'b', 'c'];
+  const summaries = new Map<string, RawSummary>(ids.map((id) => [id, { steamid: id, personaname: id.toUpperCase(), personastate: 1, communityvisibilitystate: 3 }]));
+  let cache: unknown = null;
+  const api = {
+    getFriendList: vi.fn(async () => (opts.listPrivate ? ('private' as const) : ids.map((steamId) => ({ steamId, since: null })))),
+    getPlayerSummaries: vi.fn(async (_k: string, list: readonly string[]) => list.map((id) => summaries.get(id)!)),
+    getOwnedGames: vi.fn(async (_k: string, id: string) => {
+      if (id === 'c') return 'private' as const;
+      return [{ appId: '10', name: 'X', playtimeMinutes: id === 'a' ? 600 : 0, lastPlayed: id === 'a' ? '2026-11-20T10:00:00.000Z' : null }];
+    }),
+    getAchievements: vi.fn(async (): Promise<Achievement[] | null> => [
+      { id: '1', name: 'A', unlocked: true },
+      { id: '2', name: 'B', unlocked: false },
+    ]),
+  };
+  const sleep = vi.fn(async () => undefined);
+  const deps: FriendsDeps = {
+    getSteam: async () => ({ apiKey: 'KEY', steamId: 'me' }),
+    enabled: () => true,
+    isDemo: async () => false,
+    visible: () => true,
+    api,
+    readCache: async () => cache,
+    writeCache: async (v) => {
+      cache = JSON.parse(JSON.stringify(v));
+    },
+    now: () => t,
+    sleep,
+    ...over,
+  };
+  const service = new FriendsService(deps);
+  return { service, api, sleep, summaries, advance: (ms: number) => (t += ms), getCache: () => cache, setCache: (v: unknown) => (cache = v) };
+}
+
+describe('FriendsService presence', () => {
+  it('loads the list and statuses on the first tick', async () => {
+    const { service, api } = setup();
+    const changed = vi.fn();
+    service.on('changed', changed);
+    await service.tick();
+    expect(service.snapshot().state).toBe('ok');
+    expect(service.snapshot().friends.map((f) => f.name)).toEqual(['A', 'B', 'C']);
+    expect(api.getFriendList).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalled();
+  });
+  it('polls statuses every 2 minutes and the list every 30 minutes', async () => {
+    const { service, api, advance } = setup();
+    await service.tick();
+    advance(1 * MIN);
+    await service.tick();
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(1);
+    advance(1 * MIN);
+    await service.tick();
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(2);
+    expect(api.getFriendList).toHaveBeenCalledTimes(1);
+    advance(28 * MIN);
+    await service.tick();
+    expect(api.getFriendList).toHaveBeenCalledTimes(2);
+  });
+  it('makes no call while the window is hidden', async () => {
+    const { service, api } = setup({ visible: () => false });
+    await service.tick();
+    expect(api.getFriendList).not.toHaveBeenCalled();
+    expect(api.getPlayerSummaries).not.toHaveBeenCalled();
+  });
+  it('refresh() loads even when hidden, but only if older than 30 s unless forced', async () => {
+    const { service, api, advance } = setup({ visible: () => false });
+    await service.refresh();
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(1);
+    advance(10_000);
+    await service.refresh();
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(1);
+    advance(25_000);
+    await service.refresh();
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(2);
+    await service.refresh(true);
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(3);
+  });
+  it('reports a private friend list', async () => {
+    const { service, api } = setup({}, { listPrivate: true });
+    await service.tick();
+    expect(service.snapshot()).toMatchObject({ state: 'private-list', friends: [] });
+    expect(api.getPlayerSummaries).not.toHaveBeenCalled();
+  });
+  it('keeps the last known friends when Steam fails later, errors on a first failure', async () => {
+    const { service, api, advance } = setup();
+    await service.tick();
+    api.getPlayerSummaries.mockRejectedValueOnce(new Error('net'));
+    advance(2 * MIN);
+    await service.tick();
+    expect(service.snapshot().state).toBe('ok');
+    expect(service.snapshot().friends).toHaveLength(3);
+
+    const other = setup();
+    other.api.getFriendList.mockRejectedValueOnce(new Error('net'));
+    await other.service.tick();
+    expect(other.service.snapshot().state).toBe('error');
+  });
+  it('makes no call when disabled, unconfigured or in demo mode', async () => {
+    const off = setup({ enabled: () => false });
+    await off.service.tick();
+    expect(off.service.snapshot().state).toBe('disabled');
+    const none = setup({ getSteam: async () => null });
+    await none.service.tick();
+    expect(none.service.snapshot().state).toBe('unconfigured');
+    const demo = setup({ isDemo: async () => true });
+    await demo.service.tick();
+    expect(demo.service.snapshot()).toMatchObject({ state: 'ok', demo: true });
+    for (const s of [off, none, demo]) {
+      expect(s.api.getFriendList).not.toHaveBeenCalled();
+      expect(s.api.getOwnedGames).not.toHaveBeenCalled();
+    }
+  });
+  it('dates a game session only when it saw it start', async () => {
+    const { service, summaries, advance } = setup();
+    await service.tick();
+    summaries.set('a', { steamid: 'a', personaname: 'A', personastate: 1, gameid: '10', gameextrainfo: 'X', communityvisibilitystate: 3 });
+    advance(2 * MIN);
+    await service.tick();
+    const a = service.snapshot().friends.find((f) => f.steamId === 'a')!;
+    expect(a.status).toBe('ingame');
+    expect(a.inGameSince).toBe('2026-11-29T12:02:00.000Z');
+  });
+});
+
+describe('FriendsService games of friends', () => {
+  it('loads owned games one friend at a time, caches them for 24 h', async () => {
+    const { service, api, sleep, advance, getCache } = setup();
+    await service.tick();
+    await service.idle();
+    expect(api.getOwnedGames).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledWith(2000);
+    expect(getCache()).toMatchObject({ v: 1, steamId: 'me' });
+    advance(23 * 60 * MIN);
+    await service.tick();
+    await service.idle();
+    expect(api.getOwnedGames).toHaveBeenCalledTimes(3);
+    advance(2 * 60 * MIN);
+    await service.tick();
+    await service.idle();
+    expect(api.getOwnedGames).toHaveBeenCalledTimes(6);
+  });
+  it('answers for a game: owners sorted, private profiles counted', async () => {
+    const { service } = setup();
+    await service.tick();
+    await service.idle();
+    const r = await service.forGame('10', false);
+    expect(r.status).toBe('ok');
+    expect(r.owners.map((o) => [o.name, o.playtimeMinutes])).toEqual([['A', 600], ['B', 0]]);
+    expect(r.owners[0].achievements).toBeUndefined();
+    expect(r.privateCount).toBe(1);
+    expect((await service.forGame('99', false)).owners).toEqual([]);
+  });
+  it('loads achievements only for friends who played, cached 30 min', async () => {
+    const { service, api, advance } = setup();
+    await service.tick();
+    await service.idle();
+    const r = await service.forGame('10', true);
+    expect(r.owners[0].achievements).toEqual({ unlocked: 1, total: 2 });
+    expect(r.owners[1].achievements).toBeNull();
+    expect(api.getAchievements).toHaveBeenCalledTimes(1);
+    await service.forGame('10', true);
+    expect(api.getAchievements).toHaveBeenCalledTimes(1);
+    advance(31 * MIN);
+    await service.forGame('10', true);
+    expect(api.getAchievements).toHaveBeenCalledTimes(2);
+  });
+  it('says games are loading before the first friend is fetched', async () => {
+    const { service, api } = setup();
+    api.getOwnedGames.mockImplementation(async () => new Promise(() => undefined));
+    await service.tick();
+    expect((await service.forGame('10', false)).status).toBe('loading-games');
+  });
+  it('uses the disk cache at start-up, ignores a cache from another account', async () => {
+    const owned = { a: { at: Date.parse('2026-11-29T11:00:00.000Z'), games: [{ appId: '10', playtimeMinutes: 5, lastPlayed: null }] } };
+    const ok = setup();
+    ok.setCache({ v: 1, steamId: 'me', owned });
+    ok.api.getOwnedGames.mockImplementation(async () => new Promise(() => undefined));
+    await ok.service.tick();
+    expect((await ok.service.forGame('10', false)).owners.map((o) => o.steamId)).toEqual(['a']);
+    const other = setup();
+    other.setCache({ v: 1, steamId: 'someone-else', owned });
+    other.api.getOwnedGames.mockImplementation(async () => new Promise(() => undefined));
+    await other.service.tick();
+    expect((await other.service.forGame('10', false)).status).toBe('loading-games');
+  });
+  it('forgets everything when the Steam account changes', async () => {
+    let steamId = 'me';
+    const { service, api, getCache } = setup({ getSteam: async () => ({ apiKey: 'KEY', steamId }) });
+    await service.tick();
+    await service.idle();
+    steamId = 'other';
+    api.getOwnedGames.mockImplementation(async () => new Promise(() => undefined));
+    await service.refresh(true);
+    expect(getCache()).toMatchObject({ steamId: 'other' });
+    expect((getCache() as { owned: object }).owned).not.toHaveProperty('a');
+  });
+  it('is unavailable when the friend list is private', async () => {
+    const { service } = setup({}, { listPrivate: true });
+    await service.tick();
+    expect((await service.forGame('10', true)).status).toBe('unavailable');
+  });
+});

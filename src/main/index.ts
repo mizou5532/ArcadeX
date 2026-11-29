@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
@@ -18,6 +19,9 @@ import { SettingsService } from './settings-service';
 import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
+import { FriendsService } from './friends-service';
+import { getFriendList, getPlayerSummaries } from './steam/friends-api';
+import { getAchievements, getOwnedGames } from './steam/api';
 import { AppUpdateService, packagedUpdater } from './updater';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
 import { windowChromeOptions } from './window-chrome';
@@ -230,7 +234,30 @@ else app.whenReady().then(async () => {
   );
   const prefs = await systemPrefs.load();
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
-  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs);
+  // Amis Steam : présence (2 min, fenêtre visible), jeux des amis (24 h, cache disque), succès à la demande.
+  const friendsCacheFile = join(app.getPath('userData'), 'cache', 'friends.json');
+  const friends = new FriendsService({
+    getSteam: async () => {
+      const s = await storage.readSecrets();
+      return s.steam ? { apiKey: s.steam.apiKey, steamId: s.steam.steamId } : null;
+    },
+    enabled: () => systemPrefs.get().showFriends !== false,
+    isDemo: async () => (await service.snapshot()).demo,
+    visible: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
+    api: { getFriendList, getPlayerSummaries, getOwnedGames, getAchievements },
+    readCache: async () => JSON.parse(await readFile(friendsCacheFile, 'utf8')) as unknown,
+    writeCache: async (v) => {
+      await mkdir(dirname(friendsCacheFile), { recursive: true });
+      await writeFile(`${friendsCacheFile}.tmp`, JSON.stringify(v));
+      await rename(`${friendsCacheFile}.tmp`, friendsCacheFile);
+    },
+  });
+  const focusBeforeFriends = onWindowFocus;
+  onWindowFocus = () => {
+    focusBeforeFriends?.();
+    void friends.refresh();
+  };
+  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends);
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
 
@@ -319,6 +346,8 @@ else app.whenReady().then(async () => {
     void service.pollRunningGame();
   }, 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
+  void friends.tick();
+  setInterval(() => void friends.tick(), 30_000);
   setInterval(() => void service.tickSteamUpdates(), 1_500);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {

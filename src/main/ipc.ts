@@ -1,10 +1,11 @@
 import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
+import type { FriendsService } from './friends-service';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
@@ -75,6 +76,7 @@ export function registerIpc(
   appUpdate: AppUpdateService,
   getWindow: () => BrowserWindow | null,
   system?: { get(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
+  friends?: FriendsService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -177,13 +179,21 @@ export function registerIpc(
       return service.setCollectionLayout(order.map(str), clean);
     },
     getSettings: () => settings.getSettings(),
-    saveSteam: (input) => settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) }),
+    saveSteam: async (input) => {
+      const view = await settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) });
+      void friends?.refresh(true);
+      return view;
+    },
     epicLogin: async () => settings.epicLoginWithCode(await captureEpicCode(getWindow())),
     epicLoginWithCode: (code) => settings.epicLoginWithCode(str(code)),
     epicLogout: () => settings.epicLogout(),
     saveIgdb: (input) => settings.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
     saveSteamGridDb: (apiKey) => settings.saveSteamGridDb(str(apiKey)),
-    setDemo: (on) => settings.setDemo(on === true),
+    setDemo: async (on) => {
+      const view = await settings.setDemo(on === true);
+      void friends?.refresh(true);
+      return view;
+    },
     clearCache: () => service.clearCache(),
     getSystemPrefs: async () => ({
       ...(system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),
@@ -197,13 +207,20 @@ export function registerIpc(
       for (const k of ['launchAtStartup', 'closeToTray', 'notifications'] as const) if (typeof p[k] === 'boolean') clean[k] = p[k] as boolean;
       if (p.steamUpdateMode === 'direct' || p.steamUpdateMode === 'downloads') clean.steamUpdateMode = p.steamUpdateMode;
       if (p.epicUpdateMode === 'launcher' || p.epicUpdateMode === 'steammm') clean.epicUpdateMode = p.epicUpdateMode;
-      return system.update(clean);
+      if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
+      const next = await system.update(clean);
+      if (clean.showFriends !== undefined) void friends?.refresh(true);
+      return next;
     },
     getAppUpdate: async () => appUpdate.state(),
     checkAppUpdate: () => appUpdate.check(),
     downloadAppUpdate: () => appUpdate.download(),
     installAppUpdate: () => appUpdate.install(),
     getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
+    getFriends: async (): Promise<FriendsSnapshot> => friends?.snapshot() ?? { state: 'disabled', friends: [], updatedAt: null },
+    refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
+    getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
+      friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
   };
 
   for (const [name, fn] of Object.entries(handlers) as [string, (...args: unknown[]) => Promise<unknown>][]) {
@@ -242,4 +259,5 @@ export function registerIpc(
   };
   service.on('changed', (s: LibrarySnapshot) => send('steammm:libraryChanged', s));
   appUpdate.on('changed', (s: AppUpdateState) => send('steammm:appUpdate', s));
+  friends?.on('changed', (s: FriendsSnapshot) => send('steammm:friendsChanged', s));
 }

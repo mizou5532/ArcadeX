@@ -1,0 +1,271 @@
+import { EventEmitter } from 'node:events';
+import { demoFriends, demoFriendsForGame } from '@shared/demo-friends';
+import { sortOwners, toPresence, type RawSummary } from '@shared/friends';
+import type { Achievement, FriendGameEntry, FriendPresence, FriendsSnapshot, GameFriends } from '@shared/types';
+
+/**
+ * Amis Steam (spec 2026-11-29-friends-design) : présence relue toutes les 2 min (fenêtre visible),
+ * liste toutes les 30 min, jeux des amis une fois par jour (un ami à la fois, cache disque),
+ * succès à la demande (30 min en mémoire). Séparé de LibraryService : un changement de présence
+ * n'émet que `changed` (FriendsSnapshot), jamais `libraryChanged`.
+ */
+
+const PRESENCE_MS = 2 * 60_000;
+const LIST_MS = 30 * 60_000;
+const OWNED_MS = 24 * 60 * 60_000;
+const ACH_MS = 30 * 60_000;
+const OPEN_REFRESH_MS = 30_000;
+const OWNED_SPACING_MS = 2000;
+/** Les relevés arrivent toutes les 30 s : petite marge pour ne pas sauter un tour. */
+const SLACK_MS = 1000;
+
+type OwnedGameLite = { appId: string; playtimeMinutes: number; lastPlayed: string | null };
+type OwnedEntry = { at: number; games: OwnedGameLite[] | 'private' };
+interface FriendsCache { v: 1; steamId: string; owned: Record<string, OwnedEntry> }
+
+export interface FriendsDeps {
+  getSteam(): Promise<{ apiKey: string; steamId: string } | null>;
+  enabled(): boolean;
+  isDemo(): Promise<boolean>;
+  visible(): boolean;
+  api: {
+    getFriendList(apiKey: string, steamId: string): Promise<{ steamId: string; since: string | null }[] | 'private'>;
+    getPlayerSummaries(apiKey: string, ids: readonly string[]): Promise<RawSummary[]>;
+    getOwnedGames(apiKey: string, steamId: string): Promise<{ appId: string; playtimeMinutes: number; lastPlayed: string | null }[] | 'private'>;
+    getAchievements(apiKey: string, steamId: string, appId: string): Promise<Achievement[] | null>;
+  };
+  readCache(): Promise<unknown>;
+  writeCache(v: FriendsCache): Promise<void>;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+function parseCache(v: unknown): FriendsCache | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as Record<string, unknown>;
+  if (o.v !== 1 || typeof o.steamId !== 'string' || typeof o.owned !== 'object' || o.owned === null) return null;
+  const owned: Record<string, OwnedEntry> = {};
+  for (const [id, e] of Object.entries(o.owned as Record<string, unknown>)) {
+    if (typeof e !== 'object' || e === null) continue;
+    const { at, games } = e as { at?: unknown; games?: unknown };
+    if (typeof at !== 'number') continue;
+    if (games === 'private') owned[id] = { at, games };
+    else if (Array.isArray(games)) {
+      owned[id] = {
+        at,
+        games: games.filter((g): g is OwnedGameLite => typeof g === 'object' && g !== null && typeof g.appId === 'string' && typeof g.playtimeMinutes === 'number'),
+      };
+    }
+  }
+  return { v: 1, steamId: o.steamId, owned };
+}
+
+export class FriendsService extends EventEmitter {
+  private readonly now: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private state: FriendsSnapshot = { state: 'loading', friends: [], updatedAt: null };
+  private account: string | null = null;
+  private ids: string[] = [];
+  private listAt: number | null = null;
+  private presenceAt: number | null = null;
+  private owned: Record<string, OwnedEntry> = {};
+  private cacheLoaded = false;
+  private readonly achievements = new Map<string, { at: number; value: { unlocked: number; total: number } | null }>();
+  private ownedRun: Promise<void> | null = null;
+  private running: Promise<void> | null = null;
+  /** Incrémenté à chaque changement de compte : une boucle en cours s'arrête. */
+  private generation = 0;
+
+  constructor(private readonly deps: FriendsDeps) {
+    super();
+    this.now = deps.now ?? (() => Date.now());
+    this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  }
+
+  snapshot(): FriendsSnapshot {
+    return this.state;
+  }
+
+  /** Appelé toutes les 30 s : décide seul s'il faut interroger Steam (fenêtre visible seulement). */
+  tick(): Promise<void> {
+    return this.run({ ignoreVisibility: false, force: false, minAgeMs: PRESENCE_MS - SLACK_MS });
+  }
+
+  /** Ouverture de la liste (données de plus de 30 s) ou « Réessayer » / réglages changés (`force`). */
+  async refresh(force = false): Promise<FriendsSnapshot> {
+    await this.run({ ignoreVisibility: true, force, minAgeMs: OPEN_REFRESH_MS });
+    return this.state;
+  }
+
+  /** Attend la fin du chargement des jeux des amis (tests). */
+  async idle(): Promise<void> {
+    while (this.ownedRun) await this.ownedRun;
+  }
+
+  private async run(opts: { ignoreVisibility: boolean; force: boolean; minAgeMs: number }): Promise<void> {
+    // Un seul passage à la fois : un appel pendant un passage attend sa fin.
+    while (this.running) await this.running;
+    const p = this.pass(opts).finally(() => {
+      if (this.running === p) this.running = null;
+    });
+    this.running = p;
+    return p;
+  }
+
+  private async pass(opts: { ignoreVisibility: boolean; force: boolean; minAgeMs: number }): Promise<void> {
+    if (!this.deps.enabled()) return this.set({ state: 'disabled', friends: [], updatedAt: null });
+    if (await this.deps.isDemo()) {
+      if (!this.state.demo) this.set({ state: 'ok', friends: demoFriends(new Date(this.now())), updatedAt: new Date(this.now()).toISOString(), demo: true });
+      return;
+    }
+    const steam = await this.deps.getSteam().catch(() => null);
+    if (!steam) return this.set({ state: 'unconfigured', friends: [], updatedAt: null });
+    if (this.account !== steam.steamId) await this.switchAccount(steam.steamId);
+    if (this.state.demo || this.state.state === 'disabled' || this.state.state === 'unconfigured') {
+      this.set({ state: 'loading', friends: [], updatedAt: null });
+      this.listAt = null;
+      this.presenceAt = null;
+    }
+    if (!this.cacheLoaded) await this.loadCache();
+    if (!opts.ignoreVisibility && !this.deps.visible()) return;
+
+    const now = this.now();
+    try {
+      if (opts.force || this.listAt === null || now - this.listAt >= LIST_MS - SLACK_MS) {
+        const list = await this.deps.api.getFriendList(steam.apiKey, steam.steamId);
+        this.listAt = now;
+        if (list === 'private') {
+          this.ids = [];
+          return this.set({ state: 'private-list', friends: [], updatedAt: new Date(now).toISOString() });
+        }
+        this.ids = list.map((f) => f.steamId);
+        this.presenceAt = null;
+      }
+      if (this.state.state === 'private-list' && this.ids.length === 0 && !opts.force) return;
+      if (opts.force || this.presenceAt === null || now - this.presenceAt >= opts.minAgeMs) {
+        const raws = await this.deps.api.getPlayerSummaries(steam.apiKey, this.ids);
+        const prev = new Map(this.state.friends.map((f) => [f.steamId, f]));
+        const iso = new Date(now).toISOString();
+        const friends = raws.map((r) => toPresence(r, prev.get(r.steamid), iso));
+        this.presenceAt = now;
+        this.set({ state: 'ok', friends, updatedAt: iso });
+      }
+    } catch {
+      // Steam injoignable : on garde le dernier état connu ; erreur seulement sans données.
+      if (this.state.state !== 'ok') this.set({ state: 'error', friends: [], updatedAt: null });
+      return;
+    }
+    this.startOwnedLoop(steam);
+  }
+
+  private async switchAccount(steamId: string): Promise<void> {
+    const hadAccount = this.account !== null;
+    this.generation++;
+    this.account = steamId;
+    this.ids = [];
+    this.listAt = null;
+    this.presenceAt = null;
+    this.owned = {};
+    this.achievements.clear();
+    this.ownedRun = null;
+    this.cacheLoaded = !hadAccount ? false : true;
+    if (hadAccount) {
+      this.set({ state: 'loading', friends: [], updatedAt: null });
+      await this.deps.writeCache({ v: 1, steamId, owned: {} }).catch(() => undefined);
+    }
+  }
+
+  private async loadCache(): Promise<void> {
+    this.cacheLoaded = true;
+    const c = parseCache(await this.deps.readCache().catch(() => null));
+    if (c && c.steamId === this.account) this.owned = { ...c.owned, ...this.owned };
+  }
+
+  private startOwnedLoop(steam: { apiKey: string; steamId: string }): void {
+    if (this.ownedRun) return;
+    const gen = this.generation;
+    const stale = this.ids.filter((id) => {
+      const e = this.owned[id];
+      return !e || this.now() - e.at >= OWNED_MS - SLACK_MS;
+    });
+    if (stale.length === 0) return;
+    const run = (async () => {
+      for (let i = 0; i < stale.length; i++) {
+        if (gen !== this.generation) return;
+        if (i > 0) await this.sleep(OWNED_SPACING_MS);
+        try {
+          const games = await this.deps.api.getOwnedGames(steam.apiKey, stale[i]);
+          if (gen !== this.generation) return;
+          this.owned[stale[i]] = {
+            at: this.now(),
+            games: games === 'private' ? 'private' : games.map((g) => ({ appId: g.appId, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed })),
+          };
+          await this.deps.writeCache({ v: 1, steamId: steam.steamId, owned: this.owned }).catch(() => undefined);
+        } catch {
+          /* réessayé au prochain passage */
+        }
+      }
+    })().finally(() => {
+      if (this.ownedRun === run) this.ownedRun = null;
+    });
+    this.ownedRun = run;
+  }
+
+  /** Amis qui ont un jeu Steam ; succès chargés seulement pour ceux qui y ont joué. */
+  async forGame(appId: string, withAchievements: boolean): Promise<GameFriends> {
+    if (!this.deps.enabled()) return { status: 'unavailable', owners: [], privateCount: 0 };
+    if (await this.deps.isDemo()) return demoFriendsForGame(appId, withAchievements, new Date(this.now()));
+    const steam = await this.deps.getSteam().catch(() => null);
+    if (!steam || steam.steamId !== this.account || this.state.state === 'private-list') return { status: 'unavailable', owners: [], privateCount: 0 };
+    const known = this.ids.length ? this.ids : Object.keys(this.owned);
+    const entries = known.map((id) => [id, this.owned[id]] as const).filter((e): e is readonly [string, OwnedEntry] => !!e[1]);
+    if (entries.length === 0) {
+      if (this.state.state === 'error') return { status: 'unavailable', owners: [], privateCount: 0 };
+      return { status: 'loading-games', owners: [], privateCount: 0 };
+    }
+    const presence = new Map<string, FriendPresence>(this.state.friends.map((f) => [f.steamId, f]));
+    let privateCount = 0;
+    const owners: FriendGameEntry[] = [];
+    for (const [id, e] of entries) {
+      if (e.games === 'private') {
+        privateCount++;
+        continue;
+      }
+      const g = e.games.find((x) => x.appId === appId);
+      if (!g) continue;
+      const p = presence.get(id);
+      const out: FriendGameEntry = { steamId: id, name: p?.name ?? id, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed, inGame: p?.status === 'ingame' && p.gameAppId === appId };
+      if (p?.avatarUrl) out.avatarUrl = p.avatarUrl;
+      owners.push(out);
+    }
+    if (withAchievements) {
+      const played = owners.filter((o) => o.playtimeMinutes > 0);
+      for (let i = 0; i < played.length; i += 4) {
+        await Promise.all(played.slice(i, i + 4).map(async (o) => (o.achievements = await this.achievementsOf(steam.apiKey, o.steamId, appId))));
+      }
+      for (const o of owners) if (o.achievements === undefined) o.achievements = null;
+    }
+    return { status: 'ok', owners: sortOwners(owners), privateCount };
+  }
+
+  private async achievementsOf(apiKey: string, friendId: string, appId: string): Promise<{ unlocked: number; total: number } | null> {
+    const key = `${friendId}:${appId}`;
+    const hit = this.achievements.get(key);
+    if (hit && this.now() - hit.at < ACH_MS) return hit.value;
+    let value: { unlocked: number; total: number } | null = null;
+    try {
+      const list = await this.deps.api.getAchievements(apiKey, friendId, appId);
+      value = list && list.length ? { unlocked: list.filter((a) => a.unlocked).length, total: list.length } : null;
+    } catch {
+      return null;
+    }
+    this.achievements.set(key, { at: this.now(), value });
+    return value;
+  }
+
+  private set(next: FriendsSnapshot): void {
+    if (JSON.stringify(next) === JSON.stringify(this.state)) return;
+    this.state = next;
+    this.emit('changed', next);
+  }
+}

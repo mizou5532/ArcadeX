@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getFriendList, getPlayerSummaries } from '../../../src/main/steam/friends-api';
+
+const KEY = '0123456789ABCDEF0123456789ABCDEF';
+afterEach(() => vi.unstubAllGlobals());
+
+describe('getFriendList', () => {
+  it('returns friends with their friendship date', async () => {
+    const fn = vi.fn(async () => new Response(JSON.stringify({ friendslist: { friends: [{ steamid: '1', relationship: 'friend', friend_since: 1700000000 }, { steamid: '2', relationship: 'friend', friend_since: 0 }] } })));
+    vi.stubGlobal('fetch', fn);
+    expect(await getFriendList(KEY, '9')).toEqual([
+      { steamId: '1', since: new Date(1700000000 * 1000).toISOString() },
+      { steamId: '2', since: null },
+    ]);
+    expect(String((fn.mock.calls[0] as unknown[])[0])).toContain('relationship=friend');
+  });
+  it('reports a private friend list on 401', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 401 })));
+    expect(await getFriendList(KEY, '9')).toBe('private');
+  });
+  it('never leaks the key in errors', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
+    const err = await getFriendList(KEY, '9').catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).not.toContain(KEY);
+  });
+});
+
+describe('getPlayerSummaries', () => {
+  it('asks Steam by batches of 100', async () => {
+    const fn = vi.fn(async (url: string) => {
+      const ids = new URL(url).searchParams.get('steamids')!.split(',');
+      return new Response(JSON.stringify({ response: { players: ids.map((steamid) => ({ steamid })) } }));
+    });
+    vi.stubGlobal('fetch', fn);
+    const ids = Array.from({ length: 230 }, (_, i) => String(i));
+    const out = await getPlayerSummaries(KEY, ids);
+    expect(out).toHaveLength(230);
+    expect(fn.mock.calls.map((c) => new URL(String(c[0])).searchParams.get('steamids')!.split(',').length)).toEqual([100, 100, 30]);
+  });
+  it('makes no call without ids', async () => {
+    const fn = vi.fn();
+    vi.stubGlobal('fetch', fn);
+    expect(await getPlayerSummaries(KEY, [])).toEqual([]);
+    expect(fn).not.toHaveBeenCalled();
+  });
+});

@@ -118,6 +118,8 @@ export interface SystemPrefs {
   epicUpdateMode?: 'launcher' | 'steammm';
   /** N° 69 : Legendary est présent (appli installée). */
   epicUpdaterAvailable?: boolean;
+  /** Amis Steam : présence et section « Tes amis » (activé par défaut). */
+  showFriends?: boolean;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
@@ -163,6 +165,13 @@ export interface SteammmApi {
   downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
+  /** Amis Steam : présence (bouton de la barre du haut). */
+  getFriends(): Promise<FriendsSnapshot>;
+  /** Recharge la présence maintenant (ouverture de la liste, « Réessayer »). */
+  refreshFriends(): Promise<FriendsSnapshot>;
+  /** Amis qui ont un jeu Steam (appId) ; avec leurs succès si `withAchievements`. */
+  getFriendsForGame(appId: string, withAchievements: boolean): Promise<GameFriends>;
+  onFriendsChanged(cb: (s: FriendsSnapshot) => void): () => void;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
@@ -180,3 +189,28 @@ export interface SteammmApi {
   /** N° 34 : zoom de toute l'interface (1 = 100 %). */
   setZoom(factor: number): void;
 }
+
+/** Amis Steam (spec 2026-11-29-friends-design). */
+export type FriendStatus = 'ingame' | 'online' | 'busy' | 'away' | 'offline';
+/** Groupes de la liste : `away` réunit absent et occupé. */
+export type PresenceGroup = 'ingame' | 'online' | 'away' | 'offline';
+export interface FriendPresence {
+  steamId: string; name: string; avatarUrl?: string; status: FriendStatus;
+  gameName?: string; gameAppId?: string;
+  /** Début de la partie, seulement si l'appli l'a vu commencer. */
+  inGameSince?: string;
+  /** Dernière déconnexion (si Steam la donne). */
+  lastSeen?: string;
+  /** Profil (détails de jeu) privé. */
+  private: boolean;
+}
+export interface FriendsSnapshot {
+  state: 'disabled' | 'unconfigured' | 'loading' | 'ok' | 'private-list' | 'error';
+  friends: FriendPresence[]; updatedAt: string | null; demo?: boolean;
+}
+export interface FriendGameEntry {
+  steamId: string; name: string; avatarUrl?: string; playtimeMinutes: number; lastPlayed: string | null; inGame: boolean;
+  /** Absent = non demandé ; null = inconnu ou privé. */
+  achievements?: { unlocked: number; total: number } | null;
+}
+export interface GameFriends { status: 'ok' | 'loading-games' | 'unavailable'; owners: FriendGameEntry[]; privateCount: number }
