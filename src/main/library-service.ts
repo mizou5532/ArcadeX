@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdateState,
+  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -11,6 +11,7 @@ import { cleanJournal, cleanTodos } from '@shared/journal';
 import { isArtKind, isValidCustomArtUrl, type CustomArtFiles } from './custom-art';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
+import { ensureFresh } from './epic/auth';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
@@ -45,6 +46,12 @@ export interface LibraryDeps {
   /** N° 66 : prix et DLC (boutique Steam) ; remplaçables dans les tests. */
   steamPrices?: (appIds: string[]) => Promise<Map<string, Price | null>>;
   steamDlc?: (appId: string) => Promise<Dlc[]>;
+  /** N° 69 : mises à jour Epic par Legendary (absent : par le lanceur Epic). */
+  epicUpdater?: {
+    readonly available: boolean;
+    update(appName: string, onProgress: (p: { phase: UpdatePhase; bytesDone?: number; bytesTotal?: number; bytesPerSecond?: number; percent?: number }) => void): Promise<void>;
+    cancel(appName: string): void;
+  };
   searchArt?: typeof searchSteamGridDb;
 }
 
@@ -818,6 +825,69 @@ export class LibraryService extends EventEmitter {
       this.emitChanged();
     }
     await this.syncWatch();
+  }
+
+  /** N° 69 : Steammm peut mettre à jour les jeux Epic lui-même (Legendary présent). */
+  get canUpdateEpic(): boolean {
+    return !!this.deps.epicUpdater?.available && !this.isDemo;
+  }
+
+  /**
+   * N° 69 : met à jour un jeu Epic avec Legendary ; la progression s'affiche comme celle d'un jeu
+   * Steam (panneau des mises à jour). Rejette avec Error('cancelled') si l'utilisateur annule.
+   */
+  async updateEpic(id: string): Promise<void> {
+    await this.init();
+    const updater = this.deps.epicUpdater;
+    const g = this.rawGame(id);
+    if (!updater?.available || !g || g.platform !== 'epic' || !g.installed || !g.epic) throw new Error('epic-update-unavailable');
+    const before = g.update;
+    let lastEmit = 0;
+    const setState = (u: UpdateState, force = false) => {
+      this.patch(id, (x) => ({ ...x, update: u }));
+      const t = Date.now();
+      if (force || t - lastEmit > 800) {
+        lastEmit = t;
+        this.emitChanged();
+      }
+    };
+    setState({ status: 'downloading', phase: 'preallocating' }, true);
+    try {
+      await updater.update(g.epic.appName, (p) => {
+        const total = p.bytesTotal ?? (p.bytesDone && p.percent ? Math.round(p.bytesDone / (p.percent / 100)) : undefined);
+        const u: UpdateState = { status: 'downloading', phase: p.phase };
+        if (total && total > 0) {
+          u.bytesTotal = total;
+          u.bytesDone = Math.min(total, p.bytesDone ?? Math.round((total * (p.percent ?? 0)) / 100));
+        }
+        if (p.bytesPerSecond) u.bytesPerSecond = p.bytesPerSecond;
+        setState(u);
+      });
+      setState({ status: 'up-to-date' }, true);
+      await this.persistCache();
+      this.refreshSoon();
+    } catch (e) {
+      setState(before ?? { status: 'available' }, true);
+      throw e;
+    }
+  }
+
+  /** N° 69 : jeton d'accès Epic à jour pour Legendary (session rafraîchie et réenregistrée si besoin). */
+  async freshEpicAccessToken(): Promise<string | null> {
+    const { epic } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
+    if (!epic) return null;
+    try {
+      const next = await ensureFresh(epic, this.now());
+      await this.persistEpicSession(epic, next);
+      return next.accessToken;
+    } catch {
+      return null;
+    }
+  }
+
+  cancelEpicUpdate(id: string): void {
+    const g = this.rawGame(id);
+    if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
   }
 
   /** N° 68 : vitesse lissée d'un téléchargement à partir des relevés successifs des octets. */

@@ -931,3 +931,36 @@ describe('LibraryService — vitesse de téléchargement (n° 68)', () => {
     expect((await service.snapshot()).games[0].update).toMatchObject({ status: 'downloading', bytesDone: 200_000_000, bytesPerSecond: 10_000_000 });
   });
 });
+
+describe('LibraryService — mises à jour Epic par Legendary (n° 69)', () => {
+  const epicGame = () => game('epic:Fort', { installed: true, update: { status: 'available' }, epic: { namespace: 'ns', catalogItemId: 'c', appName: 'Fort' } });
+
+  it('affiche la progression puis marque le jeu à jour', async () => {
+    const seen: (string | undefined)[] = [];
+    const epicUpdater = {
+      available: true,
+      cancel: vi.fn(),
+      update: vi.fn(async (_app: string, onProgress: (p: { phase: 'downloading'; percent?: number; bytesDone?: number; bytesTotal?: number }) => void) => {
+        onProgress({ phase: 'downloading', percent: 25, bytesDone: 250, bytesTotal: 1000 });
+      }),
+    };
+    const { storage, service } = setup({ epicUpdater });
+    service.on('changed', (s: LibrarySnapshot) => seen.push(s.games[0]?.update?.status));
+    await storage.writeCache({ games: [epicGame()], refreshedAt: null });
+    expect(service.canUpdateEpic).toBe(true);
+    await service.updateEpic('epic:Fort');
+    expect(epicUpdater.update).toHaveBeenCalledWith('Fort', expect.any(Function));
+    expect(seen).toContain('downloading');
+    expect((await service.snapshot()).games[0].update).toEqual({ status: 'up-to-date' });
+  });
+
+  it('remet l’état d’avant si la mise à jour échoue', async () => {
+    const epicUpdater = { available: true, cancel: vi.fn(), update: vi.fn(async () => { throw new Error('legendary-update'); }) };
+    const { storage, service } = setup({ epicUpdater });
+    await storage.writeCache({ games: [epicGame()], refreshedAt: null });
+    await expect(service.updateEpic('epic:Fort')).rejects.toThrow('legendary-update');
+    expect((await service.snapshot()).games[0].update).toEqual({ status: 'available' });
+    service.cancelEpicUpdate('epic:Fort');
+    expect(epicUpdater.cancel).toHaveBeenCalledWith('Fort');
+  });
+});

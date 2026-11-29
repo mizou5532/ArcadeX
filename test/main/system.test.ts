@@ -46,8 +46,8 @@ describe('intégration système (n° 38)', () => {
   it('stores tray and notification choices, and asks Windows for the login item', async () => {
     let login = false;
     const store = new SystemPrefsStore(dir, { get: () => login, set: (on) => { login = on; } });
-    expect(await store.load()).toEqual({ launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', supported: true });
-    expect(await store.update({ closeToTray: true, launchAtStartup: true, notifications: false })).toEqual({ launchAtStartup: true, closeToTray: true, notifications: false, steamUpdateMode: 'direct', supported: true });
-    expect(await new SystemPrefsStore(dir, null).load()).toEqual({ launchAtStartup: false, closeToTray: true, notifications: false, steamUpdateMode: 'direct', supported: false });
+    expect(await store.load()).toEqual({ launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'launcher', supported: true });
+    expect(await store.update({ closeToTray: true, launchAtStartup: true, notifications: false })).toEqual({ launchAtStartup: true, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'launcher', supported: true });
+    expect(await new SystemPrefsStore(dir, null).load()).toEqual({ launchAtStartup: false, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'launcher', supported: false });
   });
 });

@@ -56,13 +56,25 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
 
   // N° 67 : lance les mises à jour Steam une par une (Steam les met en file d'attente). Les jeux Epic
   // gardent leur bouton : leur mise à jour passe encore par le lanceur Epic, qui lance aussi le jeu.
-  const steamAvailable = available.filter((g) => g.platform === 'steam');
+  // N° 69 : avec l'option « Par Steammm », les jeux Epic se mettent à jour sans lancer le jeu.
+  const [epicBySteammm, setEpicBySteammm] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void api
+      .getSystemPrefs()
+      .then((p) => alive && setEpicBySteammm(p.epicUpdateMode === 'steammm' && !!p.epicUpdaterAvailable))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const steamAvailable = available.filter((g) => g.platform === 'steam' || epicBySteammm);
   const [updatingAll, setUpdatingAll] = useState(false);
   const updateAll = async () => {
     setUpdatingAll(true);
     try {
       for (const g of steamAvailable) await api.update(g.id);
-      toast(`${steamAvailable.length} mises à jour lancées dans Steam`);
+      toast(`${steamAvailable.length} mises à jour lancées`);
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
@@ -133,6 +145,11 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                         <PlatformBadge platform={g.platform} size={11} />
                         {hasBytes && `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`}
                         {speedAndEta(g.update) && <span className="ml-auto tabular-nums text-soft" title="Vitesse · temps restant">{speedAndEta(g.update)}</span>}
+                        {g.platform === 'epic' && epicBySteammm && (
+                          <button type="button" onClick={() => void run(api.cancelUpdate(g.id))} className={`${speedAndEta(g.update) ? '' : 'ml-auto'} cursor-pointer font-semibold text-subtle hover:text-text`}>
+                            Annuler
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -157,7 +174,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                 )}
               </div>
               {available.map((g) => {
-                const btnLabel = g.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour';
+                const btnLabel = g.platform === 'epic' && !epicBySteammm ? 'Mettre à jour et jouer' : 'Mettre à jour';
                 return (
                   <div key={g.id} className="flex items-center gap-3">
                     <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">

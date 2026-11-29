@@ -99,7 +99,21 @@ export function registerIpc(
       await service.markLaunched?.(gid);
     },
     install: (id) => launch(str(id), 'install'),
-    update: (id) => launch(str(id), 'update'),
+    update: async (id) => {
+      const gid = str(id);
+      const game = await service.game(gid);
+      // N° 69 : jeux Epic mis à jour par Steammm (Legendary) si l'option est choisie ; la progression
+      // arrive par les instantanés, l'appel rend la main tout de suite.
+      if (game.platform === 'epic' && system?.get().epicUpdateMode === 'steammm' && service.canUpdateEpic) {
+        void service.updateEpic(gid).catch((e: unknown) => {
+          if (e instanceof Error && e.message === 'cancelled') return;
+          send('steammm:toast', `La mise à jour de ${game.title} par Steammm a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).`);
+        });
+        return;
+      }
+      await launch(gid, 'update');
+    },
+    cancelUpdate: async (id) => service.cancelEpicUpdate(str(id)),
     uninstall: (id) => launch(str(id), 'uninstall'),
     startSteam: () => shell.openExternal(STEAM_MAIN_URL),
     openSteamDownloads: () => shell.openExternal(STEAM_DOWNLOADS_URL),
@@ -159,7 +173,10 @@ export function registerIpc(
     saveSteamGridDb: (apiKey) => settings.saveSteamGridDb(str(apiKey)),
     setDemo: (on) => settings.setDemo(on === true),
     clearCache: () => service.clearCache(),
-    getSystemPrefs: async () => system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false },
+    getSystemPrefs: async () => ({
+      ...(system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),
+      epicUpdaterAvailable: service.canUpdateEpic,
+    }),
     setSystemPrefs: async (patch) => {
       if (!system) throw new Error('Non pris en charge');
       if (typeof patch !== 'object' || patch === null) throw new Error('Argument invalide');
@@ -167,6 +184,7 @@ export function registerIpc(
       const clean: Partial<Omit<SystemPrefs, 'supported'>> = {};
       for (const k of ['launchAtStartup', 'closeToTray', 'notifications'] as const) if (typeof p[k] === 'boolean') clean[k] = p[k] as boolean;
       if (p.steamUpdateMode === 'direct' || p.steamUpdateMode === 'downloads') clean.steamUpdateMode = p.steamUpdateMode;
+      if (p.epicUpdateMode === 'launcher' || p.epicUpdateMode === 'steammm') clean.epicUpdateMode = p.epicUpdateMode;
       return system.update(clean);
     },
     getAppUpdate: async () => appUpdate.state(),

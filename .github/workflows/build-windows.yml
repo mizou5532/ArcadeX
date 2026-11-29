@@ -29,6 +29,13 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # N° 69 : Legendary (mises à jour Epic par Steammm), vérifié par son empreinte SHA-256.
+      - name: Download Legendary
+        shell: bash
+        run: |
+          curl -fsSL -o resources/legendary.exe https://github.com/derrod/legendary/releases/download/0.20.34/legendary.exe
+          echo "01ea22ea51749f46a0019657f64fc0d34429fb7cbf9b590c0848c0e0bd9c1f07  resources/legendary.exe" | sha256sum -c -
+
       - name: Build Windows installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false

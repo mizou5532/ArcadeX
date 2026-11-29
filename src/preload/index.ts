@@ -66,6 +66,16 @@ const api: SteammmApi = {
       ipcRenderer.removeListener('steammm:appUpdate', listener);
     };
   },
+  onNotice(cb) {
+    const listener = (_e: IpcRendererEvent, m: unknown) => {
+      if (typeof m === 'string') cb(m);
+    };
+    ipcRenderer.on('steammm:toast', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:toast', listener);
+    };
+  },
+  cancelUpdate: invoke('cancelUpdate'),
   onLibraryChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: LibrarySnapshot) => cb(s);
     ipcRenderer.on('steammm:libraryChanged', listener);

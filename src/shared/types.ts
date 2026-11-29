@@ -114,6 +114,10 @@ export interface SystemPrefs {
   launchAtStartup: boolean; closeToTray: boolean; notifications: boolean; supported: boolean;
   /** N° 68 : « Mettre à jour » un jeu Steam : déclencher directement, ou ouvrir les Téléchargements de Steam. */
   steamUpdateMode?: 'direct' | 'downloads';
+  /** N° 69 : « Mettre à jour » un jeu Epic : par le lanceur Epic (qui lance aussi le jeu) ou par Steammm (Legendary). */
+  epicUpdateMode?: 'launcher' | 'steammm';
+  /** N° 69 : Legendary est présent (appli installée). */
+  epicUpdaterAvailable?: boolean;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
@@ -152,11 +156,15 @@ export interface SteammmApi {
   setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
   /** N° 38 : préférences système. */
   getSystemPrefs(): Promise<SystemPrefs>;
+  /** N° 69 : annule une mise à jour Epic faite par Steammm. */
+  cancelUpdate(id: string): Promise<void>;
   setSystemPrefs(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs>;
   getAppUpdate(): Promise<AppUpdateState>; checkAppUpdate(): Promise<AppUpdateState>;
   downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   onLibraryChanged(cb: (s: LibrarySnapshot) => void): () => void;
+  /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
+  onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
   /** N° 36 : boutons de fenêtre natifs (Windows) : l'appli ne dessine pas les siens. */
   nativeWindowControls(): boolean;

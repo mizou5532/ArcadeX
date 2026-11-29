@@ -1,0 +1,7 @@
+Steammm embarque Legendary (https://github.com/derrod/legendary), version 0.20.34, sans modification.
+
+Legendary est un logiciel libre distribué sous la licence GNU General Public License version 3
+(GPL-3.0). Copyright (C) Rodney (derrod) et les contributeurs de Legendary.
+
+Le texte complet de la licence : https://www.gnu.org/licenses/gpl-3.0.txt
+Le code source correspondant à ce binaire : https://github.com/derrod/legendary/tree/0.20.34

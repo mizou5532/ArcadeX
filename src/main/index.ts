@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
+import { existsSync } from 'node:fs';
+import { LegendaryUpdater } from './epic/legendary';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
@@ -175,7 +177,16 @@ else app.whenReady().then(async () => {
   });
   const steamPath = cachedSteamPath();
   const customArt = new CustomArtFiles(join(app.getPath('userData'), 'custom-art'));
+  // N° 69 : Legendary embarqué (appli installée sous Windows seulement).
+  const legendaryExe = join(process.resourcesPath ?? '', 'legendary.exe');
+  let tokenSource: (() => Promise<string | null>) | null = null;
+  const epicUpdater = new LegendaryUpdater({
+    exePath: app.isPackaged && process.platform === 'win32' && existsSync(legendaryExe) ? legendaryExe : null,
+    configDir: join(app.getPath('userData'), 'legendary'),
+    getAccessToken: () => (tokenSource ? tokenSource() : Promise.resolve(null)),
+  });
   const service = new LibraryService({
+    epicUpdater,
     customArtFiles: customArt,
     storage,
     loadSteam: loadSteamGames,
@@ -187,6 +198,7 @@ else app.whenReady().then(async () => {
     runningSteamAppId: () => detectRunningSteamAppId(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
+  tokenSource = () => service.freshEpicAccessToken();
   const settings = new SettingsService({ storage, library: service, steamPath });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.

@@ -901,6 +901,25 @@ export default function Settings() {
               })}
             </div>
           </div>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold text-text">Mise à jour des jeux Epic</span>
+              <span className="text-xs text-subtle">
+                « Par Steammm » télécharge la mise à jour avec Legendary (outil libre de Heroic), avec la progression dans Steammm, sans ouvrir le lanceur Epic ni lancer le jeu. Expérimental.
+              </span>
+            </div>
+            <div role="radiogroup" aria-label="Mise à jour des jeux Epic" className="flex flex-wrap gap-2">
+              {([['launcher', 'Par le lanceur Epic'], ['steammm', 'Par Steammm (expérimental)']] as const).map(([id, label]) => {
+                const on = (systemPrefs.epicUpdateMode ?? 'launcher') === id;
+                const disabled = id === 'steammm' && !systemPrefs.epicUpdaterAvailable;
+                return (
+                  <button key={id} type="button" role="radio" aria-checked={on} disabled={disabled} title={disabled ? 'Legendary est absent de cette installation' : undefined} onClick={() => changeSystem({ epicUpdateMode: id })} className={`${PILL(on)} disabled:cursor-not-allowed disabled:opacity-50`}>
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </section>
       )}
 

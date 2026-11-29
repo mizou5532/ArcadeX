@@ -285,6 +285,8 @@ export function createDemoApi(): SteammmApi {
         appUpdateListeners.delete(cb);
       };
     },
+    onNotice: () => () => undefined,
+    cancelUpdate: async () => undefined,
     onLibraryChanged(cb) {
       listeners.add(cb);
       return () => {

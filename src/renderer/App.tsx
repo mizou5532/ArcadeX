@@ -7,6 +7,8 @@ import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
 import { useLibrary, useLibrarySync, useSettings } from './hooks';
+import { api } from './bridge';
+import { emitToast } from './toast';
 import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
 import { useGlobalShortcuts } from './shortcuts';
@@ -34,6 +36,7 @@ export function Shell() {
   const reduced = useReducedMotionPref();
   const { data: settings } = useSettings();
   useLibrarySync();
+  useEffect(() => api.onNotice(emitToast), []);
   const { data: library } = useLibrary();
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);

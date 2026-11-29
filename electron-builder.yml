@@ -15,6 +15,13 @@ directories:
 files:
   - out/**/*
   - package.json
+# N° 69 : Legendary (téléchargé par les workflows) et sa licence, copiés à côté de l'appli.
+extraResources:
+  - from: resources
+    to: .
+    filter:
+      - legendary.exe
+      - LEGENDARY-LICENSE.txt
 win:
   icon: build/icon.ico
   target:
