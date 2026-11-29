@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppUpdateState, GameDetails, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -39,6 +39,23 @@ export function useSettings() {
 }
 
 /** État de la mise à jour de Steammm, tenu à jour par les événements du processus principal. */
+/** Amis Steam : présence poussée par le processus principal (`steammm:friendsChanged`). */
+export function useFriends() {
+  const client = useQueryClient();
+  useEffect(() => api.onFriendsChanged((s) => client.setQueryData<FriendsSnapshot>(['friends'], s)), [client]);
+  return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
+}
+
+/** Amis qui ont un jeu Steam ; deux requêtes : tout de suite sans succès, puis avec. */
+export function useGameFriends(appId: string | null, withAchievements: boolean) {
+  return useQuery<GameFriends>({
+    queryKey: ['gameFriends', appId, withAchievements],
+    queryFn: () => api.getFriendsForGame(appId!, withAchievements),
+    enabled: appId !== null,
+    staleTime: 60_000,
+  });
+}
+
 export function useAppUpdate() {
   const client = useQueryClient();
   useEffect(() => api.onAppUpdate((s) => client.setQueryData<AppUpdateState>(['appUpdate'], s)), [client]);

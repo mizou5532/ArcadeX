@@ -9,6 +9,7 @@ import { gamePath, useLibrary, useSettings } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
+import { FriendsButton } from './FriendsButton';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 
@@ -133,6 +134,7 @@ export function TopBar({
             </span>
           </button>
         )}
+        <FriendsButton className={glass} />
         <AppUpdatePill />
         <div ref={updatesWrapRef} className="relative">
           <button
