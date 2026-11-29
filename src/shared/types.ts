@@ -128,6 +128,8 @@ export interface SystemPrefs {
   epicUpdaterAvailable?: boolean;
   /** Amis Steam : présence et section « Tes amis » (activé par défaut). */
   showFriends?: boolean;
+  /** N° 76 : afficher le jeu en cours dans Discord Rich Presence local (désactivé par défaut). */
+  discordRpc?: boolean;
   /** Dossier de synchronisation PC ↔ Mac (null = pas de synchro). Changé par chooseSyncFolder / stopSync. */
   syncFolder?: string | null;
 }

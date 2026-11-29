@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 (Lot 1 en cours : n° 84, 85, 87, 90, 79 faits ; prochain : n° 76) ; dernière version publiée : **0.3.50**.
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : **Lot 1 terminé** (n° 84, 85, 87, 90, 79, 76), publication v0.3.51 en cours ; en attente de l'OK du propriétaire avant le Lot 2.
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -408,16 +408,16 @@ Pas de tickets GitHub pour cette série (sauf si l'utilisateur en demande).
 Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 2026-11-29).
 **Contraintes** : bloc boutique (72, 82–87) léger (cache local, rafraîchissement au lancement seulement, requêtes groupées, réutilisation du pipeline de prix n° 66 et de l'API Epic n° 48, aucun appel réseau par jeu affiché) ; un n° à la fois ; **attendre l'OK du propriétaire entre les lots** ; **une version publiée par lot terminé**.
 
-### Lot 1 — gains rapides (en cours — cible : version 0.3.51)
+### Lot 1 — gains rapides (✅ terminé — version 0.3.51)
 
 | N° | Titre | État | Notes / version |
 |---|---|---|---|
-| 84 | Boutique : prochains jeux gratuits Epic, avec dates | ✅ fait (`ce143e2`) | `parseEpicFreeGames` lit aussi `upcomingPromotionalOffers`, tri actifs puis à venir par `startsAt`, badge « À venir » + `formatUpcomingFreeDate` (« Gratuit dès jeudi ») sur `Home.tsx`. Cible `0.3.51`. |
-| 85 | Boutique : « DLC de tes jeux en promo » | ✅ fait (`bb356e2`) | Cache disque `cache/dlc.json` (`Storage.readDlcCache/writeDlcCache`), `LibraryService.discountedDlcs()` (TTL session 6 h, découverte bornée à 8 jeux prioritaires, prix groupés via `getPrices`), rangée « DLC de tes jeux en promo » sur `Home.tsx`, `openExternalUrl` étendu à `store.steampowered.com`. Cible `0.3.51`. |
-| 87 | Boutique : calendrier des grandes soldes Steam | ✅ fait (`bfd0f20`) | Calendrier statique `src/shared/steam-sales.ts` (`getSteamSaleStatus`, `formatSteamSaleHeadline`, `upcomingSoonSale`), aucune requête réseau, bandeau compte à rebours sur `Home.tsx`. Cible `0.3.51`. |
-| 90 | Souvenirs sur l'Accueil | ✅ fait (`1dade0b`) | Logique pure `src/shared/memories.ts` (`buildMemories` : anniversaire 1 an, nostalgie ≥ 60 j, plus gros mois, plus longue session) tirée de l'historique n° 41/54, rangée « Souvenirs » sur `Home.tsx`. Cible `0.3.51`. |
-| 79 | Filtre « Soirée entre amis » | ✅ fait | `isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts` (coop locale, écran partagé, même écran sur catégories Steam existantes), persisté dans `library-query.ts`, puce « Soirée entre amis » dans `LibraryFilters.tsx`. Cible `0.3.51`. |
-| 76 | Discord Rich Presence | ⬜ à faire (prochain) | IPC Discord local, détection « en jeu » du n° 42, interrupteur dans Réglages (désactivé par défaut). |
+| 84 | Boutique : prochains jeux gratuits Epic, avec dates | ✅ fait (`ce143e2`) | `parseEpicFreeGames` lit aussi `upcomingPromotionalOffers`, tri actifs puis à venir par `startsAt`, badge « À venir » + `formatUpcomingFreeDate` (« Gratuit dès jeudi ») sur `Home.tsx`. Version `0.3.51`. |
+| 85 | Boutique : « DLC de tes jeux en promo » | ✅ fait (`bb356e2`) | Cache disque `cache/dlc.json` (`Storage.readDlcCache/writeDlcCache`), `LibraryService.discountedDlcs()` (TTL session 6 h, découverte bornée à 8 jeux prioritaires, prix groupés via `getPrices`), rangée « DLC de tes jeux en promo » sur `Home.tsx`, `openExternalUrl` étendu à `store.steampowered.com`. Version `0.3.51`. |
+| 87 | Boutique : calendrier des grandes soldes Steam | ✅ fait (`bfd0f20`) | Calendrier statique `src/shared/steam-sales.ts` (`getSteamSaleStatus`, `formatSteamSaleHeadline`, `upcomingSoonSale`), aucune requête réseau, bandeau compte à rebours sur `Home.tsx`. Version `0.3.51`. |
+| 90 | Souvenirs sur l'Accueil | ✅ fait (`1dade0b`) | Logique pure `src/shared/memories.ts` (`buildMemories` : anniversaire 1 an, nostalgie ≥ 60 j, plus gros mois, plus longue session) tirée de l'historique n° 41/54, rangée « Souvenirs » sur `Home.tsx`. Version `0.3.51`. |
+| 79 | Filtre « Soirée entre amis » | ✅ fait (`1f5632d`) | `isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts` (coop locale, écran partagé, même écran sur catégories Steam existantes), persisté dans `library-query.ts`, puce « Soirée entre amis » dans `LibraryFilters.tsx`. Version `0.3.51`. |
+| 76 | Discord Rich Presence | ✅ fait | Client IPC local sans dépendance `src/main/discord-rpc.ts` (`DiscordRpcService` branché sur `activeSession` du n° 42), préférence `SystemPrefs.discordRpc` désactivée par défaut, interrupteur dans Réglages. À tester en réel avec Discord ouvert. Version `0.3.51`. |
 
 ### Lot 2 — efforts moyens (en attente de l'OK après le lot 1)
 
@@ -530,3 +530,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 87 fait (Lot 1, cible v0.3.51)** : calendrier statique des grandes soldes Steam (`src/shared/steam-sales.ts`, zéro requête réseau, `upcomingSoonSale` prêt pour la wishlist n° 72/83), bandeau compte à rebours sur l'Accueil. Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 90** (Souvenirs sur l'Accueil).
 - 2026-11-29 — **N° 90 fait (Lot 1, cible v0.3.51)** : rangée « Souvenirs » sur l'Accueil (`src/shared/memories.ts`, `buildMemories` : anniversaire 1 an, nostalgie ≥ 60 j, plus gros mois, plus longue session, zéro nouvelle donnée). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 79** (Filtre « Soirée entre amis »).
 - 2026-11-29 — **N° 79 fait (Lot 1, cible v0.3.51)** : filtre « Soirée entre amis » (`isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts`, persistance dans `library-query.ts`, puce rapide dans `LibraryFilters.tsx`, 3 jeux démo tagués coop locale). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 76** (Discord Rich Presence).
+- 2026-11-29 — **N° 76 fait (Lot 1 terminé, v0.3.51)** : Discord Rich Presence (`src/main/discord-rpc.ts`, client IPC local sans dépendance branché sur `activeSession` du n° 42, `SystemPrefs.discordRpc` faux par défaut, interrupteur dans Réglages › Windows/Mac). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). À tester en réel avec Discord local. Étape suivante : suite complète + publication v0.3.51, puis attendre l'OK du propriétaire pour le Lot 2.

@@ -935,6 +935,12 @@ export default function Settings() {
             on={systemPrefs.notifications}
             onChange={(on) => changeSystem({ notifications: on })}
           />
+          <AppearanceSwitch
+            label="Discord Rich Presence"
+            hint="Affiche le jeu en cours (nom, plateforme et temps écoulé) dans ton statut Discord local"
+            on={systemPrefs.discordRpc === true}
+            onChange={(on) => changeSystem({ discordRpc: on })}
+          />
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-text">Mise à jour des jeux Steam</span>

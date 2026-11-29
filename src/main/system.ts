@@ -9,7 +9,7 @@ import type { Game, SystemPrefs } from '@shared/types';
  * terminée ». Ce module ne touche pas à Electron : `index.ts` branche Tray, Notification, etc.
  */
 
-export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true };
+export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false };
 
 /** Argument de ligne de commande qui lance un jeu (raccourcis de la barre des tâches). */
 export const PLAY_ARG = '--play=';
@@ -76,6 +76,7 @@ export class SystemPrefsStore {
       if (v.steamUpdateMode === 'direct' || v.steamUpdateMode === 'downloads') this.prefs.steamUpdateMode = v.steamUpdateMode;
       if (v.epicUpdateMode === 'launcher' || v.epicUpdateMode === 'steammm') this.prefs.epicUpdateMode = v.epicUpdateMode;
       if (typeof v.showFriends === 'boolean') this.prefs.showFriends = v.showFriends;
+      if (typeof v.discordRpc === 'boolean') this.prefs.discordRpc = v.discordRpc;
       if (typeof v.syncFolder === 'string' && v.syncFolder) this.prefs.syncFolder = v.syncFolder;
     } catch {
       /* valeurs par défaut */
@@ -100,11 +101,12 @@ export class SystemPrefsStore {
     if (patch.steamUpdateMode === 'direct' || patch.steamUpdateMode === 'downloads') this.prefs.steamUpdateMode = patch.steamUpdateMode;
     if (patch.epicUpdateMode === 'launcher' || patch.epicUpdateMode === 'steammm') this.prefs.epicUpdateMode = patch.epicUpdateMode;
     if (typeof patch.showFriends === 'boolean') this.prefs.showFriends = patch.showFriends;
+    if (typeof patch.discordRpc === 'boolean') this.prefs.discordRpc = patch.discordRpc;
     if (patch.syncFolder === null || (typeof patch.syncFolder === 'string' && patch.syncFolder)) this.prefs.syncFolder = patch.syncFolder;
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, syncFolder: this.prefs.syncFolder ?? null }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, syncFolder: this.prefs.syncFolder ?? null }));
     await rename(tmp, this.file);
     return this.get();
   }

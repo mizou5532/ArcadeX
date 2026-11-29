@@ -71,7 +71,7 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, supported: true };
   // Amis Steam factices (mêmes données que le mode démo de l'appli).
   const friendsListeners = new Set<(s: FriendsSnapshot) => void>();
   let syncState: SyncState = { status: 'off' };

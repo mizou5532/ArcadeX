@@ -85,6 +85,7 @@ export function registerIpc(
   friends?: FriendsService,
   profiles?: FriendProfileService,
   sync?: SyncService,
+  onDiscordRpcChange?: () => void,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -221,8 +222,10 @@ export function registerIpc(
       if (p.steamUpdateMode === 'direct' || p.steamUpdateMode === 'downloads') clean.steamUpdateMode = p.steamUpdateMode;
       if (p.epicUpdateMode === 'launcher' || p.epicUpdateMode === 'steammm') clean.epicUpdateMode = p.epicUpdateMode;
       if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
+      if (typeof p.discordRpc === 'boolean') clean.discordRpc = p.discordRpc;
       const next = await system.update(clean);
       if (clean.showFriends !== undefined) void friends?.refresh(true);
+      if (clean.discordRpc !== undefined) onDiscordRpcChange?.();
       return next;
     },
     getAppUpdate: async () => appUpdate.state(),

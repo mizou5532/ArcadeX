@@ -12,6 +12,7 @@ import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
+import { DiscordRpcService } from './discord-rpc';
 import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
@@ -357,7 +358,20 @@ else app.whenReady().then(async () => {
     focusBeforeSync?.();
     void sync.syncNow();
   };
-  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles, sync);
+  const discordRpc = new DiscordRpcService({
+    enabled: () => systemPrefs.get().discordRpc === true,
+  });
+  const syncDiscordFromSnapshot = (s: LibrarySnapshot) => {
+    if (s.demo || !s.activeSession) {
+      void discordRpc.sync(null, null);
+      return;
+    }
+    const activeGame = s.games.find((g) => g.id === s.activeSession!.gameId) ?? null;
+    void discordRpc.sync(s.activeSession, activeGame);
+  };
+  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles, sync, () => {
+    void service.snapshot().then(syncDiscordFromSnapshot);
+  });
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
 
@@ -431,6 +445,7 @@ else app.whenReady().then(async () => {
   let lastGames: Game[] | null = null;
   service.on('changed', (s: LibrarySnapshot) => {
     updateSystemMenus(s.demo ? [] : s.games);
+    syncDiscordFromSnapshot(s);
     if (s.demo) {
       lastGames = null;
       return;
@@ -447,6 +462,7 @@ else app.whenReady().then(async () => {
 
   void service.snapshot().then((s) => {
     updateSystemMenus(s.demo ? [] : s.games);
+    syncDiscordFromSnapshot(s);
     if (!s.demo) lastGames = s.games;
     return service.refresh();
   });
@@ -466,6 +482,7 @@ else app.whenReady().then(async () => {
     quitting = true;
     service.stopWatching();
     stopUpdateChecks();
+    discordRpc.disconnect();
   });
 
   app.on('activate', () => {
