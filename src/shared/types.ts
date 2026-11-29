@@ -170,11 +170,20 @@ export interface WishlistAddInput {
   epicUrl?: string;
   targetPrice?: number;
 }
+/** N° 82 : offre spéciale Steam en cours (prix en CAD). */
+export interface SteamSpecialDeal {
+  id: string;
+  title: string;
+  image?: string;
+  price: Price;
+  url: string;
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
   getEpicFreeGames(): Promise<EpicFreeGame[]>;
   getDiscountedDlcs(): Promise<DiscountedDlc[]>;
+  getSteamSpecials(): Promise<SteamSpecialDeal[]>;
   getWishlist(): Promise<WishlistSnapshot>;
   refreshWishlist(): Promise<WishlistSnapshot>;
   addWishlistItem(input: WishlistAddInput): Promise<WishlistSnapshot>;

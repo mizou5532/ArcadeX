@@ -165,6 +165,36 @@ export function createDemoApi(): SteammmApi {
       },
     ],
     getDiscountedDlcs: async () => demoDiscountedDlcs(),
+    getSteamSpecials: async () => [
+      {
+        id: '1245620',
+        title: 'Mass Effect™ Édition Légendaire',
+        image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328670/header.jpg',
+        price: { currency: 'CAD', initial: 7999, final: 1199, discount: 85 },
+        url: 'https://store.steampowered.com/app/1328670',
+      },
+      {
+        id: '292030',
+        title: 'The Witcher 3: Wild Hunt',
+        image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/292030/header.jpg',
+        price: { currency: 'CAD', initial: 5599, final: 1119, discount: 80 },
+        url: 'https://store.steampowered.com/app/292030',
+      },
+      {
+        id: '1174180',
+        title: 'Titanfall® 2',
+        image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1237970/header.jpg',
+        price: { currency: 'CAD', initial: 3999, final: 999, discount: 75 },
+        url: 'https://store.steampowered.com/app/1237970',
+      },
+      {
+        id: '814380',
+        title: 'Sekiro™: Shadows Die Twice',
+        image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/814380/header.jpg',
+        price: { currency: 'CAD', initial: 7999, final: 3999, discount: 50 },
+        url: 'https://store.steampowered.com/app/814380',
+      },
+    ],
     getWishlist: async () => wishlistSnapshot(),
     refreshWishlist: async () => wishlistSnapshot(),
     addWishlistItem: async (input) => {

@@ -313,6 +313,32 @@ export default function Home() {
     staleTime: 60 * 60_000,
     retry: false,
   });
+  const { data: steamSpecials = [] } = useQuery({
+    queryKey: ['steam-specials'],
+    queryFn: () => api.getSteamSpecials(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+  const [specialsMinDiscount, setSpecialsMinDiscount] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('steammm.specials.minDiscount'));
+      return [50, 75, 80].includes(saved) ? saved : 50;
+    } catch {
+      return 50;
+    }
+  });
+  const filteredSpecials = useMemo(
+    () => steamSpecials.filter((d) => d.price.discount >= specialsMinDiscount),
+    [steamSpecials, specialsMinDiscount],
+  );
+  const chooseSpecialsMin = (pct: number) => {
+    setSpecialsMinDiscount(pct);
+    try {
+      localStorage.setItem('steammm.specials.minDiscount', String(pct));
+    } catch {
+      // ignoré
+    }
+  };
 
   const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
   const memories = useMemo(
@@ -773,22 +799,93 @@ export default function Home() {
                   −{dlc.price.discount} %
                 </span>
               </div>
-              <div className="flex min-w-0 flex-col gap-1 px-1">
-                <span className="truncate text-[15px] font-semibold text-text">{dlc.name}</span>
-                <span className="flex items-center justify-between gap-2 text-[13px] text-subtle">
-                  <span className="truncate">{dlc.gameTitle}</span>
-                  <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
-                    <span className="text-xs text-muted line-through">
-                      {formatPrice({ ...dlc.price, final: dlc.price.initial })}
+                <div className="flex min-w-0 flex-col gap-1 px-1">
+                  <span className="truncate text-[15px] font-semibold text-text">{dlc.name}</span>
+                  <span className="flex items-center justify-between gap-2 text-[13px] text-subtle">
+                    <span className="truncate">{dlc.gameTitle}</span>
+                    <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                      <span className="text-xs text-muted line-through">
+                        {formatPrice({ ...dlc.price, final: dlc.price.initial })}
+                      </span>
+                      <span className="font-semibold text-text">{formatPrice(dlc.price)}</span>
                     </span>
-                    <span className="font-semibold text-text">{formatPrice(dlc.price)}</span>
                   </span>
-                </span>
+                </div>
+              </button>
+            ))}
+          </RowSection>
+        )}
+
+        {steamSpecials.length > 0 && (
+          <RowSection
+            title="Meilleures offres du moment"
+            right={
+              <div className="flex items-center gap-1.5">
+                {([50, 75, 80] as const).map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    aria-pressed={specialsMinDiscount === pct}
+                    onClick={() => chooseSpecialsMin(pct)}
+                    className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      specialsMinDiscount === pct
+                        ? 'border-accent bg-accent text-on-accent'
+                        : 'border-border bg-surface text-subtle hover:text-text'
+                    }`}
+                  >
+                    −{pct} %+
+                  </button>
+                ))}
               </div>
-            </button>
-          ))}
-        </RowSection>
-      )}
+            }
+          >
+            {filteredSpecials.length > 0 ? (
+              filteredSpecials.map((deal) => (
+                <button
+                  key={deal.id}
+                  type="button"
+                  onClick={() => void api.openExternalUrl(deal.url).catch((e) => emitToast(actionErrorMessage(e)))}
+                  className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                >
+                  <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                    <ArtImage
+                      srcs={[deal.image]}
+                      alt={deal.title}
+                      fallback={
+                        <div
+                          style={{ background: titleGradient(deal.title) }}
+                          className="flex h-full w-full items-end p-4"
+                        >
+                          <span className="truncate font-display text-base font-extrabold text-on-art">
+                            {deal.title}
+                          </span>
+                        </div>
+                      }
+                      className="block h-full w-full object-cover"
+                    />
+                    <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent tabular-nums">
+                      <Tag size={12} aria-hidden />
+                      −{deal.price.discount} %
+                    </span>
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1 px-1">
+                    <span className="truncate text-[15px] font-semibold text-text">{deal.title}</span>
+                    <span className="flex items-baseline gap-1.5 text-[13px] tabular-nums">
+                      <span className="font-semibold text-text">{formatPrice(deal.price)}</span>
+                      <span className="text-xs text-muted line-through">
+                        {formatPrice({ ...deal.price, final: deal.price.initial })}
+                      </span>
+                    </span>
+                  </div>
+                </button>
+              ))
+            ) : (
+              <p className="m-0 py-4 text-sm text-subtle">
+                Aucune offre Steam en ce moment à −{specialsMinDiscount} % et plus.
+              </p>
+            )}
+          </RowSection>
+        )}
       {randomOpen && <RandomGameModal games={games} onClose={() => setRandomOpen(false)} />}
       {activeMenuGame && menu && (
         <GameMenu

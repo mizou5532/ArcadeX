@@ -143,4 +143,17 @@ describe('page Accueil', () => {
     const memoriesSection = await screen.findByRole('region', { name: 'Souvenirs' });
     expect(within(memoriesSection).getByText(/Ton plus gros mois/i)).toBeInTheDocument();
   });
+
+  it('affiche les Meilleures offres du moment en CAD avec seuil réglable (n° 82)', async () => {
+    const user = userEvent.setup();
+    setup();
+
+    const specialsSection = await screen.findByRole('region', { name: 'Meilleures offres du moment' });
+    expect(within(specialsSection).getByText('Mass Effect™ Édition Légendaire')).toBeInTheDocument();
+    expect(within(specialsSection).getByText('Sekiro™: Shadows Die Twice')).toBeInTheDocument();
+
+    await user.click(within(specialsSection).getByRole('button', { name: '−75 %+' }));
+    expect(within(specialsSection).queryByText('Sekiro™: Shadows Die Twice')).toBeNull();
+    expect(within(specialsSection).getByText('Mass Effect™ Édition Légendaire')).toBeInTheDocument();
+  });
 });

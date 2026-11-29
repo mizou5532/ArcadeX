@@ -5,6 +5,7 @@ import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
+import { getSteamSpecials } from './steam/specials';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { FriendProfileService } from './friend-profile-service';
 import type { SyncService } from './sync-service';
@@ -106,6 +107,7 @@ export function registerIpc(
     getGameDetails: (id) => service.details(str(id)),
     getEpicFreeGames: () => getEpicFreeGames(),
     getDiscountedDlcs: () => service.discountedDlcs(),
+    getSteamSpecials: () => getSteamSpecials(),
     getWishlist: () => (wishlist ? wishlist.get() : Promise.resolve(emptyWishlist)),
     refreshWishlist: () => (wishlist ? wishlist.refresh() : Promise.resolve(emptyWishlist)),
     addWishlistItem: (input) => (wishlist ? wishlist.addItem(input as WishlistAddInput) : Promise.resolve(emptyWishlist)),

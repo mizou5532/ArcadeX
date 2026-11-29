@@ -21,6 +21,7 @@ const api: SteammmApi = {
   getGameDetails: invoke('getGameDetails'),
   getEpicFreeGames: invoke('getEpicFreeGames'),
   getDiscountedDlcs: invoke('getDiscountedDlcs'),
+  getSteamSpecials: invoke('getSteamSpecials'),
   getWishlist: invoke('getWishlist'),
   refreshWishlist: invoke('refreshWishlist'),
   addWishlistItem: invoke('addWishlistItem'),
