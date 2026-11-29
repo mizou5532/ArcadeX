@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Heart, Home, Library, Settings, Users } from 'lucide-react';
+import { BarChart3, Heart, Home, Library, Settings, Tag, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useFriends, useLibrary, useSettings } from '../hooks';
+import { useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
 
@@ -16,6 +16,8 @@ export function BrumeSidebar() {
   const { data } = useLibrary();
   const { data: settings } = useSettings();
   const { data: friendsSnap } = useFriends();
+  const { data: wishlistSnap } = useWishlist();
+  const wishlistAlerts = wishlistSnap?.alertCount ?? 0;
   const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -91,6 +93,15 @@ export function BrumeSidebar() {
               <span>Amis</span>
             </NavLink>
           )}
+          <NavLink to="/wishlist" className={({ isActive }) => itemCls(isActive)}>
+            <Tag size={16} aria-hidden />
+            <span className="flex-1">Souhaits</span>
+            {wishlistAlerts > 0 && (
+              <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-bold text-on-accent tabular-nums">
+                {wishlistAlerts}
+              </span>
+            )}
+          </NavLink>
           <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
             <Settings size={16} aria-hidden />
             <span>Réglages</span>

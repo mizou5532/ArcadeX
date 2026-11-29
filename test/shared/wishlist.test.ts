@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import type { WishlistItem } from '@shared/types';
+import {
+  bestWishlistOffer,
+  countWishlistAlerts,
+  discountedWishlistItems,
+  isThereAnyDealUrl,
+  isWishlistAlert,
+} from '@shared/wishlist';
+
+const itemA: WishlistItem = {
+  id: 'steam:1',
+  title: 'Red Dead Redemption 2',
+  platform: 'steam',
+  platformId: '1',
+  steamPrice: { currency: 'EUR', initial: 5999, final: 1979, discount: 67 },
+  epicPrice: { currency: 'EUR', initial: 5999, final: 2999, discount: 50 },
+};
+
+const itemB: WishlistItem = {
+  id: 'steam:2',
+  title: 'Monster Hunter Wilds',
+  platform: 'steam',
+  platformId: '2',
+  steamPrice: { currency: 'EUR', initial: 6999, final: 6999, discount: 0 },
+  targetPrice: 4500,
+};
+
+const itemC: WishlistItem = {
+  id: 'epic:3',
+  title: 'Alan Wake 2',
+  platform: 'epic',
+  platformId: '3',
+  epicPrice: { currency: 'EUR', initial: 4999, final: 2999, discount: 40 },
+  targetPrice: 3000,
+};
+
+describe('logique pure wishlist (n° 72 et 83)', () => {
+  it('choisit le meilleur prix entre Steam et Epic', () => {
+    expect(bestWishlistOffer(itemA)).toEqual({
+      platform: 'steam',
+      price: { currency: 'EUR', initial: 5999, final: 1979, discount: 67 },
+    });
+  });
+
+  it('déclenche une alerte selon le seuil % ou le prix cible', () => {
+    expect(isWishlistAlert(itemA, { defaultDiscountThreshold: 50 })).toBe(true);
+    expect(isWishlistAlert(itemB, { defaultDiscountThreshold: 50 })).toBe(false);
+    // itemC est à −40 % (< 50 %), mais son prix cible de 30 € est atteint (29,99 €)
+    expect(isWishlistAlert(itemC, { defaultDiscountThreshold: 50 })).toBe(true);
+    expect(countWishlistAlerts([itemA, itemB, itemC], { defaultDiscountThreshold: 50 })).toBe(2);
+  });
+
+  it('trie les jeux en promo par pourcentage de rabais décroissant (n° 83)', () => {
+    expect(discountedWishlistItems([itemB, itemC, itemA]).map((i) => i.id)).toEqual(['steam:1', 'epic:3']);
+  });
+
+  it('construit le lien IsThereAnyDeal', () => {
+    expect(isThereAnyDealUrl('Alan Wake 2')).toBe('https://isthereanydeal.com/search/?q=Alan%20Wake%202');
+  });
+});

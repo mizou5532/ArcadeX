@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Download, Home, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, Download, Home, RefreshCw, Search, Tag } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
-import { gamePath, useFriends, useLibrary, useSettings } from '../hooks';
+import { gamePath, useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
@@ -72,6 +72,8 @@ export function TopBar({
   const libraryActive = pathname.startsWith('/library') || pathname.startsWith('/game/');
   const persona = settings?.steam.personaName || 'Mon profil';
   const { data: friendsSnap } = useFriends();
+  const { data: wishlistSnap } = useWishlist();
+  const wishlistAlerts = wishlistSnap?.alertCount ?? 0;
   const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
   const friendsActive = pathname.startsWith('/friend');
 
@@ -143,6 +145,22 @@ export function TopBar({
         )}
         <FriendsButton className={glass} />
         <AppUpdatePill />
+        {!minimal && (
+          <button
+            type="button"
+            aria-label={wishlistAlerts > 0 ? `Liste de souhaits : ${wishlistAlerts} alerte${wishlistAlerts > 1 ? 's' : ''} rabais` : 'Liste de souhaits'}
+            title={wishlistAlerts > 0 ? `Liste de souhaits · ${wishlistAlerts} alerte${wishlistAlerts > 1 ? 's' : ''} rabais` : 'Liste de souhaits'}
+            className={`${ICON_BTN} ${glass} ${pathname === '/wishlist' ? 'text-accent' : ''}`}
+            onClick={() => navigate('/wishlist')}
+          >
+            <Tag size={17} />
+            {wishlistAlerts > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-on-accent">
+                {wishlistAlerts}
+              </span>
+            )}
+          </button>
+        )}
         <div ref={updatesWrapRef} className="relative">
           <button
             type="button"

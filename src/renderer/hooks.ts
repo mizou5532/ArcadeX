@@ -144,6 +144,15 @@ export function useAction() {
   };
 }
 
+export function useWishlist() {
+  return useQuery({
+    queryKey: ['wishlist'],
+    queryFn: () => api.getWishlist(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
 /** Chemin de la fiche d'un jeu ; l'id (ex. steam:367520) est encodé. */
 export const gamePath = (id: string) => `/game/${encodeURIComponent(id)}`;
 export const friendPath = (steamId: string) => `/friend/${encodeURIComponent(steamId)}`;

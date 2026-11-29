@@ -136,11 +136,51 @@ export interface SystemPrefs {
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
 /** N° 85 : DLC en rabais d'un jeu Steam possédé par l'utilisateur. */
 export interface DiscountedDlc { id: string; name: string; image?: string; price: Price; gameId: string; gameTitle: string; url: string }
+/** N° 72 : jeu suivi dans la wishlist unifiée Steam + Epic. */
+export interface WishlistItem {
+  id: string;
+  title: string;
+  platform: Platform;
+  platformId: string;
+  image?: string;
+  steamPrice?: Price | null;
+  epicPrice?: Price | null;
+  targetPrice?: number;
+  targetDiscount?: number;
+  steamUrl?: string;
+  epicUrl?: string;
+  addedAt?: string;
+  manual?: boolean;
+}
+export interface WishlistSettings {
+  /** Seuil par défaut en % de réduction déclenchant une alerte (ex. 50 pour −50 %). */
+  defaultDiscountThreshold: number;
+}
+export interface WishlistSnapshot {
+  items: WishlistItem[];
+  settings: WishlistSettings;
+  updatedAt: string | null;
+  alertCount: number;
+}
+export interface WishlistAddInput {
+  title: string;
+  platform: Platform;
+  platformId?: string;
+  steamUrl?: string;
+  epicUrl?: string;
+  targetPrice?: number;
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
   getEpicFreeGames(): Promise<EpicFreeGame[]>;
   getDiscountedDlcs(): Promise<DiscountedDlc[]>;
+  getWishlist(): Promise<WishlistSnapshot>;
+  refreshWishlist(): Promise<WishlistSnapshot>;
+  addWishlistItem(input: WishlistAddInput): Promise<WishlistSnapshot>;
+  removeWishlistItem(id: string): Promise<WishlistSnapshot>;
+  updateWishlistTarget(id: string, targetPrice: number | null, targetDiscount?: number | null): Promise<WishlistSnapshot>;
+  setWishlistSettings(patch: Partial<WishlistSettings>): Promise<WishlistSnapshot>;
   openExternalUrl(url: string): Promise<void>;
   play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;

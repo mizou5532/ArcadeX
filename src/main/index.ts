@@ -14,6 +14,7 @@ import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
 import { DiscordRpcService } from './discord-rpc';
+import { WishlistService } from './wishlist-service';
 import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
@@ -385,9 +386,25 @@ else app.whenReady().then(async () => {
     const activeGame = s.games.find((g) => g.id === s.activeSession!.gameId) ?? null;
     void discordRpc.sync(s.activeSession, activeGame);
   };
-  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles, sync, () => {
-    void service.snapshot().then(syncDiscordFromSnapshot);
+  const wishlist = new WishlistService({
+    dir: app.getPath('userData'),
+    getSteamId: async () => (await storage.readSecrets()).steam?.steamId ?? null,
+    isDemo: () => service.demoMode(),
   });
+  registerIpc(
+    service,
+    settings,
+    appUpdate,
+    () => mainWindow,
+    systemPrefs,
+    friends,
+    profiles,
+    sync,
+    () => {
+      void service.snapshot().then(syncDiscordFromSnapshot);
+    },
+    wishlist,
+  );
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
 

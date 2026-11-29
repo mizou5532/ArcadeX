@@ -1,12 +1,14 @@
 import { DEMO_GAMES, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
 import { demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
+import { demoWishlistItems } from '@shared/demo-wishlist';
+import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 
 const DEMO_SESSIONS = demoSessions();
 const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SyncState, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -72,6 +74,14 @@ export function createDemoApi(): SteammmApi {
     demo: true,
   };
   let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, supported: true };
+  let wishlistItems: WishlistItem[] = demoWishlistItems();
+  let wishlistSettings: WishlistSettings = { ...DEFAULT_WISHLIST_SETTINGS };
+  const wishlistSnapshot = (): WishlistSnapshot => ({
+    items: [...wishlistItems],
+    settings: { ...wishlistSettings },
+    updatedAt: new Date().toISOString(),
+    alertCount: countWishlistAlerts(wishlistItems, wishlistSettings),
+  });
   // Amis Steam factices (mêmes données que le mode démo de l'appli).
   const friendsListeners = new Set<(s: FriendsSnapshot) => void>();
   let syncState: SyncState = { status: 'off' };
@@ -155,6 +165,52 @@ export function createDemoApi(): SteammmApi {
       },
     ],
     getDiscountedDlcs: async () => demoDiscountedDlcs(),
+    getWishlist: async () => wishlistSnapshot(),
+    refreshWishlist: async () => wishlistSnapshot(),
+    addWishlistItem: async (input) => {
+      const title = input.title.trim();
+      if (title) {
+        const pid = (input.platformId ?? '').trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const id = `${input.platform}:${pid}`;
+        const item: WishlistItem = {
+          id,
+          title,
+          platform: input.platform,
+          platformId: pid,
+          steamPrice: input.platform === 'steam' ? { currency: 'EUR', initial: 3999, final: 3999, discount: 0 } : null,
+          epicPrice: input.platform === 'epic' ? { currency: 'EUR', initial: 3999, final: 3999, discount: 0 } : null,
+          ...(input.targetPrice ? { targetPrice: input.targetPrice } : {}),
+          ...(input.steamUrl ? { steamUrl: input.steamUrl } : {}),
+          ...(input.epicUrl ? { epicUrl: input.epicUrl } : {}),
+          addedAt: new Date().toISOString(),
+          manual: true,
+        };
+        wishlistItems = [...wishlistItems.filter((x) => x.id !== id), item];
+      }
+      return wishlistSnapshot();
+    },
+    removeWishlistItem: async (id) => {
+      wishlistItems = wishlistItems.filter((x) => x.id !== id);
+      return wishlistSnapshot();
+    },
+    updateWishlistTarget: async (id, targetPrice, targetDiscount) => {
+      wishlistItems = wishlistItems.map((x) => {
+        if (x.id !== id) return x;
+        const next = { ...x };
+        if (targetPrice === null) delete next.targetPrice;
+        else if (targetPrice > 0) next.targetPrice = targetPrice;
+        if (targetDiscount === null) delete next.targetDiscount;
+        else if (typeof targetDiscount === 'number' && targetDiscount > 0) next.targetDiscount = targetDiscount;
+        return next;
+      });
+      return wishlistSnapshot();
+    },
+    setWishlistSettings: async (patch) => {
+      if (typeof patch.defaultDiscountThreshold === 'number') {
+        wishlistSettings = { defaultDiscountThreshold: patch.defaultDiscountThreshold };
+      }
+      return wishlistSnapshot();
+    },
     openExternalUrl: (url) => simulated('openExternalUrl', url),
     play: (id) => simulated('play', id),
     install: (id) => simulated('install', id),

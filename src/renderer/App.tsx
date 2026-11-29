@@ -24,6 +24,7 @@ import Stats from './pages/Stats';
 import FriendProfile from './pages/FriendProfile';
 import FriendsHub from './pages/FriendsHub';
 import Settings from './pages/Settings';
+import Wishlist from './pages/Wishlist';
 import { useAppearance, useReducedMotionPref } from './appearance';
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
@@ -121,6 +122,7 @@ export function Shell() {
             <Route path="/stats" element={<Stats />} />
             <Route path="/friend/:steamId" element={<FriendProfile />} />
             <Route path="/friends" element={<FriendsHub />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

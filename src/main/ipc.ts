@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -12,6 +12,7 @@ import type { FriendsService } from './friends-service';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
+import type { WishlistService } from './wishlist-service';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
@@ -86,6 +87,7 @@ export function registerIpc(
   profiles?: FriendProfileService,
   sync?: SyncService,
   onDiscordRpcChange?: () => void,
+  wishlist?: WishlistService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -96,15 +98,34 @@ export function registerIpc(
     await shell.openExternal(launchUrl(game, action, { steamUpdate: system?.get().steamUpdateMode ?? 'direct' }));
   };
 
+  const emptyWishlist = { items: [], settings: { defaultDiscountThreshold: 50 }, updatedAt: null, alertCount: 0 };
+
   const handlers: Handlers = {
     getLibrary: () => service.snapshot(),
     refresh: () => service.refresh(),
     getGameDetails: (id) => service.details(str(id)),
     getEpicFreeGames: () => getEpicFreeGames(),
     getDiscountedDlcs: () => service.discountedDlcs(),
+    getWishlist: () => (wishlist ? wishlist.get() : Promise.resolve(emptyWishlist)),
+    refreshWishlist: () => (wishlist ? wishlist.refresh() : Promise.resolve(emptyWishlist)),
+    addWishlistItem: (input) => (wishlist ? wishlist.addItem(input as WishlistAddInput) : Promise.resolve(emptyWishlist)),
+    removeWishlistItem: (id) => (wishlist ? wishlist.removeItem(str(id)) : Promise.resolve(emptyWishlist)),
+    updateWishlistTarget: (id, targetPrice, targetDiscount) =>
+      wishlist
+        ? wishlist.updateTarget(
+            str(id),
+            targetPrice === null ? null : typeof targetPrice === 'number' ? targetPrice : null,
+            targetDiscount === undefined ? undefined : targetDiscount === null ? null : typeof targetDiscount === 'number' ? targetDiscount : null,
+          )
+        : Promise.resolve(emptyWishlist),
+    setWishlistSettings: (patch) => (wishlist ? wishlist.setSettings(patch as Partial<WishlistSettings>) : Promise.resolve(emptyWishlist)),
     openExternalUrl: async (raw) => {
       const u = str(raw);
-      if (!u.startsWith('https://store.epicgames.com/') && !u.startsWith('https://store.steampowered.com/')) {
+      if (
+        !u.startsWith('https://store.epicgames.com/') &&
+        !u.startsWith('https://store.steampowered.com/') &&
+        !u.startsWith('https://isthereanydeal.com/')
+      ) {
         throw new Error('Lien non autorisé');
       }
       await shell.openExternal(u);
