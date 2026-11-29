@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, Tag } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Tag } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
+import { buildMemories } from '@shared/memories';
 import { formatPrice } from '@shared/money';
 import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } from '@shared/steam-sales';
 import type { Game } from '@shared/types';
@@ -314,6 +315,10 @@ export default function Home() {
   });
 
   const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
+  const memories = useMemo(
+    () => buildMemories(games, library?.activity ?? [], library?.sessions ?? []),
+    [games, library?.activity, library?.sessions],
+  );
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of games) for (const c of g.collections) set.add(c);
@@ -536,6 +541,40 @@ export default function Home() {
               </Link>
             </motion.div>
           ))}
+        </RowSection>
+      )}
+
+      {memories.length > 0 && (
+        <RowSection
+          title="Souvenirs"
+          right={
+            <Link to="/stats" className="text-sm font-semibold text-soft hover:text-fg">
+              Voir les stats →
+            </Link>
+          }
+        >
+          {memories.map((m) => {
+            const target = m.game ? gamePath(m.game.id) : '/stats';
+            return (
+              <Link
+                key={m.id}
+                to={target}
+                data-nav-default
+                className="group relative flex w-[320px] shrink-0 flex-col justify-between gap-3 overflow-hidden rounded-[18px] border border-fg/10 bg-surface p-5 text-left transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-accent/40"
+              >
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-accent">
+                  <History size={14} aria-hidden />
+                  <span>{m.eyebrow}</span>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="line-clamp-2 font-display text-[17px] font-extrabold leading-snug text-text">
+                    {m.title}
+                  </span>
+                  <span className="truncate text-[13px] text-subtle">{m.detail}</span>
+                </div>
+              </Link>
+            );
+          })}
         </RowSection>
       )}
 

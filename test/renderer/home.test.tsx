@@ -136,4 +136,11 @@ describe('page Accueil', () => {
     const saleSection = await screen.findByRole('region', { name: 'Calendrier des soldes Steam' });
     expect(within(saleSection).getByText(/Soldes .* Steam/i)).toBeInTheDocument();
   });
+
+  it('affiche la rangée Souvenirs tirée de l’historique démo (n° 90)', async () => {
+    setup();
+
+    const memoriesSection = await screen.findByRole('region', { name: 'Souvenirs' });
+    expect(within(memoriesSection).getByText(/Ton plus gros mois/i)).toBeInTheDocument();
+  });
 });
