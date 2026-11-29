@@ -167,6 +167,8 @@ export interface SystemPrefs {
   autoPauseUpdates?: boolean;
   /** Dossier de synchronisation PC ↔ Mac (null = pas de synchro). Changé par chooseSyncFolder / stopSync. */
   syncFolder?: string | null;
+  /** N° 75 : dossier racine de sauvegarde des parties (disque local, cloud ou partage réseau). */
+  backupFolder?: string | null;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
 /** N° 85 : DLC en rabais d'un jeu Steam possédé par l'utilisateur. */
@@ -228,6 +230,25 @@ export interface SalonInfo {
   launchCommand: string;
   platform: string;
 }
+/** N° 75 : une sauvegarde horodatée d'un jeu. */
+export interface SaveBackupEntry {
+  id: string;
+  createdAt: string;
+  sizeBytes: number;
+  fileCount: number;
+  sourcePath?: string;
+  note?: string;
+}
+/** N° 75 : état des sauvegardes pour un jeu (dossier source + liste des backups). */
+export interface GameSaveInfo {
+  gameId: string;
+  backupRoot: string | null;
+  savePath: string | null;
+  detectedPath: string | null;
+  customPath: string | null;
+  sourceExists: boolean;
+  backups: SaveBackupEntry[];
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
@@ -272,6 +293,15 @@ export interface SteammmApi {
   /** N° 77 : mode salon (plein écran + infos Sunshine / Moonlight). */
   setFullScreen(on: boolean): Promise<boolean>;
   getSalonInfo(): Promise<SalonInfo>;
+  /** N° 75 : sauvegarde et restauration des parties (backups horodatés). */
+  chooseBackupFolder(): Promise<SystemPrefs | null>;
+  getGameSaves(id: string): Promise<GameSaveInfo>;
+  chooseGameSavePath(id: string): Promise<GameSaveInfo | null>;
+  clearGameSavePath(id: string): Promise<GameSaveInfo>;
+  backupGameSaves(id: string): Promise<GameSaveInfo>;
+  restoreGameSaves(id: string, backupId: string): Promise<GameSaveInfo>;
+  deleteGameSaveBackup(id: string, backupId: string): Promise<GameSaveInfo>;
+  openGameSaveFolder(id: string): Promise<void>;
   getSettings(): Promise<SettingsView>;
   saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;

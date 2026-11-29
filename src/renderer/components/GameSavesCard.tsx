@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ExternalLink, FolderOpen, HardDriveDownload, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { formatBytes } from '@shared/format';
+import type { Game, GameSaveInfo } from '@shared/types';
+import { api } from '../bridge';
+import { useToast } from '../hooks';
+
+const dateTimeFmt = new Intl.DateTimeFormat('fr-CA', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function pcGamingWikiUrl(game: Pick<Game, 'platform' | 'platformId' | 'title'>): string {
+  if (game.platform === 'steam' && /^\d+$/.test(game.platformId)) {
+    return `https://www.pcgamingwiki.com/api/appid.php?appid=${game.platformId}`;
+  }
+  return `https://www.pcgamingwiki.com/w/index.php?search=${encodeURIComponent(game.title)}`;
+}
+
+/** N° 75 : carte « Sauvegardes » sur la fiche de jeu (dossier détecté/choisi, backup/restauration en 1 clic). */
+export function GameSavesCard({ game }: { game: Game }) {
+  const toast = useToast();
+  const [info, setInfo] = useState<GameSaveInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmRestoreId, setConfirmRestoreId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api.getGameSaves(game.id);
+      setInfo(data);
+    } catch {
+      setInfo(null);
+    }
+  }, [game.id]);
+
+  useEffect(() => {
+    setConfirmRestoreId(null);
+    setConfirmDeleteId(null);
+    void load();
+  }, [load]);
+
+  const run = async (fn: () => Promise<GameSaveInfo | null>, successMsg?: string) => {
+    setBusy(true);
+    try {
+      const next = await fn();
+      if (next) setInfo(next);
+      if (successMsg) toast(successMsg);
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleChooseBackupRoot = async () => {
+    setBusy(true);
+    try {
+      const prefs = await api.chooseBackupFolder();
+      if (prefs?.backupFolder) {
+        toast('Dossier de sauvegardes configuré');
+        await load();
+      }
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canBackup = Boolean(info?.backupRoot && info?.savePath && info?.sourceExists);
+
+  return (
+    <aside aria-label="Sauvegardes" className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
+          <HardDriveDownload size={20} className="text-accent" aria-hidden />
+          Sauvegardes
+        </h2>
+        {info && info.backups.length > 0 && (
+          <span className="text-xs font-semibold text-subtle tabular-nums">
+            {info.backups.length} copie{info.backups.length > 1 ? 's' : ''}
+          </span>
+        )}
+      </div>
+
+      {/* Dossier source du jeu */}
+      <div className="flex flex-col gap-2 rounded-[16px] border border-fg/[.06] bg-fg/[.03] p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+            Dossier de sauvegarde du jeu
+          </span>
+          {info?.customPath ? (
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
+              Personnalisé
+            </span>
+          ) : info?.detectedPath ? (
+            <span className="rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-semibold text-recent">
+              Détecté auto
+            </span>
+          ) : null}
+        </div>
+
+        {info?.savePath ? (
+          <p className="m-0 truncate font-mono text-xs text-soft" title={info.savePath}>
+            {info.savePath}
+          </p>
+        ) : (
+          <p className="m-0 text-xs leading-relaxed text-subtle">
+            Emplacement non détecté automatiquement. Sélectionne le dossier ou vérifie son chemin sur PCGamingWiki.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => api.chooseGameSavePath(game.id), 'Dossier de sauvegarde enregistré')}
+            className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-text disabled:opacity-50"
+          >
+            <FolderOpen size={13} aria-hidden />
+            {info?.savePath ? 'Changer' : 'Choisir le dossier'}
+          </button>
+          {info?.savePath && info.sourceExists && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void api
+                  .openGameSaveFolder(game.id)
+                  .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+              }
+              className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-soft hover:text-text disabled:opacity-50"
+            >
+              Ouvrir
+            </button>
+          )}
+          {info?.customPath && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => api.clearGameSavePath(game.id), 'Emplacement réinitialisé')}
+              className="ghost h-8 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle hover:text-text disabled:opacity-50"
+            >
+              Réinitialiser
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              void api
+                .openExternalUrl(pcGamingWikiUrl(game))
+                .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
+            }
+            className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
+          >
+            PCGamingWiki
+            <ExternalLink size={11} aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {/* Dossier global de backups manquant */}
+      {info && !info.backupRoot && (
+        <div className="flex flex-col gap-2 rounded-[16px] border border-accent/25 bg-accent/10 p-3.5 text-xs text-soft">
+          <p className="m-0 leading-relaxed">
+            Choisis un dossier où stocker tes backups (disque local, cloud ou partage de ton serveur maison).
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleChooseBackupRoot()}
+            className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-50"
+          >
+            <FolderOpen size={13} aria-hidden />
+            Choisir le dossier de backups
+          </button>
+        </div>
+      )}
+
+      {/* Action principale : sauvegarder en un clic */}
+      <button
+        type="button"
+        disabled={busy || !canBackup}
+        onClick={() => void run(() => api.backupGameSaves(game.id), 'Sauvegarde créée')}
+        className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+      >
+        <Save size={15} aria-hidden />
+        {busy ? 'Opération en cours…' : 'Sauvegarder maintenant'}
+      </button>
+
+      {/* Liste des copies horodatées */}
+      {info && info.backups.length > 0 ? (
+        <ul aria-label="Sauvegardes enregistrées" className="m-0 flex max-h-[260px] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
+          {info.backups.map((b) => {
+            const label = Number.isNaN(Date.parse(b.createdAt))
+              ? b.id
+              : dateTimeFmt.format(new Date(b.createdAt));
+            const confirmingRestore = confirmRestoreId === b.id;
+            const confirmingDelete = confirmDeleteId === b.id;
+            return (
+              <li
+                key={b.id}
+                className="flex flex-col gap-2 rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-3 py-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="truncate text-xs font-semibold text-text">{label}</span>
+                    <span className="text-[11px] text-subtle tabular-nums">
+                      {formatBytes(b.sizeBytes)} · {b.fileCount} fichier{b.fileCount > 1 ? 's' : ''}
+                      {b.note ? ` · ${b.note}` : ''}
+                    </span>
+                  </div>
+                  {!confirmingRestore && !confirmingDelete && (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          setConfirmRestoreId(b.id);
+                        }}
+                        aria-label={`Restaurer la sauvegarde du ${label}`}
+                        className="ghost inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-2.5 text-[11px] font-semibold text-text disabled:opacity-50"
+                      >
+                        <RotateCcw size={12} aria-hidden />
+                        Restaurer
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmRestoreId(null);
+                          setConfirmDeleteId(b.id);
+                        }}
+                        aria-label={`Supprimer la sauvegarde du ${label}`}
+                        className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:opacity-50"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {confirmingRestore && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
+                    <span className="text-soft">Copie de sécurité auto créée avant restauration.</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmRestoreId(null);
+                          void run(() => api.restoreGameSaves(game.id, b.id), 'Sauvegarde restaurée');
+                        }}
+                        className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent"
+                      >
+                        Confirmer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRestoreId(null)}
+                        className="ghost h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {confirmingDelete && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
+                    <span className="text-soft">Supprimer cette copie ?</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          void run(() => api.deleteGameSaveBackup(game.id, b.id), 'Sauvegarde supprimée');
+                        }}
+                        className="h-7 cursor-pointer rounded-full bg-red-500/90 px-3 text-xs font-bold text-on-danger"
+                      >
+                        Supprimer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="ghost h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="m-0 text-xs text-subtle">
+          Aucune sauvegarde enregistrée pour ce jeu pour l’instant.
+        </p>
+      )}
+    </aside>
+  );
+}

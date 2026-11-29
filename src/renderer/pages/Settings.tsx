@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FolderOpen, HardDriveDownload, LogOut, Sparkles, Trash2 } from 'lucide-react';
 import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
@@ -992,6 +992,61 @@ export default function Settings() {
       {isWelcome && appearanceSection}
 
       {!isWelcome && <SyncCard />}
+
+      {/* N° 75 : dossier global de sauvegarde des parties */}
+      {!isWelcome && systemPrefs && (
+        <section aria-labelledby="saves-title" className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+          <div className="flex flex-col gap-1">
+            <h2 id="saves-title" className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold">
+              <HardDriveDownload size={20} className="text-accent" aria-hidden />
+              Sauvegarde des parties
+            </h2>
+            <p className="m-0 text-xs leading-relaxed text-subtle">
+              Choisis le dossier où ArcadeX range les copies horodatées de tes sauvegardes de jeu (disque externe, dossier cloud ou partage réseau de ton serveur maison).
+            </p>
+          </div>
+          {systemPrefs.backupFolder && (
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-fg/[.04] px-4 py-3 text-sm">
+              <span className="truncate font-mono text-xs font-semibold text-text" title={systemPrefs.backupFolder}>
+                {systemPrefs.backupFolder}
+              </span>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                void api
+                  .chooseBackupFolder()
+                  .then((next) => {
+                    if (next) {
+                      setSystemPrefs(next);
+                      toast('Dossier de sauvegarde enregistré');
+                    }
+                  })
+                  .catch((err) => toast(errMsg(err)))
+              }
+              className={
+                systemPrefs.backupFolder
+                  ? 'ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text'
+                  : 'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent'
+              }
+            >
+              <FolderOpen size={16} aria-hidden />
+              {systemPrefs.backupFolder ? 'Changer de dossier' : 'Choisir le dossier de backups'}
+            </button>
+            {systemPrefs.backupFolder && (
+              <button
+                type="button"
+                onClick={() => changeSystem({ backupFolder: null })}
+                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-subtle hover:text-text"
+              >
+                Retirer
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Bottom section: Demo mode + Clear cache */}
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">

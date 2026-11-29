@@ -9,7 +9,7 @@ import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -79,7 +79,50 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true };
+  // N° 75 : sauvegardes simulées en mémoire pour l'aperçu démo.
+  const customSavePaths = new Map<string, string>();
+  const demoBackups = new Map<string, SaveBackupEntry[]>([
+    [
+      'steam:367520',
+      [
+        {
+          id: '2026-11-28_21-15-00',
+          createdAt: new Date(Date.now() - 86_400_000).toISOString(),
+          sizeBytes: 184_320,
+          fileCount: 4,
+          sourcePath: 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight',
+        },
+        {
+          id: '2026-11-20_18-42-10',
+          createdAt: new Date(Date.now() - 9 * 86_400_000).toISOString(),
+          sizeBytes: 172_040,
+          fileCount: 4,
+          sourcePath: 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight',
+        },
+      ],
+    ],
+  ]);
+  const demoSaveInfo = (id: string): GameSaveInfo => {
+    const g = DEMO_GAMES.find((x) => x.id === id);
+    const detectedPath =
+      id === 'steam:367520'
+        ? 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight'
+        : g?.installed && g.platform === 'steam'
+          ? `C:\\Program Files (x86)\\Steam\\userdata\\123456\\${g.platformId}\\remote`
+          : null;
+    const customPath = customSavePaths.get(id) ?? null;
+    const savePath = customPath ?? detectedPath;
+    return {
+      gameId: id,
+      backupRoot: systemPrefs.backupFolder ?? null,
+      savePath,
+      detectedPath,
+      customPath,
+      sourceExists: Boolean(savePath),
+      backups: [...(demoBackups.get(id) ?? [])],
+    };
+  };
   let wishlistItems: WishlistItem[] = demoWishlistItems();
   let wishlistSettings: WishlistSettings = { ...DEFAULT_WISHLIST_SETTINGS };
   const wishlistSnapshot = (): WishlistSnapshot => ({
@@ -434,6 +477,53 @@ export function createDemoApi(): SteammmApi {
       launchCommand: '"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon',
       platform: 'win32',
     }),
+    chooseBackupFolder: async () => {
+      systemPrefs = { ...systemPrefs, backupFolder: '\\\\ServeurMaison\\Backups\\ArcadeX' };
+      return { ...systemPrefs };
+    },
+    getGameSaves: async (id) => demoSaveInfo(id),
+    chooseGameSavePath: async (id) => {
+      const g = DEMO_GAMES.find((x) => x.id === id);
+      customSavePaths.set(id, `C:\\Users\\Démo\\Documents\\My Games\\${g?.title ?? id}`);
+      return demoSaveInfo(id);
+    },
+    clearGameSavePath: async (id) => {
+      customSavePaths.delete(id);
+      return demoSaveInfo(id);
+    },
+    backupGameSaves: async (id) => {
+      const info = demoSaveInfo(id);
+      if (!info.backupRoot) throw new Error('Choisis d’abord un dossier de sauvegarde global dans les Réglages.');
+      if (!info.savePath) throw new Error('Dossier de sauvegarde du jeu introuvable. Sélectionne-le manuellement.');
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+      const list = demoBackups.get(id) ?? [];
+      demoBackups.set(id, [
+        { id: bid, createdAt: now.toISOString(), sizeBytes: 196_608, fileCount: 5, sourcePath: info.savePath },
+        ...list,
+      ]);
+      return demoSaveInfo(id);
+    },
+    restoreGameSaves: async (id, backupId) => {
+      const info = demoSaveInfo(id);
+      if (!info.backups.some((b) => b.id === backupId)) throw new Error('Sauvegarde introuvable.');
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-safe`;
+      const list = demoBackups.get(id) ?? [];
+      demoBackups.set(id, [
+        { id: bid, createdAt: now.toISOString(), sizeBytes: 184_320, fileCount: 4, sourcePath: info.savePath ?? undefined, note: 'Avant restauration' },
+        ...list,
+      ]);
+      return demoSaveInfo(id);
+    },
+    deleteGameSaveBackup: async (id, backupId) => {
+      const list = (demoBackups.get(id) ?? []).filter((b) => b.id !== backupId);
+      demoBackups.set(id, list);
+      return demoSaveInfo(id);
+    },
+    openGameSaveFolder: (id) => simulated('openGameSaveFolder', id),
     getSettings: async () => ({ ...state }),
     saveSteam: async ({ profile }) => {
       state = { ...state, steam: { configured: true, steamId: profile, personaName: profile || 'Démo' } };

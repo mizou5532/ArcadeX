@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
+import type { AppUpdateState, GameSaveInfo, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -16,6 +16,7 @@ import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
 import type { WishlistService } from './wishlist-service';
 import type { ItadLowService } from './itad';
+import type { SaveBackupService } from './saves';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
@@ -92,6 +93,7 @@ export function registerIpc(
   onDiscordRpcChange?: () => void,
   wishlist?: WishlistService,
   itad?: ItadLowService,
+  saves?: SaveBackupService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -133,6 +135,7 @@ export function registerIpc(
         !u.startsWith('https://store.steampowered.com/') &&
         !u.startsWith('https://isthereanydeal.com/') &&
         !u.startsWith('https://steamcommunity.com/') &&
+        !u.startsWith('https://www.pcgamingwiki.com/') &&
         !u.startsWith('https://github.com/LizardByte/Sunshine') &&
         !u.startsWith('https://moonlight-stream.org/') &&
         !u.startsWith('https://localhost:47990')
@@ -250,6 +253,67 @@ export function registerIpc(
       return win.isFullScreen();
     },
     getSalonInfo: async () => detectSalonInfo(process.execPath),
+    chooseBackupFolder: async () => {
+      if (!system) return null;
+      const win = getWindow();
+      const opts = {
+        title: 'Dossier de sauvegarde des parties (disque local, cloud ou serveur maison)',
+        properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
+      };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      if (r.canceled || !r.filePaths[0]) return null;
+      return system.update({ backupFolder: r.filePaths[0] });
+    },
+    getGameSaves: async (id): Promise<GameSaveInfo> => {
+      const gid = str(id);
+      if (!saves) return { gameId: gid, backupRoot: system?.get().backupFolder ?? null, savePath: null, detectedPath: null, customPath: null, sourceExists: false, backups: [] };
+      const game = await service.game(gid);
+      return saves.getGameSaveInfo(game);
+    },
+    chooseGameSavePath: async (id) => {
+      if (!saves) return null;
+      const gid = str(id);
+      const game = await service.game(gid);
+      const win = getWindow();
+      const opts = {
+        title: `Dossier de sauvegarde de ${game.title}`,
+        properties: ['openDirectory'] as ('openDirectory')[],
+      };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      if (r.canceled || !r.filePaths[0]) return null;
+      await saves.setCustomSavePath(gid, r.filePaths[0]);
+      return saves.getGameSaveInfo(game);
+    },
+    clearGameSavePath: async (id) => {
+      const gid = str(id);
+      const game = await service.game(gid);
+      if (!saves) return { gameId: gid, backupRoot: system?.get().backupFolder ?? null, savePath: null, detectedPath: null, customPath: null, sourceExists: false, backups: [] };
+      await saves.setCustomSavePath(gid, null);
+      return saves.getGameSaveInfo(game);
+    },
+    backupGameSaves: async (id) => {
+      if (!saves) throw new Error('Non pris en charge');
+      const game = await service.game(str(id));
+      return saves.backup(game);
+    },
+    restoreGameSaves: async (id, backupId) => {
+      if (!saves) throw new Error('Non pris en charge');
+      const game = await service.game(str(id));
+      return saves.restore(game, str(backupId));
+    },
+    deleteGameSaveBackup: async (id, backupId) => {
+      if (!saves) throw new Error('Non pris en charge');
+      const game = await service.game(str(id));
+      return saves.remove(game, str(backupId));
+    },
+    openGameSaveFolder: async (id) => {
+      if (!saves) throw new Error('Non pris en charge');
+      const game = await service.game(str(id));
+      const info = await saves.getGameSaveInfo(game);
+      if (!info.savePath || !info.sourceExists) throw new Error('Dossier de sauvegarde introuvable.');
+      const err = await shell.openPath(info.savePath);
+      if (err) throw new Error(err);
+    },
     getSettings: () => settings.getSettings(),
     saveSteam: async (input) => {
       const view = await settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) });
@@ -282,6 +346,7 @@ export function registerIpc(
       if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
       if (typeof p.discordRpc === 'boolean') clean.discordRpc = p.discordRpc;
       if (typeof p.autoPauseUpdates === 'boolean') clean.autoPauseUpdates = p.autoPauseUpdates;
+      if (p.backupFolder === null) clean.backupFolder = null;
       const next = await system.update(clean);
       if (clean.showFriends !== undefined) void friends?.refresh(true);
       if (clean.discordRpc !== undefined) onDiscordRpcChange?.();

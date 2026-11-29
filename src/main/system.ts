@@ -79,6 +79,7 @@ export class SystemPrefsStore {
       if (typeof v.discordRpc === 'boolean') this.prefs.discordRpc = v.discordRpc;
       if (typeof v.autoPauseUpdates === 'boolean') this.prefs.autoPauseUpdates = v.autoPauseUpdates;
       if (typeof v.syncFolder === 'string' && v.syncFolder) this.prefs.syncFolder = v.syncFolder;
+      if (typeof v.backupFolder === 'string' && v.backupFolder) this.prefs.backupFolder = v.backupFolder;
     } catch {
       /* valeurs par défaut */
     }
@@ -105,10 +106,11 @@ export class SystemPrefsStore {
     if (typeof patch.discordRpc === 'boolean') this.prefs.discordRpc = patch.discordRpc;
     if (typeof patch.autoPauseUpdates === 'boolean') this.prefs.autoPauseUpdates = patch.autoPauseUpdates;
     if (patch.syncFolder === null || (typeof patch.syncFolder === 'string' && patch.syncFolder)) this.prefs.syncFolder = patch.syncFolder;
+    if (patch.backupFolder === null || (typeof patch.backupFolder === 'string' && patch.backupFolder)) this.prefs.backupFolder = patch.backupFolder;
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, syncFolder: this.prefs.syncFolder ?? null }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null }));
     await rename(tmp, this.file);
     return this.get();
   }

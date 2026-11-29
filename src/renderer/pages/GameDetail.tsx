@@ -25,6 +25,7 @@ import { GameJournal } from '../components/GameJournal';
 import { GameTodos } from '../components/GameTodos';
 import { GameTimeToBeat } from '../components/GameTimeToBeat';
 import { GamePrices } from '../components/GamePrices';
+import { GameSavesCard } from '../components/GameSavesCard';
 import { GameHistoryPanel } from '../components/GameHistoryPanel';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
@@ -543,6 +544,12 @@ export default function GameDetail() {
                 </DetailSection>
               );
             }
+            case 'saves':
+              return (
+                <DetailSection key={id} card title="Sauvegardes" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GameSavesCard game={game} />
+                </DetailSection>
+              );
             case 'my-screenshots':
               if (localScreenshots.length === 0) return null;
               return (

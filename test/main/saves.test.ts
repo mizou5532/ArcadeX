@@ -1,0 +1,100 @@
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SaveBackupService, detectGameSavePath, sanitizeGameDir, steamAccountIdFromSteamId64 } from '../../src/main/saves';
+
+describe('sauvegarde des parties (n° 75)', () => {
+  let root: string;
+  let userDataDir: string;
+  let backupRoot: string;
+  let steamPath: string;
+  let homeDir: string;
+
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(tmpdir(), 'steammm-saves-'));
+    userDataDir = path.join(root, 'userData');
+    backupRoot = path.join(root, 'backups');
+    steamPath = path.join(root, 'steam');
+    homeDir = path.join(root, 'home');
+    await mkdir(userDataDir, { recursive: true });
+    await mkdir(backupRoot, { recursive: true });
+  });
+
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it('convertit un SteamID64 en AccountID et nettoie les noms de dossier', () => {
+    expect(steamAccountIdFromSteamId64('76561198000000000')).toBe('39734272');
+    expect(steamAccountIdFromSteamId64('invalide')).toBeNull();
+    expect(sanitizeGameDir('steam:367520')).toBe('steam_367520');
+    expect(sanitizeGameDir('../evil/path')).toBe('.._evil_path');
+  });
+
+  it('détecte automatiquement Steam userdata/<accountId>/<appId>/remote et Documents/My Games', async () => {
+    const remote = path.join(steamPath, 'userdata', '39734272', '367520', 'remote');
+    await mkdir(remote, { recursive: true });
+    await writeFile(path.join(remote, 'user1.dat'), 'save-data');
+
+    const detectedSteam = await detectGameSavePath(
+      { platform: 'steam', platformId: '367520', title: 'Hollow Knight', meta: null },
+      { steamPath, steamId: '76561198000000000', homeDir, platform: 'win32' },
+    );
+    expect(detectedSteam).toBe(remote);
+
+    const myGames = path.join(homeDir, 'Documents', 'My Games', 'Hades');
+    await mkdir(myGames, { recursive: true });
+    await writeFile(path.join(myGames, 'Profile1.sav'), 'hades-save');
+
+    const detectedDoc = await detectGameSavePath(
+      { platform: 'epic', platformId: 'hades', title: 'Hades', meta: null },
+      { steamPath, homeDir, platform: 'win32' },
+    );
+    expect(detectedDoc).toBe(myGames);
+  });
+
+  it('crée un backup horodaté, restaure avec copie de sécurité automatique et supprime une copie', async () => {
+    const saveDir = path.join(root, 'game-save');
+    await mkdir(path.join(saveDir, 'sub'), { recursive: true });
+    await writeFile(path.join(saveDir, 'slot1.sav'), 'version-1');
+    await writeFile(path.join(saveDir, 'sub', 'meta.bin'), '123456');
+
+    let tick = 0;
+    const svc = new SaveBackupService({
+      userDataDir,
+      getBackupRoot: () => backupRoot,
+      steamPath: async () => steamPath,
+      now: () => new Date(Date.UTC(2026, 10, 29, 15, 0, tick++)),
+      detectEnv: { homeDir, platform: 'linux' },
+    });
+
+    const game = { id: 'steam:367520', platform: 'steam' as const, platformId: '367520', title: 'Hollow Knight', meta: null };
+    await svc.setCustomSavePath(game.id, saveDir);
+
+    const afterBackup = await svc.backup(game);
+    expect(afterBackup.backups).toHaveLength(1);
+    const firstBackup = afterBackup.backups[0];
+    expect(firstBackup.fileCount).toBe(2);
+    expect(firstBackup.sizeBytes).toBe(15);
+
+    // Modifie la sauvegarde courante et ajoute un fichier parasite
+    await writeFile(path.join(saveDir, 'slot1.sav'), 'version-2-corrompue');
+    await writeFile(path.join(saveDir, 'extra.tmp'), 'extra');
+
+    // Restauration -> doit créer une copie automatique "Avant restauration" puis restaurer version-1
+    const afterRestore = await svc.restore(game, firstBackup.id);
+    expect(afterRestore.backups).toHaveLength(2);
+    expect(afterRestore.backups.some((b) => b.note === 'Avant restauration')).toBe(true);
+    expect(await readFile(path.join(saveDir, 'slot1.sav'), 'utf8')).toBe('version-1');
+    expect(await readFile(path.join(saveDir, 'sub', 'meta.bin'), 'utf8')).toBe('123456');
+
+    // Refuse les identifiants suspects (path traversal)
+    await expect(svc.restore(game, '../other')).rejects.toThrow(/invalide/i);
+    await expect(svc.remove(game, '../other')).rejects.toThrow(/invalide/i);
+
+    // Suppression d'une copie
+    const afterDelete = await svc.remove(game, firstBackup.id);
+    expect(afterDelete.backups).toHaveLength(1);
+  });
+});
