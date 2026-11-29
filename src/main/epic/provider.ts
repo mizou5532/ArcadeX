@@ -93,6 +93,10 @@ export async function loadEpicGames(
       update: i ? updateFor(i.version, latest[appName]) : null,
       epic: { namespace, catalogItemId, appName },
     };
+    // Compatibilité Mac : installé par le lanceur Epic de ce Mac, sinon les systèmes du catalogue.
+    const releases = o?.catalog?.releaseInfo?.filter((r) => Array.isArray(r.platform)) ?? [];
+    if (i && process.platform === 'darwin') game.macSupport = true;
+    else if (releases.length) game.macSupport = releases.some((r) => r.platform!.some((p) => p.toLowerCase() === 'mac'));
     if (i) {
       game.installPath = i.installPath;
       game.sizeOnDisk = i.sizeOnDisk;

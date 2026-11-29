@@ -330,7 +330,17 @@ export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> 
   abandoned: 'Abandonné',
 };
 
-export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | (typeof GAME_STATUSES)[number];
+export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | 'macCompatible' | (typeof GAME_STATUSES)[number];
+
+/**
+ * Jeu jouable sur Mac : true / false, ou null si on ne sait pas (fiche pas encore chargée).
+ * Ordre : la plateforme elle-même (catalogue Epic, installation sur ce Mac), puis la boutique Steam.
+ */
+export function isMacCompatible(g: Game): boolean | null {
+  if (g.macSupport !== undefined) return g.macSupport;
+  if (g.installed && g.platform === 'steam' && g.installPath?.includes('/')) return true;
+  return g.meta?.platforms ? g.meta.platforms.mac : null;
+}
 export interface LibraryQuery {
   text: string;
   platforms: Platform[];
@@ -347,6 +357,7 @@ export function isEmptyQuery(q: LibraryQuery): boolean {
 const STATE_TEST: Record<GameState, (g: Game, ctx?: FriendsContext) => boolean> = {
   // Sans données d'amis (désactivés, en chargement) : filtre sans effet (spec friends-hub §4).
   friendsPlayed: (g, ctx) => !ctx || (ctx.scores.get(g.id) ?? 0) > 0,
+  macCompatible: (g) => isMacCompatible(g) === true,
   installed: (g) => g.installed,
   notInstalled: (g) => !g.installed,
   favorites: (g) => g.favorite,

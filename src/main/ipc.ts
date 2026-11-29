@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import type { AppUpdateState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
+import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
@@ -87,6 +88,8 @@ export function registerIpc(
     const game = await service.game(id);
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
+    // Mac : un jeu Windows seulement ne peut ni s'installer ni se lancer (message côté rendu).
+    if (process.platform === 'darwin' && (action === 'install' || action === 'play') && !game.installed && isMacCompatible(game) === false) throw new Error('windows-only');
     await shell.openExternal(launchUrl(game, action, { steamUpdate: system?.get().steamUpdateMode ?? 'direct' }));
   };
 

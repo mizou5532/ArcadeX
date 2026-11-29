@@ -1,7 +1,8 @@
 import { useRef, type MouseEvent } from 'react';
 import { Check, Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
-import { hasUpdate } from '@shared/library';
+import { hasUpdate, isMacCompatible } from '@shared/library';
+import { api } from '../bridge';
 import type { Game } from '@shared/types';
 import type { FriendOnGame } from '@shared/friends-hub';
 import { imageSrc } from '../image-src';
@@ -29,6 +30,8 @@ export interface GameCoverProps {
 }
 
 export function primaryGameAction(game: Game): { action: GameAction; label: string } {
+  // Sur Mac, un jeu Windows seulement ne s'installe pas (l'action affiche un message à la place).
+  if (!game.installed && api.platform() === 'darwin' && isMacCompatible(game) === false) return { action: 'install', label: 'Windows seulement' };
   if (!game.installed) return { action: 'install', label: 'Installer' };
   if (hasUpdate(game)) {
     return { action: 'update', label: game.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour' };
@@ -140,6 +143,11 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
           <PlatformIcon platform={game.platform} size={13} />
           <span className="sr-only">{PLATFORM_NAME[game.platform]}</span>
         </span>
+        {api.platform() === 'darwin' && isMacCompatible(game) === true && (
+          <span className="absolute bottom-2 left-2 rounded-full bg-bg/75 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm" title="Jouable sur ce Mac">
+            Mac
+          </span>
+        )}
 
         {friends && friends.length > 0 && (
           <span

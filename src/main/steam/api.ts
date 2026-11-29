@@ -172,6 +172,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
     movies?: Movie[];
     is_free?: boolean; price_overview?: PriceOverview;
+    platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
   } };
   const [r, reviews] = await Promise.all([
     limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`)),
@@ -198,6 +199,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   if (trailer) meta.trailerUrl = trailer.replace(/^http:\/\//i, 'https://');
   const price = toPrice(d.price_overview, d.is_free);
   meta.price = price;
+  if (d.platforms) meta.platforms = { windows: d.platforms.windows === true, mac: d.platforms.mac === true, linux: d.platforms.linux === true };
   return meta;
 }
 

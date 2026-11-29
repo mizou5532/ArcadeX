@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Check, ChevronDown, Pin, Search, Trash2, X } from 'lucide-react';
 import { EMPTY_QUERY, GAME_STATUSES, GAME_STATUS_LABELS, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
+import { api } from '../bridge';
 import type { CollectionInfo, Platform } from '@shared/types';
 import { CollectionDot } from './CollectionsManager';
 import { loadPinnedCategories, loadViews, savePinnedCategories, saveViews, type SavedView } from '../library-query';
@@ -128,6 +129,7 @@ export function LibraryFilters({
           Tous
         </Chip>
         <Chip {...state('installed')}>Installés</Chip>
+        {(api.platform() === 'darwin' || query.states.includes('macCompatible')) && <Chip {...state('macCompatible')}>Jouable sur ce Mac</Chip>}
         <Chip {...platform('steam')}>Steam</Chip>
         <Chip {...platform('epic')}>Epic</Chip>
         <Chip {...state('favorites')}>Favoris</Chip>

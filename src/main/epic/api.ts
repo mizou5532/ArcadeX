@@ -13,6 +13,8 @@ export interface CatalogItem {
   mainGameItem?: unknown;
   developer?: string;
   description?: string;
+  /** Versions publiées et leurs systèmes (« Windows », « Mac »). */
+  releaseInfo?: { platform?: string[] }[];
 }
 export interface EpicLibraryItem { namespace: string; catalogItemId: string; appName: string }
 

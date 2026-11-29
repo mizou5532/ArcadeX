@@ -30,6 +30,8 @@ export interface GameMeta {
   timeToBeat?: TimeToBeat | null;
   /** N° 66 : prix actuel (null = plus en vente / inconnu). */
   price?: Price | null;
+  /** Systèmes pris en charge (boutique Steam) : compatibilité Mac. */
+  platforms?: { windows: boolean; mac: boolean; linux: boolean };
   fetchedAt: string;
 }
 /** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */
@@ -77,6 +79,8 @@ export interface Game {
   /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
   customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;
+  /** Compatibilité Mac connue par la plateforme elle-même (catalogue Epic, installation sur ce Mac). */
+  macSupport?: boolean;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
 export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory; dlc?: Dlc[] | null }

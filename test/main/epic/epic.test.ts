@@ -164,6 +164,19 @@ describe('loadEpicGames', () => {
     expect(catalogCalls.some(([u]) => String(u).includes('/namespace/ue/'))).toBe(false);
   });
 
+  it('reads Mac support from the catalog releases', async () => {
+    const withReleases = JSON.parse(api('catalog-nsA.json')) as Record<string, Record<string, unknown>>;
+    withReleases.catA.releaseInfo = [{ platform: ['Windows'] }, { platform: ['Mac'] }];
+    vi.stubGlobal('fetch', route({ '/namespace/nsA/': () => json(JSON.stringify(withReleases)) }));
+    const { games } = await loadEpicGames(fresh);
+    expect(games.find((g) => g.id === 'epic:AlphaApp')?.macSupport).toBe(true);
+    const winOnly = JSON.parse(api('catalog-nsA.json')) as Record<string, Record<string, unknown>>;
+    winOnly.catA.releaseInfo = [{ platform: ['Windows'] }];
+    vi.stubGlobal('fetch', route({ '/namespace/nsA/': () => json(JSON.stringify(winOnly)) }));
+    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:AlphaApp')?.macSupport).toBe(false);
+    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:LocalApp')?.macSupport).toBeUndefined();
+  });
+
   it('gives null playtime when the playtime call fails', async () => {
     vi.stubGlobal('fetch', route({ '/playtime/': () => json('{}', 500) }));
     const { games } = await loadEpicGames(fresh);

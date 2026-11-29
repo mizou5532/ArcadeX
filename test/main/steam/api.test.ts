@@ -135,6 +135,14 @@ describe('getAppDetails', () => {
     expect(m!.tags).toContain('Coopération');
     expect(typeof m!.fetchedAt).toBe('string');
   });
+  it('keeps the supported systems (Mac compatibility)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      url.includes('appdetails')
+        ? new Response(JSON.stringify({ '220': { success: true, data: { platforms: { windows: true, mac: true, linux: false } } } }))
+        : new Response('{}', { status: 404 }),
+    ));
+    expect((await getAppDetails('220', fast))!.platforms).toEqual({ windows: true, mac: true, linux: false });
+  });
   it('handles missing metacritic', async () => {
     stub({ appdetails: 'appdetails.nometacritic.json' });
     const m = await getAppDetails('220', fast);
