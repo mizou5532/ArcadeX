@@ -1,6 +1,7 @@
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
+import { cleanJournal, cleanTodos } from '@shared/journal';
 import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
@@ -18,7 +19,7 @@ function demoAppUpdateWanted(): boolean {
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
-  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links'>>();
+  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links' | 'journal' | 'todos'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
@@ -157,6 +158,22 @@ export function createDemoApi(): SteammmApi {
       const next = { ...current(id) };
       if (clean.length) next.links = clean;
       else delete next.links;
+      overrides.set(id, next);
+      emit();
+    },
+    setGameJournal: async (id, entries) => {
+      const clean = cleanJournal(entries);
+      const next = { ...current(id) };
+      if (clean.length) next.journal = clean;
+      else delete next.journal;
+      overrides.set(id, next);
+      emit();
+    },
+    setGameTodos: async (id, todos) => {
+      const clean = cleanTodos(todos);
+      const next = { ...current(id) };
+      if (clean.length) next.todos = clean;
+      else delete next.todos;
       overrides.set(id, next);
       emit();
     },

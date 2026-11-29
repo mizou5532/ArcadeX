@@ -34,6 +34,8 @@ const api: SteammmApi = {
   setCollections: invoke('setCollections'),
   setGameNote: invoke('setGameNote'),
   setGameLinks: invoke('setGameLinks'),
+  setGameJournal: invoke('setGameJournal'),
+  setGameTodos: invoke('setGameTodos'),
   setCustomArt: invoke('setCustomArt'),
   uploadCustomArt: invoke('uploadCustomArt'),
   searchCustomArt: invoke('searchCustomArt'),

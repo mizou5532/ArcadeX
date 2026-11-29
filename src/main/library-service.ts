@@ -7,6 +7,7 @@ import type {
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
+import { cleanJournal, cleanTodos } from '@shared/journal';
 import { isArtKind, isValidCustomArtUrl, type CustomArtFiles } from './custom-art';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
@@ -94,6 +95,27 @@ function mergeSource(prev: Game[], fresh: Game[], partial: boolean): Game[] {
   return out;
 }
 
+/**
+ * N° 55 : les anciennes « notes libres » (n° 40) deviennent la première entrée du journal de partie
+ * (une seule fois ; le statut et la note sur 5 restent dans `notes`).
+ */
+export function migrateNotesToJournal(u: UserData, now: Date): UserData {
+  const notes = u.notes ?? {};
+  const withText = Object.entries(notes).filter(([, n]) => n.note && n.note.trim());
+  if (withText.length === 0) return u;
+  const journal = { ...(u.journal ?? {}) };
+  const nextNotes: Record<string, GameUserNote> = {};
+  for (const [id, n] of Object.entries(notes)) {
+    const { note, ...rest } = n;
+    if (note && note.trim() && !journal[id]?.length) {
+      journal[id] = [{ id: 'note-migree', date: now.toISOString(), title: 'Notes', text: note }];
+    }
+    if (rest.status || rest.rating) nextNotes[id] = rest;
+  }
+  const { notes: _n, ...base } = u;
+  return { ...base, ...(Object.keys(nextNotes).length ? { notes: nextNotes } : {}), journal };
+}
+
 function summarize(list: Achievement[]): AchievementSummary {
   const unlocked = list.filter((a) => a.unlocked);
   const at = (a: Achievement) => (a.unlockedAt ? Date.parse(a.unlockedAt) || 0 : 0);
@@ -159,7 +181,8 @@ export class LibraryService extends EventEmitter {
         storage.readUserData(),
         storage.readHistory(),
       ]);
-      this.userData = userData;
+      this.userData = migrateNotesToJournal(userData, this.now());
+      if (this.userData !== userData) await storage.writeUserData(this.userData).catch(() => undefined);
       this.history = history;
       if (cache) {
         this.games = this.withUserData(cache.games);
@@ -178,7 +201,7 @@ export class LibraryService extends EventEmitter {
     const nowMs = this.now().getTime();
     const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
-      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, journal: _j, todos: _t, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
@@ -190,6 +213,10 @@ export class LibraryService extends EventEmitter {
       if (seenIso) out.addedAt = seenIso;
       const links = this.userData.links?.[g.id];
       if (links?.length) out.links = links;
+      const journal = this.userData.journal?.[g.id];
+      if (journal?.length) out.journal = journal;
+      const todos = this.userData.todos?.[g.id];
+      if (todos?.length) out.todos = todos;
       if (seenIso) {
         const seenMs = Date.parse(seenIso);
         if (!Number.isNaN(seenMs) && nowMs - seenMs < SEVEN_DAYS_MS) out.isNew = true;
@@ -843,26 +870,42 @@ export class LibraryService extends EventEmitter {
     this.emitChanged();
   }
 
-  /** N° 52 : liens perso d'un jeu (https seulement, 20 au plus). */
-  async setGameLinks(id: string, raw: unknown): Promise<void> {
+  /** N° 52, 55, 56 : remplace une liste perso d'un jeu (liens, journal, « À faire »). */
+  private async setGameList(key: 'links' | 'journal' | 'todos', id: string, list: unknown[]): Promise<void> {
     await this.init();
-    const links = cleanLinks(raw);
     if (this.isDemo) {
       this.demoGames = this.demoGames.map((g) => {
         if (g.id !== id) return g;
-        const { links: _old, ...rest } = g;
-        return links.length ? { ...rest, links } : rest;
+        const rest = { ...g };
+        delete rest[key];
+        return list.length ? { ...rest, [key]: list } : rest;
       });
     } else {
-      const all = { ...(this.userData.links ?? {}) };
-      if (links.length) all[id] = links;
+      const all: Record<string, unknown[]> = { ...((this.userData[key] as Record<string, unknown[]> | undefined) ?? {}) };
+      if (list.length) all[id] = list;
       else delete all[id];
-      const { links: _old, ...base } = this.userData;
-      this.userData = Object.keys(all).length ? { ...base, links: all } : base;
+      const base = { ...this.userData };
+      delete base[key];
+      this.userData = Object.keys(all).length ? ({ ...base, [key]: all } as UserData) : base;
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }
     this.emitChanged();
+  }
+
+  /** N° 52 : liens perso d'un jeu (https seulement, 20 au plus). */
+  setGameLinks(id: string, raw: unknown): Promise<void> {
+    return this.setGameList('links', id, cleanLinks(raw));
+  }
+
+  /** N° 55 : journal de partie d'un jeu. */
+  setGameJournal(id: string, raw: unknown): Promise<void> {
+    return this.setGameList('journal', id, cleanJournal(raw));
+  }
+
+  /** N° 56 : liste « À faire » d'un jeu. */
+  setGameTodos(id: string, raw: unknown): Promise<void> {
+    return this.setGameList('todos', id, cleanTodos(raw));
   }
 
   // ---- images personnalisées (n° 35) --------------------------------------------------------

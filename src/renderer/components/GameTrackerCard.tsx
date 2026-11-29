@@ -7,19 +7,17 @@ import { useToast } from '../hooks';
 
 /**
  * N° 40 : suivi personnel d'un jeu sur sa fiche (statut À jouer / En cours / Terminé / 100 % /
- * Abandonné, note perso sur 5 étoiles, et notes libres enregistrées localement).
+ * Abandonné, note perso sur 5 étoiles). Les notes libres sont dans le journal de partie (n° 55).
  */
 export function GameTrackerCard({ game }: { game: Game }) {
   const toast = useToast();
   const [status, setStatus] = useState<GameStatus | undefined>(game.status);
   const [rating, setRating] = useState<number | undefined>(game.userRating);
-  const [noteDraft, setNoteDraft] = useState(game.userNote ?? '');
 
   useEffect(() => {
     setStatus(game.status);
     setRating(game.userRating);
-    setNoteDraft(game.userNote ?? '');
-  }, [game.id, game.status, game.userRating, game.userNote]);
+  }, [game.id, game.status, game.userRating]);
 
   const save = (patch: { status?: GameStatus | null; rating?: number | null; note?: string | null }) => {
     void api.setGameNote(game.id, patch).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
@@ -35,12 +33,6 @@ export function GameTrackerCard({ game }: { game: Game }) {
     const next = rating === n ? undefined : n;
     setRating(next);
     save({ rating: next ?? null });
-  };
-
-  const commitNote = () => {
-    const trimmed = noteDraft.trim();
-    if (trimmed === (game.userNote ?? '').trim()) return;
-    save({ note: trimmed || null });
   };
 
   return (
@@ -92,18 +84,6 @@ export function GameTrackerCard({ game }: { game: Game }) {
         })}
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-subtle">Notes personnelles</span>
-        <textarea
-          rows={3}
-          aria-label="Notes personnelles"
-          placeholder="Où tu en es, build préféré, boss à retenter…"
-          value={noteDraft}
-          onChange={(e) => setNoteDraft(e.target.value)}
-          onBlur={commitNote}
-          className="w-full resize-y rounded-[14px] border border-fg/10 bg-bg/60 px-3.5 py-2.5 text-sm text-text outline-none transition-colors placeholder:text-muted focus:border-accent"
-        />
-      </label>
     </aside>
   );
 }

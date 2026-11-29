@@ -211,7 +211,7 @@ describe('page Fiche de jeu', () => {
     expect(screen.getByText(/Extrêmement positives|Très positives/)).toBeInTheDocument();
   });
 
-  it('permet de définir statut, note perso et notes libres dans Mon suivi (n° 40)', async () => {
+  it('permet de définir statut et note perso dans Mon suivi (n° 40)', async () => {
     const user = userEvent.setup();
     setup('steam:1030300');
 
@@ -224,10 +224,36 @@ describe('page Fiche de jeu', () => {
     await user.click(star4);
     expect(star4).toHaveAttribute('aria-pressed', 'true');
 
-    const notes = within(tracker).getByRole('textbox', { name: 'Notes personnelles' });
-    await user.type(notes, 'Boss final génial');
-    await user.tab();
-    expect(notes).toHaveValue('Boss final génial');
+    // N° 55 : les notes libres sont passées dans le journal de partie.
+    expect(within(tracker).queryByRole('textbox')).toBeNull();
+  });
+
+  it('tient un journal de partie avec mise en forme (n° 55)', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    setup('steam:1030300');
+    const journal = await screen.findByRole('region', { name: 'Journal de partie' });
+    await user.click(within(journal).getByRole('button', { name: /Nouvelle entrée/ }));
+    await user.type(within(journal).getByRole('textbox', { name: 'Titre de l’entrée' }), 'Acte 2');
+    await user.type(within(journal).getByRole('textbox', { name: 'Texte de l’entrée' }), 'Boss **Lace** battu{enter}- trouver la clé');
+    await user.click(within(journal).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(journal).findByRole('heading', { name: 'Acte 2' })).toBeInTheDocument();
+    expect(within(journal).getByText('Lace').tagName).toBe('STRONG');
+    expect(within(journal).getByText('trouver la clé').closest('ul')).not.toBeNull();
+    await user.click(within(journal).getByRole('button', { name: /Supprimer l’entrée/ }));
+    expect(within(journal).queryByRole('heading', { name: 'Acte 2' })).toBeNull();
+  });
+
+  it('gère une liste « À faire » avec progression (n° 56)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+    const todos = await screen.findByRole('complementary', { name: 'À faire' });
+    await user.type(within(todos).getByRole('textbox', { name: 'Nouvel objectif' }), 'Trouver la clé{enter}');
+    await user.type(within(todos).getByRole('textbox', { name: 'Nouvel objectif' }), 'Battre Lace{enter}');
+    await user.click(await within(todos).findByRole('checkbox', { name: 'Trouver la clé' }));
+    expect(await within(todos).findByText('1/2')).toBeInTheDocument();
+    await user.click(within(todos).getByRole('button', { name: 'Masquer les objectifs faits' }));
+    expect(within(todos).queryByRole('checkbox', { name: 'Trouver la clé' })).toBeNull();
   });
 
   it('se personnalise : section masquée, repliée ou déplacée pour toutes les fiches (n° 50)', async () => {

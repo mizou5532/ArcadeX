@@ -24,6 +24,10 @@ export interface GameLink { title: string; url: string }
 export interface PlaySession { start: string; minutes: number; live?: boolean }
 /** N° 54 : historique d'un jeu. */
 export interface GameHistory { days: { date: string; minutes: number }[]; sessions: PlaySession[] }
+/** N° 55 : une entrée du journal de partie. */
+export interface JournalEntry { id: string; date: string; title?: string; text: string }
+/** N° 56 : un objectif de la liste « À faire » d'un jeu. */
+export interface TodoItem { id: string; text: string; done: boolean }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
@@ -50,6 +54,10 @@ export interface Game {
   install?: InstallInfo;
   /** N° 52 : liens perso. */
   links?: GameLink[];
+  /** N° 55 : journal de partie (plus récent en premier). */
+  journal?: JournalEntry[];
+  /** N° 56 : liste « À faire ». */
+  todos?: TodoItem[];
   /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
   customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;
@@ -99,6 +107,9 @@ export interface SteammmApi {
   setGameNote(id: string, patch: GameUserNote): Promise<void>;
   /** N° 52 : liens perso d'un jeu (remplace la liste). */
   setGameLinks(id: string, links: GameLink[]): Promise<void>;
+  /** N° 55 et 56 : journal et liste « À faire » d'un jeu (remplacent la liste). */
+  setGameJournal(id: string, entries: JournalEntry[]): Promise<void>;
+  setGameTodos(id: string, todos: TodoItem[]): Promise<void>;
   /** N° 35 : images personnalisées (url null = image d'origine). */
   setCustomArt(id: string, kind: ArtKind, url: string | null): Promise<void>;
   /** N° 35 : image choisie sur le PC, envoyée en data URL (png, jpeg, webp, gif). */

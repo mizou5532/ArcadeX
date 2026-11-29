@@ -20,6 +20,8 @@ import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
 import { GameLinks } from '../components/GameLinks';
+import { GameJournal } from '../components/GameJournal';
+import { GameTodos } from '../components/GameTodos';
 import { GameHistoryPanel } from '../components/GameHistoryPanel';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
@@ -450,6 +452,18 @@ export default function GameDetail() {
               return (
                 <DetailSection key={id} title="Ton historique" collapsedByDefault={collapsed} resetKey={rk}>
                   <GameHistoryPanel history={details?.history} />
+                </DetailSection>
+              );
+            case 'journal':
+              return (
+                <DetailSection key={id} title="Journal de partie" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GameJournal game={game} />
+                </DetailSection>
+              );
+            case 'todos':
+              return (
+                <DetailSection key={id} card title="À faire" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GameTodos game={game} />
                 </DetailSection>
               );
             case 'screenshots': {

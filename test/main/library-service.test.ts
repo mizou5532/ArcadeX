@@ -857,3 +857,32 @@ describe('LibraryService — historique par jeu (n° 54)', () => {
     expect((await storage.readHistory()).sessions?.['steam:1']).toEqual([{ start: '2026-11-28T14:00:00.000Z', minutes: 20, live: true }]);
   });
 });
+
+describe('LibraryService — journal et « À faire » (n° 55, 56)', () => {
+  it('migre une fois les anciennes notes libres vers le journal en gardant statut et note', async () => {
+    const { migrateNotesToJournal } = await import('../../src/main/library-service');
+    const u: UserData = {
+      favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {},
+      notes: { 'steam:1': { status: 'playing', rating: 4, note: 'Boss final' }, 'steam:2': { note: 'Juste une note' } },
+    };
+    const m = migrateNotesToJournal(u, NOW);
+    expect(m.notes).toEqual({ 'steam:1': { status: 'playing', rating: 4 } });
+    expect(m.journal?.['steam:1']).toEqual([{ id: 'note-migree', date: NOW.toISOString(), title: 'Notes', text: 'Boss final' }]);
+    expect(m.journal?.['steam:2']?.[0].text).toBe('Juste une note');
+    expect(migrateNotesToJournal(m, NOW)).toBe(m);
+  });
+
+  it('enregistre journal et objectifs nettoyés sur le jeu', async () => {
+    const { storage, service } = setup();
+    await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });
+    await service.setGameJournal('steam:1', [{ id: 'a', date: NOW.toISOString(), text: 'Salut' }, { id: 'bad id!', date: 'x', text: 'y' }]);
+    await service.setGameTodos('steam:1', [{ id: 't1', text: ' Clé ', done: true }, { id: 't2', text: '   ', done: false }]);
+    const g = (await service.snapshot()).games[0];
+    expect(g.journal).toEqual([{ id: 'a', date: NOW.toISOString(), text: 'Salut' }]);
+    expect(g.todos).toEqual([{ id: 't1', text: 'Clé', done: true }]);
+    expect((await storage.readUserData()).todos).toEqual({ 'steam:1': [{ id: 't1', text: 'Clé', done: true }] });
+    await service.setGameTodos('steam:1', []);
+    expect((await service.snapshot()).games[0].todos).toBeUndefined();
+    expect((await storage.readUserData()).todos).toBeUndefined();
+  });
+});

@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote, PlaySession } from '@shared/types';
+import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, TodoItem } from '@shared/types';
+import { cleanJournal, cleanTodos } from '@shared/journal';
 import { cleanLinks } from '@shared/links';
 import type { EpicSession } from './epic/auth';
 
@@ -21,6 +22,9 @@ export interface UserData {
   autoArt?: Record<string, CustomArt>;
   /** N° 52 : liens perso par jeu. */
   links?: Record<string, GameLink[]>;
+  /** N° 55 et 56 : journal de partie et liste « À faire » par jeu. */
+  journal?: Record<string, JournalEntry[]>;
+  todos?: Record<string, TodoItem[]>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -158,6 +162,17 @@ export class Storage {
       }
     }
     if (Object.keys(links).length > 0) out.links = links;
+    for (const [key, clean] of [['journal', cleanJournal], ['todos', cleanTodos]] as const) {
+      const map: Record<string, unknown[]> = {};
+      const src = o[key];
+      if (isObject(src)) {
+        for (const [id, list] of Object.entries(src)) {
+          const c = clean(list);
+          if (c.length > 0) map[id] = c;
+        }
+      }
+      if (Object.keys(map).length > 0) (out as unknown as Record<string, unknown>)[key] = map;
+    }
     const autoArt = artMap(o.autoArt);
     if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
     return out;
