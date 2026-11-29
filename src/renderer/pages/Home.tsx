@@ -501,7 +501,7 @@ export default function Home() {
                 to={gamePath(g.id)}
                 className="group flex flex-col gap-2.5 rounded-[16px] transition-transform duration-200 hover:-translate-y-1"
               >
-                <div className="relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-shadow duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                <div data-rarity={rarityOf(g.playtimeMinutes)} className="cover-frame relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <CoverArt game={g} className="saturate-75" />
                   {g.meta?.criticScore != null && (
                     <span className="absolute right-2.5 top-2.5 flex h-[34px] min-w-[34px] items-center justify-center rounded-[10px] bg-accent px-1.5 font-display text-[15px] font-extrabold text-on-accent">
@@ -593,7 +593,7 @@ export default function Home() {
                 onClick={() => void api.openExternalUrl(item.url).catch((e) => emitToast(actionErrorMessage(e)))}
                 className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
               >
-                <div className="relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-shadow duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <ArtImage
                     srcs={[item.image]}
                     alt={item.title}
