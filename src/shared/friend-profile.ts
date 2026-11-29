@@ -1,0 +1,195 @@
+import { isTechnicalCategory } from './library';
+import type { FriendOwnedGame, FriendProfile, FriendProfileExtras, Game } from './types';
+
+/**
+ * Statistiques du profil d'un ami (spec 2026-11-29-friend-profile-design §5.2) : sur lui seul et
+ * comparées à l'utilisateur (`myGames` = bibliothèque, seuls les jeux Steam comptent pour la comparaison).
+ */
+
+export interface GenreShare { name: string; minutes: number; share: number }
+export interface CommonGame { appId: string; name: string; myMinutes: number; hisMinutes: number; myGameId: string }
+export interface ProfileStats {
+  /** Jeux privés ou inconnus : seules l'identité et les amis en commun sont affichés. */
+  gamesKnown: boolean;
+  totalMinutes: number;
+  gameCount: number;
+  playedCount: number;
+  /** Part de jeux jamais lancés (0..1). */
+  neverPlayedShare: number;
+  avgMinutesPerPlayed: number | null;
+  topGame: FriendOwnedGame | null;
+  /** Part de ses heures sur son jeu n° 1 (0..1). */
+  topGameShare: number;
+  minutes2Weeks: number | null;
+  lastGame: FriendOwnedGame | null;
+  topGames: FriendOwnedGame[];
+  genres: GenreShare[];
+  /** Part de ses heures dont le genre est connu (0..1). */
+  genresCoverage: number;
+  buckets: { label: string; count: number }[];
+  achievements: { unlocked: number; total: number; avgRate: number; perfect: number; games: number } | null;
+  style: { label: string; reason: string };
+  mine: { totalMinutes: number; gameCount: number };
+  common: CommonGame[];
+  commonShareOfHis: number;
+  commonShareOfMine: number;
+  affinity: number;
+  affinityLabel: string;
+  /** « Karim joue 2,3× plus que toi » ; null si l'un des deux n'a pas d'heures. */
+  hoursComparison: string | null;
+  leads: { his: number; mine: number };
+  /** Jeux en commun où il a joué et pas l'utilisateur. */
+  tips: CommonGame[];
+  hisNotMine: FriendOwnedGame[];
+  mineNotHis: Game[];
+  commonGenres: string[];
+  achievementsCompared: { appId: string; name: string; myGameId: string; myRate: number; hisRate: number }[];
+}
+
+export const BUCKETS: { label: string; max: number }[] = [
+  { label: '< 1 h', max: 60 },
+  { label: '1–10 h', max: 600 },
+  { label: '10–50 h', max: 3000 },
+  { label: '50–100 h', max: 6000 },
+  { label: '100 h +', max: Infinity },
+];
+
+const ratio = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+
+function topGenres(minutesByGenre: Map<string, number>, total: number, n: number): GenreShare[] {
+  return [...minutesByGenre.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([name, minutes]) => ({ name, minutes, share: total > 0 ? minutes / total : 0 }));
+}
+
+function addGenres(acc: Map<string, number>, genres: readonly string[] | undefined, minutes: number): boolean {
+  const clean = (genres ?? []).filter((g) => !isTechnicalCategory(g));
+  for (const g of clean) acc.set(g, (acc.get(g) ?? 0) + minutes);
+  return clean.length > 0;
+}
+
+export function affinityLabel(a: number): string {
+  if (a >= 0.3) return 'Goûts très proches';
+  if (a >= 0.1) return 'Quelques points communs';
+  return 'Goûts différents';
+}
+
+/** Style de joueur, première règle vérifiée (seuils de la spec). */
+export function playerStyle(s: { topGameShare: number; neverPlayedShare: number; playedCount: number; avgAchievementRate: number | null }): { label: string; reason: string } {
+  if (s.playedCount > 0 && s.topGameShare > 0.4) return { label: 'Fidèle à un jeu', reason: `${Math.round(s.topGameShare * 100)} % de ses heures sur un seul jeu` };
+  if (s.avgAchievementRate !== null && s.avgAchievementRate >= 0.6) return { label: 'Chasse aux succès', reason: `${Math.round(s.avgAchievementRate * 100)} % des succès en moyenne sur ses jeux phares` };
+  if (s.neverPlayedShare > 0.4) return { label: 'Grande collection', reason: `${Math.round(s.neverPlayedShare * 100)} % de jeux jamais lancés` };
+  if (s.playedCount >= 25) return { label: 'Touche-à-tout', reason: `${s.playedCount} jeux lancés` };
+  return { label: 'Profil équilibré', reason: 'Ni un seul jeu, ni une collection qui dort' };
+}
+
+export function buildProfileStats(profile: FriendProfile, extras: FriendProfileExtras | null, myGames: readonly Game[]): ProfileStats {
+  const name = profile.presence.name;
+  const games = Array.isArray(profile.games) ? profile.games : [];
+  const gamesKnown = Array.isArray(profile.games);
+  const played = games.filter((g) => g.playtimeMinutes > 0).sort((a, b) => b.playtimeMinutes - a.playtimeMinutes);
+  const totalMinutes = played.reduce((s, g) => s + g.playtimeMinutes, 0);
+
+  const mySteam = myGames.filter((g) => g.platform === 'steam' && !g.hidden);
+  const myById = new Map(mySteam.map((g) => [g.platformId, g]));
+  const myTotal = mySteam.reduce((s, g) => s + (g.playtimeMinutes ?? 0), 0);
+
+  // Genres de ses jeux, pondérés par ses heures : bibliothèque de l'utilisateur, sinon boutique (extras).
+  const hisGenres = new Map<string, number>();
+  let covered = 0;
+  for (const g of played) {
+    const known = myById.get(g.appId)?.meta?.genres ?? extras?.genres[g.appId];
+    if (addGenres(hisGenres, known, g.playtimeMinutes)) covered += g.playtimeMinutes;
+  }
+  const myGenres = new Map<string, number>();
+  for (const g of mySteam) addGenres(myGenres, g.meta?.genres, g.playtimeMinutes ?? 0);
+
+  // Succès de ses jeux les plus joués (extras).
+  const achList = Object.entries(extras?.achievements ?? {}).filter((e): e is [string, { unlocked: number; total: number }] => !!e[1] && e[1].total > 0);
+  const achievements = achList.length
+    ? {
+        unlocked: achList.reduce((s, [, a]) => s + a.unlocked, 0),
+        total: achList.reduce((s, [, a]) => s + a.total, 0),
+        avgRate: achList.reduce((s, [, a]) => s + a.unlocked / a.total, 0) / achList.length,
+        perfect: achList.filter(([, a]) => a.unlocked === a.total).length,
+        games: achList.length,
+      }
+    : null;
+
+  const neverPlayedShare = games.length ? (games.length - played.length) / games.length : 0;
+  const topGame = played[0] ?? null;
+  const topGameShare = topGame && totalMinutes > 0 ? topGame.playtimeMinutes / totalMinutes : 0;
+  const lastGame = [...games].filter((g) => g.lastPlayed).sort((a, b) => Date.parse(b.lastPlayed!) - Date.parse(a.lastPlayed!))[0] ?? null;
+  const minutes2Weeks = Array.isArray(profile.recent) ? profile.recent.reduce((s, r) => s + r.minutes2Weeks, 0) : null;
+
+  // Comparaison.
+  const hisIds = new Set(games.map((g) => g.appId));
+  const common: CommonGame[] = games
+    .filter((g) => myById.has(g.appId))
+    .map((g) => {
+      const mine = myById.get(g.appId)!;
+      return { appId: g.appId, name: mine.title || g.name, myMinutes: mine.playtimeMinutes ?? 0, hisMinutes: g.playtimeMinutes, myGameId: mine.id };
+    })
+    .sort((a, b) => b.myMinutes + b.hisMinutes - (a.myMinutes + a.hisMinutes) || a.name.localeCompare(b.name, 'fr'));
+  const union = new Set([...hisIds, ...myById.keys()]).size;
+  const affinity = gamesKnown && union > 0 ? common.length / union : 0;
+  let hoursComparison: string | null = null;
+  if (gamesKnown && totalMinutes > 0 && myTotal > 0) {
+    const r = totalMinutes / myTotal;
+    if (r >= 1.1) hoursComparison = `${name} joue ${ratio.format(r)}× plus que toi`;
+    else if (r <= 1 / 1.1) hoursComparison = `Tu joues ${ratio.format(1 / r)}× plus que ${name}`;
+    else hoursComparison = `Vous jouez à peu près autant`;
+  }
+  const topHis = topGenres(hisGenres, covered, 5).map((g) => g.name);
+  const topMine = topGenres(myGenres, myTotal, 5).map((g) => g.name);
+
+  const achievementsCompared = common
+    .map((c) => {
+      const his = extras?.achievements[c.appId];
+      const mine = myById.get(c.appId)!.achievements;
+      if (!his || his.total === 0 || !mine || mine.total === 0) return null;
+      return { appId: c.appId, name: c.name, myGameId: c.myGameId, myRate: mine.unlocked / mine.total, hisRate: his.unlocked / his.total };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  return {
+    gamesKnown,
+    totalMinutes,
+    gameCount: games.length,
+    playedCount: played.length,
+    neverPlayedShare,
+    avgMinutesPerPlayed: played.length ? totalMinutes / played.length : null,
+    topGame,
+    topGameShare,
+    minutes2Weeks,
+    lastGame,
+    topGames: played.slice(0, 10),
+    genres: topGenres(hisGenres, covered, 8),
+    genresCoverage: totalMinutes > 0 ? covered / totalMinutes : 0,
+    buckets: BUCKETS.map((b, i) => ({
+      label: b.label,
+      count: played.filter((g) => g.playtimeMinutes < b.max && g.playtimeMinutes >= (i ? BUCKETS[i - 1].max : 0)).length,
+    })),
+    achievements,
+    style: playerStyle({ topGameShare, neverPlayedShare, playedCount: played.length, avgAchievementRate: achievements?.avgRate ?? null }),
+    mine: { totalMinutes: myTotal, gameCount: mySteam.length },
+    common,
+    commonShareOfHis: games.length ? common.length / games.length : 0,
+    commonShareOfMine: mySteam.length ? common.length / mySteam.length : 0,
+    affinity,
+    affinityLabel: affinityLabel(affinity),
+    hoursComparison,
+    leads: {
+      his: common.filter((c) => c.hisMinutes > c.myMinutes).length,
+      mine: common.filter((c) => c.myMinutes > c.hisMinutes).length,
+    },
+    tips: common.filter((c) => c.hisMinutes > 0 && c.myMinutes === 0).sort((a, b) => b.hisMinutes - a.hisMinutes),
+    hisNotMine: played.filter((g) => !myById.has(g.appId)).slice(0, 12),
+    mineNotHis: gamesKnown
+      ? mySteam.filter((g) => (g.playtimeMinutes ?? 0) > 0 && !hisIds.has(g.platformId)).sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0)).slice(0, 12)
+      : [],
+    commonGenres: topHis.filter((g) => topMine.includes(g)),
+    achievementsCompared,
+  };
+}
