@@ -23,7 +23,7 @@ function demoAppUpdateWanted(): boolean {
 
 function demoPlatform(): string | null {
   try {
-    if (typeof location !== 'undefined' && /[?&]platform=mac/.test(location.search)) return 'darwin';
+    if (typeof location !== 'undefined' && /[?&]platform=mac(?:&|$)/.test(location.search)) return 'darwin';
     return globalThis.localStorage?.getItem('steammm.demoPlatform') ?? null;
   } catch {
     return null;

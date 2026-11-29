@@ -1,6 +1,8 @@
 import { spawn as nodeSpawn } from 'node:child_process';
 import { access, copyFile, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+/** Legendary ne sert que sous Windows : chemins Windows partout (tests compris, même lancés sur Mac). */
+const winPath = path.win32;
 import type { UpdatePhase } from '@shared/types';
 import { fetchJson } from '../http';
 import { epicManifestsDir } from './manifests';
@@ -103,7 +105,7 @@ export async function findEglInstall(appName: string, dir: string, fs?: FsLike):
   }
   for (const name of names) {
     if (!/^[0-9A-F]{32}\.item$/i.test(name)) continue;
-    const itemFile = path.join(dir, name);
+    const itemFile = winPath.join(dir, name);
     try {
       const m = JSON.parse(await (fs?.readFile ?? readText)(itemFile)) as Record<string, unknown>;
       if (m.AppName !== appName || m.bIsIncompleteInstall === true) continue;
@@ -126,11 +128,11 @@ export async function findEglInstall(appName: string, dir: string, fs?: FsLike):
  * Legendary : manifeste de la version dans `<jeu>/.egstore/<guid>.manifest` et `AppVersionString`.
  */
 export async function exportToEgl(appName: string, version: string, egl: EglInstall, configDir: string, fs?: FsLike): Promise<void> {
-  const manifests = path.join(configDir, 'manifests');
+  const manifests = winPath.join(configDir, 'manifests');
   const files = await (fs?.readdir ?? readdir)(manifests);
   const wanted = files.find((f) => f.startsWith(`${appName}_`) && f.endsWith(`_${version}.manifest`));
   if (!wanted) throw new Error('manifest-missing');
-  await (fs?.copyFile ?? copyFile)(path.join(manifests, wanted), path.join(egl.installLocation, '.egstore', `${egl.guid}.manifest`));
+  await (fs?.copyFile ?? copyFile)(winPath.join(manifests, wanted), winPath.join(egl.installLocation, '.egstore', `${egl.guid}.manifest`));
   const item = JSON.parse(await (fs?.readFile ?? readText)(egl.itemFile)) as Record<string, unknown>;
   item.AppVersionString = version;
   await (fs?.writeFile ?? writeText)(egl.itemFile, JSON.stringify(item, null, '\t'));
@@ -178,7 +180,7 @@ export class LegendaryUpdater {
 
   /** Session Legendary : créée une fois avec un code d'échange (Legendary la rafraîchit ensuite seul). */
   private async ensureLoggedIn(): Promise<void> {
-    if (await (this.deps.exists ?? fileExists)(path.join(this.deps.configDir, 'user.json'))) return;
+    if (await (this.deps.exists ?? fileExists)(winPath.join(this.deps.configDir, 'user.json'))) return;
     const token = await this.deps.getAccessToken();
     if (!token) throw new Error('epic-login');
     const code = await (this.deps.exchange ?? getExchangeCode)(token);
@@ -187,7 +189,7 @@ export class LegendaryUpdater {
 
   private async readInstalled(): Promise<Record<string, LegendaryInstalled>> {
     try {
-      return JSON.parse(await (this.deps.fs?.readFile ?? readText)(path.join(this.deps.configDir, 'installed.json'))) as Record<string, LegendaryInstalled>;
+      return JSON.parse(await (this.deps.fs?.readFile ?? readText)(winPath.join(this.deps.configDir, 'installed.json'))) as Record<string, LegendaryInstalled>;
     } catch {
       return {};
     }
@@ -231,7 +233,7 @@ export class LegendaryUpdater {
     if (known.egl_guid !== egl.guid) {
       const all = await this.readInstalled();
       all[appName] = { ...all[appName], egl_guid: egl.guid };
-      await (this.deps.fs?.writeFile ?? writeText)(path.join(this.deps.configDir, 'installed.json'), JSON.stringify(all, null, 2));
+      await (this.deps.fs?.writeFile ?? writeText)(winPath.join(this.deps.configDir, 'installed.json'), JSON.stringify(all, null, 2));
     }
 
     let state: LegendaryProgress = { phase: linked ? 'preallocating' : 'verifying' };

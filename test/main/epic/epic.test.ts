@@ -173,7 +173,8 @@ describe('loadEpicGames', () => {
     const winOnly = JSON.parse(api('catalog-nsA.json')) as Record<string, Record<string, unknown>>;
     winOnly.catA.releaseInfo = [{ platform: ['Windows'] }];
     vi.stubGlobal('fetch', route({ '/namespace/nsA/': () => json(JSON.stringify(winOnly)) }));
-    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:AlphaApp')?.macSupport).toBe(false);
+    // AlphaApp est installé : sur un Mac, installé par le lanceur Epic de ce Mac = compatible.
+    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:AlphaApp')?.macSupport).toBe(process.platform === 'darwin');
     expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:LocalApp')?.macSupport).toBeUndefined();
   });
 
