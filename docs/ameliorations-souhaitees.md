@@ -1,8 +1,12 @@
-# Améliorations souhaitées — n° 71 à 81
+# Améliorations souhaitées — n° 71 à 87
 
 > Idées dictées par le propriétaire le 29 novembre 2026, à attaquer plus tard
 > (n° 77 ajouté après discussion sur le jeu au salon ; n° 78 à 81 choisis le même
-> jour par le propriétaire dans une deuxième liste d'idées vérifiées absentes).
+> jour par le propriétaire dans une deuxième liste d'idées vérifiées absentes ;
+> n° 82 à 87 = le bloc « boutique », choisi en entier le même jour).
+> Contrainte du propriétaire pour le bloc boutique : l'application ne doit pas
+> devenir lente ni lourde — cache local, rafraîchissement au lancement seulement,
+> et réutilisation du pipeline de prix déjà en place (n° 66, n° 48).
 > Vérifiées absentes de la version 0.3.50 (branche `main`) le 29 novembre 2026 :
 > chacune a été cherchée dans PASSATION et dans le code avant d'être notée ici.
 > Format aligné sur le tableau de bord de PASSATION (n°, titre, description, effort).
@@ -20,3 +24,9 @@
 | 79 | Filtre « Soirée entre amis » | Filtre de bibliothèque : coop locale, écran partagé, multijoueur sur le même écran — à partir des catégories Steam déjà récupérées par `getAppDetails`. Puce rapide dans les filtres, pensée pour les soirées entre amis à la maison ; se marie avec le mode salon (n° 77). | petit |
 | 80 | Prix réellement payé par jeu | Saisie du prix payé par jeu (et de la date d'achat), manuellement ou en lot. Le bloc Argent (n° 66) distingue alors la valeur au prix actuel du total réellement dépensé, et le « coût par heure » devient le vrai coût par heure de l'utilisateur. Champ optionnel : un jeu sans prix payé reste évalué au prix actuel. | petit à moyen |
 | 81 | Suivi des mods | Sur la fiche d'un jeu Steam : liste des abonnements Workshop de l'utilisateur pour ce jeu (mods souscrits, taille, dernière mise à jour), lien direct vers le Workshop pour en ajouter, et badge sur la jaquette quand des mods sont présents. | moyen |
+| 82 | Boutique : « Meilleures offres du moment » | Rangée sur l'Accueil avec les plus gros rabais Steam en cours (seuil réglable, p. ex. −75 % et plus), prix en dollars canadiens. Léger : un seul endpoint public Steam pour les offres spéciales, une requête groupée, résultat en cache, rafraîchi au lancement seulement. | petit |
+| 83 | Boutique : « Ta wishlist en promo » | Vitrine qui ne montre que les jeux de la liste de souhaits présentement en rabais, triés par pourcentage de rabais, avec prix avant/après. Prolongement du n° 72 (wishlist unifiée et alertes) : le n° 72 suit et alerte, celui-ci expose la section dans l'Accueil / la boutique. Mêmes données de prix que le n° 66, aucun appel supplémentaire par jeu. | petit à moyen |
+| 84 | Boutique : prochains jeux gratuits Epic, avec dates | L'API publique déjà utilisée pour la rangée des gratuits (n° 48) donne aussi les promotions à venir : afficher les prochains jeux gratuits avec leur date (« gratuit dès jeudi ») dans la même rangée. Aucune nouvelle source de données. | petit |
+| 85 | Boutique : « DLC de tes jeux en promo » | Croiser la bibliothèque (jeux possédés) et les prix des DLC déjà affichés sur les fiches (n° 66) : une section qui ne liste que les DLC en rabais de jeux que l'utilisateur possède déjà. | petit |
+| 86 | Boutique : badge « Plus bas prix historique » | Sur la fiche et dans les sections d'offres : repère indiquant si le prix actuel égale le plus bas prix historique du jeu (données IsThereAnyDeal, déjà lié sur les fiches aux n° 52 et 66). Évite d'acheter un « −50 % » qui revient chaque mois. Une requête groupée pour les jeux affichés, en cache. | petit à moyen |
+| 87 | Boutique : calendrier des grandes soldes Steam | Petit compte à rebours « Prochaine grosse solde Steam dans X jours » (soldes d'été, d'automne, d'hiver — dates publiques, quelques dates par année, aucune requête réseau). À combiner avec la wishlist (n° 72/83) : si un jeu souhaité n'est pas en rabais et qu'une grosse solde approche, suggérer d'attendre. | petit |
