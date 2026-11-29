@@ -1,5 +1,5 @@
-import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -7,6 +7,7 @@ import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { FriendProfileService } from './friend-profile-service';
+import type { SyncService } from './sync-service';
 import type { FriendsService } from './friends-service';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
@@ -83,6 +84,7 @@ export function registerIpc(
   system?: { get(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
   friends?: FriendsService,
   profiles?: FriendProfileService,
+  sync?: SyncService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -227,6 +229,17 @@ export function registerIpc(
     getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
     getFriends: async (): Promise<FriendsSnapshot> => friends?.snapshot() ?? { state: 'disabled', friends: [], updatedAt: null },
     refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
+    getSync: async (): Promise<SyncState> => sync?.snapshot() ?? { status: 'off' },
+    chooseSyncFolder: async (): Promise<SyncState | null> => {
+      if (!sync) return null;
+      const win = getWindow();
+      const opts = { title: 'Dossier de synchronisation (OneDrive, iCloud Drive, Dropbox…)', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      if (r.canceled || !r.filePaths[0]) return null;
+      return sync.setFolder(r.filePaths[0]);
+    },
+    syncNow: async (): Promise<SyncState> => (sync ? sync.syncNow() : { status: 'off' }),
+    stopSync: async (): Promise<SyncState> => (sync ? sync.setFolder(null) : { status: 'off' }),
     getFriendsOverview: async (): Promise<FriendsOverview> => friends?.overview() ?? { status: 'unavailable', friends: [], events: [] },
     getFriendProfile: async (steamId: unknown): Promise<FriendProfile | null> =>
       profiles && isFriendId(steamId) ? profiles.profile(steamId) : null,
@@ -276,4 +289,5 @@ export function registerIpc(
   service.on('changed', (s: LibrarySnapshot) => send('steammm:libraryChanged', s));
   appUpdate.on('changed', (s: AppUpdateState) => send('steammm:appUpdate', s));
   friends?.on('changed', (s: FriendsSnapshot) => send('steammm:friendsChanged', s));
+  sync?.on('changed', (s: SyncState) => send('steammm:syncChanged', s));
 }

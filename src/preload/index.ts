@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, type IpcRendererEvent } from 'electron';
-import type { AppUpdateState, FriendsSnapshot, LibrarySnapshot, SteammmApi } from '@shared/types';
+import type { AppUpdateState, FriendsSnapshot, LibrarySnapshot, SteammmApi, SyncState } from '@shared/types';
 import { supportsBackgroundMaterial } from '@shared/window';
 
 type Invokable = { [K in keyof SteammmApi]: ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never }[keyof SteammmApi];
@@ -88,6 +88,17 @@ const api: SteammmApi = {
   getFriendsForGame: invoke('getFriendsForGame'),
   getFriendProfile: invoke('getFriendProfile'),
   getFriendsOverview: invoke('getFriendsOverview'),
+  getSync: invoke('getSync'),
+  chooseSyncFolder: invoke('chooseSyncFolder'),
+  syncNow: invoke('syncNow'),
+  stopSync: invoke('stopSync'),
+  onSyncChanged(cb) {
+    const listener = (_e: IpcRendererEvent, s: SyncState) => cb(s);
+    ipcRenderer.on('steammm:syncChanged', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:syncChanged', listener);
+    };
+  },
   getFriendProfileExtras: invoke('getFriendProfileExtras'),
   onFriendsChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: FriendsSnapshot) => cb(s);

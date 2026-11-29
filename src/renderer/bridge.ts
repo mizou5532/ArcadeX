@@ -6,7 +6,7 @@ const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SyncState, SystemPrefs } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -74,6 +74,8 @@ export function createDemoApi(): SteammmApi {
   let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, supported: true };
   // Amis Steam factices (mêmes données que le mode démo de l'appli).
   const friendsListeners = new Set<(s: FriendsSnapshot) => void>();
+  let syncState: SyncState = { status: 'off' };
+  const syncListeners = new Set<(s: SyncState) => void>();
   const friendsSnapshot = (): FriendsSnapshot =>
     systemPrefs.showFriends === false
       ? { state: 'disabled', friends: [], updatedAt: null }
@@ -310,6 +312,29 @@ export function createDemoApi(): SteammmApi {
     refreshFriends: async () => friendsSnapshot(),
     getFriendsForGame: async (appId, withAchievements) =>
       systemPrefs.showFriends === false ? { status: 'unavailable', owners: [], privateCount: 0 } : demoFriendsForGame(appId, withAchievements),
+    // Synchro : l'aperçu web n'a pas de dossier ; un dossier fictif montre les états.
+    getSync: async () => ({ ...syncState }),
+    chooseSyncFolder: async () => {
+      syncState = { status: 'ok', folder: 'C:\\Users\\Démo\\OneDrive\\ArcadeX', lastSyncAt: new Date().toISOString(), otherDevice: 'MacBook de démo' };
+      syncListeners.forEach((l) => l({ ...syncState }));
+      return { ...syncState };
+    },
+    syncNow: async () => {
+      if (syncState.folder) syncState = { ...syncState, status: 'ok', lastSyncAt: new Date().toISOString() };
+      syncListeners.forEach((l) => l({ ...syncState }));
+      return { ...syncState };
+    },
+    stopSync: async () => {
+      syncState = { status: 'off' };
+      syncListeners.forEach((l) => l({ ...syncState }));
+      return { ...syncState };
+    },
+    onSyncChanged(cb) {
+      syncListeners.add(cb);
+      return () => {
+        syncListeners.delete(cb);
+      };
+    },
     getFriendsOverview: async () => (systemPrefs.showFriends === false ? { status: 'unavailable', friends: [], events: [] } : demoFriendsOverview()),
     getFriendProfile: async (steamId) => (systemPrefs.showFriends === false ? null : demoFriendProfile(steamId)),
     getFriendProfileExtras: async (steamId, myAppIds, part) => {

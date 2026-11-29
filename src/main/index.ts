@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { dirname, join } from 'node:path';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
@@ -20,6 +20,8 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { FriendsService } from './friends-service';
+import { SyncService } from './sync-service';
+import { hostname } from 'node:os';
 import { FriendProfileService } from './friend-profile-service';
 import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getSteamLevel, getStoreGenres } from './steam/friends-api';
 import { getAchievements, getOwnedGames } from './steam/api';
@@ -297,7 +299,41 @@ else app.whenReady().then(async () => {
     focusBeforeFriends?.();
     void friends.refresh();
   };
-  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles);
+  // Synchronisation PC ↔ Mac par un dossier cloud choisi dans les Réglages.
+  const syncBaseFile = join(app.getPath('userData'), 'sync-base.json');
+  const writeAtomic = async (file: string, text: string) => {
+    await mkdir(dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await writeFile(tmp, text);
+    await rename(tmp, file);
+  };
+  const sync = new SyncService({
+    getFolder: () => systemPrefs.get().syncFolder ?? null,
+    setFolder: async (folder) => {
+      await systemPrefs.update({ syncFolder: folder });
+    },
+    library: service,
+    readFile: async (file) => {
+      try {
+        return await readFile(file, 'utf8');
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+        throw e;
+      }
+    },
+    writeFile: writeAtomic,
+    folderExists: async (folder) => stat(folder).then((s) => s.isDirectory(), () => false),
+    readBase: async () => JSON.parse(await readFile(syncBaseFile, 'utf8')) as unknown,
+    writeBase: (v) => writeAtomic(syncBaseFile, JSON.stringify(v)),
+    device: hostname(),
+  });
+  sync.start();
+  const focusBeforeSync = onWindowFocus;
+  onWindowFocus = () => {
+    focusBeforeSync?.();
+    void sync.syncNow();
+  };
+  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles, sync);
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
 

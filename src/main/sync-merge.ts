@@ -1,0 +1,163 @@
+import type { PlaySession } from '@shared/types';
+import type { PlaytimeHistory, UserData } from './storage';
+
+/**
+ * Synchronisation PC ↔ Mac (spec 2026-11-29-macos-sync-design §6) : logique pure.
+ *
+ * Données perso : fusion à trois branches (dernière version synchronisée, locale, distante) élément
+ * par élément, pour qu'une suppression d'un côté soit propagée. Historique de jeu : fusion par maximum
+ * (les deux machines observent les mêmes totaux Steam : jamais de somme).
+ */
+
+/** Données perso « à plat » : une clé par élément synchronisable. */
+export type SyncItems = Record<string, unknown>;
+
+const isWebUrl = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://');
+
+/** Éclate les données perso en éléments. Non synchronisés : mode démo, images trouvées automatiquement, images de fichiers locaux. */
+export function flattenUserData(u: UserData): SyncItems {
+  const out: SyncItems = {};
+  for (const id of u.favorites) out[`fav:${id}`] = true;
+  for (const id of u.hidden) out[`hid:${id}`] = true;
+  for (const [id, cols] of Object.entries(u.collections)) if (cols.length) out[`col:${id}`] = [...cols].sort();
+  if (u.collectionOrder.length) out.colOrder = u.collectionOrder;
+  for (const [name, style] of Object.entries(u.collectionStyles)) out[`colStyle:${name}`] = style;
+  for (const [id, n] of Object.entries(u.notes ?? {})) out[`note:${id}`] = n;
+  for (const [id, art] of Object.entries(u.customArt ?? {})) {
+    const web = Object.fromEntries(Object.entries(art).filter(([, v]) => isWebUrl(v)));
+    if (Object.keys(web).length) out[`art:${id}`] = web;
+  }
+  for (const [id, l] of Object.entries(u.links ?? {})) if (l.length) out[`link:${id}`] = l;
+  for (const [id, j] of Object.entries(u.journal ?? {})) if (j.length) out[`journal:${id}`] = j;
+  for (const [id, t] of Object.entries(u.todos ?? {})) if (t.length) out[`todo:${id}`] = t;
+  return out;
+}
+
+/** Reconstruit les données perso ; garde de `local` ce qui n'est pas synchronisé. */
+export function unflattenUserData(items: SyncItems, local: UserData): UserData {
+  const out: UserData = {
+    favorites: [], hidden: [], collections: {}, demo: local.demo, collectionOrder: [], collectionStyles: {},
+    ...(local.autoArt ? { autoArt: local.autoArt } : {}),
+  };
+  const notes: NonNullable<UserData['notes']> = {};
+  const art: NonNullable<UserData['customArt']> = {};
+  const links: NonNullable<UserData['links']> = {};
+  const journal: NonNullable<UserData['journal']> = {};
+  const todos: NonNullable<UserData['todos']> = {};
+  for (const [key, value] of Object.entries(items)) {
+    const i = key.indexOf(':');
+    const kind = i < 0 ? key : key.slice(0, i);
+    const id = i < 0 ? '' : key.slice(i + 1);
+    switch (kind) {
+      case 'fav': out.favorites.push(id); break;
+      case 'hid': out.hidden.push(id); break;
+      case 'col': out.collections[id] = value as string[]; break;
+      case 'colOrder': out.collectionOrder = value as string[]; break;
+      case 'colStyle': out.collectionStyles[id] = value as UserData['collectionStyles'][string]; break;
+      case 'note': notes[id] = value as NonNullable<UserData['notes']>[string]; break;
+      case 'art': art[id] = value as NonNullable<UserData['customArt']>[string]; break;
+      case 'link': links[id] = value as NonNullable<UserData['links']>[string]; break;
+      case 'journal': journal[id] = value as NonNullable<UserData['journal']>[string]; break;
+      case 'todo': todos[id] = value as NonNullable<UserData['todos']>[string]; break;
+      default: break;
+    }
+  }
+  // Images perso prises dans un fichier de cette machine : elles restent (elles ne voyagent pas).
+  for (const [id, a] of Object.entries(local.customArt ?? {})) {
+    const localFiles = Object.fromEntries(Object.entries(a).filter(([, v]) => !isWebUrl(v)));
+    if (Object.keys(localFiles).length) art[id] = { ...localFiles, ...(art[id] ?? {}) };
+  }
+  if (Object.keys(notes).length) out.notes = notes;
+  if (Object.keys(art).length) out.customArt = art;
+  if (Object.keys(links).length) out.links = links;
+  if (Object.keys(journal).length) out.journal = journal;
+  if (Object.keys(todos).length) out.todos = todos;
+  return out;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Fusion à trois branches. Pour chaque élément : seul un côté a changé depuis la base → ce côté ;
+ * les deux ont changé (différemment) → `localWins` décide (le plus récent). Absent = supprimé.
+ */
+export function mergeItems(base: SyncItems, local: SyncItems, remote: SyncItems, localWins: boolean): SyncItems {
+  const out: SyncItems = {};
+  for (const key of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
+    const b = base[key];
+    const l = local[key];
+    const r = remote[key];
+    let v: unknown;
+    if (same(l, r)) v = l;
+    else if (same(l, b)) v = r;
+    else if (same(r, b)) v = l;
+    else v = localWins ? l : r;
+    if (v !== undefined) out[key] = v;
+  }
+  return out;
+}
+
+const maxIso = (a?: string, b?: string) => (!a ? b : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b);
+const minIso = (a?: string, b?: string) => (!a ? b : !b ? a : Date.parse(a) <= Date.parse(b) ? a : b);
+const MAX_SESSIONS = 200;
+
+/** Historique de jeu : maximum par (jeu, jour), sessions sans doublon ; `liveCounted` reste local. */
+export function mergeHistory(local: PlaytimeHistory, remote: PlaytimeHistory): PlaytimeHistory {
+  const lastSeen: Record<string, number> = { ...local.lastSeen };
+  for (const [k, v] of Object.entries(remote.lastSeen ?? {})) lastSeen[k] = Math.max(lastSeen[k] ?? 0, v);
+  const epicLastPlayed: Record<string, string> = { ...local.epicLastPlayed };
+  for (const [k, v] of Object.entries(remote.epicLastPlayed ?? {})) epicLastPlayed[k] = maxIso(epicLastPlayed[k], v)!;
+  const days: PlaytimeHistory['days'] = { ...local.days };
+  for (const [d, v] of Object.entries(remote.days ?? {})) {
+    const l = days[d];
+    days[d] = l ? { minutes: Math.max(l.minutes, v.minutes), games: [...new Set([...l.games, ...v.games])] } : v;
+  }
+  const out: PlaytimeHistory = { lastSeen, epicLastPlayed, days };
+  if (local.firstSeen || remote.firstSeen) {
+    const firstSeen: Record<string, string> = { ...(local.firstSeen ?? {}) };
+    for (const [k, v] of Object.entries(remote.firstSeen ?? {})) firstSeen[k] = minIso(firstSeen[k], v)!;
+    out.firstSeen = firstSeen;
+  }
+  if (local.perGame || remote.perGame) {
+    const perGame: Record<string, Record<string, number>> = {};
+    for (const src of [local.perGame ?? {}, remote.perGame ?? {}]) {
+      for (const [g, byDay] of Object.entries(src)) {
+        const t = (perGame[g] ??= {});
+        for (const [d, m] of Object.entries(byDay)) t[d] = Math.max(t[d] ?? 0, m);
+      }
+    }
+    out.perGame = perGame;
+  }
+  if (local.sessions || remote.sessions) {
+    const sessions: Record<string, PlaySession[]> = {};
+    for (const g of new Set([...Object.keys(local.sessions ?? {}), ...Object.keys(remote.sessions ?? {})])) {
+      const byStart = new Map<string, PlaySession>();
+      for (const s of [...(local.sessions?.[g] ?? []), ...(remote.sessions?.[g] ?? [])]) {
+        const prev = byStart.get(s.start);
+        if (!prev || s.minutes > prev.minutes) byStart.set(s.start, s);
+      }
+      sessions[g] = [...byStart.values()].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)).slice(-MAX_SESSIONS);
+    }
+    out.sessions = sessions;
+  }
+  if (local.liveCounted) out.liveCounted = local.liveCounted;
+  return out;
+}
+
+/** Contenu du fichier `ArcadeX-sync.json`. */
+export interface SyncFile { v: 1; updatedAt: string; device: string; items: SyncItems; history: PlaytimeHistory }
+
+export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.v === 'number' && o.v > 1) return 'future';
+  if (o.v !== 1 || typeof o.updatedAt !== 'string' || typeof o.items !== 'object' || o.items === null || typeof o.history !== 'object' || o.history === null) return null;
+  const h = o.history as Partial<PlaytimeHistory>;
+  return {
+    v: 1,
+    updatedAt: o.updatedAt,
+    device: typeof o.device === 'string' ? o.device : '?',
+    items: o.items as SyncItems,
+    history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
+  };
+}

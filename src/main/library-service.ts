@@ -428,7 +428,26 @@ export class LibraryService extends EventEmitter {
   }
 
   private persistUserData(): Promise<void> {
+    // Synchronisation PC ↔ Mac : une modification locale déclenche une synchro (événement écouté par SyncService).
+    this.emit('userDataChanged');
     return this.queue(() => this.deps.storage.writeUserData(this.userData));
+  }
+
+  /** Synchronisation : données perso et historique actuels. */
+  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory }> {
+    await this.init();
+    return { userData: this.userData, history: this.history };
+  }
+
+  /** Synchronisation : applique les données fusionnées (le mode démo local est conservé). */
+  async applySyncData(userData: UserData, history: PlaytimeHistory): Promise<void> {
+    await this.init();
+    this.userData = { ...userData, demo: this.userData.demo };
+    this.history = history;
+    await this.queue(() => this.deps.storage.writeUserData(this.userData)).catch(() => undefined);
+    await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+    this.games = this.withUserData(this.games);
+    this.emitChanged();
   }
 
   /** Read-modify-write of the secrets, serialised with every other storage write. */

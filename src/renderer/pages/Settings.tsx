@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, ExternalLink, LogOut, Sparkles, Trash2 } from 'lucide-react';
@@ -972,6 +973,8 @@ export default function Settings() {
       )}
 
       {isWelcome && appearanceSection}
+
+      {!isWelcome && <SyncCard />}
 
       {/* Bottom section: Demo mode + Clear cache */}
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">

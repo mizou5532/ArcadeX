@@ -126,6 +126,8 @@ export interface SystemPrefs {
   epicUpdaterAvailable?: boolean;
   /** Amis Steam : présence et section « Tes amis » (activé par défaut). */
   showFriends?: boolean;
+  /** Dossier de synchronisation PC ↔ Mac (null = pas de synchro). Changé par chooseSyncFolder / stopSync. */
+  syncFolder?: string | null;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
 export interface SteammmApi {
@@ -178,6 +180,13 @@ export interface SteammmApi {
   /** Amis qui ont un jeu Steam (appId) ; avec leurs succès si `withAchievements`. */
   getFriendsForGame(appId: string, withAchievements: boolean): Promise<GameFriends>;
   onFriendsChanged(cb: (s: FriendsSnapshot) => void): () => void;
+  /** Synchronisation PC ↔ Mac. */
+  getSync(): Promise<SyncState>;
+  /** Ouvre le sélecteur de dossier du système ; null = annulé. */
+  chooseSyncFolder(): Promise<SyncState | null>;
+  syncNow(): Promise<SyncState>;
+  stopSync(): Promise<SyncState>;
+  onSyncChanged(cb: (s: SyncState) => void): () => void;
   /** Tous les amis (jeux, 2 dernières semaines) et le fil d'activité. */
   getFriendsOverview(): Promise<FriendsOverview>;
   /** Profil d'un ami (null : pas un ami, amis désactivés ou Steam non configuré). */
@@ -264,3 +273,13 @@ export interface FriendOverviewEntry {
   recent: FriendRecentGame[] | 'private' | null;
 }
 export interface FriendsOverview { status: 'ok' | 'loading' | 'unavailable'; friends: FriendOverviewEntry[]; events: FriendEvent[]; demo?: boolean }
+
+/** Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6). */
+export interface SyncState {
+  status: 'off' | 'idle' | 'syncing' | 'ok' | 'error';
+  folder?: string;
+  lastSyncAt?: string;
+  /** Nom de l'autre ordinateur vu dans le fichier de synchro. */
+  otherDevice?: string;
+  error?: string;
+}
