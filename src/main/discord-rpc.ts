@@ -74,7 +74,7 @@ export function discordIpcPaths(
     return Array.from({ length: 10 }, (_, i) => `\\\\?\\pipe\\discord-ipc-${i}`);
   }
   const base = env.XDG_RUNTIME_DIR || env.TMPDIR || env.TMP || env.TEMP || '/tmp';
-  return Array.from({ length: 10 }, (_, i) => path.join(base, `discord-ipc-${i}`));
+  return Array.from({ length: 10 }, (_, i) => path.posix.join(base, `discord-ipc-${i}`));
 }
 
 /** Construit l'objet d'activité Discord à partir du jeu en cours (n° 42). */
