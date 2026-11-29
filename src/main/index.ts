@@ -86,6 +86,7 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     ...windowChromeOptions(process.platform),
+    icon: trayIconPath,
     show: false,
     backgroundColor: '#07080c',
     webPreferences: {
