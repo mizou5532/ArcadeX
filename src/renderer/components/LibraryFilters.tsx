@@ -134,6 +134,7 @@ export function LibraryFilters({
         <Chip {...platform('epic')}>Epic</Chip>
         <Chip {...state('favorites')}>Favoris</Chip>
         <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
+        <Chip {...state('localCoop')}>Soirée entre amis</Chip>
         {(friendsAvailable || query.states.includes('friendsPlayed')) && <Chip {...state('friendsPlayed')}>Joué par tes amis</Chip>}
         {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
         {hiddenCount > 0 && onToggleHidden && (

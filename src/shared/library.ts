@@ -330,7 +330,31 @@ export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> 
   abandoned: 'Abandonné',
 };
 
-export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | 'macCompatible' | (typeof GAME_STATUSES)[number];
+export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | 'macCompatible' | 'localCoop' | (typeof GAME_STATUSES)[number];
+
+/** N° 79 : motifs des catégories Steam de jeu à plusieurs sur le même écran (normalisés sans accents). */
+const LOCAL_MULTIPLAYER_PATTERNS = [
+  /ecran partage/,
+  /ecran scinde/,
+  /meme ecran/,
+  /split[\s/-]?screen/,
+  /shared[\s/-]?screen/,
+  /coop(?:eratif)?\s+local/,
+  /co-?op\s+local/,
+  /local\s+co-?op/,
+  /multijoueur\s+local/,
+  /local\s+multi-?player/,
+  /couch\s+co-?op/,
+];
+
+/** N° 79 : vrai si le jeu propose coop locale, écran partagé ou multijoueur sur le même écran. */
+export function isLocalMultiplayer(g: Game): boolean {
+  const tags = [...(g.meta?.tags ?? []), ...(g.meta?.genres ?? [])];
+  return tags.some((t) => {
+    const n = normalize(t);
+    return LOCAL_MULTIPLAYER_PATTERNS.some((re) => re.test(n));
+  });
+}
 
 /**
  * Jeu jouable sur Mac : true / false, ou null si on ne sait pas (fiche pas encore chargée).
@@ -358,6 +382,7 @@ const STATE_TEST: Record<GameState, (g: Game, ctx?: FriendsContext) => boolean> 
   // Sans données d'amis (désactivés, en chargement) : filtre sans effet (spec friends-hub §4).
   friendsPlayed: (g, ctx) => !ctx || (ctx.scores.get(g.id) ?? 0) > 0,
   macCompatible: (g) => isMacCompatible(g) === true,
+  localCoop: isLocalMultiplayer,
   installed: (g) => g.installed,
   notInstalled: (g) => !g.installed,
   favorites: (g) => g.favorite,

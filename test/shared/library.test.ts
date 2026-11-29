@@ -333,3 +333,16 @@ describe('rangées accueil almostFinished et longTimeNoPlay (n° 25)', () => {
     expect(longTimeNoPlay(games, now).map((x) => x.id)).toEqual(['1', '2']);
   });
 });
+
+describe('filtre « Soirée entre amis » (n° 79)', () => {
+  it('repère coop locale, écran partagé et même écran sans inclure le multijoueur en ligne seul', () => {
+    const games = [
+      g({ id: '1', title: 'It Takes Two', meta: meta({ tags: ['Coop en écran partagé'] }) }),
+      g({ id: '2', title: 'Overcooked', meta: meta({ tags: ['Coop locale'] }) }),
+      g({ id: '3', title: 'Rocket League', meta: meta({ tags: ['Shared/Split Screen PvP'] }) }),
+      g({ id: '4', title: 'CS2', meta: meta({ tags: ['Multijoueur', 'Coop en ligne'] }) }),
+      g({ id: '5', title: 'Hollow Knight', meta: meta({ tags: ['Solo'] }) }),
+    ];
+    expect(queryGames(games, { ...EMPTY_QUERY, states: ['localCoop'] }).map((x) => x.id)).toEqual(['1', '2', '3']);
+  });
+});

@@ -9,7 +9,7 @@ const LEGACY_FILTER_KEY = 'steammm.library.filter';
 const VIEWS_KEY = 'steammm.library.views';
 
 const PLATFORMS: Platform[] = ['steam', 'epic'];
-const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed', 'friendsPlayed', 'macCompatible', ...GAME_STATUSES];
+const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed', 'friendsPlayed', 'macCompatible', 'localCoop', ...GAME_STATUSES];
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 function sanitize(v: unknown): LibraryQuery {

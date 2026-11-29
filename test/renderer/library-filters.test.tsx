@@ -95,4 +95,13 @@ describe('filtres combinables (n° 13)', () => {
     const n = DEMO_GAMES.filter((g) => g.meta?.genres.includes('Metroidvania')).length;
     expect(screen.getByText(count(n))).toBeInTheDocument();
   });
+
+  it('filtre les jeux de coop locale avec la puce « Soirée entre amis » (n° 79)', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByRole('heading', { name: 'Ta bibliothèque' });
+
+    await user.click(screen.getByRole('button', { name: 'Soirée entre amis' }));
+    expect(screen.getByText(count(3))).toBeInTheDocument();
+  });
 });
