@@ -252,4 +252,14 @@ describe('FriendsService games of friends', () => {
     const { service } = setup();
     expect((await service.forGame('10', false)).status).toBe('loading-games');
   });
+
+  it('ignores friend games stored for an account that is no longer current', async () => {
+    const { service, getCache } = setup();
+    await service.tick();
+    await service.idle();
+    await service.storeOwned('a', [{ appId: '77', playtimeMinutes: 1, lastPlayed: null }], 'someone-else');
+    expect(JSON.stringify(getCache())).not.toContain('"77"');
+    await service.storeOwned('a', [{ appId: '77', playtimeMinutes: 1, lastPlayed: null }], 'me');
+    expect(JSON.stringify(getCache())).toContain('"77"');
+  });
 });

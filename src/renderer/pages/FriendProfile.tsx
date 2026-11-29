@@ -470,15 +470,27 @@ function CommonFriendsCard({ profile }: { profile: FriendProfile }) {
 
 export default function FriendProfilePage() {
   const { steamId = '' } = useParams();
+  // Un autre ami ouvert depuis « Amis en commun » repart d'un état neuf (listes repliées…).
+  return <FriendProfileBody key={steamId} steamId={steamId} />;
+}
+
+function FriendProfileBody({ steamId }: { steamId: string }) {
   const navigate = useNavigate();
   const { data: profile, isLoading } = useFriendProfile(steamId);
   const { data: library } = useLibrary();
   const myGames = useMemo(() => library?.games ?? [], [library]);
-  const owned = useMemo(() => new Map(myGames.filter((g) => g.platform === 'steam').map((g) => [g.platformId, g])), [myGames]);
-  const myAppIds = useMemo(() => (profile && Array.isArray(profile.games) && library ? [...owned.keys()] : null), [profile, library, owned]);
-  const extras = useFriendProfileExtras(steamId, myAppIds);
-  const stats = useMemo(() => (profile ? buildProfileStats(profile, extras.data ?? null, myGames) : null), [profile, extras.data, myGames]);
-  const extrasLoading = myAppIds !== null && extras.isLoading;
+  // Mêmes jeux que les statistiques (Steam, non masqués).
+  const owned = useMemo(() => new Map(myGames.filter((g) => g.platform === 'steam' && !g.hidden).map((g) => [g.platformId, g])), [myGames]);
+  // Jeux dont le genre est déjà connu dans la bibliothèque : inutile de les demander à la boutique.
+  const myAppIds = useMemo(
+    () => (profile && Array.isArray(profile.games) && library ? [...owned.values()].filter((g) => (g.meta?.genres?.length ?? 0) > 0).map((g) => g.platformId) : null),
+    [profile, library, owned],
+  );
+  const gamesVersion = profile && Array.isArray(profile.games) ? profile.games.length : 0;
+  const extras = useFriendProfileExtras(steamId, myAppIds, gamesVersion);
+  const stats = useMemo(() => (profile ? buildProfileStats(profile, extras.data, myGames) : null), [profile, extras.data, myGames]);
+  const extrasLoading = extras.achievementsLoading;
+  const genresLoading = extras.genresLoading;
 
   const back = (
     <button
@@ -529,7 +541,7 @@ export default function FriendProfilePage() {
             <SoloCard stats={stats} />
             <TopGamesCard stats={stats} owned={owned} />
             <RecentCard profile={profile} owned={owned} />
-            <GenresCard stats={stats} loading={extrasLoading} />
+            <GenresCard stats={stats} loading={genresLoading} />
             <BucketsCard stats={stats} />
             <AchievementsCard stats={stats} loading={extrasLoading} name={name} />
             <CommonGamesCard stats={stats} name={name} />

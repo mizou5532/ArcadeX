@@ -121,8 +121,10 @@ export class FriendsService extends EventEmitter {
     return this.owned[id];
   }
   /** Jeux d'un ami rechargés par le profil : gardés dans le même cache que la boucle quotidienne. */
-  async storeOwned(id: string, games: Parameters<typeof liteGames>[0]): Promise<OwnedEntry> {
+  async storeOwned(id: string, games: Parameters<typeof liteGames>[0], account: string): Promise<OwnedEntry> {
     const entry: OwnedEntry = { at: this.now(), games: liteGames(games) };
+    // Compte changé pendant la requête : on ne mélange pas les caches.
+    if (account !== this.account) return entry;
     this.owned[id] = entry;
     if (this.account) await this.writeCache({ v: 1, steamId: this.account, owned: this.owned });
     return entry;

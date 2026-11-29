@@ -226,9 +226,9 @@ export function registerIpc(
     refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
     getFriendProfile: async (steamId: unknown): Promise<FriendProfile | null> =>
       profiles && isFriendId(steamId) ? profiles.profile(steamId) : null,
-    getFriendProfileExtras: async (steamId: unknown, myAppIds: unknown): Promise<FriendProfileExtras> =>
+    getFriendProfileExtras: async (steamId: unknown, myAppIds: unknown, part: unknown): Promise<FriendProfileExtras> =>
       profiles && isFriendId(steamId)
-        ? profiles.profileExtras(steamId, Array.isArray(myAppIds) ? myAppIds.filter((x): x is string => typeof x === 'string' && /^\d+$/.test(x)).slice(0, 20_000) : [])
+        ? profiles.profileExtras(steamId, Array.isArray(myAppIds) ? myAppIds.filter((x): x is string => typeof x === 'string' && /^\d+$/.test(x)).slice(0, 20_000) : [], part === 'genres' ? 'genres' : 'achievements')
         : { genres: {}, achievements: {} },
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },

@@ -13,6 +13,8 @@ const OWNED_FRESH_MS = 60 * 60_000;
 const GENRES_TTL_MS = 30 * 24 * 60 * 60_000;
 const MAX_GENRE_LOOKUPS = 15;
 const MAX_ACHIEVEMENT_GAMES = 8;
+/** La boutique peut être occupée (enrichissement de la bibliothèque) : on n'attend pas plus. */
+const GENRES_DEADLINE_MS = 25_000;
 
 type GenresCache = Record<string, { at: number; genres: string[] }>;
 
@@ -69,7 +71,7 @@ export class FriendProfileService {
       orNull(api.getSteamLevel(steam.apiKey, id)),
       orNull(api.getBadges(steam.apiKey, id)),
       orNull(api.getRecentlyPlayed(steam.apiKey, id)),
-      cachedOk ? Promise.resolve(cached) : orNull(api.getOwnedGames(steam.apiKey, id).then((g) => friends.storeOwned(id, g))),
+      cachedOk ? Promise.resolve(cached) : orNull(api.getOwnedGames(steam.apiKey, id).then((g) => friends.storeOwned(id, g, steam.steamId))),
       orNull(api.getFriendList(steam.apiKey, id)),
     ]);
 
@@ -104,19 +106,25 @@ export class FriendProfileService {
     return out;
   }
 
-  /** Genres (≤ 15 jeux hors de la bibliothèque de l'utilisateur) et succès (≤ 8 jeux les plus joués). */
-  async profileExtras(id: string, myAppIds: readonly string[]): Promise<FriendProfileExtras> {
+  /**
+   * `achievements` : succès de ses 8 jeux les plus joués (~1 s) ; `genres` : genres boutique de ses 15 jeux
+   * les plus joués hors de `myAppIds` (1 appel / 1,6 s, cache disque). Deux demandes séparées pour que
+   * les succès n'attendent pas la boutique.
+   */
+  async profileExtras(id: string, myAppIds: readonly string[], part: 'achievements' | 'genres' = 'achievements'): Promise<FriendProfileExtras> {
     const out: FriendProfileExtras = { genres: {}, achievements: {} };
     if (!this.deps.enabled()) return out;
-    if (await this.deps.isDemo()) return demoFriendProfileExtras(id, myAppIds);
+    if (await this.deps.isDemo()) {
+      const d = demoFriendProfileExtras(id, myAppIds);
+      return part === 'genres' ? { genres: d.genres, achievements: {} } : { genres: {}, achievements: d.achievements };
+    }
     const steam = await this.deps.getSteam().catch(() => null);
     if (!steam || !this.deps.friends.isFriend(id)) return out;
     const games = ownedToGames(this.deps.friends.ownedEntry(id));
     if (!games || games === 'private') return out;
     const played = games.filter((g) => g.playtimeMinutes > 0).sort((a, b) => b.playtimeMinutes - a.playtimeMinutes);
 
-    const mine = new Set(myAppIds);
-    const achievementsDone = (async () => {
+    if (part === 'achievements') {
       const top = played.slice(0, MAX_ACHIEVEMENT_GAMES);
       for (let i = 0; i < top.length; i += 4) {
         await Promise.all(
@@ -125,16 +133,20 @@ export class FriendProfileService {
           }),
         );
       }
-    })();
+      return out;
+    }
 
+    const mine = new Set(myAppIds);
     const cache = await this.loadGenres();
     let changed = false;
+    const deadline = this.now() + GENRES_DEADLINE_MS;
     for (const g of played.filter((x) => !mine.has(x.appId)).slice(0, MAX_GENRE_LOOKUPS)) {
       const hit = cache[g.appId];
       if (hit && this.now() - hit.at < GENRES_TTL_MS) {
         if (hit.genres.length) out.genres[g.appId] = hit.genres;
         continue;
       }
+      if (this.now() > deadline) continue; // le reste viendra à la prochaine ouverture (cache)
       const genres = await this.deps.api.getStoreGenres(g.appId).catch(() => undefined);
       if (genres === undefined) continue; // réseau : réessayé à la prochaine ouverture
       cache[g.appId] = { at: this.now(), genres: genres ?? [] };
@@ -145,7 +157,6 @@ export class FriendProfileService {
       const copy = { ...cache };
       this.genreWrites = this.genreWrites.then(() => this.deps.writeGenres(copy)).catch(() => undefined);
     }
-    await achievementsDone;
     return out;
   }
 

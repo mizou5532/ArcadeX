@@ -175,7 +175,7 @@ export interface SteammmApi {
   /** Profil d'un ami (null : pas un ami, amis désactivés ou Steam non configuré). */
   getFriendProfile(steamId: string): Promise<FriendProfile | null>;
   /** Genres (boutique) et succès de ses jeux les plus joués : plus lent, en arrière-plan. */
-  getFriendProfileExtras(steamId: string, myAppIds: string[]): Promise<FriendProfileExtras>;
+  getFriendProfileExtras(steamId: string, myAppIds: string[], part: 'achievements' | 'genres'): Promise<FriendProfileExtras>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;

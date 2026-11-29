@@ -302,7 +302,10 @@ export function createDemoApi(): SteammmApi {
     getFriendsForGame: async (appId, withAchievements) =>
       systemPrefs.showFriends === false ? { status: 'unavailable', owners: [], privateCount: 0 } : demoFriendsForGame(appId, withAchievements),
     getFriendProfile: async (steamId) => (systemPrefs.showFriends === false ? null : demoFriendProfile(steamId)),
-    getFriendProfileExtras: async (steamId, myAppIds) => demoFriendProfileExtras(steamId, myAppIds),
+    getFriendProfileExtras: async (steamId, myAppIds, part) => {
+      const d = demoFriendProfileExtras(steamId, myAppIds);
+      return part === 'genres' ? { genres: d.genres, achievements: {} } : { genres: {}, achievements: d.achievements };
+    },
     onFriendsChanged(cb) {
       friendsListeners.add(cb);
       return () => {

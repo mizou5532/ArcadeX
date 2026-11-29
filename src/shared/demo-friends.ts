@@ -103,7 +103,7 @@ export function demoFriendProfile(id: string, now: Date = new Date()): FriendPro
   const lib = LIBRARIES[id];
   if (!lib) {
     // Tom : profil privé.
-    return { presence, createdAt: '2012-10-10T18:00:00.000Z', friendSince: '2016-01-05T20:00:00.000Z', level: null, badges: null, xp: null, recent: 'private', games: 'private', commonFriends: 'private' };
+    return { presence, friendSince: '2016-01-05T20:00:00.000Z', level: null, badges: null, xp: null, recent: 'private', games: 'private', commonFriends: 'private' };
   }
   const day = 86_400_000;
   const games: FriendOwnedGame[] = lib.rows.map(([appId, min, days]) => ({

@@ -116,30 +116,55 @@ describe('FriendProfileService.profileExtras', () => {
   it('looks up genres for at most 15 games I do not own, achievements for the top 8', async () => {
     const { service, api, friends } = setup();
     await service.profile('k');
-    const x = await service.profileExtras('k', ['100', '102']);
+    const x = await service.profileExtras('k', ['100', '102'], 'genres');
+    expect(friends.achievementsOf).not.toHaveBeenCalled();
     expect(api.getStoreGenres).toHaveBeenCalledTimes(15);
     expect(api.getStoreGenres.mock.calls.map((c) => c[0])).not.toContain('100');
     expect(x.genres['103']).toEqual(['Action']);
     expect(x.genres['101']).toBeUndefined();
+    const a = await service.profileExtras('k', ['100', '102'], 'achievements');
+    expect(api.getStoreGenres).toHaveBeenCalledTimes(15);
     expect(friends.achievementsOf).toHaveBeenCalledTimes(8);
-    expect(Object.keys(x.achievements)).toHaveLength(8);
-    expect(x.achievements['100']).toEqual({ unlocked: 3, total: 10 });
+    expect(Object.keys(a.achievements)).toHaveLength(8);
+    expect(a.achievements['100']).toEqual({ unlocked: 3, total: 10 });
   });
   it('keeps genres on disk and does not ask the store again', async () => {
     const { service, api, deps } = setup();
     await service.profile('k');
-    await service.profileExtras('k', []);
+    await service.profileExtras('k', [], 'genres');
     expect(deps.writeGenres).toHaveBeenCalled();
     const again = new FriendProfileService(deps);
     api.getStoreGenres.mockClear();
-    await again.profileExtras('k', []);
+    await again.profileExtras('k', [], 'genres');
     expect(api.getStoreGenres).not.toHaveBeenCalled();
   });
   it('returns nothing for a private library', async () => {
     const { service, api } = setup();
     api.getOwnedGames.mockResolvedValueOnce('private' as never);
     await service.profile('k');
-    expect(await service.profileExtras('k', [])).toEqual({ genres: {}, achievements: {} });
+    expect(await service.profileExtras('k', [], 'genres')).toEqual({ genres: {}, achievements: {} });
+    expect(await service.profileExtras('k', [], 'achievements')).toEqual({ genres: {}, achievements: {} });
     expect(api.getStoreGenres).not.toHaveBeenCalled();
+  });
+
+  it('stops asking the store after 25 s (busy store), keeping what it found', async () => {
+    let t = NOW;
+    const { service, api } = setup({ now: () => t });
+    await service.profile('k');
+    api.getStoreGenres.mockImplementation(async () => {
+      t += 10_000;
+      return ['Action'];
+    });
+    const x = await service.profileExtras('k', [], 'genres');
+    expect(api.getStoreGenres).toHaveBeenCalledTimes(3);
+    expect(Object.keys(x.genres)).toHaveLength(3);
+  });
+});
+
+describe('account switch during a profile load', () => {
+  it('passes the account the games were asked for', async () => {
+    const { service, friends } = setup();
+    await service.profile('k');
+    expect(friends.storeOwned).toHaveBeenCalledWith('k', expect.any(Array), 'me');
   });
 });

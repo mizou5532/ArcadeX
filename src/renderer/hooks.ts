@@ -45,9 +45,15 @@ export function useFriends() {
   useEffect(
     () =>
       api.onFriendsChanged((s) => {
+        const prev = client.getQueryData<FriendsSnapshot>(['friends']);
         client.setQueryData<FriendsSnapshot>(['friends'], s);
         // Présence ou jeux des amis changés : la section « Tes amis » d'une fiche ouverte se relit.
         void client.invalidateQueries({ queryKey: ['gameFriends'] });
+        // Amis coupés, mode démo ou compte Steam changé : un profil ouvert ne garde pas l'ancien état.
+        if (!prev || prev.state !== s.state || !!prev.demo !== !!s.demo) {
+          void client.invalidateQueries({ queryKey: ['friendProfile'] });
+          void client.invalidateQueries({ queryKey: ['friendProfileExtras'] });
+        }
       }),
     [client],
   );
@@ -59,14 +65,22 @@ export function useFriendProfile(steamId: string) {
   return useQuery<FriendProfile | null>({ queryKey: ['friendProfile', steamId], queryFn: () => api.getFriendProfile(steamId), staleTime: 60_000 });
 }
 
-/** Genres et succès des jeux les plus joués d'un ami (plus lent : demandé une fois le profil chargé). */
-export function useFriendProfileExtras(steamId: string, myAppIds: string[] | null) {
-  return useQuery<FriendProfileExtras>({
-    queryKey: ['friendProfileExtras', steamId],
-    queryFn: () => api.getFriendProfileExtras(steamId, myAppIds ?? []),
+/**
+ * Succès puis genres des jeux les plus joués d'un ami (demandés une fois le profil chargé ; `version`
+ * change quand ses jeux changent, pour relancer). Les succès n'attendent pas la boutique (genres).
+ */
+export function useFriendProfileExtras(steamId: string, myAppIds: string[] | null, version: number) {
+  const opts = (part: 'achievements' | 'genres') => ({
+    queryKey: ['friendProfileExtras', steamId, part, version],
+    queryFn: () => api.getFriendProfileExtras(steamId, myAppIds ?? [], part),
     enabled: myAppIds !== null,
     staleTime: 10 * 60_000,
   });
+  const ach = useQuery<FriendProfileExtras>(opts('achievements'));
+  const genres = useQuery<FriendProfileExtras>(opts('genres'));
+  const data: FriendProfileExtras | null =
+    ach.data || genres.data ? { achievements: ach.data?.achievements ?? {}, genres: genres.data?.genres ?? {} } : null;
+  return { data, achievementsLoading: myAppIds !== null && ach.isLoading, genresLoading: myAppIds !== null && genres.isLoading };
 }
 
 /** Amis qui ont un jeu Steam ; deux requêtes : tout de suite sans succès, puis avec. */

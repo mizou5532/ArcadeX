@@ -16,7 +16,7 @@ export function FriendAvatar({ name, url, size = 32 }: { name: string; url?: str
   const style = { width: size, height: size };
   if (url && !failed) return <img src={imageSrc(url)} alt="" style={style} onError={() => setFailed(true)} className="shrink-0 rounded-full object-cover" />;
   return (
-    <span style={style} className="flex shrink-0 items-center justify-center rounded-full bg-surface-3 text-[12px] font-bold text-soft">
+    <span style={{ ...style, fontSize: Math.max(12, Math.round(size * 0.4)) }} className="flex shrink-0 items-center justify-center rounded-full bg-surface-3 font-bold text-soft">
       {name.charAt(0).toUpperCase()}
     </span>
   );

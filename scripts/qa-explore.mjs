@@ -212,6 +212,17 @@ try {
     await shot('15c-game-friends');
   });
 
+  await step('friends: profile page from the list', async () => {
+    await go('#/library'); await p.waitForTimeout(800);
+    await p.getByRole('button', { name: /^Amis Steam/ }).click(); await p.waitForTimeout(400);
+    await p.getByRole('dialog', { name: 'Amis Steam' }).getByRole('button', { name: 'Karim', exact: true }).click(); await p.waitForTimeout(1500);
+    if (!(await p.getByRole('heading', { level: 1, name: 'Karim' }).count())) throw new Error('profile heading missing');
+    if (!(await p.getByRole('region', { name: 'Jeux en commun' }).count())) throw new Error('common games missing');
+    await shot('15d-friend-profile'); await p.mouse.wheel(0, 1400); await p.waitForTimeout(500); await shot('15e-friend-profile-bottom');
+    await go('#/friend/demo-tom'); await p.waitForTimeout(1000);
+    if (!(await p.getByRole('heading', { name: 'Profil privé' }).count())) throw new Error('private profile text missing');
+  });
+
   // SEARCH
   await step('search palette keyboard', async () => {
     await go('#/stats'); await p.keyboard.press('Control+k'); await p.keyboard.type('dredge'); await p.waitForTimeout(300); await shot('16-search');
