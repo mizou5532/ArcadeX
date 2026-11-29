@@ -156,4 +156,13 @@ describe('page Accueil', () => {
     expect(within(specialsSection).queryByText('Sekiro™: Shadows Die Twice')).toBeNull();
     expect(within(specialsSection).getByText('Mass Effect™ Édition Légendaire')).toBeInTheDocument();
   });
+
+  it('affiche la rangée Ta wishlist en promo triée par rabais (n° 83)', async () => {
+    setup();
+
+    const wlSection = await screen.findByRole('region', { name: 'Ta wishlist en promo' });
+    expect(within(wlSection).getByText('Red Dead Redemption 2')).toBeInTheDocument();
+    expect(within(wlSection).getByText('−67 %')).toBeInTheDocument();
+    expect(within(wlSection).queryByText('Monster Hunter Wilds')).toBeNull();
+  });
 });

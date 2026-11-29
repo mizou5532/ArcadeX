@@ -8,9 +8,10 @@ import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } fr
 import { buildMemories } from '@shared/memories';
 import { formatPrice } from '@shared/money';
 import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } from '@shared/steam-sales';
+import { bestWishlistOffer, discountedWishlistItems, maxWishlistDiscount } from '@shared/wishlist';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
-import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings } from '../hooks';
+import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings, useWishlist } from '../hooks';
 import { FriendActivityList } from '../components/FriendActivity';
 import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
@@ -298,6 +299,8 @@ export default function Home() {
   const { data: library, isLoading } = useLibrary();
   const { data: settings } = useSettings();
   const { data: friendsOverview } = useFriendsOverview();
+  const { data: wishlistSnap } = useWishlist();
+  const wishlistDeals = useMemo(() => discountedWishlistItems(wishlistSnap?.items ?? []), [wishlistSnap?.items]);
   const actions = useAction();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
   const [randomOpen, setRandomOpen] = useState(false);
@@ -692,6 +695,70 @@ export default function Home() {
           </section>
         );
       })()}
+
+      {wishlistDeals.length > 0 && (
+        <RowSection
+          title="Ta wishlist en promo"
+          right={
+            <Link to="/wishlist" className="text-sm font-semibold text-soft hover:text-fg">
+              Voir toute la wishlist →
+            </Link>
+          }
+        >
+          {wishlistDeals.map((item) => {
+            const best = bestWishlistOffer(item);
+            const discount = maxWishlistDiscount(item);
+            const url = (best?.platform === 'epic' ? item.epicUrl : item.steamUrl) ?? item.steamUrl ?? item.epicUrl;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  if (url) void api.openExternalUrl(url).catch((e) => emitToast(actionErrorMessage(e)));
+                  else navigate('/wishlist');
+                }}
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+              >
+                <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                  <ArtImage
+                    srcs={[item.image]}
+                    alt={item.title}
+                    fallback={
+                      <div
+                        style={{ background: titleGradient(item.title) }}
+                        className="flex h-full w-full items-end p-4"
+                      >
+                        <span className="truncate font-display text-base font-extrabold text-on-art">
+                          {item.title}
+                        </span>
+                      </div>
+                    }
+                    className="block h-full w-full object-cover"
+                  />
+                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent tabular-nums">
+                    <Tag size={12} aria-hidden />
+                    −{discount} %
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1 px-1">
+                  <span className="truncate text-[15px] font-semibold text-text">{item.title}</span>
+                  {best && (
+                    <span className="flex items-center justify-between gap-2 text-[13px] text-subtle">
+                      <span>{best.platform === 'steam' ? 'Steam' : 'Epic Games'}</span>
+                      <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                        <span className="text-xs text-muted line-through">
+                          {formatPrice({ ...best.price, final: best.price.initial })}
+                        </span>
+                        <span className="font-semibold text-text">{formatPrice(best.price)}</span>
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </RowSection>
+      )}
 
       {freeEpicGames.length > 0 && (
         <RowSection
