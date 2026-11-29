@@ -210,7 +210,7 @@ export class LegendaryUpdater {
     if (!/^[\w.-]{1,120}$/.test(appName)) throw new Error('Argument invalide');
     if (this.running.has(appName)) return;
     onProgress({ phase: 'preallocating' });
-    const egl = await findEglInstall(appName, this.deps.eglManifestsDir ?? epicManifestsDir(), this.deps.fs);
+    const egl = await findEglInstall(appName, this.deps.eglManifestsDir ?? epicManifestsDir('win32'), this.deps.fs);
     if (!egl) throw new Error('epic-not-installed');
     await this.ensureLoggedIn();
     if (!this.synced) {
