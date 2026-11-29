@@ -305,7 +305,7 @@ export class LibraryService extends EventEmitter {
   private view(): LibrarySnapshot {
     const smart = this.userData.smartCollections ?? [];
     if (this.isDemo) {
-      const games = applySmartCollections(this.demoGames, smart);
+      const games = smart.length > 0 ? applySmartCollections(this.demoGames, smart) : this.demoGames;
       return {
         games: this.presentAll(games), refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
         collections: this.collectionList(games),
@@ -314,7 +314,8 @@ export class LibraryService extends EventEmitter {
     }
     const activity = this.activityList();
     const sessions = this.sessionList();
-    const games = applySmartCollections(this.withTrackedEpic(this.games), smart);
+    const tracked = this.withTrackedEpic(this.games);
+    const games = smart.length > 0 ? applySmartCollections(tracked, smart) : tracked;
     return {
       games: this.presentAll(games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,

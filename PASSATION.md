@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 terminé** (n° 71, 72, 82, 83, 86, 89, 78, 88, 80, 81 faits — publication `v0.3.52` en cours). Lot 3 en attente d'OK.
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 publié (`v0.3.52`)**. **En attente d'OK** avant d'attaquer le Lot 3 (validation préalable du n° 91).
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -419,7 +419,7 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 79 | Filtre « Soirée entre amis » | ✅ fait (`1f5632d`) | `isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts` (coop locale, écran partagé, même écran sur catégories Steam existantes), persisté dans `library-query.ts`, puce « Soirée entre amis » dans `LibraryFilters.tsx`. Version `0.3.51`. |
 | 76 | Discord Rich Presence | ✅ fait (`5d09d8b`) | Client IPC local sans dépendance `src/main/discord-rpc.ts` (`DiscordRpcService` branché sur `activeSession` du n° 42), préférence `SystemPrefs.discordRpc` désactivée par défaut, interrupteur dans Réglages. À tester en réel avec Discord ouvert. Version `0.3.51`. |
 
-### Lot 2 — efforts moyens (en cours — cible : version 0.3.52)
+### Lot 2 — efforts moyens (✅ terminé et publié en version 0.3.52)
 
 | N° | Titre | État |
 |---|---|---|
@@ -432,7 +432,7 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 78 | Recommandations personnalisées | ✅ fait (`4a39bbd`) — `src/shared/recommendations.ts` (`buildRecommendations` : croise jeux notés 4–5★, genres les plus joués et jeux joués par les amis absents de la bibliothèque, 0 requête réseau), rangée « Parce que tu as aimé … » avec raison par suggestion sur `Home.tsx`. |
 | 88 | Collections intelligentes | ✅ fait (`e7c10e9`) — `src/shared/smart-collections.ts` (règles combinées plateforme, genre, installé, jamais lancé, durée max, statut, note min, soirée entre amis, succès 100 % + 4 modèles), persistance `UserData.smartCollections` + synchro PC/Mac (`sync-merge.ts`), recalcul automatique dans `LibraryService`, éditeur dans `CollectionsManager.tsx`. |
 | 80 | Prix réellement payé par jeu | ✅ fait (`5d193ad`) — `paidPrice` (centimes) + `purchasedAt` (`YYYY-MM-DD`) dans `UserData.purchases` + synchro PC/Mac (`sync-merge.ts`), saisie sur la fiche (`GamePrices.tsx`), distinction « Total réellement dépensé » vs « Valeur actuelle » et vrai coût par heure dans `computeMoney` (`src/shared/money.ts`) et `MoneyBlock` (`StatsInsights.tsx`). |
-| 81 | Suivi des mods Workshop | ✅ fait — lecture locale `appworkshop_<appId>.acf` (`src/main/steam/workshop.ts`, 0 appel réseau), badge `N mods` sur les jaquettes (`GameCover.tsx`), section « Mods Workshop » sur la fiche Steam (`GameDetail.tsx` + `detail-layout.ts`) avec taille, date de mise à jour et lien direct Workshop (`steamcommunity.com` autorisé dans `openExternalUrl`). |
+| 81 | Suivi des mods Workshop | ✅ fait (`c4196ee`) — lecture locale `appworkshop_<appId>.acf` (`src/main/steam/workshop.ts`, 0 appel réseau), badge `N mods` sur les jaquettes (`GameCover.tsx`), section « Mods Workshop » sur la fiche Steam (`GameDetail.tsx` + `detail-layout.ts`) avec taille, date de mise à jour et lien direct Workshop (`steamcommunity.com` autorisé dans `openExternalUrl`). |
 
 ### Lot 3 — gros chantiers ou à valider avant de coder (en attente de l'OK après le lot 2)
 
@@ -542,3 +542,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 88 fait (Lot 2, cible v0.3.52)** : collections intelligentes (`src/shared/smart-collections.ts`, règles combinées + 4 modèles, persistance `UserData.smartCollections` + synchro PC/Mac, recalcul automatique dans `LibraryService.view()`, création/modification/suppression dans `CollectionsManager.tsx` avec badge « Auto » et mêmes couleurs/ordre/filtres que les collections manuelles). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 80** (prix réellement payé par jeu).
 - 2026-11-29 — **N° 80 fait (Lot 2, cible v0.3.52)** : prix réellement payé par jeu (`paidPrice` + `purchasedAt` persistés dans `UserData.purchases` et synchronisés PC/Mac, saisie/effacement sur la fiche dans `GamePrices.tsx`, distinction « Total réellement dépensé » vs « Valeur actuelle » et vrai coût par heure dans `computeMoney` et `MoneyBlock` avec repli sur le prix boutique quand non renseigné). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 81** (suivi des mods Workshop).
 - 2026-11-29 — **N° 81 fait (Lot 2 terminé, v0.3.52)** : suivi des mods Steam Workshop (`src/main/steam/workshop.ts` lisant localement `steamapps/workshop/appworkshop_<appId>.acf` sans appel réseau, badge `N` mods sur `GameCover.tsx`, section « Mods Workshop » dans `GameDetail.tsx` et `detail-layout.ts` avec taille, date de mise à jour et liens directs Workshop). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Étape suivante : suite complète + publication `v0.3.52`, puis attendre l'OK avant le Lot 3.
+- 2026-11-29 — **Version 0.3.52 (Lot 2 complet)** : 104 fichiers / **662 tests OK** (correctif de référence `DEMO_GAMES` dans `LibraryService.view()`), typecheck et build propres. Notes de version dans `build/release-notes.md`, workflow `release.yml` déclenché sur `main`. **En attente de l'OK de l'utilisateur avant d'attaquer le Lot 3** (en commençant par valider ce qu'Epic expose pour les succès n° 91 avant d'écrire du code).
