@@ -1,6 +1,9 @@
-### Nouveautés : la fiche de jeu à ta façon
+### Nouveautés : ton suivi perso sur chaque fiche
 
-- **Personnaliser la fiche** (bouton sur chaque fiche, ou Réglages › Apparence) : choisis les sections affichées, leur ordre et celles **repliées par défaut**. Les actus et les médias sont maintenant repliés au départ : un clic sur leur titre les ouvre.
-- **Fiche technique complète** : date d'ajout à ta bibliothèque, date d'installation, dernière mise à jour, build et branche bêta Steam, nombre de tes captures, identifiant copiable.
-- **Liens** : guides, discussions, PCGamingWiki, SteamDB, ProtonDB, HowLongToBeat, IsThereAnyDeal, wiki… et tes **propres liens** (cartes, vidéos, guides préférés).
-- **Médias** : bande-annonce avec le son et les commandes, captures du jeu, tes captures et fonds d'écran, avec galerie plein écran.
+- **Ton historique** : pour chaque jeu, ton temps de jeu par semaine sur 6 mois, ta première et ta dernière partie, le nombre de sessions, la moyenne et la plus longue session, et tes 5 dernières sessions. L'historique se remplit au fil de tes parties.
+- **Journal de partie** : plusieurs notes datées par jeu (titre, **gras**, *italique*, listes, liens). Tes anciennes « notes personnelles » sont devenues la première entrée du journal.
+- **À faire** : une liste d'objectifs par jeu (quêtes, boss, collectibles) à cocher, avec progression, ordre modifiable et objectifs faits masquables.
+
+### Correction
+
+- Le temps d'une session détectée en direct n'est plus compté deux fois dans l'activité.
