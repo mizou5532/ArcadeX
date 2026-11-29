@@ -371,7 +371,7 @@ export default function Home() {
             {unconfigured ? 'Connecte Steam ou essaie le mode démo' : 'Ta bibliothèque est vide'}
           </h1>
           <p className="m-0 text-sm leading-relaxed text-subtle">
-            Configure ton compte Steam ou Epic dans les réglages, ou active le mode démo pour explorer Steammm immédiatement.
+            Configure ton compte Steam ou Epic dans les réglages, ou active le mode démo pour explorer ArcadeX immédiatement.
           </p>
           <Link
             to="/settings"

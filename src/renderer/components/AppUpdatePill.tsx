@@ -28,7 +28,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
   return (
     <motion.div
       role="dialog"
-      aria-label="Nouvelle version de Steammm"
+      aria-label="Nouvelle version d’ArcadeX"
       initial={reduced ? false : { opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
@@ -36,7 +36,7 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
       className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[360px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
       <div className="flex flex-col gap-1">
-        <div className="font-display text-lg font-extrabold text-text">Steammm {state.version} est disponible</div>
+        <div className="font-display text-lg font-extrabold text-text">ArcadeX {state.version} est disponible</div>
         <div className="text-xs text-subtle">Version actuelle : {state.currentVersion}</div>
       </div>
 

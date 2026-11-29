@@ -17,17 +17,17 @@ function appUpdateText(s: AppUpdateState): string {
     case 'unsupported':
       return "Mises à jour automatiques disponibles dans l'appli installée";
     case 'idle':
-      return 'Steammm recherche les nouvelles versions au démarrage, puis toutes les heures et quand tu reviens dans l’appli.';
+      return 'ArcadeX recherche les nouvelles versions au démarrage, puis toutes les heures et quand tu reviens dans l’appli.';
     case 'checking':
       return 'Recherche de mises à jour…';
     case 'not-available':
-      return 'Steammm est à jour';
+      return 'ArcadeX est à jour';
     case 'available':
-      return `Steammm ${s.version} est disponible : clique sur « Nouvelle version » en haut pour l'installer.`;
+      return `ArcadeX ${s.version} est disponible : clique sur « Nouvelle version » en haut pour l'installer.`;
     case 'downloading':
-      return `Téléchargement de Steammm ${s.version}… ${Math.round(s.percent ?? 0)} %`;
+      return `Téléchargement d’ArcadeX ${s.version}… ${Math.round(s.percent ?? 0)} %`;
     case 'downloaded':
-      return `Steammm ${s.version} est prêt : redémarre pour l'installer.`;
+      return `ArcadeX ${s.version} est prêt : redémarre pour l'installer.`;
     case 'error':
       return s.error ?? 'La mise à jour a échoué.';
   }
@@ -412,7 +412,7 @@ export default function Settings() {
               );
             })}
           </div>
-          <span className="text-xs text-subtle">Le fond de Windows (fond d’écran teinté) transparaît derrière Steammm. Mica est discret, Acrylique plus flou et plus transparent.</span>
+          <span className="text-xs text-subtle">Le fond de Windows (fond d’écran teinté) transparaît derrière ArcadeX. Mica est discret, Acrylique plus flou et plus transparent.</span>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -462,7 +462,7 @@ export default function Settings() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
-            {isWelcome ? 'Bienvenue dans Steammm' : 'Réglages'}
+            {isWelcome ? 'Bienvenue dans ArcadeX' : 'Réglages'}
           </h1>
           <p className="m-0 text-[15px] text-subtle">
             {isWelcome
@@ -877,17 +877,17 @@ export default function Settings() {
           <div>
             <h2 id="system-title" className="m-0 font-display text-xl font-extrabold">Windows</h2>
             <p className="m-0 text-xs text-subtle">
-              Clic droit sur l’icône de Steammm dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.
+              Clic droit sur l’icône d’ArcadeX dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.
             </p>
           </div>
           <AppearanceSwitch
             label="Lancer au démarrage de Windows"
-            hint="Steammm démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)"
+            hint="ArcadeX démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)"
             on={systemPrefs.launchAtStartup}
             onChange={(on) => changeSystem({ launchAtStartup: on })}
           />
           <AppearanceSwitch
-            label="Garder Steammm dans la zone de notification"
+            label="Garder ArcadeX dans la zone de notification"
             hint="« Fermer » cache la fenêtre au lieu de quitter ; « Quitter » depuis l’icône"
             on={systemPrefs.closeToTray}
             onChange={(on) => changeSystem({ closeToTray: on })}
@@ -902,7 +902,7 @@ export default function Settings() {
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-text">Mise à jour des jeux Steam</span>
               <span className="text-xs text-subtle">
-                « Directe » demande à Steam de mettre le jeu à jour sans ouvrir sa fenêtre ; la progression s’affiche dans Steammm.
+                « Directe » demande à Steam de mettre le jeu à jour sans ouvrir sa fenêtre ; la progression s’affiche dans ArcadeX.
               </span>
             </div>
             <div role="radiogroup" aria-label="Mise à jour des jeux Steam" className="flex flex-wrap gap-2">
@@ -920,11 +920,11 @@ export default function Settings() {
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-text">Mise à jour des jeux Epic</span>
               <span className="text-xs text-subtle">
-                « Par Steammm » télécharge la mise à jour avec Legendary (outil libre de Heroic), avec la progression dans Steammm, sans ouvrir le lanceur Epic ni lancer le jeu. Expérimental.
+                « Par ArcadeX » télécharge la mise à jour avec Legendary (outil libre de Heroic), avec la progression dans ArcadeX, sans ouvrir le lanceur Epic ni lancer le jeu. Expérimental.
               </span>
             </div>
             <div role="radiogroup" aria-label="Mise à jour des jeux Epic" className="flex flex-wrap gap-2">
-              {([['launcher', 'Par le lanceur Epic'], ['steammm', 'Par Steammm (expérimental)']] as const).map(([id, label]) => {
+              {([['launcher', 'Par le lanceur Epic'], ['steammm', 'Par ArcadeX (expérimental)']] as const).map(([id, label]) => {
                 const on = (systemPrefs.epicUpdateMode ?? 'steammm') === id;
                 const disabled = id === 'steammm' && !systemPrefs.epicUpdaterAvailable;
                 return (

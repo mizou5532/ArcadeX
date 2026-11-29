@@ -19,7 +19,7 @@ export function GameHistoryPanel({ history }: { history: GameHistory | undefined
   if (!history || (s.sessions === 0 && s.totalRecorded === 0)) {
     return (
       <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
-        Steammm enregistre ton temps de jeu au fil de tes parties : ton historique apparaîtra ici après ta prochaine session.
+        ArcadeX enregistre ton temps de jeu au fil de tes parties : ton historique apparaîtra ici après ta prochaine session.
       </p>
     );
   }

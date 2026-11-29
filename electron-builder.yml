@@ -1,5 +1,5 @@
 appId: com.steammm.app
-productName: Steammm
+productName: ArcadeX
 # Mises à jour de l'appli (electron-updater) : GitHub Releases du dépôt public, sans jeton.
 # Génère app-update.yml dans l'appli installée ; seul release.yml (tags v*) publie (--publish always).
 # Release créée en brouillon : release.yml la rend publique une fois .exe / .blockmap / latest.yml envoyés,
@@ -33,5 +33,5 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: Steammm
+  shortcutName: ArcadeX
   artifactName: Steammm-Setup-${version}.${ext}

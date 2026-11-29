@@ -257,7 +257,7 @@ else app.whenReady().then(async () => {
   let tray: Tray | null = null;
   try {
     tray = new Tray(nativeImage.createFromPath(trayIconPath).resize({ width: 16, height: 16 }));
-    tray.setToolTip('Steammm');
+    tray.setToolTip('ArcadeX');
     tray.on('click', showMainWindow);
   } catch {
     tray = null;
@@ -272,7 +272,7 @@ else app.whenReady().then(async () => {
     if (tray) {
       tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: 'Ouvrir Steammm', click: showMainWindow },
+          { label: 'Ouvrir ArcadeX', click: showMainWindow },
           { type: 'separator' },
           ...(recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }]),
           { type: 'separator' },

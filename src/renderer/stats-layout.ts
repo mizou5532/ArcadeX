@@ -25,7 +25,7 @@ export const STATS_BLOCKS: StatsBlockInfo[] = [
   { id: 'backlog', label: 'Backlog', wide: false },
   { id: 'money', label: 'Argent', wide: false },
   { id: 'fun', label: 'Stats loufoques', wide: true },
-  { id: 'badges', label: 'Badges Steammm', wide: true },
+  { id: 'badges', label: 'Badges ArcadeX', wide: true },
   { id: 'scatter', label: 'Note critique vs temps de jeu', wide: true },
   { id: 'storage', label: 'Stockage', wide: true },
 ];

@@ -20,12 +20,12 @@ describe('Réglages › Windows (n° 38)', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    const tray = await screen.findByRole('switch', { name: 'Garder Steammm dans la zone de notification' });
+    const tray = await screen.findByRole('switch', { name: 'Garder ArcadeX dans la zone de notification' });
     expect(tray).toHaveAttribute('aria-checked', 'false');
     await user.click(tray);
     await user.click(screen.getByRole('switch', { name: 'Lancer au démarrage de Windows' }));
     expect(await screen.findByRole('switch', { name: 'Lancer au démarrage de Windows' })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('switch', { name: 'Garder Steammm dans la zone de notification' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Garder ArcadeX dans la zone de notification' })).toHaveAttribute('aria-checked', 'true');
     expect(await api.getSystemPrefs()).toMatchObject({ launchAtStartup: true, closeToTray: true, notifications: true });
   });
 });

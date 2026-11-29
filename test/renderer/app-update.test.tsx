@@ -75,8 +75,8 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
-    expect(within(dialog).getByText('Steammm 0.3.0 est disponible')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
+    expect(within(dialog).getByText('ArcadeX 0.3.0 est disponible')).toBeInTheDocument();
     expect(within(dialog).getByText('Une pastille pour les nouvelles versions.')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Télécharger et installer' }));
@@ -98,7 +98,7 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le téléchargement de la mise à jour a échoué.');
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
     expect(download).toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
     expect(within(dialog).getByRole('alert')).toHaveTextContent(error);
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
     expect(check).toHaveBeenCalled();
@@ -127,18 +127,18 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
     stream.push({ ...AVAILABLE, status: 'checking' });
     // TanStack Query notifie les observateurs au tick suivant : on attend le rendu.
     expect(await within(dialog).findByText(/Recherche de mises à jour/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nouvelle version/ })).toBeInTheDocument();
-    expect(within(dialog).getByText('Steammm 0.3.0 est disponible')).toBeInTheDocument();
+    expect(within(dialog).getByText('ArcadeX 0.3.0 est disponible')).toBeInTheDocument();
 
     stream.push({ status: 'not-available', currentVersion: '0.2.0' });
     await waitFor(() => expect(screen.queryByRole('button', { name: /Nouvelle version/ })).not.toBeInTheDocument());
     stream.push(AVAILABLE);
     expect(await screen.findByRole('button', { name: /Nouvelle version/ })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('dialog', { name: /Nouvelle version de Steammm/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: /Nouvelle version d’ArcadeX/ })).not.toBeInTheDocument();
   });
 
   it('se ferme avec Échap', async () => {
@@ -146,9 +146,9 @@ describe('pastille « Nouvelle version »', () => {
     mockAppUpdate(AVAILABLE);
     renderTopBar();
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    await screen.findByRole('dialog', { name: /Nouvelle version de Steammm/ });
+    await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Nouvelle version de Steammm/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Nouvelle version d’ArcadeX/ })).not.toBeInTheDocument());
   });
 });
 
@@ -161,20 +161,20 @@ describe('carte « Application » des réglages', () => {
     expect(screen.queryByRole('button', { name: 'Rechercher des mises à jour' })).not.toBeInTheDocument();
   });
 
-  it('« Rechercher des mises à jour » affiche « Steammm est à jour »', async () => {
+  it('« Rechercher des mises à jour » affiche « ArcadeX est à jour »', async () => {
     const user = userEvent.setup();
     mockAppUpdate({ status: 'idle', currentVersion: '0.2.0' });
     const check = vi.spyOn(api, 'checkAppUpdate').mockResolvedValue({ status: 'not-available', currentVersion: '0.2.0' });
     renderWithProviders(<Settings />, '/settings');
     await user.click(await screen.findByRole('button', { name: 'Rechercher des mises à jour' }));
     expect(check).toHaveBeenCalled();
-    expect(await screen.findByText('Steammm est à jour')).toBeInTheDocument();
+    expect(await screen.findByText('ArcadeX est à jour')).toBeInTheDocument();
   });
 
   it('affiche la version disponible', async () => {
     mockAppUpdate(AVAILABLE);
     renderWithProviders(<Settings />, '/settings');
-    expect(await screen.findByText(/Steammm 0\.3\.0 est disponible/)).toBeInTheDocument();
+    expect(await screen.findByText(/ArcadeX 0\.3\.0 est disponible/)).toBeInTheDocument();
   });
 
   it('affiche les erreurs', async () => {

@@ -112,7 +112,7 @@ export function registerIpc(
       if (game.platform === 'epic' && system?.get().epicUpdateMode === 'steammm' && service.canUpdateEpic) {
         void service.updateEpic(gid).catch((e: unknown) => {
           if (e instanceof Error && e.message === 'cancelled') return;
-          send('steammm:toast', `La mise à jour de ${game.title} par Steammm a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).`);
+          send('steammm:toast', `La mise à jour de ${game.title} par ArcadeX a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).`);
         });
         return;
       }

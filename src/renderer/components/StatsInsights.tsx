@@ -53,7 +53,7 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="m-0 text-
 export function HabitsBlock({ activity, sessions }: { activity: ActivityDay[]; sessions: Session[] }) {
   const h = useMemo(() => computeHabits(activity, sessions, new Date()), [activity, sessions]);
   if (h.activeDays === 0 && sessions.length === 0) {
-    return <Card title="Tes habitudes"><Empty>Steammm apprend tes habitudes au fil de tes parties : reviens après quelques sessions.</Empty></Card>;
+    return <Card title="Tes habitudes"><Empty>ArcadeX apprend tes habitudes au fil de tes parties : reviens après quelques sessions.</Empty></Card>;
   }
   const late = h.latestSession ? new Date(Date.parse(h.latestSession.start) + h.latestSession.minutes * 60_000) : null;
   return (
@@ -299,7 +299,7 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
   }, [badges, toast]);
   const unlocked = badges.filter((b) => b.unlocked).length;
   return (
-    <Card title="Badges Steammm" subtitle={`${unlocked} sur ${badges.length} débloqués`}>
+    <Card title="Badges ArcadeX" subtitle={`${unlocked} sur ${badges.length} débloqués`}>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
         {badges.map((b) => (
           <li key={b.id} className={`flex gap-3 rounded-[16px] border p-3.5 ${b.unlocked ? 'border-accent/40 bg-accent/[.07]' : 'border-fg/[.06] bg-bg/40'}`}>
@@ -331,7 +331,7 @@ export function BacklogBlock({ games, activity }: { games: Game[]; activity: Act
   return (
     <Card title="Backlog" subtitle={`${intFmt.format(b.games)} jeux pas encore finis · durée connue pour ${intFmt.format(b.withDuration)}`}>
       {b.withDuration === 0 ? (
-        <Empty>Connecte IGDB dans les Réglages : Steammm connaîtra la durée de tes jeux et calculera le temps pour tout finir.</Empty>
+        <Empty>Connecte IGDB dans les Réglages : ArcadeX connaîtra la durée de tes jeux et calculera le temps pour tout finir.</Empty>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
