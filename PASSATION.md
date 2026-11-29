@@ -20,7 +20,7 @@ Dernière mise à jour : 2026-11-28 — Lots 1–5 terminés (43/49 idées) ; de
   3. commit `feat: … (n° N)` ; mettre à jour 8 bis (✅ + commit), les règles de la section 6 si besoin, le journal ;
   4. commenter + fermer le ticket GitHub ;
   5. **publier une version** (l'utilisateur veut des versions régulières) : augmenter `version` (package.json + package-lock.json), réécrire `build/release-notes.md` (français, court), commit + push, puis lancer le workflow `release.yml` sur la branche (outil GitHub `actions_run_trigger` / `workflow_dispatch` : le conteneur ne peut pas pousser de tags). **Attendre qu'une publication soit finie avant d'en lancer une autre** (sinon une version plus ancienne peut devenir « latest »). Vérifier ensuite la release (3 fichiers : `.exe`, `.exe.blockmap`, `latest.yml`).
-- **Versions** : 0.2.2 → 0.3.36 publiées (workflow vert = 3 fichiers vérifiés) ; **0.3.37 (n° 69, première version avec Legendary embarqué)** en cours de publication, depuis `main`.
+- **Versions** : 0.2.2 → **0.3.37 publiées** (v0.3.37 vérifiée : 3 fichiers, installeur de 144,6 Mo contre 136 Mo avant, donc Legendary bien embarqué).
 - **À faire par l'utilisateur** : supprimer sur GitHub › Releases les anciennes v0.2.0 et v0.2.1 cassées (publiques et brouillons en double).
 - **Outils de vérification visuelle** (dossier `scripts/visual/`, Playwright déjà installé dans le conteneur) :
   - aperçu web : `npx vite build --config vite.web.config.ts` puis `npx vite preview --config vite.web.config.ts --host 127.0.0.1 --port 4175 --strictPort` (en arrière-plan) ;
