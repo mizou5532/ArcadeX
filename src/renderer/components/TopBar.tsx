@@ -18,10 +18,12 @@ const ICON_BTN =
 export function TopBar({
   overlay,
   scrolled = false,
+  minimal = false,
   onOpenSearch,
 }: {
   overlay: boolean;
   scrolled?: boolean;
+  minimal?: boolean;
   onOpenSearch: () => void;
 }) {
   const navigate = useNavigate();
@@ -78,7 +80,7 @@ export function TopBar({
     <header
       // Toujours sur une ligne (82 px) : le bandeau d'erreur se place juste dessous en mode flottant.
       data-scrolled={scrolled}
-      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 py-4 transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
+      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 ${minimal ? 'py-3' : 'py-4'} transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
         overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-fg/[.06] bg-bg'
       } ${
         scrolled
@@ -90,23 +92,27 @@ export function TopBar({
         <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
           <ArrowLeft size={18} />
         </button>
-        <button
-          type="button"
-          aria-label="Accueil"
-          className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent' : ''}`}
-          onClick={() => navigate('/')}
-        >
-          <Home size={18} />
-        </button>
+        {!minimal && (
+          <button
+            type="button"
+            aria-label="Accueil"
+            className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent' : ''}`}
+            onClick={() => navigate('/')}
+          >
+            <Home size={18} />
+          </button>
+        )}
       </div>
-      <nav aria-label="Navigation" className={`no-drag flex shrink-0 gap-1 rounded-full border border-border p-1 ${glass}`}>
-        <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
-        <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
-      </nav>
+      {!minimal && (
+        <nav aria-label="Navigation" className={`no-drag flex shrink-0 gap-1 rounded-full border border-border p-1 ${glass}`}>
+          <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
+          <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
+        </nav>
+      )}
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`no-drag mx-auto flex h-11 min-w-0 max-w-[560px] flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
+        className={`no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[560px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">Rechercher parmi tes {count} jeux</span>
@@ -164,26 +170,28 @@ export function TopBar({
             </svg>
           )}
         </button>
-        <button
-          type="button"
-          aria-label="Réglages"
-          onClick={() => navigate('/settings')}
-          className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
-        >
-          {avatarUrl && !avatarFailed ? (
-            <img
-              src={imageSrc(avatarUrl)}
-              alt=""
-              onError={() => setAvatarFailed(true)}
-              className="h-8 w-8 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[13px]">
-              {persona.charAt(0).toUpperCase()}
-            </span>
-          )}
-          <span className="max-w-[160px] truncate">{persona}</span>
-        </button>
+        {!minimal && (
+          <button
+            type="button"
+            aria-label="Réglages"
+            onClick={() => navigate('/settings')}
+            className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
+          >
+            {avatarUrl && !avatarFailed ? (
+              <img
+                src={imageSrc(avatarUrl)}
+                alt=""
+                onError={() => setAvatarFailed(true)}
+                className="h-8 w-8 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[13px]">
+                {persona.charAt(0).toUpperCase()}
+              </span>
+            )}
+            <span className="max-w-[160px] truncate">{persona}</span>
+          </button>
+        )}
         <WindowControls />
       </div>
     </header>

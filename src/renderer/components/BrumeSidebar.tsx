@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react';
+import { BarChart3, Heart, Home, Library, Settings } from 'lucide-react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useLibrary, useSettings } from '../hooks';
+import { imageSrc } from '../image-src';
+
+/**
+ * Colonne latérale douce du thème « Brume du Matin » :
+ * navigation aérée à gauche (Accueil, Mes jeux, Favoris, Statistiques, Réglages)
+ * et résumé discret de la bibliothèque en bas.
+ */
+export function BrumeSidebar() {
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  const { data } = useLibrary();
+  const { data: settings } = useSettings();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
+  const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [avatarUrl]);
+
+  const count = data?.games.filter((g) => !g.hidden).length ?? 0;
+  const persona = settings?.steam.personaName || 'Mon profil';
+  const navState = state as { favorites?: boolean } | null;
+  const favoritesActive = pathname.startsWith('/library') && navState?.favorites === true;
+  const libraryActive =
+    (pathname.startsWith('/library') && !favoritesActive) || pathname.startsWith('/game/');
+
+  const syncLabel = data?.demo
+    ? 'Mode démo'
+    : [settings?.steam.configured ? 'Steam' : null, settings?.epic.loggedIn ? 'Epic' : null]
+        .filter(Boolean)
+        .join(' & ') || 'Aucun compte';
+
+  const itemCls = (active: boolean) =>
+    `no-drag flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
+      active
+        ? 'bg-surface-2 font-semibold text-accent'
+        : 'font-medium text-subtle hover:bg-surface-2/60 hover:text-text'
+    }`;
+
+  return (
+    <aside
+      aria-label="Barre latérale"
+      data-testid="brume-sidebar"
+      className="drag z-20 flex w-[224px] shrink-0 flex-col justify-between border-r border-fg/[.08] bg-popover px-4 pb-4 pt-5"
+    >
+      <div className="flex flex-col gap-6">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="no-drag flex cursor-pointer items-center gap-2.5 px-2 text-left"
+        >
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-hidden />
+          <span className="font-display text-base font-bold tracking-tight text-text">ArcadeX</span>
+        </button>
+
+        <nav aria-label="Navigation" className="flex flex-col gap-1">
+          <NavLink to="/" end className={({ isActive }) => itemCls(isActive)}>
+            <Home size={16} aria-hidden />
+            <span>Accueil</span>
+          </NavLink>
+          <NavLink
+            to="/library"
+            state={{ favorites: false }}
+            className={itemCls(libraryActive)}
+          >
+            <Library size={16} aria-hidden />
+            <span>Mes jeux</span>
+          </NavLink>
+          <NavLink
+            to="/library"
+            state={{ favorites: true }}
+            className={itemCls(favoritesActive)}
+          >
+            <Heart size={16} aria-hidden />
+            <span>Favoris</span>
+          </NavLink>
+          <NavLink to="/stats" className={({ isActive }) => itemCls(isActive)}>
+            <BarChart3 size={16} aria-hidden />
+            <span>Statistiques</span>
+          </NavLink>
+          <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
+            <Settings size={16} aria-hidden />
+            <span>Réglages</span>
+          </NavLink>
+        </nav>
+      </div>
+
+      <div className="no-drag flex flex-col gap-2.5">
+        <div className="rounded-2xl bg-surface-2/75 px-3.5 py-3">
+          <div className="text-xs font-semibold text-text">
+            {count} jeu{count > 1 ? 'x' : ''}
+          </div>
+          <div className="mt-0.5 text-[11px] text-subtle">{syncLabel}</div>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Réglages"
+          onClick={() => navigate('/settings')}
+          className="ghost flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left text-xs font-semibold text-text"
+        >
+          {avatarUrl && !avatarFailed ? (
+            <img
+              src={imageSrc(avatarUrl)}
+              alt=""
+              onError={() => setAvatarFailed(true)}
+              className="h-7 w-7 shrink-0 rounded-full object-cover"
+            />
+          ) : (
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[12px] text-text">
+              {persona.charAt(0).toUpperCase()}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate">{persona}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}

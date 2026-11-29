@@ -206,6 +206,33 @@
   --app-font-display: "Bricolage Grotesque", Inter, system-ui, sans-serif;
 }
 
+/* Brume du Matin : nordique clair, gris-bleu doux, cartes blanches apaisantes */
+[data-theme="brume"] {
+  --bg: #edf2f5;
+  --surface: #ffffff;
+  --surface-2: #e4edf3;
+  --surface-3: #d3e0e8;
+  --popover: #f7fafc;
+  --text: #1f2e3a;
+  --soft: #344857;
+  --subtle: #5c7180;
+  --muted: #7c909e;
+  --on-light: #f7fafc;
+  --fg: #0f2333;
+  --border: color-mix(in srgb, var(--fg) 9%, transparent);
+  --accent: #4c748c;
+  --on-accent: #ffffff;
+  --recent: #2f9e6f;
+  --steam: #3a7ca5;
+  --epic: #42525f;
+  --score-high: #3a9d72;
+  --on-score-high: #ffffff;
+  --score-mid: #d49b35;
+  --on-score-mid: #1c1405;
+  --score-low: #c95d6c;
+  --on-score-low: #ffffff;
+}
+
 /* Couleurs d'accent au choix (n° 29) : après les thèmes, pour primer sur leur accent. */
 [data-accent="or"] { --accent: #f5c542; --on-accent: #14110a; }
 [data-accent="cyan"] { --accent: #38d6f5; --on-accent: #04161b; }
@@ -219,7 +246,8 @@
  * Bannières (accueil, fiche) : les logos des jeux sont faits pour un fond sombre. Sur un thème
  * clair, la bannière garde donc des jetons sombres ; son bas se fond ensuite dans --page-bg.
  */
-[data-theme="clair"] .on-scrim {
+[data-theme="clair"] .on-scrim,
+[data-theme="brume"] .on-scrim {
   --bg: #0d0f14;
   --surface: #12141b;
   --surface-2: #1a1d26;
@@ -391,6 +419,41 @@
 [data-theme="holo"] .cover-frame[data-rarity="common"]::after { opacity: .45; }
 [data-theme="holo"] .group:hover .cover-frame { transform: translateY(-6px) rotate(-1.5deg); }
 [data-theme="holo"] .row-title { letter-spacing: -.01em; }
+
+/* Brume du Matin : brume nordique très douce et cadres blancs apaisants autour des jaquettes */
+.brume-mist {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 75% 45% at 70% -5%, rgba(255, 255, 255, .75), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 10% 100%, rgba(162, 194, 214, .18), transparent 60%);
+}
+[data-theme="brume"] .cover-frame {
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--fg) 8%, transparent);
+}
+[data-theme="brume"] .group:hover .cover-frame {
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--fg) 14%, transparent);
+}
+[data-theme="brume"] article.group:has(> .cover-frame),
+[data-theme="brume"] a.group:has(> .cover-frame) {
+  background: var(--surface);
+  padding: 8px 8px 12px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--fg) 6%, transparent);
+  transition: box-shadow .2s ease, transform .2s ease, border-color .2s ease;
+}
+[data-theme="brume"] article.group:has(> .cover-frame):hover,
+[data-theme="brume"] a.group:has(> .cover-frame):hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--fg) 10%, transparent);
+}
+[data-theme="brume"] article.group:has(> .cover-frame) .cover-frame,
+[data-theme="brume"] a.group:has(> .cover-frame) .cover-frame {
+  border-radius: 13px;
+  box-shadow: none;
+}
+[data-theme="brume"] .row-title { font-weight: 700; letter-spacing: -.015em; }
+[data-theme="brume"] [data-testid="ambient-backdrop"] img { opacity: 0.08; }
 
 /* Animations réduites : le décor reste mais ne bouge plus (« Aucune » coupe déjà tout plus haut). */
 [data-motion="reduced"] .theme-backdrop *, [data-motion="reduced"] .theme-overlay,

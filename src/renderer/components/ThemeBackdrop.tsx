@@ -32,5 +32,12 @@ export function ThemeBackdrop() {
       </div>
     );
   }
+  if (theme === 'brume') {
+    return (
+      <div className="theme-backdrop" data-testid="theme-backdrop" aria-hidden>
+        <div className="brume-mist" />
+      </div>
+    );
+  }
   return null;
 }

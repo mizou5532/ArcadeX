@@ -76,13 +76,33 @@ export default function Library() {
   const actions = useAction();
 
   const location = useLocation();
-  // « Tout voir » de l'accueil ouvre la bibliothèque sur un tri donné (n° 6) ; Ctrl+K peut ouvrir le tirage au sort (n° 43).
-  const navState = location.state as { sort?: SortKey; random?: boolean } | null;
+  // « Tout voir » de l'accueil ouvre la bibliothèque sur un tri donné (n° 6) ; Ctrl+K peut ouvrir le tirage au sort (n° 43) ; la barre latérale Brume peut filtrer les favoris.
+  const navState = location.state as { sort?: SortKey; random?: boolean; favorites?: boolean } | null;
   const requestedSort = navState?.sort;
   const sortRequested = !!requestedSort && requestedSort in SORT_LABELS;
   const [sort, setSort] = useState<SortKey>(() => (sortRequested ? requestedSort! : loadSort()));
   const [sortDir, setSortDir] = useState<SortDir>(() => defaultSortDir(sortRequested ? requestedSort! : loadSort()));
-  const [query, setQuery] = useState<LibraryQuery>(() => (sortRequested ? { ...EMPTY_QUERY } : loadQuery()));
+  const [query, setQuery] = useState<LibraryQuery>(() => {
+    if (navState?.favorites === true) return { ...EMPTY_QUERY, states: ['favorites'] };
+    if (navState?.favorites === false) {
+      const saved = loadQuery();
+      return { ...saved, states: saved.states.filter((s) => s !== 'favorites') };
+    }
+    return sortRequested ? { ...EMPTY_QUERY } : loadQuery();
+  });
+
+  const navFavorites = navState?.favorites;
+  useEffect(() => {
+    if (navFavorites === true) {
+      setQuery({ ...EMPTY_QUERY, states: ['favorites'] });
+    } else if (navFavorites === false) {
+      setQuery((prev) =>
+        prev.states.includes('favorites')
+          ? { ...prev, states: prev.states.filter((s) => s !== 'favorites') }
+          : prev,
+      );
+    }
+  }, [location.key, navFavorites]);
   // N° 17 : mode d'affichage (grille réglable / liste / regroupements).
   const [display, setDisplay] = useState<LibraryDisplay>(() => loadDisplay());
   const [sortOpen, setSortOpen] = useState(false);

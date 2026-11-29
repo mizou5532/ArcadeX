@@ -14,12 +14,13 @@ import { rememberScroll, scrollTarget } from './scroll-memory';
 import { useGlobalShortcuts } from './shortcuts';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
 import { ThemeBackdrop } from './components/ThemeBackdrop';
+import { BrumeSidebar } from './components/BrumeSidebar';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
 import Stats from './pages/Stats';
 import Settings from './pages/Settings';
-import { useReducedMotionPref } from './appearance';
+import { useAppearance, useReducedMotionPref } from './appearance';
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
 const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/');
@@ -35,6 +36,8 @@ export function Shell() {
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const reduced = useReducedMotionPref();
+  const { theme } = useAppearance();
+  const brume = theme === 'brume';
   const { data: settings } = useSettings();
   useLibrarySync();
   useEffect(() => api.onNotice(emitToast), []);
@@ -60,7 +63,7 @@ export function Shell() {
   const openHelp = useCallback(() => setHelpOpen(true), []);
   useGlobalShortcuts({ openSearch, openHelp });
 
-  const overlay = isOverlayRoute(location.pathname);
+  const overlay = !brume && isOverlayRoute(location.pathname);
   const onMainScroll = (e: React.UIEvent<HTMLElement>) => {
     const y = e.currentTarget.scrollTop;
     rememberScroll(locationKeyRef.current, y);
@@ -92,30 +95,37 @@ export function Shell() {
   // Fondu d'entrée court, sans attendre la sortie de l'ancienne page (~150 ms au lieu de ~470 ms, n° 7).
   const duration = reduced ? 0 : 0.15;
 
+  const contentColumn = (
+    <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      <TopBar overlay={overlay} scrolled={overlay && scrolled} minimal={brume} onOpenSearch={() => setSearchOpen(true)} />
+      <ErrorBanner overlay={overlay} />
+      <main ref={mainRef} onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">
+        <motion.div
+          key={location.pathname}
+          initial={{ opacity: 0, y: reduced ? 0 : 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration, ease: 'easeOut' }}
+          className="min-h-full"
+        >
+          <Routes location={location}>
+            <Route path="/" element={<Home />} />
+            <Route path="/library" element={<Library />} />
+            <Route path="/game/:id" element={<GameDetail />} />
+            <Route path="/stats" element={<Stats />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </motion.div>
+      </main>
+    </div>
+  );
+
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
-      <div className="relative flex h-full flex-col overflow-hidden">
+      <div className={`relative flex h-full overflow-hidden ${brume ? 'flex-row' : 'flex-col'}`}>
         <ThemeBackdrop />
-        <TopBar overlay={overlay} scrolled={overlay && scrolled} onOpenSearch={() => setSearchOpen(true)} />
-        <ErrorBanner overlay={overlay} />
-        <main ref={mainRef} onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: reduced ? 0 : 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration, ease: 'easeOut' }}
-            className="min-h-full"
-          >
-            <Routes location={location}>
-              <Route path="/" element={<Home />} />
-              <Route path="/library" element={<Library />} />
-              <Route path="/game/:id" element={<GameDetail />} />
-              <Route path="/stats" element={<Stats />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </motion.div>
-        </main>
+        {brume && <BrumeSidebar />}
+        {contentColumn}
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} onOpenHelp={openHelp} />}
         {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
         <CustomArtHost games={library?.games} />

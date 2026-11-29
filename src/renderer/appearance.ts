@@ -5,7 +5,9 @@ import { GLASS_MATERIALS, type GlassMaterial } from '@shared/window';
 // Apparence de l'appli (n° 30, puis 29, 33, 34) : réglages purement visuels, gardés sur ce PC
 // (localStorage de l'appli) et appliqués avant le premier rendu (main.tsx).
 
-export type ThemeId = 'nuit' | 'oled' | 'ardoise' | 'neon' | 'clair' | 'arcade' | 'terminal' | 'holo';
+export type ThemeId = 'nuit' | 'oled' | 'ardoise' | 'neon' | 'clair' | 'arcade' | 'terminal' | 'holo' | 'brume';
+
+export const isLightTheme = (theme: ThemeId): boolean => theme === 'clair' || theme === 'brume';
 
 export interface ThemeInfo {
   id: ThemeId;
@@ -25,6 +27,7 @@ export const THEMES: ThemeInfo[] = [
   { id: 'arcade', label: 'Néon Arcade', description: 'Années 80 : sol quadrillé, néons rose et cyan', immersive: true },
   { id: 'terminal', label: 'Terminal rétro', description: 'Vert phosphore, écran cathodique, liste en texte', immersive: true },
   { id: 'holo', label: 'Cartes holo', description: 'Tes jeux en cartes à collectionner, rareté et reflets', immersive: true },
+  { id: 'brume', label: 'Brume du Matin', description: 'Nordique clair et zen, colonne douce à gauche', immersive: true },
 ];
 
 /** Rareté d'une carte (thème Cartes holo) d'après le temps de jeu : légendaire ≥ 100 h, rare ≥ 10 h. */
@@ -164,7 +167,7 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   const glass = a.glass !== 'off' && app?.windowMaterialSupported?.() ? a.glass : 'off';
   if (glass === 'off') delete root.dataset.glass;
   else root.dataset.glass = glass;
-  if (app?.windowMaterialSupported?.()) app.setWindowMaterial?.(glass, a.theme !== 'clair');
+  if (app?.windowMaterialSupported?.()) app.setWindowMaterial?.(glass, !isLightTheme(a.theme));
   // Thèmes immersifs : le décor animé (ThemeBackdrop) et certains effets ne s'appliquent qu'à eux.
   if (THEMES.find((t) => t.id === a.theme)?.immersive) root.dataset.immersive = 'on';
   else delete root.dataset.immersive;

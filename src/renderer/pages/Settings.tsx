@@ -305,20 +305,41 @@ export default function Settings() {
               }`}
             >
               {/* Aperçu dessiné avec les vrais jetons du thème */}
-              <div data-theme={t.id} className="flex h-[92px] flex-col gap-2 overflow-hidden rounded-[12px] bg-bg p-2.5" aria-hidden>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-10 rounded-full bg-text" />
-                  <span className="ml-auto h-2 w-6 rounded-full bg-fg/15" />
-                </div>
-                <div className="flex flex-1 gap-1.5">
-                  <div className="flex flex-1 flex-col gap-1 rounded-md bg-surface p-1.5">
-                    <span className="h-1.5 w-3/4 rounded-full bg-subtle" />
-                    <span className="h-1.5 w-1/2 rounded-full bg-muted" />
+              {t.id === 'brume' ? (
+                <div data-theme={t.id} className="flex h-[92px] overflow-hidden rounded-[12px] bg-bg" aria-hidden>
+                  <div className="flex w-[30%] flex-col gap-1.5 border-r border-fg/10 bg-popover p-2">
+                    <span className="h-1.5 w-8 rounded-full bg-accent" />
+                    <span className="h-2 w-full rounded bg-surface-2" />
+                    <span className="h-1.5 w-3/4 rounded-full bg-muted/60" />
+                    <span className="h-1.5 w-2/3 rounded-full bg-muted/45" />
                   </div>
-                  <div className="w-[34%] rounded-md bg-surface-2" />
+                  <div className="flex flex-1 flex-col gap-1.5 p-2">
+                    <div className="h-7 rounded-md bg-accent/85 p-1.5">
+                      <span className="block h-1.5 w-10 rounded-full bg-on-accent/90" />
+                    </div>
+                    <div className="grid flex-1 grid-cols-3 gap-1">
+                      <div className="rounded bg-surface shadow-xs" />
+                      <div className="rounded bg-surface shadow-xs" />
+                      <div className="rounded bg-surface shadow-xs" />
+                    </div>
+                  </div>
                 </div>
-                <span className="h-3 w-12 rounded-full bg-accent" />
-              </div>
+              ) : (
+                <div data-theme={t.id} className="flex h-[92px] flex-col gap-2 overflow-hidden rounded-[12px] bg-bg p-2.5" aria-hidden>
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-10 rounded-full bg-text" />
+                    <span className="ml-auto h-2 w-6 rounded-full bg-fg/15" />
+                  </div>
+                  <div className="flex flex-1 gap-1.5">
+                    <div className="flex flex-1 flex-col gap-1 rounded-md bg-surface p-1.5">
+                      <span className="h-1.5 w-3/4 rounded-full bg-subtle" />
+                      <span className="h-1.5 w-1/2 rounded-full bg-muted" />
+                    </div>
+                    <div className="w-[34%] rounded-md bg-surface-2" />
+                  </div>
+                  <span className="h-3 w-12 rounded-full bg-accent" />
+                </div>
+              )}
               <span className="px-1 text-sm font-semibold text-text">{t.label}</span>
               <span className="px-1 pb-1 text-xs leading-snug text-subtle">{t.description}</span>
             </button>

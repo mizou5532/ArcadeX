@@ -57,7 +57,8 @@ export function Hero({
   }, [reduced]);
 
   // N° 31 : halo et accent aux couleurs de l'illustration du jeu.
-  const { ambient, accent, trailers } = useAppearance();
+  const { theme, ambient, accent, trailers } = useAppearance();
+  const brume = theme === 'brume';
   const ambientColor = useAmbientColor([game.art.header, game.art.hero, game.art.cover], ambient || accent === 'auto');
   const ambientVars = ambientStyle(ambientColor, { ambient, accent });
 
@@ -96,7 +97,13 @@ export function Hero({
       ref={sectionRef}
       data-testid="hero"
       style={ambientVars as CSSProperties}
-      className={`on-scrim relative overflow-hidden ${isDetail ? 'h-[700px]' : 'h-[660px]'}`}
+      className={`on-scrim relative overflow-hidden ${
+        brume
+          ? `mx-14 mt-5 rounded-[24px] shadow-[0_14px_34px_rgba(0,0,0,0.12)] ${isDetail ? 'h-[460px]' : 'h-[390px]'}`
+          : isDetail
+            ? 'h-[700px]'
+            : 'h-[660px]'
+      }`}
     >
       <div
         className="absolute inset-0 will-change-transform"
@@ -145,17 +152,21 @@ export function Hero({
 
       {ambient && ambientColor && <div data-testid="ambient-glow" className="pointer-events-none absolute inset-0" style={AMBIENT_GLOW} />}
 
-      {/* Fondu final vers le fond de la page (utile quand la page est claire, invisible sinon). */}
-      <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
-        style={{ background: 'linear-gradient(0deg, var(--page-bg), transparent)' }}
-      />
+      {/* Fondu final vers le fond de la page (utile quand la page est claire, inutile sur la carte arrondie Brume). */}
+      {!brume && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
+          style={{ background: 'linear-gradient(0deg, var(--page-bg), transparent)' }}
+        />
+      )}
 
-      {topBanner && <div className="relative z-10 px-6 pt-[88px]">{topBanner}</div>}
+      {topBanner && <div className={`relative z-10 px-6 ${brume ? 'pt-5' : 'pt-[88px]'}`}>{topBanner}</div>}
 
       <div
-        className={`absolute inset-x-14 flex flex-col gap-[22px] ${
-          isDetail ? 'bottom-14' : 'bottom-16 max-w-[600px]'
+        className={`absolute flex flex-col gap-[22px] ${
+          brume
+            ? `inset-x-10 ${isDetail ? 'bottom-9' : 'bottom-9 max-w-[600px]'}`
+            : `inset-x-14 ${isDetail ? 'bottom-14' : 'bottom-16 max-w-[600px]'}`
         }`}
       >
         {!isDetail && (

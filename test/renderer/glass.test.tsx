@@ -25,6 +25,8 @@ describe('effet de verre Windows 11 (n° 39)', () => {
     applyAppearance({ ...DEFAULT_APPEARANCE, glass: 'mica', theme: 'clair' });
     expect(document.documentElement.dataset.glass).toBe('mica');
     expect(setWindowMaterial).toHaveBeenLastCalledWith('mica', false);
+    applyAppearance({ ...DEFAULT_APPEARANCE, glass: 'mica', theme: 'brume' });
+    expect(setWindowMaterial).toHaveBeenLastCalledWith('mica', false);
     applyAppearance({ ...DEFAULT_APPEARANCE, glass: 'off' });
     expect(document.documentElement.dataset.glass).toBeUndefined();
     expect(setWindowMaterial).toHaveBeenLastCalledWith('off', true);

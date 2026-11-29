@@ -23,5 +23,7 @@ describe('décor des thèmes immersifs', () => {
     expect(container.querySelector('.crt-lines')).not.toBeNull();
     act(() => setAppearance({ ...DEFAULT_APPEARANCE, theme: 'holo' }));
     expect(container.querySelector('.holo-felt')).not.toBeNull();
+    act(() => setAppearance({ ...DEFAULT_APPEARANCE, theme: 'brume' }));
+    expect(container.querySelector('.brume-mist')).not.toBeNull();
   });
 });

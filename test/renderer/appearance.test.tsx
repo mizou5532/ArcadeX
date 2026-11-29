@@ -26,8 +26,8 @@ afterEach(() => {
 
 describe('apparence : thèmes (n° 30)', () => {
   it('propose Nuit, OLED, Ardoise, Néon et Clair, puis les thèmes immersifs, Nuit par défaut', () => {
-    expect(THEMES.map((t) => t.label)).toEqual(['Nuit', 'OLED', 'Ardoise', 'Néon', 'Clair', 'Néon Arcade', 'Terminal rétro', 'Cartes holo']);
-    expect(THEMES.filter((t) => t.immersive).map((t) => t.id)).toEqual(['arcade', 'terminal', 'holo']);
+    expect(THEMES.map((t) => t.label)).toEqual(['Nuit', 'OLED', 'Ardoise', 'Néon', 'Clair', 'Néon Arcade', 'Terminal rétro', 'Cartes holo', 'Brume du Matin']);
+    expect(THEMES.filter((t) => t.immersive).map((t) => t.id)).toEqual(['arcade', 'terminal', 'holo', 'brume']);
     expect(loadAppearance().theme).toBe('nuit');
   });
 
@@ -35,6 +35,9 @@ describe('apparence : thèmes (n° 30)', () => {
     const root = document.createElement('div');
     applyAppearance({ ...BASE, theme: 'holo' }, root);
     expect(root.dataset.theme).toBe('holo');
+    expect(root.dataset.immersive).toBe('on');
+    applyAppearance({ ...BASE, theme: 'brume' }, root);
+    expect(root.dataset.theme).toBe('brume');
     expect(root.dataset.immersive).toBe('on');
     applyAppearance({ ...BASE, theme: 'nuit' }, root);
     expect(root.dataset.immersive).toBeUndefined();
