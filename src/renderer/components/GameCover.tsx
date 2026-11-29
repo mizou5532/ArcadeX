@@ -5,7 +5,7 @@ import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
 import { CoverArt } from './ArtImage';
 import { PLATFORM_NAME, PlatformIcon } from './PlatformBadge';
-import { useAppearance, useReducedMotionPref } from '../appearance';
+import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { recordCoverTransition } from '../cover-transition';
 
 /** N° 33 : inclinaison maximale (degrés) de l'effet 3D. */
@@ -107,7 +107,8 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: 
       <div
         ref={frameRef}
         data-tilt={tiltOn ? 'on' : undefined}
-        className={`relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-all duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.6)] ${
+        data-rarity={rarityOf(game.playtimeMinutes)}
+        className={`cover-frame relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-all duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.6)] ${
           tiltOn ? 'tilt-card' : 'group-hover:scale-[1.03]'
         }`}
       >

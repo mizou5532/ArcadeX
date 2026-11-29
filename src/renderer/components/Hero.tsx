@@ -199,7 +199,7 @@ export function Hero({
           <button
             type="button"
             onClick={() => onAction(action, game)}
-            className={`inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
+            className={`btn-primary inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
               isDetail ? 'h-[60px] px-[34px] text-lg' : 'h-[56px] px-[30px] text-[17px]'
             }`}
           >

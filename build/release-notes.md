@@ -1,9 +1,7 @@
-### « Jouer » sans le launcher au premier plan
+### 3 thèmes immersifs (Réglages › Apparence)
 
-- Steam : le jeu se lance sans que la fenêtre Steam passe devant. Si Steam est fermé, il démarre discrètement dans la zone de notification.
-- Epic : le jeu se lance sans afficher la fenêtre du lanceur Epic.
-- Si Steam ou Epic te pose une question (options de lancement, conditions à accepter), sa fenêtre reste visible.
+- Néon Arcade : esprit années 80, sol quadrillé qui défile, titres en néon, bouton Jouer qui pulse, jaquettes qui s'illuminent au survol.
+- Terminal rétro : vert phosphore, lignes d'écran cathodique, police machine à écrire ; « Reprendre » et « En cours » deviennent des tableaux en texte. Les jaquettes sont teintées en vert et reprennent leurs vraies couleurs au survol.
+- Cartes holo : tes jeux deviennent des cartes à collectionner sur un tapis de jeu, avec un reflet holographique et une bordure selon la rareté (or : 100 h et plus, argent : 10 h et plus).
 
-### Petite correction
-
-- Réglages › Application : le texte indique la bonne fréquence de recherche des nouvelles versions.
+Les animations suivent le réglage Animations (Réduites : le décor ne bouge plus ; Aucune : tout est figé).

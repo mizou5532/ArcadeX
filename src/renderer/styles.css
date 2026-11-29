@@ -5,6 +5,18 @@
 @import "@fontsource/inter/700.css";
 @import "@fontsource/manrope/700.css";
 @import "@fontsource/manrope/800.css";
+/* Polices des thèmes immersifs (embarquées : marchent hors ligne). */
+@import "@fontsource/orbitron/700.css";
+@import "@fontsource/orbitron/800.css";
+@import "@fontsource/rajdhani/500.css";
+@import "@fontsource/rajdhani/600.css";
+@import "@fontsource/rajdhani/700.css";
+@import "@fontsource/vt323/400.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/bricolage-grotesque/500.css";
+@import "@fontsource/bricolage-grotesque/700.css";
+@import "@fontsource/bricolage-grotesque/800.css";
 
 /*
  * Jetons de couleur (n° 28) : TOUTES les couleurs de l'interface passent par ici
@@ -48,6 +60,13 @@
   --on-art: #f4f5f7;
   --radius: 14px;
   --radius-lg: 22px;
+  /* Polices (les thèmes immersifs les remplacent) */
+  --app-font-sans: Inter, system-ui, sans-serif;
+  --app-font-display: Manrope, Inter, system-ui, sans-serif;
+  /* Rareté des cartes (thème Cartes holo) */
+  --rarity-legendary: #f5c542;
+  --rarity-rare: #c9d3dc;
+  --rarity-common: #b07a4a;
 }
 
 /*
@@ -118,6 +137,75 @@
   --border: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
+/* ---- Thèmes immersifs (maquettes docs/design/themes : Main, Terminal, Holo) ---- */
+[data-theme="arcade"] {
+  --bg: #0b0418;
+  --surface: #160a2a;
+  --surface-2: #211038;
+  --surface-3: #341a55;
+  --popover: #1a0c30;
+  --text: #f6eaff;
+  --soft: #e2d0f7;
+  --subtle: #b9a3d6;
+  --muted: #9a85b8;
+  --fg: #ffffff;
+  --accent: #ff2bd6;
+  --on-accent: #16001a;
+  --neon-2: #2bf6ff;
+  --recent: #2bf6ff;
+  --steam: #2bf6ff;
+  --epic: #f6eaff;
+  --app-font-sans: Rajdhani, Inter, system-ui, sans-serif;
+  --app-font-display: Orbitron, Rajdhani, Inter, sans-serif;
+}
+
+[data-theme="terminal"] {
+  --bg: #031a08;
+  --surface: #06240d;
+  --surface-2: #0a3214;
+  --surface-3: #0f4a1d;
+  --popover: #052010;
+  --text: #4dff7c;
+  --soft: #8dffaa;
+  --subtle: #62d684;
+  --muted: #4aae68;
+  --on-light: #031a08;
+  --fg: #33ff66;
+  --accent: #33ff66;
+  --on-accent: #031a08;
+  --recent: #c6ff4d;
+  --steam: #8dffaa;
+  --epic: #d6ffe0;
+  --score-high: #33ff66;
+  --on-score-high: #031a08;
+  --score-mid: #c6ff4d;
+  --on-score-mid: #031a08;
+  --score-low: #ff6b5c;
+  --on-score-low: #031a08;
+  --app-font-sans: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --app-font-display: VT323, "IBM Plex Mono", ui-monospace, monospace;
+}
+
+[data-theme="holo"] {
+  --bg: #0f3b2e;
+  --surface: #14493a;
+  --surface-2: #1a5646;
+  --surface-3: #22695a;
+  --popover: #123f32;
+  --text: #f3fbf6;
+  --soft: #d3eee0;
+  --subtle: #a9dcc4;
+  --muted: #8cc4aa;
+  --fg: #ffffff;
+  --accent: #f5c542;
+  --on-accent: #2a1f00;
+  --recent: #7dffcf;
+  --steam: #8fd6ff;
+  --epic: #f3fbf6;
+  --app-font-sans: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+  --app-font-display: "Bricolage Grotesque", Inter, system-ui, sans-serif;
+}
+
 /* Couleurs d'accent au choix (n° 29) : après les thèmes, pour primer sur leur accent. */
 [data-accent="or"] { --accent: #f5c542; --on-accent: #14110a; }
 [data-accent="cyan"] { --accent: #38d6f5; --on-accent: #04161b; }
@@ -166,14 +254,14 @@
   --color-epic: var(--epic);
   --color-on-danger: var(--on-danger);
   --color-on-art: var(--on-art);
-  --font-sans: Inter, system-ui, sans-serif;
-  --font-display: Manrope, Inter, system-ui, sans-serif;
+  --font-sans: var(--app-font-sans);
+  --font-display: var(--app-font-display);
 }
 
 @layer base {
   html, body, #root { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { font-family: var(--font-display); font-weight: 800; }
+  body { background: var(--bg); color: var(--text); font-family: var(--app-font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--app-font-display); font-weight: 800; }
   a { color: inherit; text-decoration: none; }
 }
 ::-webkit-scrollbar { width: 10px; }
@@ -216,6 +304,98 @@
 [data-glass="acrylic"] body { background: color-mix(in srgb, var(--bg) 45%, transparent); }
 /* Les bannières se fondent dans le verre au lieu de s'arrêter net sur leur fond opaque. */
 [data-glass] .on-scrim { mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
+
+/* ---- Effets des thèmes immersifs ----
+ * .theme-backdrop : décor fixe derrière le contenu (ThemeBackdrop) ; .theme-overlay : par-dessus, sans clic.
+ * .cover-frame : cadre d'une jaquette (data-rarity) ; .row-title : titre d'une rangée ; .btn-primary : bouton Jouer.
+ */
+.theme-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.theme-overlay { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
+
+@keyframes arcade-grid { from { background-position: 0 0; } to { background-position: 0 48px; } }
+@keyframes arcade-sweep { from { transform: translateY(-30vh); } to { transform: translateY(110vh); } }
+@keyframes arcade-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--neon-2), 0 0 26px color-mix(in srgb, var(--neon-2) 70%, transparent); }
+}
+@keyframes arcade-flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .55; } 95% { opacity: 1; } 97% { opacity: .7; } }
+@keyframes crt-flicker { 0%, 100% { opacity: .9; } 50% { opacity: 1; } }
+@keyframes crt-blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes holo-sweep { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+/* Néon Arcade */
+.arcade-floor {
+  position: absolute; left: -10%; right: -10%; bottom: -40px; height: 42vh;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--neon-2) 35%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: bottom;
+  opacity: .32;
+  animation: arcade-grid 1.2s linear infinite;
+}
+.arcade-sweep {
+  position: absolute; left: 0; right: 0; top: 0; height: 18vh;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--neon-2) 7%, transparent), transparent);
+  animation: arcade-sweep 7s linear infinite;
+}
+[data-theme="arcade"] .row-title {
+  text-transform: uppercase; letter-spacing: .14em; font-size: 22px;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 80%, transparent);
+  animation: arcade-flicker 6s infinite;
+}
+[data-theme="arcade"] .btn-primary { animation: arcade-pulse 2.4s ease-in-out infinite; letter-spacing: .08em; }
+[data-theme="arcade"] .cover-frame { box-shadow: 0 0 0 1px color-mix(in srgb, var(--neon-2) 45%, transparent); }
+[data-theme="arcade"] .group:hover .cover-frame {
+  box-shadow: 0 0 0 1px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* Terminal rétro */
+[data-theme="terminal"] *, [data-theme="terminal"] *::before, [data-theme="terminal"] *::after { border-radius: 0 !important; }
+[data-theme="terminal"] h1 { font-weight: 400; letter-spacing: .02em; text-shadow: 0 0 10px color-mix(in srgb, var(--fg) 60%, transparent); }
+[data-theme="terminal"] .row-title { font-weight: 400; font-size: 34px; text-transform: uppercase; text-shadow: 0 0 8px color-mix(in srgb, var(--fg) 55%, transparent); }
+[data-theme="terminal"] .row-title::before { content: "> "; }
+[data-theme="terminal"] .row-title::after {
+  content: ""; display: inline-block; width: .5em; height: .8em; margin-left: .2em; vertical-align: -.05em;
+  background: var(--fg); animation: crt-blink 1s steps(1) infinite;
+}
+/* Images en vert phosphore ; les vraies couleurs reviennent au survol. */
+[data-theme="terminal"] .cover-frame img { filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(2.6) brightness(.9) contrast(1.15); transition: filter .25s ease; }
+[data-theme="terminal"] .group:hover .cover-frame img { filter: none; }
+[data-theme="terminal"] .cover-frame { box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 55%, transparent); }
+.crt-lines {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px);
+  opacity: .55;
+  animation: crt-flicker .16s infinite;
+}
+.crt-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fg) 6%, transparent), transparent 70%); }
+
+/* Cartes holo */
+.holo-felt {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--fg) 7%, transparent), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgba(0, 0, 0, .45), transparent 60%);
+}
+[data-theme="holo"] .cover-frame { outline: 4px solid var(--rarity-common); outline-offset: -4px; }
+[data-theme="holo"] .cover-frame[data-rarity="rare"] { outline-color: var(--rarity-rare); }
+[data-theme="holo"] .cover-frame[data-rarity="legendary"] { outline-color: var(--rarity-legendary); outline-width: 5px; outline-offset: -5px; }
+[data-theme="holo"] .cover-frame::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, .45) 46%, rgba(140, 255, 230, .3) 51%, rgba(255, 150, 240, .3) 56%, transparent 70%);
+  background-size: 200% 100%;
+  mix-blend-mode: overlay;
+  animation: holo-sweep 4s linear infinite;
+}
+[data-theme="holo"] .cover-frame[data-rarity="common"]::after { opacity: .45; }
+[data-theme="holo"] .group:hover .cover-frame { transform: translateY(-6px) rotate(-1.5deg); }
+[data-theme="holo"] .row-title { letter-spacing: -.01em; }
+
+/* Animations réduites : le décor reste mais ne bouge plus (« Aucune » coupe déjà tout plus haut). */
+[data-motion="reduced"] .theme-backdrop *, [data-motion="reduced"] .theme-overlay,
+[data-motion="reduced"] .row-title, [data-motion="reduced"] .row-title::after,
+[data-motion="reduced"] .btn-primary, [data-motion="reduced"] .cover-frame::after { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, gridColumns, loadAppearance, resetAppearanceStore, saveAppearance, setAppearance, type Appearance } from '../../src/renderer/appearance';
+import { ACCENTS, APPEARANCE_KEY, THEMES, applyAppearance, gridColumns, loadAppearance, rarityOf, resetAppearanceStore, saveAppearance, setAppearance, type Appearance } from '../../src/renderer/appearance';
 import { DEMO_GAMES } from '@shared/demo';
 import { GameCover } from '../../src/renderer/components/GameCover';
 import Settings from '../../src/renderer/pages/Settings';
@@ -25,9 +25,25 @@ afterEach(() => {
 });
 
 describe('apparence : thèmes (n° 30)', () => {
-  it('propose Nuit, OLED, Ardoise, Néon et Clair, Nuit par défaut', () => {
-    expect(THEMES.map((t) => t.label)).toEqual(['Nuit', 'OLED', 'Ardoise', 'Néon', 'Clair']);
+  it('propose Nuit, OLED, Ardoise, Néon et Clair, puis les thèmes immersifs, Nuit par défaut', () => {
+    expect(THEMES.map((t) => t.label)).toEqual(['Nuit', 'OLED', 'Ardoise', 'Néon', 'Clair', 'Néon Arcade', 'Terminal rétro', 'Cartes holo']);
+    expect(THEMES.filter((t) => t.immersive).map((t) => t.id)).toEqual(['arcade', 'terminal', 'holo']);
     expect(loadAppearance().theme).toBe('nuit');
+  });
+
+  it('thèmes immersifs : marque data-immersive, retenu, et rareté selon le temps de jeu', () => {
+    const root = document.createElement('div');
+    applyAppearance({ ...BASE, theme: 'holo' }, root);
+    expect(root.dataset.theme).toBe('holo');
+    expect(root.dataset.immersive).toBe('on');
+    applyAppearance({ ...BASE, theme: 'nuit' }, root);
+    expect(root.dataset.immersive).toBeUndefined();
+    saveAppearance({ ...BASE, theme: 'terminal' });
+    expect(loadAppearance().theme).toBe('terminal');
+    expect(rarityOf(null)).toBe('common');
+    expect(rarityOf(599)).toBe('common');
+    expect(rarityOf(600)).toBe('rare');
+    expect(rarityOf(6000)).toBe('legendary');
   });
 
   it('mémorise le thème et ignore une valeur illisible', () => {

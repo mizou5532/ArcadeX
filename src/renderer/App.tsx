@@ -13,6 +13,7 @@ import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
 import { useGlobalShortcuts } from './shortcuts';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
+import { ThemeBackdrop } from './components/ThemeBackdrop';
 import Home from './pages/Home';
 import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
@@ -94,6 +95,7 @@ export function Shell() {
   return (
     <MotionConfig reducedMotion={reduced ? 'always' : 'user'}>
       <div className="relative flex h-full flex-col overflow-hidden">
+        <ThemeBackdrop />
         <TopBar overlay={overlay} scrolled={overlay && scrolled} onOpenSearch={() => setSearchOpen(true)} />
         <ErrorBanner overlay={overlay} />
         <main ref={mainRef} onScroll={onMainScroll} className="relative min-h-0 flex-1 overflow-y-auto">

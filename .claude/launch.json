@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "steammm-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--config", "vite.web.config.ts", "--port", "5199", "--strictPort", "--host", "127.0.0.1"],
+      "port": 5199
+    }
+  ]
+}

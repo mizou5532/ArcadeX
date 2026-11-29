@@ -3,19 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Dices, ExternalLink, Gift } from 'lucide-react';
-import { isRecentlyPlayed } from '@shared/format';
+import { formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
-import { formatCoverMeta, type GameAction } from '../components/GameCover';
+import { formatCoverMeta, primaryGameAction, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
-import { useReducedMotionPref } from '../appearance';
+import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
@@ -58,7 +58,7 @@ function LandscapeCard({
         }}
         className="group flex flex-col gap-3 rounded-[18px] transition-transform duration-200 hover:-translate-y-1"
       >
-        <div className="relative aspect-[460/215] overflow-hidden rounded-[18px] bg-surface transition-shadow duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+        <div data-rarity={rarityOf(game.playtimeMinutes)} className="cover-frame relative aspect-[460/215] overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
           <ArtImage
             srcs={[game.art.header, game.art.hero, game.art.cover]}
             alt={game.title}
@@ -95,6 +95,86 @@ function LandscapeCard({
         </div>
       </Link>
     </motion.div>
+  );
+}
+
+/**
+ * Thème Terminal rétro : une rangée devient un tableau en texte (titre, temps, plateforme, état),
+ * comme la maquette docs/design/themes/Terminal.dc.html. Entrée sur une ligne ouvre la fiche.
+ */
+function TerminalSection({
+  title,
+  right,
+  games,
+  onOpen,
+  onAction,
+}: {
+  title: string;
+  right?: ReactNode;
+  games: Game[];
+  onOpen: (g: Game) => void;
+  onAction: (action: GameAction, g: Game) => void;
+}) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-4 px-14 pt-10">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="row-title m-0 font-display text-[28px] text-text">{title}</h2>
+        {right}
+      </div>
+      <table className="w-full border-collapse text-[15px]">
+        <thead>
+          <tr className="border-b border-dashed border-fg/50 text-left text-subtle">
+            <th scope="col" className="px-3 py-2 font-normal">TITRE</th>
+            <th scope="col" className="w-[140px] px-3 py-2 font-normal">TEMPS</th>
+            <th scope="col" className="w-[120px] px-3 py-2 font-normal">PLATEF.</th>
+            <th scope="col" className="w-[150px] px-3 py-2 font-normal">ÉTAT</th>
+            <th scope="col" className="w-[150px] px-3 py-2 font-normal"><span className="sr-only">Action</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {games.map((g) => {
+            const { action, label } = primaryGameAction(g);
+            const state = hasUpdate(g) ? UPDATE_LABEL[g.update!.status].toLowerCase() : g.installed ? 'installé' : '—';
+            return (
+              <tr key={g.id} className="group cursor-pointer hover:bg-fg hover:text-on-accent" onClick={() => onOpen(g)}>
+                <td className="px-3 py-1.5">
+                  <Link
+                    to={gamePath(g.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onOpen(g);
+                    }}
+                    className="flex items-center gap-3"
+                  >
+                    <span className="cover-frame relative h-[26px] w-[18px] shrink-0 overflow-hidden">
+                      <CoverArt game={g} compact />
+                    </span>
+                    <span className="truncate">{g.title}</span>
+                  </Link>
+                </td>
+                <td className="px-3 py-1.5 tabular-nums">{formatPlaytime(g.playtimeMinutes)}</td>
+                <td className="px-3 py-1.5 lowercase">{PLATFORM_NAME[g.platform]}</td>
+                <td className="px-3 py-1.5">{state}</td>
+                <td className="px-3 py-1.5 text-right">
+                  <button
+                    type="button"
+                    aria-label={`${label} ${g.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAction(action, g);
+                    }}
+                    className="cursor-pointer border border-current bg-transparent px-2.5 py-0.5 text-[13px] text-inherit"
+                  >
+                    [{label.toLowerCase()}]
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -158,7 +238,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
   return (
     <section aria-label={title} className="flex flex-col gap-[18px] px-14 pt-10">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="m-0 font-display text-[28px] font-extrabold tracking-[-0.01em] text-text">{title}</h2>
+        <h2 className="row-title m-0 font-display text-[28px] font-extrabold tracking-[-0.01em] text-text">{title}</h2>
         {right}
       </div>
       <div className="group/row relative">
@@ -209,6 +289,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
 export default function Home() {
   const navigate = useNavigate();
   const reduced = useReducedMotionPref();
+  const terminal = useAppearance().theme === 'terminal';
   const { data: library, isLoading } = useLibrary();
   const { data: settings } = useSettings();
   const actions = useAction();
@@ -330,6 +411,23 @@ export default function Home() {
       </div>
     ) : undefined;
 
+  const resumeRight = (
+    <div className="flex items-center gap-4">
+      <button
+        type="button"
+        onClick={() => setRandomOpen(true)}
+        className="ghost inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface px-3.5 py-1.5 text-xs font-semibold text-text transition-colors hover:border-accent/50"
+      >
+        <Dices size={14} aria-hidden />
+        Au hasard
+      </button>
+      <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
+        Tous les {games.length} jeux →
+      </Link>
+    </div>
+  );
+  const playingRight = <span className="text-sm text-subtle">{playing.length} jeu{playing.length > 1 ? 'x' : ''}</span>;
+
   return (
     <div className="pb-16">
       <div onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}>
@@ -343,41 +441,25 @@ export default function Home() {
         />
       </div>
 
-      {resume.length > 0 && (
-        <RowSection
-          title="Reprendre"
-          right={
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setRandomOpen(true)}
-                className="ghost inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface px-3.5 py-1.5 text-xs font-semibold text-text transition-colors hover:border-accent/50"
-              >
-                <Dices size={14} aria-hidden />
-                Au hasard
-              </button>
-              <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
-                Tous les {games.length} jeux →
-              </Link>
-            </div>
-          }
-        >
+      {resume.length > 0 && (terminal ? (
+        <TerminalSection title="Reprendre" right={resumeRight} games={resume} onOpen={openGame} onAction={handleAction} />
+      ) : (
+        <RowSection title="Reprendre" right={resumeRight}>
           {resume.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
         </RowSection>
-      )}
+      ))}
 
-      {playing.length > 0 && (
-        <RowSection
-          title="En cours"
-          right={<span className="text-sm text-subtle">{playing.length} jeu{playing.length > 1 ? 'x' : ''}</span>}
-        >
+      {playing.length > 0 && (terminal ? (
+        <TerminalSection title="En cours" right={playingRight} games={playing} onOpen={openGame} onAction={handleAction} />
+      ) : (
+        <RowSection title="En cours" right={playingRight}>
           {playing.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
         </RowSection>
-      )}
+      ))}
 
       {updates.length > 0 && (
         <RowSection

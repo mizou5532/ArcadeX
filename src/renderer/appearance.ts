@@ -5,12 +5,14 @@ import { GLASS_MATERIALS, type GlassMaterial } from '@shared/window';
 // Apparence de l'appli (n° 30, puis 29, 33, 34) : réglages purement visuels, gardés sur ce PC
 // (localStorage de l'appli) et appliqués avant le premier rendu (main.tsx).
 
-export type ThemeId = 'nuit' | 'oled' | 'ardoise' | 'neon' | 'clair';
+export type ThemeId = 'nuit' | 'oled' | 'ardoise' | 'neon' | 'clair' | 'arcade' | 'terminal' | 'holo';
 
 export interface ThemeInfo {
   id: ThemeId;
   label: string;
   description: string;
+  /** Thème « immersif » : polices, décor animé, effets des jaquettes et parfois la disposition changent aussi. */
+  immersive?: boolean;
 }
 
 /** L'ordre est celui de la section Apparence. Les couleurs sont dans styles.css ([data-theme="…"]). */
@@ -20,7 +22,17 @@ export const THEMES: ThemeInfo[] = [
   { id: 'ardoise', label: 'Ardoise', description: 'Bleu-gris plus doux, accent bleu ciel' },
   { id: 'neon', label: 'Néon', description: 'Violet profond et rose néon' },
   { id: 'clair', label: 'Clair', description: 'Fond clair pour jouer en journée' },
+  { id: 'arcade', label: 'Néon Arcade', description: 'Années 80 : sol quadrillé, néons rose et cyan', immersive: true },
+  { id: 'terminal', label: 'Terminal rétro', description: 'Vert phosphore, écran cathodique, liste en texte', immersive: true },
+  { id: 'holo', label: 'Cartes holo', description: 'Tes jeux en cartes à collectionner, rareté et reflets', immersive: true },
 ];
+
+/** Rareté d'une carte (thème Cartes holo) d'après le temps de jeu : légendaire ≥ 100 h, rare ≥ 10 h. */
+export type Rarity = 'legendary' | 'rare' | 'common';
+export function rarityOf(playtimeMinutes: number | null | undefined): Rarity {
+  const m = playtimeMinutes ?? 0;
+  return m >= 6000 ? 'legendary' : m >= 600 ? 'rare' : 'common';
+}
 
 export type AccentId = 'theme' | 'auto' | 'or' | 'cyan' | 'violet' | 'menthe' | 'corail' | 'rouge' | 'rose';
 
@@ -153,6 +165,9 @@ export function applyAppearance(a: Appearance, root: HTMLElement = document.docu
   if (glass === 'off') delete root.dataset.glass;
   else root.dataset.glass = glass;
   if (app?.windowMaterialSupported?.()) app.setWindowMaterial?.(glass, a.theme !== 'clair');
+  // Thèmes immersifs : le décor animé (ThemeBackdrop) et certains effets ne s'appliquent qu'à eux.
+  if (THEMES.find((t) => t.id === a.theme)?.immersive) root.dataset.immersive = 'on';
+  else delete root.dataset.immersive;
   // N° 36 : symboles des boutons de fenêtre natifs dans la couleur du texte du thème.
   if (app?.setTitleBarSymbolColor && typeof getComputedStyle === 'function') {
     const text = getComputedStyle(root).getPropertyValue('--text').trim();
