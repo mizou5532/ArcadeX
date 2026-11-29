@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thème Néon Arcade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&amp;family=Rajdhani:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes neon-grid{from{background-position:0 0}to{background-position:0 48px}}
+@keyframes neon-pulse{0%,100%{box-shadow:0 0 0 1px #ff2bd6,0 0 18px rgba(255,43,214,.55)}50%{box-shadow:0 0 0 1px #2bf6ff,0 0 26px rgba(43,246,255,.7)}}
+@keyframes neon-scan{from{transform:translateY(-100%)}to{transform:translateY(800px)}}
+@keyframes neon-flicker{0%,92%,100%{opacity:1}93%{opacity:.55}95%{opacity:1}97%{opacity:.7}}
+.neon-card{transition:transform .25s ease}
+.neon-card:hover{transform:translateY(-8px) scale(1.04)}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;position:relative;overflow:hidden;background:#0b0418;font-family:'Rajdhani',sans-serif;color:#f6eaff">
+<div aria-hidden="true" style="position:absolute;left:-10%;right:-10%;bottom:-40px;height:360px;background-image:linear-gradient(rgba(255,43,214,.45) 1px,transparent 1px),linear-gradient(90deg,rgba(43,246,255,.35) 1px,transparent 1px);background-size:48px 48px;transform:perspective(420px) rotateX(62deg);transform-origin:bottom;animation:neon-grid 1.2s linear infinite;opacity:.6"></div>
+<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,rgba(43,246,255,.08),transparent);animation:neon-scan 6s linear infinite"></div>
+<header style="position:relative;display:flex;align-items:center;justify-content:space-between;padding:28px 48px">
+<div style="font-family:'Orbitron',sans-serif;font-weight:800;font-size:26px;letter-spacing:.12em;color:#ff2bd6;animation:neon-flicker 5s infinite">STEAMMM</div>
+<nav aria-label="Navigation" style="display:flex;gap:28px;font-size:18px;font-weight:600;letter-spacing:.08em;text-transform:uppercase">
+<a href="#" style="color:#2bf6ff;text-decoration:none">Accueil</a>
+<a href="#" style="color:#c9b3e6;text-decoration:none">Bibliothèque</a>
+<a href="#" style="color:#c9b3e6;text-decoration:none">Stats</a>
+</nav>
+<label style="display:flex;align-items:center;gap:10px;border:1px solid #ff2bd6;border-radius:4px;padding:8px 14px;width:260px;color:#c9b3e6">
+<span style="font-size:14px">Rechercher</span>
+<input type="search" placeholder="241 jeux" style="background:transparent;border:0;color:#f6eaff;font:inherit;width:100%;outline:none">
+</label>
+</header>
+<section style="position:relative;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;padding:12px 48px 0;align-items:center">
+<div style="display:flex;flex-direction:column;gap:16px">
+<div style="font-size:16px;font-weight:700;letter-spacing:.3em;color:#2bf6ff">PLAYER 1 · REPRENDRE</div>
+<h1 style="margin:0;font-family:'Orbitron',sans-serif;font-weight:800;font-size:64px;line-height:1;color:#fff;text-shadow:0 0 18px #ff2bd6">BROTATO</h1>
+<p style="margin:0;font-size:20px;color:#d9c8f2;max-width:460px">15 h au total · Installé · Dernière partie aujourd'hui</p>
+<div style="display:flex;gap:16px;margin-top:8px">
+<button type="button" style="height:52px;padding:0 32px;border:0;border-radius:4px;background:#ff2bd6;color:#16001a;font:700 20px 'Rajdhani',sans-serif;letter-spacing:.15em;cursor:pointer;animation:neon-pulse 2.4s ease-in-out infinite">▶ INSERT COIN</button>
+<button type="button" style="height:52px;padding:0 24px;border:1px solid #2bf6ff;border-radius:4px;background:transparent;color:#2bf6ff;font:600 18px 'Rajdhani',sans-serif;letter-spacing:.1em;cursor:pointer">FICHE</button>
+</div>
+</div>
+<div style="height:300px;border-radius:8px;background:#5b6b2e;display:flex;align-items:flex-end;padding:24px;box-sizing:border-box;animation:neon-pulse 3s ease-in-out infinite">
+<span style="font-family:'Orbitron',sans-serif;font-size:28px;font-weight:800;color:#fff">BROTATO</span>
+</div>
+</section>
+<section aria-label="Reprendre" style="position:relative;padding:40px 48px 0">
+<h2 style="margin:0 0 16px;font-size:18px;letter-spacing:.3em;color:#ff2bd6">— HIGH SCORES</h2>
+<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px">
+<sc-for list="{{games}}" as="g" hint-placeholder-count="6">
+<div class="neon-card" style="height:190px;border-radius:6px;background:{{g.c}};border:1px solid rgba(43,246,255,.6);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;box-sizing:border-box">
+<span style="font-weight:700;font-size:16px;color:#fff">{{g.t}}</span>
+<span style="font-size:14px;color:#f0dcff">{{g.h}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { games: [
+{ t: 'Vampire Survivors', h: '11,4 h', c: '#7a1f2b' },
+{ t: 'Counter-Strike 2', h: '909,4 h', c: '#a5621a' },
+{ t: 'Marvel Rivals', h: '352,7 h', c: '#8a6a12' },
+{ t: 'REMATCH', h: '42 h', c: '#1f55a8' },
+{ t: 'PEAK', h: '10,3 h', c: '#6a3fae' },
+{ t: 'Sol Cesto', h: '15 min', c: '#8f2a20' }
+] };
+}
+}
+</script>
+</body>
+</html>

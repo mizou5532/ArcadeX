@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thème Cartes holo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes holo-sweep{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes holo-deal{from{opacity:0;transform:translateY(-60px) rotate(-12deg)}to{opacity:1;transform:rotate(var(--r,0deg))}}
+.holo-card{transition:transform .3s ease}
+.holo-card:hover{transform:translateY(-14px) rotate(0deg) scale(1.06)}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;box-sizing:border-box;background:#0f3b2e;color:#f3fbf6;font-family:'Bricolage Grotesque',sans-serif;padding:36px 56px;display:flex;flex-direction:column;gap:26px">
+<header style="display:flex;justify-content:space-between;align-items:center">
+<div style="font-weight:800;font-size:28px">Steammm <span style="font-weight:500;font-size:17px;color:#a9dcc4">· ta collection</span></div>
+<div style="display:flex;gap:12px">
+<span style="background:#174f3e;border-radius:999px;padding:8px 16px;font-size:15px">239 cartes</span>
+<span style="background:#174f3e;border-radius:999px;padding:8px 16px;font-size:15px">12 légendaires</span>
+<span style="background:#f5c542;color:#2a1f00;border-radius:999px;padding:8px 16px;font-size:15px;font-weight:700">+3 cette semaine</span>
+</div>
+</header>
+<section style="display:grid;grid-template-columns:330px minmax(0,1fr);gap:48px;align-items:center;flex:1">
+<div style="display:flex;flex-direction:column;align-items:center;gap:18px">
+<div class="holo-card" style="--r:-3deg;width:290px;height:400px;border-radius:20px;background:#5b6b2e;border:8px solid #f5c542;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:18px;animation:holo-deal .7s ease both">
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 45%,rgba(140,255,230,.35) 50%,rgba(255,150,240,.35) 55%,transparent 70%);background-size:200% 100%;animation:holo-sweep 3.5s linear infinite;mix-blend-mode:overlay"></div>
+<div style="position:relative;display:flex;justify-content:space-between;font-weight:800"><span>Brotato</span><span>★★★★</span></div>
+<div style="position:relative;background:rgba(15,59,46,.85);border-radius:12px;padding:12px;font-size:14px;line-height:1.5">
+<strong>Rare</strong> · 15 h · joué aujourd'hui<br>Atout : se relance en un clic.
+</div>
+</div>
+<button type="button" style="height:52px;padding:0 36px;border:0;border-radius:26px;background:#f5c542;color:#2a1f00;font:800 19px 'Bricolage Grotesque',sans-serif;cursor:pointer">Jouer cette carte</button>
+</div>
+<div style="display:flex;flex-direction:column;gap:16px">
+<h2 style="margin:0;font-weight:700;font-size:20px;color:#a9dcc4">Ta main</h2>
+<div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px">
+<sc-for list="{{cards}}" as="c" hint-placeholder-count="10">
+<div class="holo-card" style="--r:{{c.r}};height:210px;border-radius:14px;background:{{c.c}};border:5px solid {{c.b}};box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;animation:holo-deal .6s {{c.d}} ease both">
+<span style="font-weight:700;font-size:14px;background:rgba(15,59,46,.8);border-radius:8px;padding:6px 8px">{{c.t}}</span>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;gap:18px;font-size:14px;color:#a9dcc4"><span>Bordure or = légendaire (100 h+)</span><span>argent = rare (10 h+)</span><span>bronze = commune</span></div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const g = [['Counter-Strike 2','#a5621a',909],['Fortnite','#22608a',621],['Marvel Rivals','#8a6a12',352],['GTA V Legacy','#3f5a2a',314],['Wallpaper Engine','#2f3b4f',161],['REMATCH','#1f55a8',42],['Vampire Survivors','#7a1f2b',11],['PEAK','#6a3fae',10],['Megabonk','#8a4a12',5],['Sol Cesto','#8f2a20',0]];
+return { cards: g.map((x, i) => ({ t: x[0], c: x[1], b: x[2] >= 100 ? '#f5c542' : x[2] >= 10 ? '#c9d3dc' : '#b07a4a', r: ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg', d: (i * 0.06).toFixed(2) + 's' })) };
+}
+}
+</script>
+</body>
+</html>

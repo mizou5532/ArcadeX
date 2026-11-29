@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thème Suisse minimal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;600;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes swiss-slide{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
+.swiss-row{transition:padding-left .2s steps(3)}
+.swiss-row:hover{padding-left:24px;color:#e3120b}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;box-sizing:border-box;background:#f7f7f5;color:#0d0d0d;font-family:'Inter Tight',sans-serif;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:24px;padding:40px 56px;grid-template-rows:auto minmax(0,1fr)">
+<header style="grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0d0d0d;padding-bottom:16px">
+<div style="font-weight:900;font-size:24px;letter-spacing:-.02em">STEAMMM</div>
+<nav aria-label="Navigation" style="display:flex;gap:32px;font-weight:600;font-size:16px">
+<a href="#" style="color:#e3120b;text-decoration:none">01 Accueil</a>
+<a href="#" style="color:#0d0d0d;text-decoration:none">02 Bibliothèque</a>
+<a href="#" style="color:#0d0d0d;text-decoration:none">03 Stats</a>
+</nav>
+</header>
+<section style="grid-column:1 / span 7;padding-top:40px;display:flex;flex-direction:column;gap:20px;animation:swiss-slide .5s steps(5) both">
+<div style="font-weight:600;font-size:16px;color:#e3120b">Reprendre</div>
+<h1 style="margin:0;font-weight:900;font-size:120px;line-height:.85;letter-spacing:-.05em">Bro—<br>tato</h1>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;border-top:1px solid #0d0d0d;padding-top:14px;margin-top:12px">
+<div><div style="font-size:14px;color:#555">Temps</div><div style="font-weight:900;font-size:40px">15 h</div></div>
+<div><div style="font-size:14px;color:#555">État</div><div style="font-weight:900;font-size:40px">Prêt</div></div>
+<div><div style="font-size:14px;color:#555">Plateforme</div><div style="font-weight:900;font-size:40px">Steam</div></div>
+</div>
+<button type="button" style="align-self:flex-start;height:56px;padding:0 40px;border:0;background:#e3120b;color:#fff;font:900 20px 'Inter Tight',sans-serif;cursor:pointer;margin-top:8px">Jouer →</button>
+</section>
+<section aria-label="Liste" style="grid-column:9 / -1;padding-top:40px;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;font-size:14px;color:#555;border-bottom:1px solid #0d0d0d;padding-bottom:8px"><span>Récents</span><span>Heures</span></div>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="8">
+<div class="swiss-row" style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #cfcfcb;padding:12px 0;cursor:pointer">
+<span style="font-weight:600;font-size:19px">{{g.n}} {{g.t}}</span><span style="font-variant-numeric:tabular-nums;font-size:17px">{{g.h}}</span>
+</div>
+</sc-for>
+<div style="margin-top:auto;font-weight:900;font-size:96px;line-height:.9;letter-spacing:-.05em">239<span style="font-size:20px;letter-spacing:0;font-weight:600"> jeux</span></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const g = [['Vampire Survivors','11,4'],['Counter-Strike 2','909,4'],['Marvel Rivals','352,7'],['REMATCH','42,0'],['PEAK','10,3'],['Wallpaper Engine','161,7'],['Sol Cesto','0,3']];
+return { games: g.map((x, i) => ({ n: String(i + 1).padStart(2, '0'), t: x[0], h: x[1] })) };
+}
+}
+</script>
+</body>
+</html>

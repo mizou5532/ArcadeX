@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thème Aurore givrée</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes aurora-a{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(120px,60px) scale(1.2)}}
+@keyframes aurora-b{0%,100%{transform:translate(0,0) scale(1.1)}50%{transform:translate(-140px,-40px) scale(.9)}}
+@keyframes float-in{from{opacity:0;transform:translateY(20px) scale(.97)}to{opacity:1;transform:none}}
+.glass:hover{background:rgba(255,255,255,.2)}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;position:relative;overflow:hidden;background:#0a1020;color:#eef4ff;font-family:'Plus Jakarta Sans',sans-serif">
+<div aria-hidden="true" style="position:absolute;width:760px;height:760px;left:-120px;top:-260px;border-radius:50%;background:#2be0b0;filter:blur(120px);opacity:.55;animation:aurora-a 16s ease-in-out infinite"></div>
+<div aria-hidden="true" style="position:absolute;width:720px;height:720px;right:-160px;bottom:-280px;border-radius:50%;background:#7a5cff;filter:blur(130px);opacity:.6;animation:aurora-b 20s ease-in-out infinite"></div>
+<div style="position:relative;display:grid;grid-template-columns:88px minmax(0,1fr);height:100%">
+<nav aria-label="Navigation" style="display:flex;flex-direction:column;align-items:center;gap:20px;padding-top:32px;background:rgba(255,255,255,.06);backdrop-filter:blur(24px);border-right:1px solid rgba(255,255,255,.12)">
+<div style="width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.9);color:#0a1020;display:grid;place-items:center;font-weight:800">S</div>
+<a href="#" aria-label="Accueil" style="width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.18);display:grid;place-items:center;color:#fff;text-decoration:none">⌂</a>
+<a href="#" aria-label="Bibliothèque" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#cfdcf5;text-decoration:none">▦</a>
+<a href="#" aria-label="Stats" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#cfdcf5;text-decoration:none">◔</a>
+</nav>
+<main style="padding:36px 44px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:150px;gap:18px">
+<section class="glass" style="grid-column:span 2;grid-row:span 2;border-radius:28px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.25);padding:28px;display:flex;flex-direction:column;justify-content:space-between;animation:float-in .9s ease both">
+<div style="font-size:14px;font-weight:600;letter-spacing:.12em;color:#bff5e6">REPRENDRE</div>
+<div>
+<h1 style="margin:0;font-size:52px;font-weight:800">Brotato</h1>
+<p style="margin:8px 0 18px;color:#d5e2fb;font-size:17px">15 h · Installé · joué aujourd'hui</p>
+<button type="button" style="height:50px;padding:0 30px;border-radius:25px;border:0;background:#fff;color:#0a1020;font:700 17px 'Plus Jakarta Sans',sans-serif;cursor:pointer">Jouer</button>
+</div>
+</section>
+<section class="glass" style="grid-column:span 2;border-radius:28px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.25);padding:22px 26px;display:flex;justify-content:space-between;align-items:center;animation:float-in 1s .1s ease both">
+<div><div style="font-size:14px;color:#cfdcf5">Cette semaine</div><div style="font-size:40px;font-weight:800">1,1 h</div></div>
+<div aria-hidden="true" style="display:flex;align-items:flex-end;gap:8px;height:70px"><span style="width:14px;height:20%;background:#bff5e6;border-radius:7px"></span><span style="width:14px;height:60%;background:#bff5e6;border-radius:7px"></span><span style="width:14px;height:35%;background:#bff5e6;border-radius:7px"></span><span style="width:14px;height:90%;background:#fff;border-radius:7px"></span><span style="width:14px;height:50%;background:#bff5e6;border-radius:7px"></span></div>
+</section>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="6">
+<div class="glass" style="border-radius:24px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.22);padding:10px;display:flex;flex-direction:column;gap:8px;animation:float-in 1.1s ease both">
+<div style="flex:1;border-radius:16px;background:{{g.c}}"></div>
+<span style="font-size:15px;font-weight:600;padding:0 6px 4px">{{g.t}}</span>
+</div>
+</sc-for>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { games: [
+{ t: 'Vampire Survivors', c: '#7a1f2b' }, { t: 'Counter-Strike 2', c: '#a5621a' },
+{ t: 'Marvel Rivals', c: '#8a6a12' }, { t: 'REMATCH', c: '#1f55a8' },
+{ t: 'PEAK', c: '#6a3fae' }, { t: 'Sol Cesto', c: '#8f2a20' },
+{ t: 'Fortnite', c: '#22608a' }, { t: 'Megabonk', c: '#8a4a12' }
+] };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Thème Console de salon</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+@keyframes salon-bg{0%,100%{transform:scale(1.05) translateX(0)}50%{transform:scale(1.1) translateX(-20px)}}
+@keyframes salon-glow{0%,100%{outline-color:rgba(255,255,255,.9)}50%{outline-color:rgba(255,255,255,.4)}}
+.tile{transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .35s}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;position:relative;overflow:hidden;background:#05070d;color:#fff;font-family:'Outfit',sans-serif">
+<div aria-hidden="true" style="position:absolute;inset:0;background:{{bg}};animation:salon-bg 18s ease-in-out infinite"></div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,13,.3) 0%,rgba(5,7,13,.1) 40%,rgba(5,7,13,.95) 100%)"></div>
+<header style="position:relative;display:flex;justify-content:space-between;align-items:center;padding:32px 64px">
+<div style="display:flex;gap:36px;font-size:22px;font-weight:300">
+<span style="font-weight:700">Jeux</span><span style="opacity:.7">Bibliothèque</span><span style="opacity:.7">Stats</span>
+</div>
+<div style="font-size:22px;font-weight:300">21:52</div>
+</header>
+<section aria-label="Jeux" style="position:relative;margin-top:120px;padding:0 64px">
+<div style="display:flex;gap:22px;align-items:flex-end">
+<sc-for list="{{games}}" as="g" hint-placeholder-count="7">
+<button type="button" class="tile" onClick="{{g.pick}}" aria-label="{{g.t}}" style="flex:none;width:{{g.size}};height:{{g.size}};border-radius:18px;border:0;padding:0;cursor:pointer;background:{{g.c}};outline:{{g.ring}};outline-offset:6px;animation:salon-glow 2s ease-in-out infinite"></button>
+</sc-for>
+</div>
+<div style="margin-top:44px;display:flex;flex-direction:column;gap:10px">
+<h1 style="margin:0;font-size:56px;font-weight:700">{{title}}</h1>
+<p style="margin:0;font-size:22px;font-weight:300;opacity:.8">{{meta}}</p>
+<div style="display:flex;gap:16px;margin-top:18px">
+<button type="button" style="height:60px;padding:0 44px;border:0;border-radius:30px;background:#fff;color:#05070d;font:700 22px 'Outfit',sans-serif;cursor:pointer">Jouer</button>
+<button type="button" aria-label="Plus d'options" style="width:60px;height:60px;border:0;border-radius:30px;background:rgba(255,255,255,.16);color:#fff;font:700 24px 'Outfit',sans-serif;cursor:pointer">···</button>
+</div>
+</div>
+</section>
+<footer style="position:absolute;bottom:28px;right:64px;display:flex;gap:28px;font-size:17px;opacity:.75">
+<span>Ⓐ Jouer</span><span>Ⓑ Retour</span><span>Ⓨ Fiche</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+const list = [
+{ t: 'Brotato', m: '15 h · Installé · joué aujourd’hui', c: '#5b6b2e' },
+{ t: 'Vampire Survivors', m: '11,4 h · Installé', c: '#7a1f2b' },
+{ t: 'Counter-Strike 2', m: '909,4 h · Installé', c: '#a5621a' },
+{ t: 'Marvel Rivals', m: '352,7 h · Installé', c: '#8a6a12' },
+{ t: 'REMATCH', m: '42 h · Installé', c: '#1f55a8' },
+{ t: 'PEAK', m: '10,3 h · Installé', c: '#6a3fae' },
+{ t: 'Sol Cesto', m: '15 min · Epic', c: '#8f2a20' }
+];
+const sel = (this.state && this.state.sel) || 0;
+return {
+title: list[sel].t, meta: list[sel].m, bg: list[sel].c,
+games: list.map((g, i) => ({ ...g, size: i === sel ? '220px' : '140px', ring: i === sel ? '3px solid #fff' : '0 solid transparent', pick: () => this.setState({ sel: i }) }))
+};
+}
+}
+</script>
+</body>
+</html>
