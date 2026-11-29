@@ -482,6 +482,19 @@ export default function GameDetail() {
                   <GamePrices game={game} dlc={details ? (details.dlc ?? (isSteam ? null : [])) : undefined} />
                 </DetailSection>
               );
+            case 'my-screenshots':
+              if (localScreenshots.length === 0) return null;
+              return (
+                <DetailSection
+                  key={id}
+                  title="Tes captures"
+                  collapsedByDefault={collapsed}
+                  resetKey={rk}
+                  actions={<span className="text-xs font-semibold text-subtle">{localScreenshots.length} capture{localScreenshots.length > 1 ? 's' : ''}</span>}
+                >
+                  <Carousel key={`${game.id}-mine`} screenshots={localScreenshots} title={game.title} />
+                </DetailSection>
+              );
             case 'screenshots': {
               // N° 53 : médias : bande-annonce (avec le son), captures du jeu, mes captures, fonds d'écran.
               const trailer = game.meta?.trailerUrl;

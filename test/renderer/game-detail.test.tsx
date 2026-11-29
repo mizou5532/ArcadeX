@@ -182,7 +182,12 @@ describe('page Fiche de jeu', () => {
 
     await user.click(myTab);
     expect(myTab).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getAllByRole('button', { name: /Agrandir la capture/ })).toHaveLength(2);
+    const mediaSection = screen.getByRole('region', { name: 'Médias' });
+    expect(within(mediaSection).getAllByRole('button', { name: /Agrandir la capture/ })).toHaveLength(2);
+
+    // N° 71 : section distincte « Tes captures » visible directement sur la fiche
+    const mySection = screen.getByRole('region', { name: 'Tes captures' });
+    expect(within(mySection).getAllByRole('button', { name: /Agrandir la capture/ })).toHaveLength(2);
   });
 
   it('affiche la rareté mondiale, les filtres et l’anti-spoil sur les succès cachés (n° 22)', async () => {

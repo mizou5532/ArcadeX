@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { LegendaryUpdater } from './epic/legendary';
 import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
+import { LocalScreenshotRegistry, readLocalEpicScreenshots } from './epic/screenshots';
 import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
@@ -49,7 +50,11 @@ protocol.registerSchemesAsPrivileged([
   { scheme: IMAGE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 
-function registerImageProtocol(getSteamPath: () => Promise<string | null>, customArt: CustomArtFiles): void {
+function registerImageProtocol(
+  getSteamPath: () => Promise<string | null>,
+  customArt: CustomArtFiles,
+  localShots: LocalScreenshotRegistry,
+): void {
   const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url, init) => net.fetch(url, init) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
@@ -61,6 +66,15 @@ function registerImageProtocol(getSteamPath: () => Promise<string | null>, custo
       return new Response(new Uint8Array(file.body), {
         status: 200,
         headers: { 'content-type': file.contentType, 'access-control-allow-origin': '*', 'cache-control': 'no-cache' },
+      });
+    }
+    if (u.hostname === 'localshot') {
+      // N° 71 : capture locale Epic identifiée par jeton.
+      const file = await localShots.read(u.pathname.replace(/^\/+/, ''));
+      if (!file) return new Response(null, { status: 404 });
+      return new Response(new Uint8Array(file.body), {
+        status: 200,
+        headers: { 'content-type': file.contentType, 'access-control-allow-origin': '*', 'cache-control': 'max-age=3600' },
       });
     }
     if (u.hostname === 'screenshot') {
@@ -196,6 +210,7 @@ else app.whenReady().then(async () => {
     configDir: join(app.getPath('userData'), 'legendary'),
     getAccessToken: () => (tokenSource ? tokenSource() : Promise.resolve(null)),
   });
+  const localShots = new LocalScreenshotRegistry();
   const service = new LibraryService({
     epicUpdater,
     customArtFiles: customArt,
@@ -205,6 +220,7 @@ else app.whenReady().then(async () => {
     enrich: enrichGame,
     igdbFactory: (creds) => new IgdbClient(creds),
     steamPath,
+    readEpicScreenshots: (installPath, title) => readLocalEpicScreenshots(installPath, title, localShots),
     isSteamRunning: () => isSteamRunning(),
     runningSteamAppId: () => detectRunningSteamAppId(),
     runningProcessPaths: () => runningProcessPaths(),
@@ -236,7 +252,7 @@ else app.whenReady().then(async () => {
   if (process.platform === 'darwin') {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
   } else if (app.isPackaged) Menu.setApplicationMenu(null);
-  registerImageProtocol(steamPath, customArt);
+  registerImageProtocol(steamPath, customArt, localShots);
   // N° 38 : préférences système ; lancement au démarrage = élément de connexion de Windows.
   const loginArgs = [HIDDEN_ARG];
   const systemPrefs = new SystemPrefsStore(

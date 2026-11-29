@@ -48,6 +48,8 @@ export interface LibraryDeps {
   steamNews?: (appId: string) => Promise<NewsItem[]>;
   readSteamApps?: typeof readInstalledSteamApps;
   readSteamScreenshots?: typeof readLocalSteamScreenshots;
+  /** N° 71 : captures locales d'un jeu Epic. */
+  readEpicScreenshots?: (installPath: string | undefined, title: string) => Promise<string[]>;
   libraryFolders?: (steamPath: string) => Promise<string[]>;
   watch?: (steamPath: string, onChange: () => void) => () => void;
   /** N° 35 : dossier des images personnalisées choisies sur le PC (absent : envoi impossible). */
@@ -871,7 +873,16 @@ export class LibraryService extends EventEmitter {
     if (!g) throw new Error(`Jeu introuvable : ${id}`);
     if (g.platform !== 'steam') {
       const history = this.gameHistory(id);
-      return { game: this.present(g), achievements: null, news: null, ...(history ? { history } : {}) };
+      const localScreenshots = this.deps.readEpicScreenshots
+        ? await this.deps.readEpicScreenshots(g.installPath, g.title).catch(() => [])
+        : [];
+      return {
+        game: this.present(g),
+        achievements: null,
+        news: null,
+        ...(history ? { history } : {}),
+        ...(localScreenshots.length > 0 ? { localScreenshots } : {}),
+      };
     }
     const { steam } = await this.deps.storage.readSecrets();
     const loadAchievements = this.deps.steamAchievements ?? getAchievements;

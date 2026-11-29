@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : **Lot 1 terminé** (n° 84, 85, 87, 90, 79, 76), version **0.3.51** (636 tests OK) ; en attente de l'OK du propriétaire avant le Lot 2.
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 terminé (`v0.3.51`), **Lot 2 en cours** (n° 71 fait ; prochain : n° 72).
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -419,12 +419,12 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 79 | Filtre « Soirée entre amis » | ✅ fait (`1f5632d`) | `isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts` (coop locale, écran partagé, même écran sur catégories Steam existantes), persisté dans `library-query.ts`, puce « Soirée entre amis » dans `LibraryFilters.tsx`. Version `0.3.51`. |
 | 76 | Discord Rich Presence | ✅ fait (`5d09d8b`) | Client IPC local sans dépendance `src/main/discord-rpc.ts` (`DiscordRpcService` branché sur `activeSession` du n° 42), préférence `SystemPrefs.discordRpc` désactivée par défaut, interrupteur dans Réglages. À tester en réel avec Discord ouvert. Version `0.3.51`. |
 
-### Lot 2 — efforts moyens (en attente de l'OK après le lot 1)
+### Lot 2 — efforts moyens (en cours — cible : version 0.3.52)
 
 | N° | Titre | État |
 |---|---|---|
-| 71 | Captures d'écran personnelles sur la fiche | ⬜ à faire (vérifier l'existant n° 21) |
-| 72 | Wishlist unifiée Steam + Epic et alertes de rabais | ⬜ à faire |
+| 71 | Captures d'écran personnelles sur la fiche | ✅ fait (Steam déjà là au n° 21 + captures locales Epic via `src/main/epic/screenshots.ts` et `steammm-img://localshot/` + section distincte « Tes captures » dépliée sur `GameDetail.tsx`) |
+| 72 | Wishlist unifiée Steam + Epic et alertes de rabais | ⬜ à faire (prochain) |
 | 82 | Boutique : « Meilleures offres du moment » | ⬜ à faire |
 | 83 | Boutique : « Ta wishlist en promo » (après le 72) | ⬜ à faire |
 | 86 | Boutique : badge « Plus bas prix historique » (IsThereAnyDeal) | ⬜ à faire |
@@ -531,4 +531,5 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 90 fait (Lot 1, cible v0.3.51)** : rangée « Souvenirs » sur l'Accueil (`src/shared/memories.ts`, `buildMemories` : anniversaire 1 an, nostalgie ≥ 60 j, plus gros mois, plus longue session, zéro nouvelle donnée). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 79** (Filtre « Soirée entre amis »).
 - 2026-11-29 — **N° 79 fait (Lot 1, cible v0.3.51)** : filtre « Soirée entre amis » (`isLocalMultiplayer` + état `localCoop` dans `src/shared/library.ts`, persistance dans `library-query.ts`, puce rapide dans `LibraryFilters.tsx`, 3 jeux démo tagués coop locale). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 76** (Discord Rich Presence).
 - 2026-11-29 — **N° 76 fait (Lot 1 terminé, v0.3.51)** : Discord Rich Presence (`src/main/discord-rpc.ts`, client IPC local sans dépendance branché sur `activeSession` du n° 42, `SystemPrefs.discordRpc` faux par défaut, interrupteur dans Réglages › Windows/Mac). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). À tester en réel avec Discord local. Étape suivante : suite complète + publication v0.3.51, puis attendre l'OK du propriétaire pour le Lot 2.
-- 2026-11-29 — **Version 0.3.51 (Lot 1 complet)** : 95 fichiers / **636 tests OK**, typecheck et build propres. Notes de version dans `build/release-notes.md`, workflow `release.yml` déclenché sur `main`. En attente de l'OK du propriétaire pour attaquer le **Lot 2** (71, 72, 82, 83, 86, 89, 78, 88, 80, 81). Note pour la reprise du Lot 2 : pour le n° 71 (captures perso), vérifier d'abord l'existant du n° 21 (`readLocalSteamScreenshots` déjà en place pour Steam) afin de ne pas refaire ce qui existe déjà.
+- 2026-11-29 — **Version 0.3.51 (Lot 1 complet)** : 95 fichiers / **636 tests OK**, typecheck et build propres. Notes de version dans `build/release-notes.md`, workflow `release.yml` déclenché sur `main`. Correctif Windows (`9bd7e3f`, `path.posix.join` dans `discord-rpc.ts`) + relance `release.yml` (run `46314199933`). OK reçu pour le Lot 2.
+- 2026-11-29 — **N° 71 fait (Lot 2, cible v0.3.52)** : captures personnelles sur la fiche (Steam déjà fait au n° 21 ; ajout de la détection locale Epic sécurisée par jeton `src/main/epic/screenshots.ts` + protocole `steammm-img://localshot/` + section distincte « Tes captures » dépliée par défaut avec carrousel plein écran sur `GameDetail.tsx`). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 72** (Wishlist unifiée Steam + Epic et alertes de rabais).
