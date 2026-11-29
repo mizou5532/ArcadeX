@@ -263,3 +263,40 @@ describe('FriendsService games of friends', () => {
     expect(JSON.stringify(getCache())).toContain('"77"');
   });
 });
+
+describe('FriendsService activity history and overview', () => {
+  it('records recent games and builds events between two daily readings', async () => {
+    let history: unknown = null;
+    let minutes = 600;
+    const { service, api, advance } = setup({
+      readHistory: async () => history,
+      writeHistory: async (v) => {
+        history = JSON.parse(JSON.stringify(v));
+      },
+    });
+    api.getOwnedGames.mockImplementation(async (_k: string, id: string) => (id === 'c' ? 'private' : [{ appId: '10', name: 'X', playtimeMinutes: id === 'a' ? minutes : 0, lastPlayed: null }]));
+    (service as unknown as { deps: { api: Record<string, unknown> } }).deps.api.getRecentlyPlayed = async () => [{ appId: '10', name: 'X', minutes2Weeks: 45, playtimeMinutes: minutes }];
+    await service.tick();
+    await service.idle();
+    let ov = await service.overview();
+    expect(ov.status).toBe('ok');
+    expect(ov.events).toEqual([]);
+    expect(ov.friends.find((f) => f.presence.steamId === 'a')).toMatchObject({ games: [['10', 600]], recent: [{ appId: '10', minutes2Weeks: 45 }] });
+    expect(ov.friends.find((f) => f.presence.steamId === 'c')).toMatchObject({ games: 'private', recent: 'private' });
+
+    minutes = 900;
+    advance(25 * 60 * 60_000);
+    await service.tick();
+    await service.idle();
+    ov = await service.overview();
+    expect(ov.events).toEqual([expect.objectContaining({ friendId: 'a', kind: 'session', appId: '10', minutes: 300 })]);
+    expect((history as { events: unknown[] }).events).toHaveLength(1);
+  });
+
+  it('is unavailable when disabled, demo data in demo mode', async () => {
+    expect((await setup({ enabled: () => false }).service.overview()).status).toBe('unavailable');
+    const demo = await setup({ isDemo: async () => true }).service.overview();
+    expect(demo.status).toBe('ok');
+    expect(demo.events.length).toBeGreaterThan(5);
+  });
+});

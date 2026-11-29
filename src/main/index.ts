@@ -237,6 +237,7 @@ else app.whenReady().then(async () => {
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
   // Amis Steam : présence (2 min, fenêtre visible), jeux des amis (24 h, cache disque), succès à la demande.
   const friendsCacheFile = join(app.getPath('userData'), 'cache', 'friends.json');
+  const friendsHistoryFile = join(app.getPath('userData'), 'cache', 'friends-history.json');
   const friends = new FriendsService({
     getSteam: async () => {
       const s = await storage.readSecrets();
@@ -245,12 +246,18 @@ else app.whenReady().then(async () => {
     enabled: () => systemPrefs.get().showFriends !== false,
     isDemo: () => service.demoMode(),
     visible: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
-    api: { getFriendList, getPlayerSummaries, getOwnedGames, getAchievements },
+    api: { getFriendList, getPlayerSummaries, getOwnedGames, getAchievements, getRecentlyPlayed },
     readCache: async () => JSON.parse(await readFile(friendsCacheFile, 'utf8')) as unknown,
     writeCache: async (v) => {
       await mkdir(dirname(friendsCacheFile), { recursive: true });
       await writeFile(`${friendsCacheFile}.tmp`, JSON.stringify(v));
       await rename(`${friendsCacheFile}.tmp`, friendsCacheFile);
+    },
+    readHistory: async () => JSON.parse(await readFile(friendsHistoryFile, 'utf8')) as unknown,
+    writeHistory: async (v) => {
+      await mkdir(dirname(friendsHistoryFile), { recursive: true });
+      await writeFile(`${friendsHistoryFile}.tmp`, JSON.stringify(v));
+      await rename(`${friendsHistoryFile}.tmp`, friendsHistoryFile);
     },
   });
   const genresFile = join(app.getPath('userData'), 'cache', 'store-genres.json');

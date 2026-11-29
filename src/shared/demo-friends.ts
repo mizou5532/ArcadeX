@@ -1,4 +1,4 @@
-import type { FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, GameFriends } from './types';
+import type { FriendEvent, FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, FriendsOverview, GameFriends } from './types';
 
 /** Amis factices du mode démo : tous les cas d'affichage (en jeu, en ligne, occupé, hors ligne, privé). */
 export function demoFriends(now: Date = new Date()): FriendPresence[] {
@@ -128,4 +128,33 @@ export function demoFriendProfileExtras(id: string, myAppIds: readonly string[])
   for (const [appId] of played.filter((r) => !mine.has(r[0])).slice(0, 15)) if (GENRES[appId]) out.genres[appId] = GENRES[appId];
   for (const [appId, , , ach] of played.slice(0, 8)) out.achievements[appId] = ach ? { unlocked: ach[0], total: ach[1] } : null;
   return out;
+}
+
+/** Aperçu démo de la page « Tes amis » : jeux, 2 dernières semaines et une dizaine d'événements. */
+export function demoFriendsOverview(now: Date = new Date()): FriendsOverview {
+  const friends = demoFriends(now).map((presence) => {
+    const p = demoFriendProfile(presence.steamId, now);
+    return {
+      presence,
+      games: !p || !Array.isArray(p.games) ? ('private' as const) : p.games.map((g) => [g.appId, g.playtimeMinutes] as [string, number]),
+      recent: p ? p.recent : ('private' as const),
+    };
+  });
+  const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
+  const ev = (friendId: string, kind: FriendEvent['kind'], appId: string, hours: number, minutes?: number): FriendEvent => ({
+    friendId, kind, appId, name: NAMES[appId] ?? appId, at: ago(hours), ...(minutes ? { minutes } : {}),
+  });
+  const events: FriendEvent[] = [
+    ev('demo-karim', 'session', '1030300', 3, 410),
+    ev('demo-sarah', 'first-play', '1145350', 9, 240),
+    ev('demo-lucas', 'session', '730', 20, 300),
+    ev('demo-ines', 'new-game', '2379780', 30),
+    ev('demo-karim', 'session', '730', 50, 150),
+    ev('demo-sarah', 'session', '413150', 70, 120),
+    ev('demo-karim', 'new-game', '2358720', 100),
+    ev('demo-nora', 'new-game', '1030300', 140),
+    ev('demo-yanis', 'session', '1174180', 200, 180),
+    ev('demo-lucas', 'first-play', '1794680', 260, 300),
+  ];
+  return { status: 'ok', friends, events, demo: true };
 }

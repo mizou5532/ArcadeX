@@ -87,6 +87,7 @@ const api: SteammmApi = {
   refreshFriends: invoke('refreshFriends'),
   getFriendsForGame: invoke('getFriendsForGame'),
   getFriendProfile: invoke('getFriendProfile'),
+  getFriendsOverview: invoke('getFriendsOverview'),
   getFriendProfileExtras: invoke('getFriendProfileExtras'),
   onFriendsChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: FriendsSnapshot) => cb(s);

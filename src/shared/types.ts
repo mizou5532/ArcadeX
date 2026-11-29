@@ -172,6 +172,8 @@ export interface SteammmApi {
   /** Amis qui ont un jeu Steam (appId) ; avec leurs succès si `withAchievements`. */
   getFriendsForGame(appId: string, withAchievements: boolean): Promise<GameFriends>;
   onFriendsChanged(cb: (s: FriendsSnapshot) => void): () => void;
+  /** Tous les amis (jeux, 2 dernières semaines) et le fil d'activité. */
+  getFriendsOverview(): Promise<FriendsOverview>;
   /** Profil d'un ami (null : pas un ami, amis désactivés ou Steam non configuré). */
   getFriendProfile(steamId: string): Promise<FriendProfile | null>;
   /** Genres (boutique) et succès de ses jeux les plus joués : plus lent, en arrière-plan. */
@@ -243,3 +245,14 @@ export interface FriendProfileExtras {
   /** Succès de ses jeux les plus joués (null = inconnu ou privé). */
   achievements: Record<string, { unlocked: number; total: number } | null>;
 }
+
+/** Page « Tes amis » (spec 2026-11-29-friends-hub-design). */
+export type FriendEventKind = 'new-game' | 'first-play' | 'session';
+export interface FriendEvent { friendId: string; kind: FriendEventKind; appId: string; name: string; at: string; minutes?: number }
+export interface FriendOverviewEntry {
+  presence: FriendPresence;
+  /** [appId, minutes] de tous ses jeux. */
+  games: [string, number][] | 'private' | null;
+  recent: FriendRecentGame[] | 'private' | null;
+}
+export interface FriendsOverview { status: 'ok' | 'loading' | 'unavailable'; friends: FriendOverviewEntry[]; events: FriendEvent[]; demo?: boolean }

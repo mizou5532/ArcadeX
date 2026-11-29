@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
@@ -224,6 +224,7 @@ export function registerIpc(
     getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
     getFriends: async (): Promise<FriendsSnapshot> => friends?.snapshot() ?? { state: 'disabled', friends: [], updatedAt: null },
     refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
+    getFriendsOverview: async (): Promise<FriendsOverview> => friends?.overview() ?? { status: 'unavailable', friends: [], events: [] },
     getFriendProfile: async (steamId: unknown): Promise<FriendProfile | null> =>
       profiles && isFriendId(steamId) ? profiles.profile(steamId) : null,
     getFriendProfileExtras: async (steamId: unknown, myAppIds: unknown, part: unknown): Promise<FriendProfileExtras> =>
