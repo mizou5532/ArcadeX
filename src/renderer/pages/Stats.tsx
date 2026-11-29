@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles } from 'lucide-react';
+import { LayoutList, Sparkles } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -22,6 +22,8 @@ import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { StoragePanel } from '../components/StoragePanel';
 import { YearRecapModal } from '../components/YearRecapModal';
+import { StatsLayoutEditor } from '../components/StatsLayoutEditor';
+import { STATS_BLOCKS, useStatsLayout, type StatsBlockId } from '../stats-layout';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
 import { useReducedMotionPref } from '../appearance';
@@ -107,6 +109,8 @@ export default function Stats() {
   }, [scatterData]);
 
   const [recapOpen, setRecapOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const statsLayout = useStatsLayout();
   const recapYear = stats.byLastPlayedYear.at(-1)?.year ?? new Date().getFullYear();
 
   const anim = !reduced;
@@ -115,25 +119,9 @@ export default function Stats() {
     return <div className="px-14 pt-9 text-sm text-subtle">Chargement des statistiques…</div>;
   }
 
-  return (
-    <div className="relative isolate flex flex-col gap-7 px-14 pb-16 pt-9">
-      <AmbientBackdrop games={games} />
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
-          <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setRecapOpen(true)}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
-        >
-          <Sparkles size={16} aria-hidden />
-          Ton année {recapYear}
-        </button>
-      </div>
-
-      {/* KPI cards */}
+  // N° 57 : chaque bloc de la page, rendu dans l'ordre choisi (stats-layout.ts).
+  const blocks: Partial<Record<StatsBlockId, ReactNode>> = {
+    kpis: (
       <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-[18px]">
         <div
           data-testid="kpi-games"
@@ -193,14 +181,12 @@ export default function Stats() {
           </span>
         </div>
       </div>
-
-      <ActivityCalendar games={games} activity={library?.activity ?? []} />
-
-      {/* Row 1: Platform donut + Hours by genre */}
-      <div className="flex flex-wrap gap-[18px]">
+    ),
+    calendar: <ActivityCalendar games={games} activity={library?.activity ?? []} />,
+    platforms: (
         <section
           aria-label="Heures par plateforme"
-          className="flex flex-[1_1_340px] flex-col gap-[22px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
+          className="flex h-full flex-col gap-[22px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Heures par plateforme</h2>
           {platformChart.length === 0 || stats.totalMinutes === 0 ? (
@@ -253,10 +239,11 @@ export default function Stats() {
             </div>
           )}
         </section>
-
+    ),
+    genres: (
         <section
           aria-label="Heures par genre"
-          className="flex flex-[2_1_520px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
+          className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Heures par genre</h2>
           {genreChart.length === 0 ? (
@@ -291,13 +278,11 @@ export default function Stats() {
             </div>
           )}
         </section>
-      </div>
-
-      {/* Row 2: Top 10 games + Games by last played year */}
-      <div className="flex flex-wrap gap-[18px]">
+    ),
+    top: (
         <section
           aria-label="Tes 10 jeux les plus joués"
-          className="flex flex-[2_1_560px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
+          className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Tes 10 jeux les plus joués</h2>
           {stats.topGames.length === 0 ? (
@@ -336,10 +321,11 @@ export default function Stats() {
             </div>
           )}
         </section>
-
+    ),
+    years: (
         <section
           aria-label="Jeux par année de dernière session"
-          className="flex flex-[1_1_360px] flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
+          className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
           <h2 className="m-0 font-display text-xl font-extrabold">Jeux par année de dernière session</h2>
           {stats.byLastPlayedYear.length === 0 ? (
@@ -369,9 +355,8 @@ export default function Stats() {
             </div>
           )}
         </section>
-      </div>
-
-      {/* Row 3: Critic score vs Playtime scatter plot */}
+    ),
+    scatter: (
       <section
         aria-label="Note critique vs temps de jeu"
         className="flex flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
@@ -441,8 +426,49 @@ export default function Stats() {
           </div>
         )}
       </section>
+    ),
+    storage: <StoragePanel games={games} />,
+  };
+  const visibleBlocks = statsLayout.filter((p) => p.visible && blocks[p.id] != null);
 
-      <StoragePanel games={games} />
+  return (
+    <div className="relative isolate flex flex-col gap-7 px-14 pb-16 pt-9">
+      <AmbientBackdrop games={games} />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
+          <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setLayoutOpen(true)}
+          className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+        >
+          <LayoutList size={15} aria-hidden />
+          Personnaliser
+        </button>
+        <button
+          type="button"
+          onClick={() => setRecapOpen(true)}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
+        >
+          <Sparkles size={16} aria-hidden />
+          Ton année {recapYear}
+        </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-[18px] xl:grid-cols-2">
+        {visibleBlocks.map((p) => (
+          <div key={p.id} data-block={p.id} className={`min-w-0 ${STATS_BLOCKS.find((b) => b.id === p.id)?.wide ? 'xl:col-span-2' : ''}`}>
+            {blocks[p.id]}
+          </div>
+        ))}
+      </div>
+
+      {layoutOpen && <StatsLayoutEditor onClose={() => setLayoutOpen(false)} />}
+
 
       {recapOpen && (
         <YearRecapModal
