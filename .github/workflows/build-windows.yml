@@ -1,4 +1,4 @@
-name: Build Windows (.exe)
+name: Build (Windows .exe et Mac .dmg)
 
 on:
   push:
@@ -46,4 +46,38 @@ jobs:
         with:
           name: Steammm-Windows-Installer
           path: dist/*.exe
+          if-no-files-found: error
+
+  # ArcadeX sur Mac : typecheck, tests et .dmg (arm64 + x64) sur un vrai Mac, à chaque envoi.
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build Mac apps
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run build:mac
+
+      - name: Upload .dmg artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcadeX-Mac
+          path: dist/*.dmg
           if-no-files-found: error

@@ -22,6 +22,22 @@ extraResources:
     filter:
       - legendary.exe
       - LEGENDARY-LICENSE.txt
+# Mac : signature « ad hoc » (sans compte Apple) faite par build/after-pack.cjs, pour que l'appli
+# s'ouvre sur Apple Silicon. Pas de mise à jour automatique sur Mac (elle exige un certificat Apple) :
+# l'appli vérifie la dernière release et ouvre sa page (src/main/github-release.ts).
+afterPack: build/after-pack.cjs
+mac:
+  icon: build/icon.png
+  category: public.app-category.games
+  identity: null
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+dmg:
+  artifactName: ArcadeX-${version}-${arch}.${ext}
 win:
   icon: build/icon.ico
   target:

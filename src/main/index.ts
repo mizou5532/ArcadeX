@@ -24,6 +24,8 @@ import { FriendProfileService } from './friend-profile-service';
 import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getSteamLevel, getStoreGenres } from './steam/friends-api';
 import { getAchievements, getOwnedGames } from './steam/api';
 import { AppUpdateService, packagedUpdater } from './updater';
+import { githubCheckOnlyUpdater, releasePageUrl } from './github-release';
+import { fetchJson } from './http';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
@@ -210,8 +212,15 @@ else app.whenReady().then(async () => {
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({
-    updater: packagedUpdater(app.isPackaged, () => autoUpdater),
+    // Mac sans certificat Apple : vérification seulement, « Télécharger » ouvre la page de la release.
+    updater:
+      process.platform === 'darwin'
+        ? app.isPackaged
+          ? githubCheckOnlyUpdater(app.getVersion(), (url) => fetchJson(url, { headers: { Accept: 'application/vnd.github+json' } }))
+          : null
+        : packagedUpdater(app.isPackaged, () => autoUpdater),
     currentVersion: app.getVersion(),
+    ...(process.platform === 'darwin' ? { manualDownload: (v: string) => shell.openExternal(releasePageUrl(v)) } : {}),
   });
   onWindowFocus = () => {
     void service.refreshIfStale(5 * 60_000);

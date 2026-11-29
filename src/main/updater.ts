@@ -78,11 +78,14 @@ export class AppUpdateService extends EventEmitter {
   private beforeCheck: AppUpdateState | null = null;
   private downloading: Promise<void> | null = null;
 
-  constructor(deps: { updater: UpdaterLike | null; currentVersion: string }) {
+  private readonly manualDownload: ((version: string) => Promise<void>) | null;
+
+  constructor(deps: { updater: UpdaterLike | null; currentVersion: string; manualDownload?: (version: string) => Promise<void> }) {
     super();
     this.updater = deps.updater;
     this.currentVersion = deps.currentVersion;
-    this.current = { status: this.updater ? 'idle' : 'unsupported', currentVersion: this.currentVersion };
+    this.manualDownload = deps.manualDownload ?? null;
+    this.current = { status: this.updater ? 'idle' : 'unsupported', currentVersion: this.currentVersion, ...(this.manualDownload ? { manual: true } : {}) };
     if (this.updater) this.attach(this.updater);
   }
 
@@ -131,6 +134,8 @@ export class AppUpdateService extends EventEmitter {
     if (!updater || !(status === 'available' || (status === 'error' && version))) {
       return this.downloading ?? Promise.resolve();
     }
+    // Mac sans certificat : on ouvre la page de la release, l'état reste « disponible ».
+    if (this.manualDownload && version) return this.manualDownload(version).catch((e: unknown) => warn(e));
     this.downloading ??= (async () => {
       this.busy = 'download';
       this.set({ status: 'downloading', version: this.current.version, notes: this.current.notes, percent: 0 });
@@ -238,6 +243,7 @@ export class AppUpdateService extends EventEmitter {
     if (next.percent !== undefined) state.percent = next.percent;
     if (next.error !== undefined) state.error = next.error;
     if (next.failedAction !== undefined) state.failedAction = next.failedAction;
+    if (this.manualDownload) state.manual = true;
     this.current = state;
     this.emit('changed', this.state());
   }

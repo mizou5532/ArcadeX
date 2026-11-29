@@ -45,9 +45,16 @@ function UpdatePopover({ state, onClose }: { state: AppUpdateState; onClose: () 
       {state.status === 'checking' && <div className="text-sm text-subtle">Recherche de mises à jour…</div>}
 
       {state.status === 'available' && (
-        <button type="button" className={PRIMARY_BTN} onClick={() => run(api.downloadAppUpdate())}>
-          Télécharger et installer
-        </button>
+        <>
+          <button type="button" className={PRIMARY_BTN} onClick={() => run(api.downloadAppUpdate())}>
+            {state.manual ? 'Ouvrir la page de téléchargement' : 'Télécharger et installer'}
+          </button>
+          {state.manual && (
+            <p className="m-0 text-xs leading-relaxed text-subtle">
+              Sur Mac, télécharge le fichier .dmg (Apple Silicon : « arm64 », Intel : « x64 ») puis glisse ArcadeX dans Applications pour remplacer l’ancienne version.
+            </p>
+          )}
+        </>
       )}
 
       {state.status === 'downloading' && (

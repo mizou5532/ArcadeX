@@ -108,6 +108,8 @@ export interface AppUpdateState {
   currentVersion: string; version?: string; notes?: string; percent?: number; error?: string;
   /** Avec 'error' : l'opération à relancer (« Réessayer »). */
   failedAction?: 'check' | 'download';
+  /** Mac sans certificat : pas d'installation automatique, « Télécharger » ouvre la page de la release. */
+  manual?: boolean;
 }
 /** N° 38 : intégration Windows (zone de notification, démarrage, notifications). */
 export interface SystemPrefs {
