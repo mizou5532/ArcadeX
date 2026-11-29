@@ -24,6 +24,7 @@ import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
 
 type NewsFilter = 'all' | 'news' | 'patch';
+type MediaTab = 'trailer' | 'official' | 'local' | 'wallpapers';
 
 const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -59,13 +60,13 @@ export default function GameDetail() {
   const toast = useToast();
 
   const [newsFilter, setNewsFilter] = useState<NewsFilter>('all');
-  const [shotTab, setShotTab] = useState<'official' | 'local'>('official');
+  const [mediaTab, setMediaTab] = useState<MediaTab>('official');
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const layout = useDetailLayout();
 
   useEffect(() => {
-    setShotTab('official');
+    setMediaTab('official');
   }, [id]);
 
   const games = library?.games ?? [];
@@ -171,9 +172,6 @@ export default function GameDetail() {
   );
   const screenshots = game.meta?.screenshots ?? [];
   const localScreenshots = details?.localScreenshots ?? [];
-  const hasBothShots = screenshots.length > 0 && localScreenshots.length > 0;
-  const activeShotTab = hasBothShots ? shotTab : localScreenshots.length > 0 ? 'local' : 'official';
-  const activeShots = activeShotTab === 'local' ? localScreenshots : screenshots;
 
   const handleAction = (action: GameAction, g: Game) => {
     void actions[action](g.id);
@@ -447,33 +445,68 @@ export default function GameDetail() {
                   )}
                 </DetailSection>
               );
-            case 'screenshots':
-              if (screenshots.length === 0 && localScreenshots.length === 0) return null;
+            case 'screenshots': {
+              // N° 53 : médias : bande-annonce (avec le son), captures du jeu, mes captures, fonds d'écran.
+              const trailer = game.meta?.trailerUrl;
+              const wallpapers = [...new Set([game.art.hero, game.art.header].filter((u): u is string => !!u))];
+              const tabs: { id: MediaTab; label: string; count?: number }[] = [
+                ...(trailer ? [{ id: 'trailer' as const, label: 'Bande-annonce' }] : []),
+                ...(screenshots.length ? [{ id: 'official' as const, label: 'Captures du jeu', count: screenshots.length }] : []),
+                ...(localScreenshots.length ? [{ id: 'local' as const, label: 'Mes captures', count: localScreenshots.length }] : []),
+                ...(wallpapers.length ? [{ id: 'wallpapers' as const, label: "Fonds d'écran", count: wallpapers.length }] : []),
+              ];
+              if (tabs.length === 0) return null;
+              const active = tabs.some((t) => t.id === mediaTab) ? mediaTab : tabs.find((t) => t.id !== 'trailer')?.id ?? tabs[0].id;
               return (
                 <DetailSection
                   key={id}
-                  title={`Captures (${screenshots.length + localScreenshots.length})`}
+                  title="Médias"
                   collapsedByDefault={collapsed}
                   resetKey={rk}
                   actions={
-                    hasBothShots ? (
-                      <div role="tablist" aria-label="Captures d'écran" className="flex flex-wrap gap-2">
-                        <button type="button" role="tab" aria-selected={activeShotTab === 'official'} onClick={() => setShotTab('official')} className={newsPill(activeShotTab === 'official')}>
-                          Captures du jeu ({screenshots.length})
-                        </button>
-                        <button type="button" role="tab" aria-selected={activeShotTab === 'local'} onClick={() => setShotTab('local')} className={newsPill(activeShotTab === 'local')}>
-                          Mes captures ({localScreenshots.length})
-                        </button>
+                    tabs.length > 1 ? (
+                      <div role="tablist" aria-label="Médias" className="flex flex-wrap gap-2">
+                        {tabs.map((t) => (
+                          <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => setMediaTab(t.id)} className={newsPill(active === t.id)}>
+                            {t.label}
+                            {t.count !== undefined ? ` (${t.count})` : ''}
+                          </button>
+                        ))}
                       </div>
                     ) : undefined
                   }
                 >
-                  {!hasBothShots && localScreenshots.length > 0 && (
-                    <span className="text-sm font-semibold text-soft">Mes captures ({localScreenshots.length})</span>
+                  {active === 'trailer' && trailer && (
+                    <video
+                      key={trailer}
+                      src={trailer}
+                      controls
+                      preload="metadata"
+                      poster={game.art.hero ? imageSrc(game.art.hero) : undefined}
+                      aria-label={`Bande-annonce de ${game.title}`}
+                      className="aspect-video w-full rounded-[18px] bg-black"
+                    />
                   )}
-                  <Carousel key={`${game.id}-${activeShotTab}`} screenshots={activeShots} title={game.title} />
+                  {(active === 'official' || active === 'local') && (
+                    <Carousel key={`${game.id}-${active}`} screenshots={active === 'local' ? localScreenshots : screenshots} title={game.title} />
+                  )}
+                  {active === 'wallpapers' && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {wallpapers.map((u) => (
+                        <figure key={u} className="m-0 flex flex-col gap-2">
+                          <img src={imageSrc(u)} alt="" loading="lazy" className="aspect-video w-full rounded-[14px] object-cover" />
+                          {u.startsWith('https://') && (
+                            <a href={u} target="_blank" rel="noreferrer" className="self-start text-xs font-semibold text-accent hover:underline">
+                              Ouvrir l’image en grand ↗
+                            </a>
+                          )}
+                        </figure>
+                      ))}
+                    </div>
+                  )}
                 </DetailSection>
               );
+            }
             case 'news':
               if (!isSteam) return null;
               return (

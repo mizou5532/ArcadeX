@@ -16,7 +16,7 @@ export interface DetailSectionInfo {
 
 export const DETAIL_SECTIONS: DetailSectionInfo[] = [
   { id: 'about', label: 'À propos', column: 'main' },
-  { id: 'screenshots', label: 'Captures', column: 'main' },
+  { id: 'screenshots', label: 'Médias (captures, bande-annonce)', column: 'main' },
   { id: 'news', label: 'Actus', column: 'main' },
   { id: 'achievements', label: 'Succès', column: 'side' },
   { id: 'tracker', label: 'Mon suivi', column: 'side' },

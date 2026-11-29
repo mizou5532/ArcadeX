@@ -174,7 +174,7 @@ describe('page Fiche de jeu', () => {
     const user = userEvent.setup();
     setup('steam:1030300');
 
-    await user.click(await screen.findByRole('button', { name: /^Captures \(\d+\)$/ }));
+    await user.click(await screen.findByRole('button', { name: 'Médias' }));
     const myTab = await screen.findByRole('tab', { name: /Mes captures \(2\)/ });
     const officialTab = screen.getByRole('tab', { name: /Captures du jeu/ });
     expect(officialTab).toHaveAttribute('aria-selected', 'true');
@@ -276,5 +276,15 @@ describe('page Fiche de jeu', () => {
     expect(await within(links).findByRole('link', { name: /Carte/ })).toHaveAttribute('href', 'https://mapgenie.io/silksong');
     await user.click(within(links).getByRole('button', { name: 'Supprimer le lien Carte' }));
     expect(within(links).queryByRole('link', { name: /Carte/ })).toBeNull();
+  });
+
+  it('regroupe les médias : captures, mes captures et fonds d’écran (n° 53)', async () => {
+    const user = userEvent.setup();
+    setup('steam:1030300');
+    await user.click(await screen.findByRole('button', { name: 'Médias' }));
+    const tabs = screen.getByRole('tablist', { name: 'Médias' });
+    expect(within(tabs).getByRole('tab', { name: /Captures du jeu/ })).toHaveAttribute('aria-selected', 'true');
+    await user.click(within(tabs).getByRole('tab', { name: /Fonds d'écran/ }));
+    expect(screen.getAllByRole('link', { name: /Ouvrir l’image en grand/ }).length).toBeGreaterThan(0);
   });
 });
