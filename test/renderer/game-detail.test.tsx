@@ -40,7 +40,7 @@ describe('page Fiche de jeu', () => {
     const user = userEvent.setup();
     setup('steam:1030300');
 
-    expect(await screen.findByText('16/52')).toBeInTheDocument();
+    expect((await screen.findAllByText('16/52'))[0]).toBeInTheDocument();
     expect(screen.getByText('91')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Actus' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Succès' })).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('page Fiche de jeu', () => {
     // Bouton « Fiche suivante » → Silksong (2 / 3)
     await user.click(screen.getByRole('button', { name: /Fiche suivante/ }));
     expect(await screen.findByText('2 / 3')).toBeInTheDocument();
-    expect(await screen.findByText('16/52')).toBeInTheDocument();
+    expect((await screen.findAllByText('16/52'))[0]).toBeInTheDocument();
 
     // Flèche → → Outer Wilds (3 / 3)
     await user.keyboard('{ArrowRight}');
@@ -259,7 +259,7 @@ describe('page Fiche de jeu', () => {
   it('se personnalise : section masquée, repliée ou déplacée pour toutes les fiches (n° 50)', async () => {
     const user = userEvent.setup();
     setup('steam:1030300');
-    await screen.findByText('16/52');
+    await screen.findAllByText('16/52');
     expect(screen.getByRole('heading', { name: 'À propos' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Personnaliser la fiche/ }));

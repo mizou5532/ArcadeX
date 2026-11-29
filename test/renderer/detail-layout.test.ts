@@ -12,9 +12,17 @@ describe('disposition de la fiche (n° 50)', () => {
     expect(l).toHaveLength(DEFAULT_DETAIL_LAYOUT.length);
   });
 
+  it('insère « Tes amis » juste après « Succès » dans une disposition enregistrée', () => {
+    const saved = DEFAULT_DETAIL_LAYOUT.filter((p) => p.id !== 'friends').reverse();
+    const l = normalizeDetailLayout(saved);
+    const ids = l.map((p) => p.id);
+    expect(ids.indexOf('friends')).toBe(ids.indexOf('achievements') + 1);
+    expect(l.find((p) => p.id === 'friends')).toEqual({ id: 'friends', visible: true, collapsed: false });
+  });
+
   it('déplace une section seulement parmi celles de sa colonne', () => {
     const moved = moveSection(DEFAULT_DETAIL_LAYOUT, 'achievements', 1);
-    expect(sectionsOf(moved, 'side').map((p) => p.id).slice(0, 2)).toEqual(['tracker', 'achievements']);
+    expect(sectionsOf(moved, 'side').map((p) => p.id).slice(0, 2)).toEqual(['friends', 'achievements']);
     expect(moveSection(DEFAULT_DETAIL_LAYOUT, 'about', -1)).toBe(DEFAULT_DETAIL_LAYOUT);
     expect(moveSection(DEFAULT_DETAIL_LAYOUT, 'news', 1)).toBe(DEFAULT_DETAIL_LAYOUT);
   });

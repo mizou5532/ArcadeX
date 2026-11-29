@@ -19,6 +19,7 @@ import { Hero } from '../components/Hero';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
+import { FriendsDetailCard } from '../components/FriendsSection';
 import { GameLinks } from '../components/GameLinks';
 import { GameJournal } from '../components/GameJournal';
 import { GameTodos } from '../components/GameTodos';
@@ -618,6 +619,9 @@ export default function GameDetail() {
                   )}
                 </DetailSection>
               );
+            case 'friends':
+              if (!isSteam) return null;
+              return <FriendsDetailCard key={id} game={game} collapsed={collapsed} resetKey={rk} />;
             case 'tracker':
               return (
                 <DetailSection key={id} card title="Mon suivi" collapsedByDefault={collapsed} resetKey={rk}>

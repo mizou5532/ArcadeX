@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
  * (ordre dans sa colonne) et « repliée par défaut » (titre seul, un clic l'ouvre). Gardée sur ce PC.
  */
 
-export type DetailSectionId = 'about' | 'history' | 'journal' | 'todos' | 'duration' | 'dlc' | 'screenshots' | 'news' | 'achievements' | 'tracker' | 'info' | 'links' | 'similar';
+export type DetailSectionId = 'about' | 'history' | 'journal' | 'todos' | 'duration' | 'dlc' | 'screenshots' | 'news' | 'achievements' | 'friends' | 'tracker' | 'info' | 'links' | 'similar';
 
 export interface DetailSectionInfo {
   id: DetailSectionId;
@@ -21,6 +21,7 @@ export const DETAIL_SECTIONS: DetailSectionInfo[] = [
   { id: 'screenshots', label: 'Médias (captures, bande-annonce)', column: 'main' },
   { id: 'news', label: 'Actus', column: 'main' },
   { id: 'achievements', label: 'Succès', column: 'side' },
+  { id: 'friends', label: 'Tes amis', column: 'side' },
   { id: 'tracker', label: 'Mon suivi', column: 'side' },
   { id: 'todos', label: 'À faire', column: 'side' },
   { id: 'duration', label: 'Durée pour finir', column: 'side' },
@@ -44,7 +45,10 @@ export const DEFAULT_DETAIL_LAYOUT: DetailLayout = DETAIL_SECTIONS.map((s) => ({
 
 const KNOWN = new Set<string>(DETAIL_SECTIONS.map((s) => s.id));
 
-/** Relit une disposition enregistrée : sections inconnues ignorées, nouvelles sections ajoutées à la fin. */
+/**
+ * Relit une disposition enregistrée : sections inconnues ignorées ; une nouvelle section est insérée
+ * juste après celle qui la précède dans l'ordre par défaut (ex. « Tes amis » après « Succès »).
+ */
 export function normalizeDetailLayout(raw: unknown): DetailLayout {
   const out: DetailLayout = [];
   const seen = new Set<string>();
@@ -62,7 +66,19 @@ export function normalizeDetailLayout(raw: unknown): DetailLayout {
       });
     }
   }
-  for (const d of DEFAULT_DETAIL_LAYOUT) if (!seen.has(d.id)) out.push({ ...d });
+  DEFAULT_DETAIL_LAYOUT.forEach((d, i) => {
+    if (seen.has(d.id)) return;
+    let at = out.length;
+    for (let j = i - 1; j >= 0; j--) {
+      const k = out.findIndex((p) => p.id === DEFAULT_DETAIL_LAYOUT[j].id);
+      if (k >= 0) {
+        at = k + 1;
+        break;
+      }
+    }
+    out.splice(at, 0, { ...d });
+    seen.add(d.id);
+  });
   return out;
 }
 

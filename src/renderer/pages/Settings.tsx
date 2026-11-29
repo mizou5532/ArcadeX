@@ -617,6 +617,18 @@ export default function Settings() {
             </button>
           </div>
         </form>
+
+        {!isWelcome && settings?.steam.configured && systemPrefs && (
+          <AppearanceSwitch
+            label="Afficher mes amis Steam"
+            hint="Qui est en ligne et à quoi il joue (barre du haut), et tes amis qui ont un jeu sur sa fiche"
+            on={systemPrefs.showFriends !== false}
+            onChange={(on) => {
+              changeSystem({ showFriends: on });
+              void queryClient.invalidateQueries({ queryKey: ['gameFriends'] });
+            }}
+          />
+        )}
       </section>
 
       {/* Step 2: Epic */}

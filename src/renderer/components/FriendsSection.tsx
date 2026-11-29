@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { formatLastPlayed, formatPlaytime } from '@shared/format';
+import type { FriendGameEntry, Game } from '@shared/types';
+import { useGameFriends, useSettings } from '../hooks';
+import { DetailSection } from './DetailSection';
+import { FriendAvatar } from './FriendsButton';
+
+const VISIBLE = 8;
+
+function Achievements({ value, loading }: { value: FriendGameEntry['achievements']; loading: boolean }) {
+  if (value === undefined && loading) return <span className="text-xs text-subtle">…</span>;
+  if (!value || value.total === 0) return <span className="text-xs text-subtle">—</span>;
+  const pct = Math.round((value.unlocked / value.total) * 100);
+  return (
+    <span className="flex items-center gap-2">
+      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-fg/10" aria-hidden>
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
+      </span>
+      <span className="text-xs font-semibold tabular-nums text-soft">
+        {value.unlocked}/{value.total}
+      </span>
+    </span>
+  );
+}
+
+function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, inGame, me = false }: {
+  name: string;
+  avatarUrl?: string;
+  playtime: number | null;
+  lastPlayed: string | null;
+  achievements: FriendGameEntry['achievements'];
+  loadingAch: boolean;
+  inGame: boolean;
+  me?: boolean;
+}) {
+  const never = playtime === 0;
+  return (
+    <li className={`flex items-center gap-3 rounded-xl px-2 py-2 ${me ? 'bg-fg/[.04]' : ''}`}>
+      <FriendAvatar name={name} url={avatarUrl} size={34} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-sm font-semibold text-text">{name}</span>
+          {inGame && <span className="shrink-0 rounded-full bg-recent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-recent">En jeu</span>}
+        </span>
+        <span className="truncate text-xs text-subtle">
+          {never ? 'Jamais lancé' : `${formatPlaytime(playtime)} · ${formatLastPlayed(lastPlayed, playtime)}`}
+        </span>
+      </span>
+      {!never && <Achievements value={achievements} loading={loadingAch} />}
+    </li>
+  );
+}
+
+/** Carte repliable de la fiche : absente (pas même son bouton « Replier ») quand les amis sont indisponibles. */
+export function FriendsDetailCard({ game, collapsed, resetKey }: { game: Game; collapsed: boolean; resetKey: string }) {
+  const appId = game.platform === 'steam' ? game.id.replace(/^steam:/, '') : null;
+  const { data } = useGameFriends(appId, false);
+  if (!appId || !data || data.status === 'unavailable') return null;
+  return (
+    <DetailSection card title="Tes amis" collapsedByDefault={collapsed} resetKey={resetKey}>
+      <FriendsSection game={game} />
+    </DetailSection>
+  );
+}
+
+/** Section « Tes amis » de la fiche d'un jeu Steam (spec 2026-11-29-friends-design §5.5). */
+export function FriendsSection({ game }: { game: Game }) {
+  const appId = game.platform === 'steam' ? game.id.replace(/^steam:/, '') : null;
+  const quick = useGameFriends(appId, false);
+  const full = useGameFriends(quick.data?.status === 'ok' && quick.data.owners.some((o) => o.playtimeMinutes > 0) ? appId : null, true);
+  const { data: settings } = useSettings();
+  const [expanded, setExpanded] = useState(false);
+
+  const data = full.data ?? quick.data;
+  if (!appId || !data || data.status === 'unavailable') return null;
+  const owners = data.owners;
+  const shown = expanded ? owners : owners.slice(0, VISIBLE);
+  const myAch = game.achievements ? { unlocked: game.achievements.unlocked, total: game.achievements.total } : null;
+
+  return (
+    <aside aria-label="Tes amis" className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+      <h2 className="m-0 font-display text-2xl font-extrabold">Tes amis</h2>
+      {data.status === 'loading-games' ? (
+        <p className="m-0 text-sm text-subtle">Chargement des jeux de tes amis…</p>
+      ) : (
+        <>
+          <ul className="-mx-2 m-0 flex list-none flex-col gap-0.5 p-0">
+            <Row
+              me
+              name="Toi"
+              avatarUrl={settings?.steam.avatarUrl}
+              playtime={game.playtimeMinutes}
+              lastPlayed={game.lastPlayed}
+              achievements={myAch}
+              loadingAch={false}
+              inGame={false}
+            />
+            {shown.map((o) => (
+              <Row
+                key={o.steamId}
+                name={o.name}
+                avatarUrl={o.avatarUrl}
+                playtime={o.playtimeMinutes}
+                lastPlayed={o.lastPlayed}
+                achievements={o.achievements}
+                loadingAch={full.isFetching || (!full.data && full.fetchStatus !== 'idle')}
+                inGame={o.inGame}
+              />
+            ))}
+          </ul>
+          {owners.length === 0 && <p className="m-0 text-sm text-subtle">Aucun de tes amis (au profil public) n&apos;a ce jeu.</p>}
+          {!expanded && owners.length > VISIBLE && (
+            <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
+              Voir les {owners.length - VISIBLE} autres
+            </button>
+          )}
+          {data.privateCount > 0 && (
+            <p className="m-0 text-xs text-subtle">
+              {data.privateCount === 1 ? '1 ami au profil privé' : `${data.privateCount} amis au profil privé`} : impossible de savoir s&apos;ils l&apos;ont.
+            </p>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}

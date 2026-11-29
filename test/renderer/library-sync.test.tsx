@@ -51,7 +51,7 @@ describe('synchronisation de la bibliothèque', () => {
     expect(after.game).toMatchObject({ favorite: true, collections: ['À finir'], playtimeMinutes: 3006 });
     expect(after.achievements).toBe(before.achievements); // succès et actus en cache gardés
     expect(after.news).toBe(before.news);
-    expect(await screen.findByText(/50,1/)).toBeInTheDocument(); // temps de jeu lu dans la fiche
+    expect((await screen.findAllByText(/50,1/))[0]).toBeInTheDocument(); // temps de jeu lu dans la fiche
     expect(details).toHaveBeenCalledTimes(1); // aucun nouvel appel réseau
   });
 });
