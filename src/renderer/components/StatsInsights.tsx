@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatPlaytime } from '@shared/format';
 import {
+  computeBacklog,
   computeAchievementInsights, computeBadges, computeFunFacts, computeHabits, computeLibraryInsights, periodStats, presetPeriods,
   type PeriodPreset, type Session,
 } from '@shared/insights';
@@ -317,6 +318,41 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+// ---- n° 65 ------------------------------------------------------------------------------------
+
+export function BacklogBlock({ games, activity }: { games: Game[]; activity: ActivityDay[] }) {
+  const b = useMemo(() => computeBacklog(games, activity, new Date()), [games, activity]);
+  const fullDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return (
+    <Card title="Backlog" subtitle={`${intFmt.format(b.games)} jeux pas encore finis · durée connue pour ${intFmt.format(b.withDuration)}`}>
+      {b.withDuration === 0 ? (
+        <Empty>Connecte IGDB dans les Réglages : Steammm connaîtra la durée de tes jeux et calculera le temps pour tout finir.</Empty>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Tile label="Pour tout finir" value={formatPlaytime(b.remainingMinutes)} hint={`soit ${intFmt.format(Math.round(b.remainingMinutes / 60 / 24))} jours non-stop`} />
+            <Tile
+              label="Fin estimée"
+              value={b.finishDate ? fullDate.format(new Date(`${b.finishDate}T12:00:00Z`)) : '—'}
+              hint={b.dailyPace ? `à ton rythme (${formatPlaytime(Math.round(b.dailyPace))} par jour)` : 'joue un peu pour estimer ton rythme'}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Les plus courts à finir</span>
+            {b.shortest.map(({ game, remaining }) => (
+              <Link key={game.id} to={gamePath(game.id)} className="flex items-center gap-3 rounded-[12px] px-2 py-1.5 hover:bg-fg/[.04]">
+                <div className="h-[42px] w-[28px] shrink-0 overflow-hidden rounded-md bg-surface-2"><CoverArt game={game} compact /></div>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{game.title}</span>
+                <span className="shrink-0 text-xs text-subtle">≈ {formatPlaytime(remaining)}</span>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
     </Card>
   );
 }

@@ -104,3 +104,24 @@ describe('IgdbClient', () => {
     expect(e.status).toBe(403);
   });
 });
+
+describe('IgdbClient.timeToBeat (n° 64)', () => {
+  it('trouve le jeu puis ses durées (secondes → minutes)', async () => {
+    const bodies: string[] = [];
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('twitch')) return tok();
+      bodies.push(`${url} ${String(init?.body)}`);
+      if (url.endsWith('/games')) return new Response(JSON.stringify([{ id: 7, name: 'Hades II' }, { id: 3, name: 'Hades' }]), { status: 200 });
+      return new Response(JSON.stringify([{ hastily: 82800, normally: 129600, completely: 345600 }]), { status: 200 });
+    });
+    vi.stubGlobal('fetch', f);
+    expect(await mk().timeToBeat('Hades')).toEqual({ source: 'igdb', main: 1380, extra: 2160, completionist: 5760 });
+    expect(bodies[1]).toContain('game_time_to_beats');
+    expect(bodies[1]).toContain('where game_id = 3;');
+  });
+
+  it('renvoie null sans jeu ou sans durées', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.includes('twitch') ? tok() : new Response('[]', { status: 200 }))));
+    expect(await mk().timeToBeat('Inconnu')).toBeNull();
+  });
+});

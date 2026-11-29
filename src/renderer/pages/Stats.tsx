@@ -23,7 +23,7 @@ import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { StoragePanel } from '../components/StoragePanel';
 import { YearRecapModal } from '../components/YearRecapModal';
 import { StatsLayoutEditor } from '../components/StatsLayoutEditor';
-import { AchievementsBlock, BadgesBlock, CompareBlock, FunBlock, HabitsBlock, LibraryBlock } from '../components/StatsInsights';
+import { AchievementsBlock, BacklogBlock, BadgesBlock, CompareBlock, FunBlock, HabitsBlock, LibraryBlock } from '../components/StatsInsights';
 import { STATS_BLOCKS, useStatsLayout, type StatsBlockId } from '../stats-layout';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
@@ -437,6 +437,7 @@ export default function Stats() {
     achievements: <AchievementsBlock games={games} />,
     fun: <FunBlock games={games} activity={activity} sessions={sessions} />,
     badges: <BadgesBlock games={games} activity={activity} sessions={sessions} />,
+    backlog: <BacklogBlock games={games} activity={activity} />,
   };
   const visibleBlocks = statsLayout.filter((p) => p.visible && blocks[p.id] != null);
 

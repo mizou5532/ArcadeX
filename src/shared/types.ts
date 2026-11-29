@@ -9,11 +9,14 @@ export interface Achievement {
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
 export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
 export interface SteamReviews { score: number; label: string; total: number }
+export interface TimeToBeat { main?: number; extra?: number; completionist?: number; source: 'igdb' }
 export interface GameMeta {
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
   releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
   steamReviews?: SteamReviews;
   trailerUrl?: string;
+  /** N° 64 : durées pour finir (minutes) : histoire, + extras, 100 %. null = cherché, introuvable. */
+  timeToBeat?: TimeToBeat | null;
   fetchedAt: string;
 }
 /** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */

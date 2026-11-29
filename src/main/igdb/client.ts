@@ -1,8 +1,9 @@
-import type { Game, GameMeta } from '@shared/types';
+import type { Game, GameMeta, TimeToBeat } from '@shared/types';
 import { fetchJson, HttpError, RateLimiter } from '../http';
 
 const TOKEN_URL = 'https://id.twitch.tv/oauth2/token';
 const GAMES_URL = 'https://api.igdb.com/v4/games';
+const TTB_URL = 'https://api.igdb.com/v4/game_time_to_beats';
 const IMG = 'https://images.igdb.com/igdb/image/upload';
 const FIELDS =
   'name,aggregated_rating,summary,first_release_date,genres.name,themes.name,game_modes.name,cover.image_id,screenshots.image_id,artworks.image_id,involved_companies.company.name,involved_companies.developer';
@@ -44,9 +45,9 @@ export class IgdbClient {
     return r.access_token;
   }
 
-  private async query(body: string): Promise<IgdbGame[]> {
+  private async query<T = IgdbGame>(body: string, url: string = GAMES_URL): Promise<T[]> {
     const call = (token: string) =>
-      fetchJson<IgdbGame[]>(GAMES_URL, {
+      fetchJson<T[]>(url, {
         method: 'POST',
         headers: { 'Client-ID': this.creds.clientId, Authorization: `Bearer ${token}`, Accept: 'application/json' },
         body,
@@ -86,5 +87,31 @@ export class IgdbClient {
     if (g.cover) art.cover = img(g.cover.image_id, 't_cover_big_2x');
     if (g.artworks?.[0]) art.hero = img(g.artworks[0].image_id, 't_1080p');
     return { ...meta, art };
+  }
+
+  /**
+   * N° 64 : durées pour finir (endpoint officiel `game_time_to_beats`, en secondes → minutes).
+   * null si le jeu ou ses durées sont introuvables.
+   */
+  async timeToBeat(title: string): Promise<TimeToBeat | null> {
+    const clean = cleanTitle(title);
+    const safe = clean.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const found = await this.query<{ id?: number; name?: string }>(`search "${safe}"; fields id,name; limit 5;`);
+    const want = norm(clean);
+    const g = found.find((r) => r.name && norm(r.name) === want) ?? found[0];
+    if (!g?.id) return null;
+    const rows = await this.query<{ hastily?: number; normally?: number; completely?: number }>(
+      `fields hastily,normally,completely; where game_id = ${Math.trunc(g.id)};`,
+      TTB_URL,
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const min = (s?: number) => (typeof s === 'number' && s > 0 ? Math.round(s / 60) : undefined);
+    const out: TimeToBeat = { source: 'igdb' };
+    const main = min(r.hastily), extra = min(r.normally), full = min(r.completely);
+    if (main) out.main = main;
+    if (extra) out.extra = extra;
+    if (full) out.completionist = full;
+    return main || extra || full ? out : null;
   }
 }

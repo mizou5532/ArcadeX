@@ -352,3 +352,45 @@ export function presetPeriods(preset: PeriodPreset, now: Date): [Period, Period]
   const pLast = new Date(Date.UTC(y, m, 0));
   return [{ from: ymd(first), to: ymd(last) }, { from: ymd(pFirst), to: ymd(pLast) }];
 }
+
+// ---- n° 64 et 65 : durées pour finir et backlog ------------------------------------------------
+
+/** Progression vers la fin de l'histoire (0–100) d'après le temps joué ; null sans durée connue. */
+export function beatProgress(g: Game): number | null {
+  const main = g.meta?.timeToBeat?.main ?? g.meta?.timeToBeat?.extra;
+  if (!main) return null;
+  return Math.min(100, Math.round((playtime(g) / main) * 100));
+}
+
+export interface Backlog {
+  games: number;
+  withDuration: number;
+  remainingMinutes: number;
+  /** Minutes jouées par jour en moyenne sur les 90 derniers jours. */
+  dailyPace: number | null;
+  finishDate: string | null;
+  shortest: { game: Game; remaining: number }[];
+}
+
+/** Jeux à finir (ni terminés ni abandonnés, et lancés ou marqués « À jouer ») et temps restant. */
+export function computeBacklog(games: Game[], activity: ActivityDay[], now: Date): Backlog {
+  const todo = games.filter((g) => !isFinished(g) && g.status !== 'abandoned' && !g.hidden);
+  const rows = todo
+    .map((g) => {
+      const main = g.meta?.timeToBeat?.main ?? g.meta?.timeToBeat?.extra;
+      return main ? { game: g, remaining: Math.max(0, main - playtime(g)) } : null;
+    })
+    .filter((x): x is { game: Game; remaining: number } => x !== null && x.remaining > 0);
+  const remaining = rows.reduce((s, r) => s + r.remaining, 0);
+  const since = dayKey(new Date(now.getTime() - 90 * DAY))!;
+  const recent = activity.filter((d) => d.date > since).reduce((s, d) => s + d.minutes, 0);
+  const pace = recent > 0 ? recent / 90 : null;
+  return {
+    games: todo.length,
+    withDuration: rows.length,
+    remainingMinutes: remaining,
+    dailyPace: pace,
+    finishDate: pace && remaining > 0 ? dayKey(new Date(now.getTime() + (remaining / pace) * DAY)) : null,
+    shortest: rows.sort((a, b) => a.remaining - b.remaining).slice(0, 5),
+  };
+}

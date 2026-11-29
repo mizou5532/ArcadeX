@@ -82,3 +82,22 @@ describe('stats avancées (n° 58 à 63)', () => {
     expect(presetPeriods('week', NOW)[0]).toEqual({ from: '2026-11-23', to: '2026-11-29' });
   });
 });
+
+describe('durées et backlog (n° 64, 65)', () => {
+  it('calcule la progression et le temps restant pour tout finir', async () => {
+    const { beatProgress, computeBacklog } = await import('../../src/shared/insights');
+    const m = (main: number) => ({ genres: [], tags: [], screenshots: [], fetchedAt: '', timeToBeat: { source: 'igdb' as const, main } });
+    const games = [
+      game('steam:1', { playtimeMinutes: 300, meta: m(600) }),
+      game('steam:2', { playtimeMinutes: 0, meta: m(120) }),
+      game('steam:3', { playtimeMinutes: 900, meta: m(600), status: 'completed' }),
+      game('steam:4', { playtimeMinutes: 10 }),
+    ];
+    expect(beatProgress(games[0])).toBe(50);
+    expect(beatProgress(games[3])).toBeNull();
+    const b = computeBacklog(games, [{ date: '2026-11-20', minutes: 900, games: [] }], NOW);
+    expect(b).toMatchObject({ games: 3, withDuration: 2, remainingMinutes: 420, dailyPace: 10 });
+    expect(b.finishDate).toBe('2027-01-09'); // 420 min à 10 min par jour = 42 jours
+    expect(b.shortest.map((x) => x.game.id)).toEqual(['steam:2', 'steam:1']);
+  });
+});

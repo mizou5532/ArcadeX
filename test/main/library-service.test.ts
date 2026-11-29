@@ -886,3 +886,25 @@ describe('LibraryService — journal et « À faire » (n° 55, 56)', () => {
     expect((await storage.readUserData()).todos).toBeUndefined();
   });
 });
+
+describe('LibraryService — durées pour finir (n° 64)', () => {
+  it('charge les durées en arrière-plan avec IGDB, une fois, et les garde', async () => {
+    const timeToBeat = vi.fn(async (title: string) => (title === 'Jeu 1' ? { source: 'igdb' as const, main: 600 } : null));
+    const { storage, service } = setup({
+      igdbFactory: () => ({ findGame: async () => null, timeToBeat }) as unknown as IgdbClient,
+      enrich: async (g) => g,
+    });
+    await storage.writeCache({ games: [game('steam:1', { meta: meta() }), game('steam:2', { meta: meta() }), game('steam:3')], refreshedAt: null });
+    await storage.writeSecrets({ igdb: { clientId: 'a', clientSecret: 'b' } });
+    await service.snapshot(); // charge le cache
+    service.retryEnrichment();
+    await service.idle();
+    const s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:1')!.meta!.timeToBeat).toEqual({ source: 'igdb', main: 600 });
+    expect(s.games.find((g) => g.id === 'steam:2')!.meta!.timeToBeat).toBeNull();
+    expect(timeToBeat).toHaveBeenCalledTimes(2); // steam:3 sans métadonnées : ignoré
+    service.retryEnrichment();
+    await service.idle();
+    expect(timeToBeat).toHaveBeenCalledTimes(2);
+  });
+});

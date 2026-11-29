@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, GameHistory, PlaySession,
+  ArtKind, ArtSearchResult, CustomArt, GameHistory, PlaySession, TimeToBeat,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -148,6 +148,7 @@ export class LibraryService extends EventEmitter {
   private enrichProgress: { done: number; total: number } | null = null;
   private readonly tried = new Set<string>(); // enrichment attempted this session
   private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
+  private readonly ttbTried = new Set<string>(); // n° 64 : durées pour finir tentées cette session
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -578,7 +579,7 @@ export class LibraryService extends EventEmitter {
       this.enrichAgain = true;
       return;
     }
-    this.enriching = this.enrichAll().then(() => this.loadRecentAchievements()).finally(() => {
+    this.enriching = this.enrichAll().then(() => this.loadRecentAchievements()).then(() => this.loadTimeToBeat()).finally(() => {
       this.enriching = null;
       if (this.enrichAgain) {
         this.enrichAgain = false;
@@ -620,7 +621,12 @@ export class LibraryService extends EventEmitter {
       }
       if (enriched === next) continue;
       // Only take what enrichment produces: the game may have changed meanwhile (update state…).
-      if (this.patch(next.id, (g) => ({ ...g, meta: enriched.meta, art: enriched.art }))) pending++;
+      // La durée pour finir (n° 64) est chargée à part : la garder quand les métadonnées sont rafraîchies.
+      if (this.patch(next.id, (g) => ({
+        ...g,
+        meta: enriched.meta && g.meta?.timeToBeat !== undefined ? { ...enriched.meta, timeToBeat: g.meta.timeToBeat } : enriched.meta,
+        art: enriched.art,
+      }))) pending++;
       if (pending >= ENRICH_BATCH) await flush();
     }
     const announced = this.enrichProgress !== null;
@@ -656,6 +662,42 @@ export class LibraryService extends EventEmitter {
       if (!list) continue;
       const summary = summarize(list);
       if (this.patch(g.id, (x) => ({ ...x, achievements: summary }))) pending++;
+      if (pending >= ENRICH_BATCH) await flush();
+    }
+    if (pending > 0) await flush();
+  }
+
+  /**
+   * N° 64 : durées pour finir (IGDB, identifiants Twitch requis) en arrière-plan, une fois par jeu
+   * et par session : jeux non terminés joués récemment d'abord. Introuvable = null (pas de nouvel essai).
+   */
+  private async loadTimeToBeat(): Promise<void> {
+    if (this.isDemo) return;
+    const { igdb } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
+    if (!igdb) return;
+    const client = this.deps.igdbFactory(igdb);
+    if (typeof client.timeToBeat !== 'function') return;
+    const playedAt = (g: Game) => (g.lastPlayed ? Date.parse(g.lastPlayed) || 0 : 0);
+    const done = (g: Game) => g.status === 'completed' || g.status === '100%';
+    const queue = this.games
+      .filter((g) => g.meta && g.meta.timeToBeat === undefined && !this.ttbTried.has(g.id))
+      .sort((a, b) => Number(done(a)) - Number(done(b)) || playedAt(b) - playedAt(a) || (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0));
+    let pending = 0;
+    const flush = async () => {
+      pending = 0;
+      await this.persistCache();
+      this.emitChanged();
+    };
+    for (const g of queue) {
+      if (this.isDemo) break;
+      this.ttbTried.add(g.id);
+      let ttb: TimeToBeat | null;
+      try {
+        ttb = await client.timeToBeat(g.title);
+      } catch {
+        continue; // réseau ou quota : nouvel essai à la prochaine session
+      }
+      if (this.patch(g.id, (x) => (x.meta ? { ...x, meta: { ...x.meta, timeToBeat: ttb } } : x))) pending++;
       if (pending >= ENRICH_BATCH) await flush();
     }
     if (pending > 0) await flush();
@@ -1078,6 +1120,7 @@ export class LibraryService extends EventEmitter {
     this.errors = [];
     this.tried.clear();
     this.achievementsTried.clear();
+    this.ttbTried.clear();
     this.emitChanged();
     this.refreshSoon();
   }

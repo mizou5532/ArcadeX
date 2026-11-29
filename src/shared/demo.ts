@@ -122,6 +122,14 @@ function toGame(r: Row): Game {
     collections: [], favorite: false,
     update: installed ? (r.update ?? UP) : null,
   };
+  // N° 64 : durées pour finir d'exemple (quelques jeux sans durée connue).
+  const h = [...r.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 3);
+  if (h % 5 !== 0) {
+    const main = 360 + (h % 40) * 60;
+    game.meta!.timeToBeat = { source: 'igdb', main, extra: Math.round(main * 1.6), completionist: Math.round(main * 2.8) };
+  } else {
+    game.meta!.timeToBeat = null;
+  }
   if (r.critic !== null) {
     game.meta!.criticScore = r.critic;
     game.meta!.criticSource = r.platform === 'steam' ? 'metacritic' : 'igdb';
