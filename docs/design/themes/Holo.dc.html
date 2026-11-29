@@ -29,6 +29,7 @@ body{margin:0}
 <section style="display:grid;grid-template-columns:330px minmax(0,1fr);gap:48px;align-items:center;flex:1">
 <div style="display:flex;flex-direction:column;align-items:center;gap:18px">
 <div class="holo-card" style="--r:-3deg;width:290px;height:400px;border-radius:20px;background:#5b6b2e;border:8px solid #f5c542;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:18px;animation:holo-deal .7s ease both">
+<img src="/_blob/19b3bbdc089c016111835b6988b50d04" alt="" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
 <div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 45%,rgba(140,255,230,.35) 50%,rgba(255,150,240,.35) 55%,transparent 70%);background-size:200% 100%;animation:holo-sweep 3.5s linear infinite;mix-blend-mode:overlay"></div>
 <div style="position:relative;display:flex;justify-content:space-between;font-weight:800"><span>Brotato</span><span>★★★★</span></div>
 <div style="position:relative;background:rgba(15,59,46,.85);border-radius:12px;padding:12px;font-size:14px;line-height:1.5">
@@ -41,8 +42,10 @@ body{margin:0}
 <h2 style="margin:0;font-weight:700;font-size:20px;color:#a9dcc4">Ta main</h2>
 <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px">
 <sc-for list="{{cards}}" as="c" hint-placeholder-count="10">
-<div class="holo-card" style="--r:{{c.r}};height:210px;border-radius:14px;background:{{c.c}};border:5px solid {{c.b}};box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;animation:holo-deal .6s {{c.d}} ease both">
-<span style="font-weight:700;font-size:14px;background:rgba(15,59,46,.8);border-radius:8px;padding:6px 8px">{{c.t}}</span>
+<div class="holo-card" style="--r:{{c.r}};position:relative;overflow:hidden;height:220px;border-radius:14px;background:{{c.c}};border:5px solid {{c.b}};box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;animation:holo-deal .6s {{c.d}} ease both">
+<img src="{{c.img}}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.4) 48%,rgba(255,150,240,.25) 55%,transparent 68%);background-size:200% 100%;animation:holo-sweep {{c.s}} linear infinite;mix-blend-mode:overlay"></div>
+<span style="position:relative;font-weight:700;font-size:14px;background:rgba(15,59,46,.85);border-radius:8px;padding:6px 8px">{{c.t}}</span>
 </div>
 </sc-for>
 </div>
@@ -54,8 +57,8 @@ body{margin:0}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
 renderVals() {
-const g = [['Counter-Strike 2','#a5621a',909],['Fortnite','#22608a',621],['Marvel Rivals','#8a6a12',352],['GTA V Legacy','#3f5a2a',314],['Wallpaper Engine','#2f3b4f',161],['REMATCH','#1f55a8',42],['Vampire Survivors','#7a1f2b',11],['PEAK','#6a3fae',10],['Megabonk','#8a4a12',5],['Sol Cesto','#8f2a20',0]];
-return { cards: g.map((x, i) => ({ t: x[0], c: x[1], b: x[2] >= 100 ? '#f5c542' : x[2] >= 10 ? '#c9d3dc' : '#b07a4a', r: ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg', d: (i * 0.06).toFixed(2) + 's' })) };
+const g = [['Counter-Strike 2','#a5621a',909,'1b9f612b32d9696131315346234cad78'],['Fortnite','#22608a',621,'58355e885d82830d271765def1ed1e4d'],['Marvel Rivals','#8a6a12',352,'8f6477291ffe4d46f6cf1c78cf7da685'],['GTA V Legacy','#3f5a2a',314,'c2800581499c1bd4ef3fd1be1010540f'],['Wallpaper Engine','#2f3b4f',161,'061949602f18294e681e061b9b4e011e'],['REMATCH','#1f55a8',42,'abe3d88a5fd50df596b24da7ff61a2dc'],['Vampire Survivors','#7a1f2b',11,'526fa98d46a6d6b2e075c304d15efc8d'],['PEAK','#6a3fae',10,'76139017349a0a3465ac02ed49424bc5'],['Megabonk','#8a4a12',5,'b6f544225de6a88a9f0b0def1dfb0ed0'],['Sol Cesto','#8f2a20',0,'e152b3fdacf13aadcd0235fe5f3ef21f']];
+return { cards: g.map((x, i) => ({ t: x[0], c: x[1], img: '/_blob/' + x[3], s: (3 + i * 0.37).toFixed(2) + 's', b: x[2] >= 100 ? '#f5c542' : x[2] >= 10 ? '#c9d3dc' : '#b07a4a', r: ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg', d: (i * 0.06).toFixed(2) + 's' })) };
 }
 }
 </script>

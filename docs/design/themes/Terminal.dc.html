@@ -24,7 +24,8 @@ body{margin:0}
 <div style="display:flex;gap:28px;color:#8dffaa">
 <a href="#" style="color:#33ff66">[F1] accueil</a><a href="#" style="color:#8dffaa">[F2] biblio</a><a href="#" style="color:#8dffaa">[F3] stats</a><a href="#" style="color:#8dffaa">[F4] maj (0)</a>
 </div>
-<div style="border:1px solid #33ff66;padding:18px 22px;display:flex;flex-direction:column;gap:8px">
+<div style="border:1px solid #33ff66;padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:center">
+<div style="display:flex;flex-direction:column;gap:8px">
 <div style="color:#8dffaa">&gt; reprendre --dernier</div>
 <div style="font-family:'VT323',monospace;font-size:56px;line-height:1;text-shadow:0 0 10px #33ff66">BROTATO</div>
 <div>temps=15h  statut=installé  plateforme=steam  dernière=aujourd'hui</div>
@@ -33,13 +34,15 @@ body{margin:0}
 <button type="button" style="background:transparent;color:#33ff66;border:1px solid #33ff66;padding:10px 18px;font:600 16px 'IBM Plex Mono',monospace;cursor:pointer">[TAB] fiche</button>
 </div>
 </div>
+<img src="/_blob/fc064349e81e2a2e5c5439636d63a35d" alt="Brotato" style="width:380px;height:150px;object-fit:cover;display:block;filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(.85) contrast(1.2);border:1px solid #33ff66">
+</div>
 <div role="table" aria-label="Jeux" style="display:flex;flex-direction:column">
 <div role="row" style="display:grid;grid-template-columns:minmax(0,2.4fr) repeat(3,minmax(0,1fr));padding:6px 10px;color:#8dffaa;border-bottom:1px dashed #33ff66">
 <span role="columnheader">TITRE</span><span role="columnheader">TEMPS</span><span role="columnheader">PLATEF.</span><span role="columnheader">ÉTAT</span>
 </div>
 <sc-for list="{{games}}" as="g" hint-placeholder-count="8">
 <div role="row" class="term-row" style="display:grid;grid-template-columns:minmax(0,2.4fr) repeat(3,minmax(0,1fr));padding:6px 10px;cursor:pointer">
-<span role="cell">{{g.t}}</span><span role="cell">{{g.h}}</span><span role="cell">{{g.p}}</span><span role="cell">{{g.s}}</span>
+<span role="cell" style="display:flex;align-items:center;gap:12px"><img src="{{g.img}}" alt="" style="width:16px;height:22px;object-fit:cover;filter:grayscale(1) sepia(1) hue-rotate(70deg) saturate(3) brightness(.9)">{{g.t}}</span><span role="cell">{{g.h}}</span><span role="cell">{{g.p}}</span><span role="cell">{{g.s}}</span>
 </div>
 </sc-for>
 </div>
@@ -54,14 +57,14 @@ body{margin:0}
 class Component extends DCLogic {
 renderVals() {
 return { games: [
-{ t: 'Counter-Strike 2', h: '909,4h', p: 'steam', s: 'installé' },
-{ t: 'Fortnite', h: '621,1h', p: 'epic', s: 'installé' },
-{ t: 'Marvel Rivals', h: '352,7h', p: 'steam', s: 'installé' },
-{ t: 'Grand Theft Auto V Legacy', h: '314,4h', p: 'steam', s: '—' },
-{ t: 'REMATCH', h: '42h', p: 'steam', s: 'installé' },
-{ t: 'Vampire Survivors', h: '11,4h', p: 'steam', s: 'installé' },
-{ t: 'PEAK', h: '10,3h', p: 'steam', s: 'installé' },
-{ t: 'Sol Cesto', h: '15min', p: 'epic', s: 'installé' }
+{ t: 'Counter-Strike 2', h: '909,4h', p: 'steam', s: 'installé', img: '/_blob/1b9f612b32d9696131315346234cad78' },
+{ t: 'Fortnite', h: '621,1h', p: 'epic', s: 'installé', img: '/_blob/58355e885d82830d271765def1ed1e4d' },
+{ t: 'Marvel Rivals', h: '352,7h', p: 'steam', s: 'installé', img: '/_blob/8f6477291ffe4d46f6cf1c78cf7da685' },
+{ t: 'Grand Theft Auto V Legacy', h: '314,4h', p: 'steam', s: '—', img: '/_blob/c2800581499c1bd4ef3fd1be1010540f' },
+{ t: 'REMATCH', h: '42h', p: 'steam', s: 'installé', img: '/_blob/abe3d88a5fd50df596b24da7ff61a2dc' },
+{ t: 'Vampire Survivors', h: '11,4h', p: 'steam', s: 'installé', img: '/_blob/526fa98d46a6d6b2e075c304d15efc8d' },
+{ t: 'PEAK', h: '10,3h', p: 'steam', s: 'installé', img: '/_blob/76139017349a0a3465ac02ed49424bc5' },
+{ t: 'Sol Cesto', h: '15min', p: 'epic', s: 'installé', img: '/_blob/e152b3fdacf13aadcd0235fe5f3ef21f' }
 ] };
 }
 }

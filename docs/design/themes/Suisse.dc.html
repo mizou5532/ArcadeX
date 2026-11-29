@@ -33,13 +33,16 @@ body{margin:0}
 <div><div style="font-size:14px;color:#555">État</div><div style="font-weight:900;font-size:40px">Prêt</div></div>
 <div><div style="font-size:14px;color:#555">Plateforme</div><div style="font-weight:900;font-size:40px">Steam</div></div>
 </div>
-<button type="button" style="align-self:flex-start;height:56px;padding:0 40px;border:0;background:#e3120b;color:#fff;font:900 20px 'Inter Tight',sans-serif;cursor:pointer;margin-top:8px">Jouer →</button>
+<div style="display:flex;gap:16px;align-items:stretch;margin-top:8px">
+<button type="button" style="height:56px;padding:0 40px;border:0;background:#e3120b;color:#fff;font:900 20px 'Inter Tight',sans-serif;cursor:pointer">Jouer →</button>
+<img src="/_blob/fc064349e81e2a2e5c5439636d63a35d" alt="Brotato" style="flex:1;min-width:0;height:150px;object-fit:cover;filter:grayscale(1) contrast(1.25)">
+</div>
 </section>
 <section aria-label="Liste" style="grid-column:9 / -1;padding-top:40px;display:flex;flex-direction:column">
 <div style="display:flex;justify-content:space-between;font-size:14px;color:#555;border-bottom:1px solid #0d0d0d;padding-bottom:8px"><span>Récents</span><span>Heures</span></div>
 <sc-for list="{{games}}" as="g" hint-placeholder-count="8">
 <div class="swiss-row" style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #cfcfcb;padding:12px 0;cursor:pointer">
-<span style="font-weight:600;font-size:19px">{{g.n}} {{g.t}}</span><span style="font-variant-numeric:tabular-nums;font-size:17px">{{g.h}}</span>
+<span style="display:flex;align-items:center;gap:12px;font-weight:600;font-size:19px"><img src="{{g.img}}" alt="" style="width:26px;height:36px;object-fit:cover;filter:grayscale(1)">{{g.n}} {{g.t}}</span><span style="font-variant-numeric:tabular-nums;font-size:17px">{{g.h}}</span>
 </div>
 </sc-for>
 <div style="margin-top:auto;font-weight:900;font-size:96px;line-height:.9;letter-spacing:-.05em">239<span style="font-size:20px;letter-spacing:0;font-weight:600"> jeux</span></div>
@@ -49,8 +52,8 @@ body{margin:0}
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
 renderVals() {
-const g = [['Vampire Survivors','11,4'],['Counter-Strike 2','909,4'],['Marvel Rivals','352,7'],['REMATCH','42,0'],['PEAK','10,3'],['Wallpaper Engine','161,7'],['Sol Cesto','0,3']];
-return { games: g.map((x, i) => ({ n: String(i + 1).padStart(2, '0'), t: x[0], h: x[1] })) };
+const g = [['Vampire Survivors','11,4','526fa98d46a6d6b2e075c304d15efc8d'],['Counter-Strike 2','909,4','1b9f612b32d9696131315346234cad78'],['Marvel Rivals','352,7','8f6477291ffe4d46f6cf1c78cf7da685'],['REMATCH','42,0','abe3d88a5fd50df596b24da7ff61a2dc'],['PEAK','10,3','76139017349a0a3465ac02ed49424bc5'],['Wallpaper Engine','161,7','061949602f18294e681e061b9b4e011e']];
+return { games: g.map((x, i) => ({ n: String(i + 1).padStart(2, '0'), t: x[0], h: x[1], img: '/_blob/' + x[2] })) };
 }
 }
 </script>

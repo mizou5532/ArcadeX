@@ -37,14 +37,14 @@ Steammm
 <p style="margin:0;font-size:18px;font-weight:700;opacity:.8">15 h ensemble · la dernière fois, c'était aujourd'hui</p>
 <button type="button" style="align-self:flex-start;height:54px;padding:0 34px;border:0;border-radius:27px;background:#2b1e16;color:#fbeee0;font:900 19px 'Nunito',sans-serif;cursor:pointer;margin-top:6px">On y va ♥</button>
 </div>
-<div style="--r:-4deg;height:250px;border-radius:28px;background:#5b6b2e;border:6px solid #fbeee0;animation:cosy-float 4s ease-in-out infinite"></div>
+<img src="/_blob/19b3bbdc089c016111835b6988b50d04" alt="Brotato" style="--r:-4deg;width:100%;height:300px;object-fit:cover;box-sizing:border-box;border-radius:28px;border:6px solid #fbeee0;animation:cosy-float 4s ease-in-out infinite">
 </section>
 <section aria-label="Sur la table basse">
 <h2 style="margin:0 0 14px;font-weight:900;font-size:22px">Sur la table basse</h2>
 <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:18px">
 <sc-for list="{{games}}" as="g" hint-placeholder-count="6">
 <div style="display:flex;flex-direction:column;gap:8px">
-<div style="--r:{{g.r}};height:170px;border-radius:22px;background:{{g.c}};border:4px solid #fbeee0;animation:cosy-float {{g.d}} ease-in-out infinite"></div>
+<img src="{{g.img}}" alt="" style="--r:{{g.r}};width:100%;height:220px;object-fit:cover;box-sizing:border-box;border-radius:22px;background:{{g.c}};border:4px solid #fbeee0;animation:cosy-float {{g.d}} ease-in-out infinite">
 <span style="font-weight:700;font-size:15px;text-align:center">{{g.t}}</span>
 </div>
 </sc-for>
@@ -56,8 +56,8 @@ Steammm
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
 renderVals() {
-const g = [['Vampire Survivors','#7a1f2b'],['Counter-Strike 2','#a5621a'],['Marvel Rivals','#8a6a12'],['REMATCH','#1f55a8'],['PEAK','#6a3fae'],['Sol Cesto','#8f2a20']];
-return { games: g.map((x, i) => ({ t: x[0], c: x[1], r: ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg', d: (3.5 + i * 0.4) + 's' })) };
+const g = [['Vampire Survivors','#7a1f2b','526fa98d46a6d6b2e075c304d15efc8d'],['Counter-Strike 2','#a5621a','1b9f612b32d9696131315346234cad78'],['Marvel Rivals','#8a6a12','8f6477291ffe4d46f6cf1c78cf7da685'],['REMATCH','#1f55a8','abe3d88a5fd50df596b24da7ff61a2dc'],['PEAK','#6a3fae','76139017349a0a3465ac02ed49424bc5'],['Sol Cesto','#8f2a20','e152b3fdacf13aadcd0235fe5f3ef21f']];
+return { games: g.map((x, i) => ({ t: x[0], c: x[1], img: '/_blob/' + x[2], r: ((i % 2 ? 1 : -1) * (1 + i % 3)) + 'deg', d: (3.5 + i * 0.4) + 's' })) };
 }
 }
 </script>

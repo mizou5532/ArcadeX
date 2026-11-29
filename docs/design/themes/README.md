@@ -8,6 +8,8 @@ Maquettes (écran d'accueil, 1280 × 800, format `.dc.html` de la toile de desig
 toile en ligne privée de l'utilisateur : https://claude.ai/artifact/BL9PcxVqVR77WcZJcFV67t
 (copie des fichiers ici ; `canvas.json` = disposition de la toile).
 
+Les maquettes utilisent les **vraies jaquettes et bannières** des jeux de l'utilisateur (Steam / Epic), envoyées sur la toile : les adresses `/_blob/…` ne marchent que sur la toile. Les images ne sont **pas** dans le dépôt (public ; images des éditeurs).
+
 | # | Fichier | Thème | Disposition | Couleurs / police | Animations |
 |---|---|---|---|---|---|
 | 1 | `Main.dc.html` | Néon Arcade | Bannière + rangée « High scores » | Violet nuit, rose `#ff2bd6`, cyan `#2bf6ff` ; Orbitron / Rajdhani | Sol quadrillé qui défile, bouton qui pulse rose↔cyan, logo qui grésille, balayage |

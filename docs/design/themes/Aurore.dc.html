@@ -28,9 +28,11 @@ body{margin:0}
 <a href="#" aria-label="Stats" style="width:48px;height:48px;border-radius:14px;display:grid;place-items:center;color:#cfdcf5;text-decoration:none">◔</a>
 </nav>
 <main style="padding:36px 44px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:150px;gap:18px">
-<section class="glass" style="grid-column:span 2;grid-row:span 2;border-radius:28px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.25);padding:28px;display:flex;flex-direction:column;justify-content:space-between;animation:float-in .9s ease both">
-<div style="font-size:14px;font-weight:600;letter-spacing:.12em;color:#bff5e6">REPRENDRE</div>
-<div>
+<section class="glass" style="position:relative;overflow:hidden;grid-column:span 2;grid-row:span 2;border-radius:28px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.25);padding:28px;display:flex;flex-direction:column;justify-content:space-between;animation:float-in .9s ease both">
+<img src="/_blob/fc064349e81e2a2e5c5439636d63a35d" alt="" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75">
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,16,32,.1),rgba(10,16,32,.85))"></div>
+<div style="position:relative;font-size:14px;font-weight:600;letter-spacing:.12em;color:#bff5e6">REPRENDRE</div>
+<div style="position:relative">
 <h1 style="margin:0;font-size:52px;font-weight:800">Brotato</h1>
 <p style="margin:8px 0 18px;color:#d5e2fb;font-size:17px">15 h · Installé · joué aujourd'hui</p>
 <button type="button" style="height:50px;padding:0 30px;border-radius:25px;border:0;background:#fff;color:#0a1020;font:700 17px 'Plus Jakarta Sans',sans-serif;cursor:pointer">Jouer</button>
@@ -42,7 +44,7 @@ body{margin:0}
 </section>
 <sc-for list="{{games}}" as="g" hint-placeholder-count="6">
 <div class="glass" style="border-radius:24px;background:rgba(255,255,255,.12);backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.22);padding:10px;display:flex;flex-direction:column;gap:8px;animation:float-in 1.1s ease both">
-<div style="flex:1;border-radius:16px;background:{{g.c}}"></div>
+<img src="{{g.img}}" alt="" style="flex:1;min-height:0;width:100%;border-radius:16px;object-fit:cover;background:{{g.c}}">
 <span style="font-size:15px;font-weight:600;padding:0 6px 4px">{{g.t}}</span>
 </div>
 </sc-for>
@@ -54,10 +56,10 @@ body{margin:0}
 class Component extends DCLogic {
 renderVals() {
 return { games: [
-{ t: 'Vampire Survivors', c: '#7a1f2b' }, { t: 'Counter-Strike 2', c: '#a5621a' },
-{ t: 'Marvel Rivals', c: '#8a6a12' }, { t: 'REMATCH', c: '#1f55a8' },
-{ t: 'PEAK', c: '#6a3fae' }, { t: 'Sol Cesto', c: '#8f2a20' },
-{ t: 'Fortnite', c: '#22608a' }, { t: 'Megabonk', c: '#8a4a12' }
+{ t: 'Vampire Survivors', c: '#7a1f2b', img: '/_blob/b18fc7142ba215fbe57ceda0de7cd4a0' }, { t: 'Counter-Strike 2', c: '#a5621a', img: '/_blob/e14e985ddf3bc3a4161d50b4cd3a56c3' },
+{ t: 'Marvel Rivals', c: '#8a6a12', img: '/_blob/9033529ebf5686343cc69a8a2272c1c9' }, { t: 'REMATCH', c: '#1f55a8', img: '/_blob/653def7603a1b7ef971d5c60ca4a6bf5' },
+{ t: 'PEAK', c: '#6a3fae', img: '/_blob/0998dbf00fba18cb8643226bdaa94a85' }, { t: 'Sol Cesto', c: '#8f2a20', img: '/_blob/5149fe875ef495b337910bf77f3a079c' },
+{ t: 'Fortnite', c: '#22608a', img: '/_blob/58355e885d82830d271765def1ed1e4d' }, { t: 'Megabonk', c: '#8a4a12', img: '/_blob/b6f544225de6a88a9f0b0def1dfb0ed0' }
 ] };
 }
 }
