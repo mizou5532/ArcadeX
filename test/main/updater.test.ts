@@ -35,6 +35,16 @@ describe('AppUpdateService', () => {
     expect(service.state().status).toBe('unsupported');
   });
 
+  it('checkIfStale ne vérifie que si la dernière vérification est assez ancienne (A6)', async () => {
+    const { fake, service } = setup();
+    await service.checkIfStale(30 * 60_000);
+    expect(fake.checkForUpdates).toHaveBeenCalledTimes(1);
+    await service.checkIfStale(30 * 60_000);
+    expect(fake.checkForUpdates).toHaveBeenCalledTimes(1);
+    await service.checkIfStale(30 * 60_000, Date.now() + 31 * 60_000);
+    expect(fake.checkForUpdates).toHaveBeenCalledTimes(2);
+  });
+
   it('configures the updater: manual download, install on quit', () => {
     const { fake, service } = setup();
     expect(fake.autoDownload).toBe(false);

@@ -100,6 +100,7 @@ export class AppUpdateService extends EventEmitter {
       return Promise.resolve(this.state());
     }
     this.checking ??= (async () => {
+      this.lastCheckAt = Date.now();
       this.busy = 'check';
       this.beforeCheck = this.state();
       this.startChecking();
@@ -149,6 +150,17 @@ export class AppUpdateService extends EventEmitter {
   /** Quits and runs the downloaded installer silently, then relaunches Steammm. */
   async install(): Promise<void> {
     if (this.updater && this.current.status === 'downloaded') this.updater.quitAndInstall(true, true);
+  }
+
+  private lastCheckAt = 0;
+
+  /**
+   * Vérifie seulement si la dernière vérification date de plus de `maxAgeMs` (retour dans l'appli) :
+   * une version publiée pendant que Steammm tourne apparaît sans attendre la vérification régulière.
+   */
+  checkIfStale(maxAgeMs: number, now: number = Date.now()): Promise<AppUpdateState> {
+    if (!this.updater || now - this.lastCheckAt < maxAgeMs) return Promise.resolve(this.state());
+    return this.check();
   }
 
   /** First check after `initialDelayMs`, then every `intervalMs`. Returns a function that stops it. */

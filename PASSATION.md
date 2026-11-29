@@ -34,7 +34,7 @@ Dernière mise à jour : 2026-11-28 — Lots 1–5 terminés (43/49 idées) ; de
   - **A2 Temps de jeu Epic mesuré par Steammm** : Epic ne donne le temps que pour 7 jeux sur 104 ; repérer les processus des jeux Epic installés (dossier `InstallLocation`) et compter les sessions.
   - **A3 Masquer les outils Steam** — ✅ FAIT : `src/main/steam/tools.ts` (`isSteamTool` : liste d'AppID + motif de nom ; SteamVR, Steamworks Common Redistributables, Proton, Steam Linux Runtime…), filtré dans `loadSteamGames`, dans `LibraryService.load` (cache) et `refreshUpdateStates`. Wallpaper Engine reste (vrai logiciel utilisé).
   - **A4 MAJ Steam sans vérification complète** : `steam://validate` relit tout le jeu ; chercher une commande qui lance seulement la MAJ.
-  - **A6 Pastille « Nouvelle version »** : vérifier aussi au démarrage et au retour dans l'appli (le 2026-11-28 il a fallu cliquer « Rechercher »).
+  - **A6 Pastille « Nouvelle version »** — ✅ FAIT : `AppUpdateService.checkIfStale(maxAgeMs)` appelé au retour du focus (30 min) dans `index.ts`, vérification régulière passée de 6 h à 1 h (la 1ʳᵉ reste 10 s après le lancement).
   - Aussi demandés : **3 propositions de logo** et **5 propositions de nom** (« Steammm » est un nom temporaire).
   - Non retenus pour l'instant : guide IGDB, clic de filtre parfois ignoré, contraste du filtre actif au survol, Legendary 0.21.1.
 - **N° 49 (mode salon, manette) mis de côté** par l'utilisateur le 2026-11-28 : à reprendre peut-être plus tard, ne pas le commencer sans son accord.

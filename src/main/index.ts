@@ -206,7 +206,11 @@ else app.whenReady().then(async () => {
     updater: packagedUpdater(app.isPackaged, () => autoUpdater),
     currentVersion: app.getVersion(),
   });
-  onWindowFocus = () => void service.refreshIfStale(5 * 60_000);
+  onWindowFocus = () => {
+    void service.refreshIfStale(5 * 60_000);
+    // A6 : une nouvelle version de Steammm publiée pendant que l'appli tourne apparaît au retour.
+    void appUpdate.checkIfStale(30 * 60_000);
+  };
   // N° 11 : les raccourcis sont gérés par l'interface ; le menu par défaut d'Electron (invisible dans
   // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
   if (app.isPackaged) Menu.setApplicationMenu(null);
@@ -314,7 +318,7 @@ else app.whenReady().then(async () => {
   }, 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
   setInterval(() => void service.tickSteamUpdates(), 1_500);
-  const stopUpdateChecks = appUpdate.schedule(10_000, 6 * 60 * 60_000);
+  const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;
     service.stopWatching();
