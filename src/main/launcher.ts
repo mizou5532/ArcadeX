@@ -129,7 +129,7 @@ export function parseRegistryVdfRunningAppId(text: string): string | null {
 export async function detectRunningSteamAppId(
   platform: NodeJS.Platform = process.platform,
   run: Run = runCommand,
-  readRegistryVdf: () => Promise<string> = () => readFile(path.join(macSteamPath(), 'registry.vdf'), 'utf8'),
+  readRegistryVdf: () => Promise<string> = () => readFile(path.join(process.env.STEAMMM_STEAM_PATH || macSteamPath(), 'registry.vdf'), 'utf8'),
 ): Promise<string | null> {
   if (platform === 'darwin') return readRegistryVdf().then(parseRegistryVdfRunningAppId, () => null);
   if (platform !== 'win32') return null;

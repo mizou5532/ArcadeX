@@ -75,7 +75,19 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   return out;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** JSON à clés triées : deux contenus égaux donnent le même texte, quel que soit l'ordre des clés. */
+export function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    return `{${Object.keys(v as Record<string, unknown>)
+      .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+export const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
 /**
  * Fusion à trois branches. Pour chaque élément : seul un côté a changé depuis la base → ce côté ;
@@ -110,7 +122,7 @@ export function mergeHistory(local: PlaytimeHistory, remote: PlaytimeHistory): P
   const days: PlaytimeHistory['days'] = { ...local.days };
   for (const [d, v] of Object.entries(remote.days ?? {})) {
     const l = days[d];
-    days[d] = l ? { minutes: Math.max(l.minutes, v.minutes), games: [...new Set([...l.games, ...v.games])] } : v;
+    days[d] = l ? { minutes: Math.max(l.minutes, v.minutes), games: [...new Set([...l.games, ...v.games])].sort() } : v;
   }
   const out: PlaytimeHistory = { lastSeen, epicLastPlayed, days };
   if (local.firstSeen || remote.firstSeen) {
@@ -127,6 +139,12 @@ export function mergeHistory(local: PlaytimeHistory, remote: PlaytimeHistory): P
       }
     }
     out.perGame = perGame;
+  }
+  // Total du jour : au moins la somme des jeux (un jeu joué sur chaque machine le même jour s'additionne).
+  if (out.perGame) {
+    const sums: Record<string, number> = {};
+    for (const byDay of Object.values(out.perGame)) for (const [d, m] of Object.entries(byDay)) sums[d] = (sums[d] ?? 0) + m;
+    for (const [d, sum] of Object.entries(sums)) if (days[d] && sum > days[d].minutes) days[d] = { ...days[d], minutes: sum };
   }
   if (local.sessions || remote.sessions) {
     const sessions: Record<string, PlaySession[]> = {};
@@ -145,7 +163,11 @@ export function mergeHistory(local: PlaytimeHistory, remote: PlaytimeHistory): P
 }
 
 /** Contenu du fichier `ArcadeX-sync.json`. */
-export interface SyncFile { v: 1; updatedAt: string; device: string; items: SyncItems; history: PlaytimeHistory }
+export interface SyncFile {
+  v: 1; updatedAt: string; device: string; items: SyncItems; history: PlaytimeHistory;
+  /** Identifiant de cette version du fichier, et de celle dont elle est issue (détection des écritures croisées). */
+  rev?: string; parent?: string | null;
+}
 
 export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
   if (typeof v !== 'object' || v === null) return null;
@@ -158,6 +180,8 @@ export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
     updatedAt: o.updatedAt,
     device: typeof o.device === 'string' ? o.device : '?',
     items: o.items as SyncItems,
+    ...(typeof o.rev === 'string' ? { rev: o.rev } : {}),
+    ...(typeof o.parent === 'string' ? { parent: o.parent } : {}),
     history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
   };
 }

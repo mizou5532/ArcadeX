@@ -175,7 +175,8 @@ describe('loadEpicGames', () => {
     vi.stubGlobal('fetch', route({ '/namespace/nsA/': () => json(JSON.stringify(winOnly)) }));
     // AlphaApp est installé : sur un Mac, installé par le lanceur Epic de ce Mac = compatible.
     expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:AlphaApp')?.macSupport).toBe(process.platform === 'darwin');
-    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:LocalApp')?.macSupport).toBeUndefined();
+    // LocalApp (installé, sans fiche catalogue) : inconnu sous Windows, compatible s'il est installé sur ce Mac.
+    expect((await loadEpicGames(fresh)).games.find((g) => g.id === 'epic:LocalApp')?.macSupport).toBe(process.platform === 'darwin' ? true : undefined);
   });
 
   it('gives null playtime when the playtime call fails', async () => {

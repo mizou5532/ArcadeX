@@ -2,7 +2,8 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
-import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
+import { randomUUID } from 'node:crypto';
+import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
 
 /**
  * Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6) : fichier
@@ -15,14 +16,15 @@ export const SYNC_FILE = 'ArcadeX-sync.json';
 const INTERVAL_MS = 5 * 60_000;
 const DEBOUNCE_MS = 3000;
 
-interface SyncBase { folder: string; items: SyncItems; localModifiedAt: number }
+/** Dernière version synchronisée : ses éléments et la révision du fichier qu'ils représentent. */
+interface SyncBase { folder: string; items: SyncItems; localModifiedAt: number; rev?: string }
 
 export interface SyncDeps {
   getFolder(): string | null;
   setFolder(folder: string | null): Promise<void>;
   library: {
     syncData(): Promise<{ userData: UserData; history: PlaytimeHistory }>;
-    applySyncData(userData: UserData, history: PlaytimeHistory): Promise<void>;
+    applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean>;
     demoMode(): Promise<boolean>;
     on(event: 'userDataChanged', cb: () => void): unknown;
   };
@@ -30,14 +32,14 @@ export interface SyncDeps {
   readFile(file: string): Promise<string | null>;
   /** Écriture atomique (fichier temporaire puis renommage). */
   writeFile(file: string, text: string): Promise<void>;
-  folderExists(folder: string): Promise<boolean>;
+  /** État du dossier : présent, absent, ou accès refusé (macOS : autorisation iCloud / Documents). */
+  folderStatus(folder: string): Promise<'ok' | 'missing' | 'denied'>;
   readBase(): Promise<unknown>;
   writeBase(v: SyncBase): Promise<void>;
   device: string;
   now?: () => number;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const stripLocal = (h: PlaytimeHistory): PlaytimeHistory => {
   const { liveCounted: _live, ...rest } = h;
   return rest;
@@ -126,7 +128,9 @@ export class SyncService extends EventEmitter {
     const prev = this.state;
     this.set({ ...prev, status: 'syncing', folder });
     try {
-      if (!(await this.deps.folderExists(folder))) throw new SyncError('Dossier de synchro introuvable (déconnecté ou supprimé ?).');
+      const fs = await this.deps.folderStatus(folder);
+      if (fs === 'denied') throw new SyncError("ArcadeX n'a pas accès au dossier de synchro : autorise-le dans Réglages Système › Confidentialité et sécurité (Fichiers et dossiers), ou choisis un autre dossier.");
+      if (fs === 'missing') throw new SyncError('Dossier de synchro introuvable (déconnecté ou supprimé ?).');
       const file = path.join(folder, SYNC_FILE);
       const raw = await this.deps.readFile(file);
       let remote: SyncFile | null = null;
@@ -151,19 +155,30 @@ export class SyncService extends EventEmitter {
       let items = localItems;
       let history = local.history;
       if (remote) {
+        // La base ne vaut que si le fichier est celui qu'on a écrit/lu en dernier, ou en descend. Sinon
+        // (écritures croisées des deux machines avant que le cloud ne les échange) : union, rien n'est perdu.
+        const baseValid = !!base?.rev && (remote.rev === base.rev || remote.parent === base.rev);
         const localWins = this.localModifiedAt > Date.parse(remote.updatedAt);
-        items = mergeItems(base?.items ?? {}, localItems, remote.items, localWins);
+        items = mergeItems(baseValid ? base!.items : {}, localItems, remote.items, localWins);
         history = mergeHistory(local.history, remote.history);
       }
       if (!same(items, localItems) || !same(history, local.history)) {
-        await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history);
+        const applied = await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history, local);
+        if (!applied) {
+          // Modifié pendant la synchro : on recommence avec les nouvelles données (rien n'est écrasé).
+          this.again = true;
+          this.set({ ...prev, status: prev.status === 'syncing' ? 'idle' : prev.status, folder });
+          return this.snapshot();
+        }
       }
       const shared = stripLocal(history);
+      let rev = remote?.rev;
       if (!remote || !same(items, remote.items) || !same(shared, remote.history)) {
-        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared };
+        rev = randomUUID();
+        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null };
         await this.deps.writeFile(file, JSON.stringify(out));
       }
-      await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt });
+      await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}) });
       this.set({ status: 'ok', folder, lastSyncAt: new Date(this.now()).toISOString(), ...(remote ? { otherDevice: remote.device } : {}) });
     } catch (e) {
       const message = e instanceof SyncError ? e.message : 'La synchronisation a échoué. Réessaie.';
@@ -177,7 +192,7 @@ export class SyncService extends EventEmitter {
     const o = v as Partial<SyncBase>;
     // Autre dossier : la base ne vaut plus (première synchro avec ce dossier = union des deux côtés).
     if (o.folder !== folder || typeof o.items !== 'object' || o.items === null) return null;
-    return { folder, items: o.items, localModifiedAt: typeof o.localModifiedAt === 'number' ? o.localModifiedAt : 0 };
+    return { folder, items: o.items, localModifiedAt: typeof o.localModifiedAt === 'number' ? o.localModifiedAt : 0, ...(typeof o.rev === 'string' ? { rev: o.rev } : {}) };
   }
 
   private set(next: SyncState): void {

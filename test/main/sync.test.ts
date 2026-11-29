@@ -77,6 +77,7 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
     syncData: vi.fn(async () => localData),
     applySyncData: vi.fn(async (u: UserData, h: PlaytimeHistory) => {
       localData = { userData: u, history: h };
+      return true;
     }),
     demoMode: vi.fn(async () => opts.demo === true),
     on: (_e: 'userDataChanged', cb: () => void) => listeners.push(cb),
@@ -92,7 +93,7 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
     writeFile: vi.fn(async (f: string, text: string) => {
       files.set(f, text);
     }),
-    folderExists: async () => opts.exists !== false,
+    folderStatus: async () => (opts.exists === false ? 'missing' : 'ok'),
     readBase: async () => base,
     writeBase: async (v) => {
       base = JSON.parse(JSON.stringify(v));
@@ -101,7 +102,7 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
     now: () => t,
   };
   const service = new SyncService(deps);
-  return { service, deps, library, files, file: () => files.get(path.join('/cloud', SYNC_FILE)), local: () => localData, edit: (u: UserData) => {
+  return { service, deps, library, files, setRemote: (text: string) => files.set(path.join('/cloud', SYNC_FILE), text), file: () => files.get(path.join('/cloud', SYNC_FILE)), local: () => localData, edit: (u: UserData) => {
     localData = { ...localData, userData: u };
     t += 1000;
     listeners.forEach((l) => l());
@@ -164,4 +165,63 @@ describe('SyncService', () => {
     expect(s.deps.writeFile).toHaveBeenCalledTimes(1);
     s.service.stop();
   });
+
+  it('never deletes data when both computers wrote before the cloud exchanged files (crossed writes)', async () => {
+    // Le PC synchronise (base = sa version), puis le Mac écrit sans avoir vu le fichier du PC : le cloud garde celui du Mac.
+    const s = setup({ local: ud({ favorites: ['steam:pc1', 'steam:pc2'] }) });
+    await s.service.syncNow();
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-1', parent: null, items: { 'fav:steam:mac': true }, history: { lastSeen: {}, epicLastPlayed: {}, days: {} } }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.favorites.sort()).toEqual(['steam:mac', 'steam:pc1', 'steam:pc2']);
+    expect(Object.keys(JSON.parse(s.file()!).items).sort()).toEqual(['fav:steam:mac', 'fav:steam:pc1', 'fav:steam:pc2']);
+    s.service.stop();
+  });
+
+  it('still propagates a deletion made on the other computer from our own version', async () => {
+    const s = setup({ local: ud({ favorites: ['steam:1', 'steam:2'] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, items: { 'fav:steam:1': true }, history: { lastSeen: {}, epicLastPlayed: {}, days: {} } }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.favorites).toEqual(['steam:1']);
+    s.service.stop();
+  });
+
+  it('does not rewrite anything when only the key order differs', async () => {
+    const history = { days: { b: { minutes: 1, games: ['x'] }, a: { minutes: 2, games: ['y'] } }, epicLastPlayed: {}, lastSeen: { z: 1, y: 2 } };
+    const remote = JSON.stringify({ v: 1, updatedAt: '2026-11-29T11:00:00.000Z', device: 'MacBook', rev: 'r1', items: { 'fav:b': true, 'fav:a': true }, history });
+    const s = setup({ remote, local: ud({ favorites: ['a', 'b'] }), history: hist({ lastSeen: { y: 2, z: 1 }, days: { a: { minutes: 2, games: ['y'] }, b: { minutes: 1, games: ['x'] } } }) });
+    await s.service.syncNow();
+    expect(s.library.applySyncData).not.toHaveBeenCalled();
+    expect(s.deps.writeFile).not.toHaveBeenCalled();
+    s.service.stop();
+  });
+
+  it('retries instead of overwriting an edit made during the sync', async () => {
+    const remote = JSON.stringify({ v: 1, updatedAt: '2026-11-29T11:00:00.000Z', device: 'MacBook', rev: 'r1', items: { 'fav:steam:2': true }, history: { lastSeen: {}, epicLastPlayed: {}, days: {} } });
+    const s = setup({ remote, local: ud({ favorites: ['steam:1'] }) });
+    s.library.applySyncData.mockResolvedValueOnce(false);
+    await s.service.syncNow();
+    expect(s.library.applySyncData).toHaveBeenCalledTimes(2);
+    s.service.stop();
+  });
+
+  it('reports a refused folder permission', async () => {
+    const s = setup();
+    s.deps.folderStatus = async () => 'denied';
+    expect((await s.service.syncNow()).error).toMatch(/accès/);
+  });
+});
+
+describe('historique : total du jour', () => {
+  it('adds games played on each computer the same day', () => {
+    const m = mergeHistory(
+      hist({ days: { d: { minutes: 60, games: ['a'] } }, perGame: { a: { d: 60 } } }),
+      hist({ days: { d: { minutes: 30, games: ['b'] } }, perGame: { b: { d: 30 } } }),
+    );
+    expect(m.days.d).toEqual({ minutes: 90, games: ['a', 'b'] });
+  });
+
 });

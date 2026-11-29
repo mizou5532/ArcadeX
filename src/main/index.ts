@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { dirname, join } from 'node:path';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
@@ -231,7 +231,10 @@ else app.whenReady().then(async () => {
   };
   // N° 11 : les raccourcis sont gérés par l'interface ; le menu par défaut d'Electron (invisible dans
   // cette fenêtre sans cadre) ajouterait son propre zoom Ctrl+/- et Ctrl+R. Gardé en développement.
-  if (app.isPackaged) Menu.setApplicationMenu(null);
+  // Mac : un menu d'application minimal est indispensable (Cmd C/V/X/A/Z dans les champs, Cmd Q/W/H).
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  } else if (app.isPackaged) Menu.setApplicationMenu(null);
   registerImageProtocol(steamPath, customArt);
   // N° 38 : préférences système ; lancement au démarrage = élément de connexion de Windows.
   const loginArgs = [HIDDEN_ARG];
@@ -301,11 +304,25 @@ else app.whenReady().then(async () => {
   };
   // Synchronisation PC ↔ Mac par un dossier cloud choisi dans les Réglages.
   const syncBaseFile = join(app.getPath('userData'), 'sync-base.json');
+  // Écriture atomique ; dans un dossier cloud, OneDrive peut tenir le fichier ouvert (EPERM / EBUSY) :
+  // on réessaie, et le fichier temporaire (caché, commence par un point) est supprimé en cas d'échec.
   const writeAtomic = async (file: string, text: string) => {
     await mkdir(dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
+    const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
     await writeFile(tmp, text);
-    await rename(tmp, file);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await rename(tmp, file);
+        return;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (attempt >= 4 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
+          await unlink(tmp).catch(() => undefined);
+          throw e;
+        }
+        await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
+      }
+    }
   };
   const sync = new SyncService({
     getFolder: () => systemPrefs.get().syncFolder ?? null,
@@ -322,7 +339,14 @@ else app.whenReady().then(async () => {
       }
     },
     writeFile: writeAtomic,
-    folderExists: async (folder) => stat(folder).then((s) => s.isDirectory(), () => false),
+    folderStatus: async (folder) => {
+      try {
+        return (await stat(folder)).isDirectory() ? 'ok' : 'missing';
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        return code === 'EPERM' || code === 'EACCES' ? 'denied' : 'missing';
+      }
+    },
     readBase: async () => JSON.parse(await readFile(syncBaseFile, 'utf8')) as unknown,
     writeBase: (v) => writeAtomic(syncBaseFile, JSON.stringify(v)),
     device: hostname(),

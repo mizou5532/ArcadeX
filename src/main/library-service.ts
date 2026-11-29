@@ -375,9 +375,16 @@ export class LibraryService extends EventEmitter {
     if (!today || !Number.isFinite(elapsedMin)) return;
     this.addPlaytime(ended.gameId, today, elapsedMin);
     this.addSession(ended.gameId, { start: ended.startedAt, minutes: elapsedMin, live: true });
-    // Ces minutes reviendront dans le temps de jeu Steam : elles ne seront pas recomptées.
-    const counted = (this.history.liveCounted ??= {});
-    counted[ended.gameId] = (counted[ended.gameId] ?? 0) + elapsedMin;
+    // Ces minutes reviendront dans le temps de jeu de la plateforme : elles ne seront pas recomptées.
+    // Total déjà connu : on l'avance directement ; synchronisé, il évite aussi qu'un autre ordinateur
+    // recompte ces minutes quand il verra le nouveau total.
+    if (this.history.lastSeen[ended.gameId] !== undefined) {
+      this.history.lastSeen = { ...this.history.lastSeen, [ended.gameId]: this.history.lastSeen[ended.gameId] + elapsedMin };
+    } else {
+      const counted = (this.history.liveCounted ??= {});
+      counted[ended.gameId] = (counted[ended.gameId] ?? 0) + elapsedMin;
+    }
+    this.history = { ...this.history };
     await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
   }
 
@@ -427,9 +434,10 @@ export class LibraryService extends EventEmitter {
     return this.queue(() => this.deps.storage.writeCache({ games: this.games, refreshedAt: this.refreshedAt })).catch(() => undefined);
   }
 
-  private persistUserData(): Promise<void> {
-    // Synchronisation PC ↔ Mac : une modification locale déclenche une synchro (événement écouté par SyncService).
-    this.emit('userDataChanged');
+  private persistUserData(synced = true): Promise<void> {
+    // Synchronisation PC ↔ Mac : une modification locale de données partagées déclenche une synchro
+    // (pas le mode démo ni les images trouvées automatiquement, qui restent propres à chaque machine).
+    if (synced) this.emit('userDataChanged');
     return this.queue(() => this.deps.storage.writeUserData(this.userData));
   }
 
@@ -439,15 +447,20 @@ export class LibraryService extends EventEmitter {
     return { userData: this.userData, history: this.history };
   }
 
-  /** Synchronisation : applique les données fusionnées (le mode démo local est conservé). */
-  async applySyncData(userData: UserData, history: PlaytimeHistory): Promise<void> {
+  /**
+   * Synchronisation : applique les données fusionnées (le mode démo local est conservé). Refuse (false)
+   * si les données locales ont changé depuis `basedOn` (modification pendant la synchro) : on refusionnera.
+   */
+  async applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean> {
     await this.init();
+    if (basedOn && (basedOn.userData !== this.userData || basedOn.history !== this.history)) return false;
     this.userData = { ...userData, demo: this.userData.demo };
     this.history = history;
     await this.queue(() => this.deps.storage.writeUserData(this.userData)).catch(() => undefined);
     await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
     this.games = this.withUserData(this.games);
     this.emitChanged();
+    return true;
   }
 
   /** Read-modify-write of the secrets, serialised with every other storage write. */
@@ -1341,7 +1354,7 @@ export class LibraryService extends EventEmitter {
       const autoArt = { ...(this.userData.autoArt ?? {}) };
       autoArt[id] = { ...autoArt[id], [kind]: url };
       this.userData = { ...this.userData, autoArt };
-      await this.persistUserData().catch(() => undefined);
+      await this.persistUserData(false).catch(() => undefined);
       this.emitChanged();
     });
     await this.artQueue;
@@ -1447,7 +1460,7 @@ export class LibraryService extends EventEmitter {
   async setDemoMode(on: boolean): Promise<void> {
     await this.init();
     this.userData = { ...this.userData, demo: on };
-    await this.persistUserData();
+    await this.persistUserData(false);
     this.emitChanged();
     if (!this.isDemo) this.refreshSoon();
   }
