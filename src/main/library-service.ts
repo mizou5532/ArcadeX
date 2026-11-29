@@ -16,7 +16,7 @@ import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
 import path from 'node:path';
-import { borrowTwinArt, epicGamesNeedingArt, searchSteamArt, type StoreSearch } from './epic/art-fallback';
+import { borrowTwinArt, epicGamesNeedingArt, findSteamAppId, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { openSteamQuietly } from './steam/quiet';
@@ -666,7 +666,7 @@ export class LibraryService extends EventEmitter {
       }
       let enriched: Game;
       try {
-        enriched = await this.deps.enrich(next, { steamDetails, igdb }, now);
+        enriched = await this.deps.enrich(next, { steamDetails, igdb, steamSearch: (title) => findSteamAppId(title, this.deps.steamStoreSearch) }, now);
       } catch {
         continue;
       }

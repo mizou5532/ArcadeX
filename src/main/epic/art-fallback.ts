@@ -53,6 +53,13 @@ export const steamStoreSearch: StoreSearch = async (term) => {
   return r.items ?? [];
 };
 
+/** AppID Steam du même jeu d'après la boutique Steam (null : rien de fiable). */
+export async function findSteamAppId(title: string, search: StoreSearch = steamStoreSearch): Promise<string | null> {
+  const items = await search(title).catch(() => []);
+  const hit = matchTitle(title, items);
+  return hit && /^\d+$/.test(String(hit.id)) ? String(hit.id) : null;
+}
+
 /** Images Steam d'un jeu Epic d'après la boutique Steam (null : rien de fiable). */
 export async function searchSteamArt(title: string, search: StoreSearch = steamStoreSearch): Promise<Game['art'] | null> {
   const items = await search(title).catch(() => []);

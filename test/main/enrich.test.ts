@@ -45,6 +45,16 @@ describe('enrichGame', () => {
     expect(g.meta).toBeNull();
   });
 
+  it("Epic : reprend la fiche Steam du même jeu, sans le prix Steam (A1)", async () => {
+    const steamDetails = vi.fn(async () => meta({ description: 'desc steam', releaseYear: 2015, genres: ['Aventure'], price: { final: 999, currency: 'EUR' } as never }));
+    const g = await enrichGame(game({ platform: 'epic', id: 'epic:x', title: 'Tales' }), { steamDetails, igdb: null, steamSearch: async (t) => (t === 'Tales' ? '330830' : null) }, now);
+    expect(steamDetails).toHaveBeenCalledWith('330830');
+    expect(g.meta).toMatchObject({ description: 'desc steam', releaseYear: 2015, genres: ['Aventure'] });
+    expect(g.meta).not.toHaveProperty('price');
+    const none = game({ platform: 'epic', id: 'epic:y' });
+    expect(await enrichGame(none, { steamDetails, igdb: null, steamSearch: async () => null }, now)).toBe(none);
+  });
+
   it('IGDB HttpError returns the game unchanged', async () => {
     const orig = game();
     const igdb = { findGame: vi.fn(async () => { throw new HttpError(0, 'net'); }) } as unknown as IgdbClient;

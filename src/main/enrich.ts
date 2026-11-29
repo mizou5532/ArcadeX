@@ -22,12 +22,27 @@ function union(a: string[], b: string[]): string[] {
 
 export async function enrichGame(
   g: Game,
-  deps: { steamDetails: (appId: string) => Promise<GameMeta | null>; igdb: IgdbClient | null },
+  deps: {
+    steamDetails: (appId: string) => Promise<GameMeta | null>;
+    igdb: IgdbClient | null;
+    /** A1 : AppID Steam du même jeu (recherche boutique par titre), pour les fiches Epic. */
+    steamSearch?: (title: string) => Promise<string | null>;
+  },
   now: Date = new Date(),
 ): Promise<Game> {
   try {
     let meta: GameMeta | null = null;
     if (g.platform === 'steam') meta = await deps.steamDetails(g.platformId);
+    else if (deps.steamSearch) {
+      // A1 : Epic ne donne ni description, ni année, ni genres : on reprend la fiche Steam du même jeu.
+      const appId = await deps.steamSearch(g.title).catch(() => null);
+      const sm = appId ? await deps.steamDetails(appId) : null;
+      if (sm) {
+        // Le prix Steam ne vaut pas pour un jeu Epic (il fausserait la valeur de la bibliothèque).
+        const { price: _price, ...rest } = sm;
+        meta = rest;
+      }
+    }
 
     let art: Game['art'] = g.art;
     if (deps.igdb && (g.platform !== 'steam' || !meta?.criticScore)) {
