@@ -59,11 +59,12 @@ function LandscapeCard({
       <Link
         to={gamePath(game.id)}
         data-nav-default
+        data-focus-card
         onClick={(e) => {
           e.preventDefault();
           onOpen(game);
         }}
-        className="group flex flex-col gap-3 rounded-[18px] transition-transform duration-200 hover:-translate-y-1"
+        className="group flex flex-col gap-3 rounded-[18px] outline-none transition-transform duration-200 hover:-translate-y-1"
       >
         <div data-rarity={rarityOf(game.playtimeMinutes)} className="cover-frame relative aspect-[460/215] overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
           <ArtImage
@@ -249,14 +250,18 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
         {right}
       </div>
       <div className="group/row relative">
-        <div ref={trackRef} data-testid="row-track" className="flex gap-5 overflow-x-auto pb-2">
+        <div
+          ref={trackRef}
+          data-testid="row-track"
+          className="-mx-4 flex gap-5 overflow-x-auto px-4 pt-3 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {children}
         </div>
         {canLeft && (
           <div
             data-testid="row-fade-left"
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-0 w-12"
+            className="pointer-events-none absolute inset-y-0 -left-4 w-16"
             style={{ background: 'linear-gradient(90deg, var(--page-bg) 0%, transparent 100%)' }}
           />
         )}
@@ -264,7 +269,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
           <div
             data-testid="row-fade-right"
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-16"
+            className="pointer-events-none absolute inset-y-0 -right-4 w-20"
             style={{ background: 'linear-gradient(270deg, var(--page-bg) 0%, transparent 100%)' }}
           />
         )}
@@ -568,7 +573,8 @@ export default function Home() {
             >
               <Link
                 to={gamePath(g.id)}
-                className="group flex flex-col gap-2.5 rounded-[16px] transition-transform duration-200 hover:-translate-y-1"
+                data-focus-card
+                className="group flex flex-col gap-2.5 rounded-[16px] outline-none transition-transform duration-200 hover:-translate-y-1"
               >
                 <div data-rarity={rarityOf(g.playtimeMinutes)} className="cover-frame relative aspect-[2/3] overflow-hidden rounded-[16px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <CoverArt game={g} className="saturate-75" />
@@ -632,11 +638,12 @@ export default function Home() {
                   key={rec.id}
                   to={gamePath(targetGame.id)}
                   data-nav-default
+                  data-focus-card
                   onClick={(e) => {
                     e.preventDefault();
                     openGame(targetGame);
                   }}
-                  className="group flex w-[300px] shrink-0 flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                  className="group flex w-[300px] shrink-0 flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
                 >
                   {cardBody}
                 </Link>
@@ -647,10 +654,11 @@ export default function Home() {
                 key={rec.id}
                 type="button"
                 data-nav-default
+                data-focus-card
                 onClick={() => {
                   if (rec.url) void api.openExternalUrl(rec.url).catch((e) => emitToast(actionErrorMessage(e)));
                 }}
-                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
               >
                 {cardBody}
               </button>
@@ -804,7 +812,8 @@ export default function Home() {
                   if (url) void api.openExternalUrl(url).catch((e) => emitToast(actionErrorMessage(e)));
                   else navigate('/wishlist');
                 }}
-                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                data-focus-card
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
               >
                 <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <ArtImage
@@ -882,7 +891,8 @@ export default function Home() {
                 key={item.id}
                 type="button"
                 onClick={() => void api.openExternalUrl(item.url).catch((e) => emitToast(actionErrorMessage(e)))}
-                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                data-focus-card
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
               >
                 <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                   <ArtImage
@@ -936,7 +946,8 @@ export default function Home() {
               key={dlc.id}
               type="button"
               onClick={() => void api.openExternalUrl(dlc.url).catch((e) => emitToast(actionErrorMessage(e)))}
-              className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+              data-focus-card
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
             >
               <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                 <ArtImage
@@ -1007,7 +1018,8 @@ export default function Home() {
                   key={deal.id}
                   type="button"
                   onClick={() => void api.openExternalUrl(deal.url).catch((e) => emitToast(actionErrorMessage(e)))}
-                  className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                  data-focus-card
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left outline-none transition-transform duration-200 hover:-translate-y-1"
                 >
                   <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
                     <ArtImage

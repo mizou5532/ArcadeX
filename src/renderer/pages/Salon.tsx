@@ -380,46 +380,54 @@ export default function Salon() {
       </section>
 
       {/* Carrousel géant en bas */}
-      <section data-salon-carousel aria-label="Jeux du mode salon" className="relative z-10 px-10 pb-4">
-        <div className="flex items-end gap-5 overflow-x-auto px-2 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {list.map((g, i) => {
-            const selected = i === safeIndex;
-            return (
-              <button
-                key={g.id}
-                ref={(el) => {
-                  if (el) cardRefs.current.set(g.id, el);
-                  else cardRefs.current.delete(g.id);
-                }}
-                type="button"
-                aria-current={selected ? 'true' : undefined}
-                onFocus={() => setSelectedIndex(i)}
-                onMouseEnter={() => setSelectedIndex(i)}
-                onClick={() => {
-                  if (selected) launchCurrent();
-                  else setSelectedIndex(i);
-                }}
-                className={`group relative flex w-[180px] shrink-0 cursor-pointer flex-col gap-2 rounded-[18px] text-left transition-all duration-200 outline-none sm:w-[205px] ${
-                  selected
-                    ? 'z-10 -translate-y-2 scale-[1.05]'
-                    : 'opacity-75 hover:opacity-100'
-                }`}
-              >
-                <div
-                  className={`relative aspect-[2/3] w-full overflow-hidden rounded-[18px] bg-surface transition-shadow ${
+      <section data-salon-carousel aria-label="Jeux du mode salon" className="relative z-10 px-12 pb-3">
+        <div className="relative">
+          <div className="-mx-6 flex items-end gap-6 overflow-x-auto px-6 pt-8 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {list.map((g, i) => {
+              const selected = i === safeIndex;
+              return (
+                <button
+                  key={g.id}
+                  ref={(el) => {
+                    if (el) cardRefs.current.set(g.id, el);
+                    else cardRefs.current.delete(g.id);
+                  }}
+                  type="button"
+                  data-focus-card
+                  aria-current={selected ? 'true' : undefined}
+                  onFocus={() => setSelectedIndex(i)}
+                  onMouseEnter={() => setSelectedIndex(i)}
+                  onClick={() => {
+                    if (selected) launchCurrent();
+                    else setSelectedIndex(i);
+                  }}
+                  className={`group relative flex w-[182px] shrink-0 cursor-pointer flex-col gap-3 rounded-[20px] text-left outline-none transition-all duration-200 sm:w-[204px] ${
                     selected
-                      ? 'ring-4 ring-accent shadow-[0_20px_50px_rgba(0,0,0,.7)]'
-                      : 'ring-1 ring-fg/15'
+                      ? 'z-10 -translate-y-2 scale-[1.05]'
+                      : 'opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <CoverArt game={g} />
-                </div>
-                <span className={`truncate px-1 text-sm font-bold ${selected ? 'text-text' : 'text-subtle'}`}>
-                  {g.title}
-                </span>
-              </button>
-            );
-          })}
+                  <div
+                    className={`cover-frame relative aspect-[2/3] w-full overflow-hidden rounded-[20px] bg-surface transition-shadow duration-200 ${
+                      selected
+                        ? 'shadow-[0_0_0_3px_var(--bg),0_0_0_6px_var(--accent),0_22px_50px_rgba(0,0,0,.75)]'
+                        : 'ring-1 ring-fg/15'
+                    }`}
+                  >
+                    <CoverArt game={g} />
+                  </div>
+                  <span className={`truncate px-1 text-sm font-bold transition-colors ${selected ? 'text-text' : 'text-subtle'}`}>
+                    {g.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 -right-6 w-24"
+            style={{ background: 'linear-gradient(270deg, var(--bg) 0%, transparent 100%)' }}
+          />
         </div>
       </section>
 

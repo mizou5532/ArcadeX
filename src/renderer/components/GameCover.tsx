@@ -110,7 +110,8 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
             }
           : undefined
       }
-      className="group flex cursor-pointer flex-col gap-2.5 rounded-[18px] outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      data-focus-card
+      className="group flex cursor-pointer flex-col gap-2.5 rounded-[18px] outline-none"
     >
       <div
         ref={frameRef}

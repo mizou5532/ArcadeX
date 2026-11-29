@@ -292,7 +292,7 @@
   h1, h2, h3 { font-family: var(--app-font-display); font-weight: 800; }
   a { color: inherit; text-decoration: none; }
 }
-::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar { width: 10px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 12%, transparent); border-radius: 999px; }
 
 .drag { -webkit-app-region: drag; }
@@ -465,8 +465,18 @@
 }
 
 /* Navigation au clavier / à la manette : contour bien visible sur l'élément sélectionné (spatial-nav.ts). */
-html[data-nav='keys'] :focus {
-  outline: 3px solid var(--accent);
+[data-focus-card]:focus {
+  outline: none !important;
+}
+[data-focus-card]:focus-visible .cover-frame,
+html[data-nav='keys'] [data-focus-card]:focus .cover-frame {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--accent),
+    0 14px 36px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+html[data-nav='keys'] :focus:not([data-focus-card]) {
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 html[data-nav='keys'] [role='menuitem']:focus,
