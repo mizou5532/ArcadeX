@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Tag, TrendingDown } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Sparkles, Tag, TrendingDown } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import { buildMemories } from '@shared/memories';
 import { formatPrice } from '@shared/money';
+import { buildRecommendations } from '@shared/recommendations';
 import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } from '@shared/steam-sales';
 import { bestWishlistOffer, discountedWishlistItems, maxWishlistDiscount } from '@shared/wishlist';
 import type { Game } from '@shared/types';
@@ -355,6 +356,10 @@ export default function Home() {
     () => buildMemories(games, library?.activity ?? [], library?.sessions ?? []),
     [games, library?.activity, library?.sessions],
   );
+  const recommendations = useMemo(
+    () => buildRecommendations(games, friendsOverview),
+    [games, friendsOverview],
+  );
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of games) for (const c of g.collections) set.add(c);
@@ -577,6 +582,80 @@ export default function Home() {
               </Link>
             </motion.div>
           ))}
+        </RowSection>
+      )}
+
+      {recommendations.items.length > 0 && (
+        <RowSection
+          title={recommendations.headline}
+          right={
+            <span className="inline-flex items-center gap-1.5 text-sm text-subtle">
+              <Sparkles size={14} aria-hidden />
+              Suggestions personnalisées
+            </span>
+          }
+        >
+          {recommendations.items.map((rec) => {
+            const srcs = rec.game ? [rec.game.art.header, rec.game.art.hero, rec.game.art.cover] : [rec.image];
+            const cardBody = (
+              <>
+                <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                  <ArtImage
+                    srcs={srcs}
+                    alt={rec.title}
+                    fallback={
+                      <div
+                        style={{ background: titleGradient(rec.title) }}
+                        className="flex h-full w-full items-end p-4"
+                      >
+                        <span className="truncate font-display text-base font-extrabold text-on-art">
+                          {rec.title}
+                        </span>
+                      </div>
+                    }
+                    className="block h-full w-full object-cover"
+                  />
+                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-bg/80 px-2.5 py-[3px] text-[11px] font-semibold text-text backdrop-blur-sm">
+                    {rec.kind === 'library' ? 'Dans ta bibliothèque' : 'Boutique Steam'}
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1 px-1">
+                  <span className="truncate text-[15px] font-semibold text-text">{rec.title}</span>
+                  <span className="truncate text-[13px] text-subtle">{rec.reason}</span>
+                </div>
+              </>
+            );
+            if (rec.game) {
+              const targetGame = rec.game;
+              return (
+                <Link
+                  key={rec.id}
+                  to={gamePath(targetGame.id)}
+                  data-nav-default
+                  onClick={(e) => {
+                    e.preventDefault();
+                    openGame(targetGame);
+                  }}
+                  className="group flex w-[300px] shrink-0 flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+                >
+                  {cardBody}
+                </Link>
+              );
+            }
+            return (
+              <button
+                key={rec.id}
+                type="button"
+                data-nav-default
+                onClick={() => {
+                  if (rec.url) void api.openExternalUrl(rec.url).catch((e) => emitToast(actionErrorMessage(e)));
+                }}
+                className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+              >
+                {cardBody}
+              </button>
+            );
+          })}
         </RowSection>
       )}
 
