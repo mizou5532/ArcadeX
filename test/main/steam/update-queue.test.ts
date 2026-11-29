@@ -91,6 +91,31 @@ describe('SteamUpdateQueue', () => {
     expect(s.triggered).toEqual(['440', '730']);
   });
 
+  it("essaie install, puis validate si Steam ne réagit pas en 20 s (A4)", async () => {
+    const calls: string[] = [];
+    let t = 0;
+    const log: string[] = [];
+    const q = new SteamUpdateQueue({
+      trigger: async (id, how) => void calls.push(`${how}:${id}`),
+      readLog: async () => log.splice(0),
+      downloadedBytes: async () => 0,
+      isUpToDate: async () => false,
+      onState: () => undefined,
+      now: () => t,
+    });
+    await q.enqueue(['440', '730']);
+    t = 21_000;
+    await q.tick();
+    expect(calls).toEqual(['install:440', 'validate:440']);
+    // 730 : Steam réagit à install, pas de repli.
+    log.push('[x] AppID 440 finished update, 1 mounted depots');
+    await q.tick();
+    log.push('[x] AppID 730 state changed : Update Required,Fully Installed,Update Queued,Update Running,');
+    t = 50_000;
+    await q.tick();
+    expect(calls).toEqual(['install:440', 'validate:440', 'install:730']);
+  });
+
   it("n'est pas trompé par les lignes d'un autre jeu", async () => {
     const s = setup();
     await s.q.enqueue(['440']);

@@ -986,7 +986,7 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     });
     await service.updateSteam(['steam:1', 'steam:2']);
     expect(quiet).toHaveBeenCalledTimes(1);
-    expect(quiet).toHaveBeenCalledWith('steam://validate/1', '/steam', expect.any(Boolean));
+    expect(quiet).toHaveBeenCalledWith('steam://install/1', '/steam', expect.any(Boolean));
     let s = await service.snapshot();
     expect(s.games.find((g) => g.id === 'steam:2')!.update).toEqual({ status: 'queued' });
 
@@ -999,7 +999,7 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     log.push('[x] AppID 1 finished update, 1 mounted depots');
     await service.tickSteamUpdates();
     await service.idle();
-    expect(quiet).toHaveBeenLastCalledWith('steam://validate/2', '/steam', expect.any(Boolean));
+    expect(quiet).toHaveBeenLastCalledWith('steam://install/2', '/steam', expect.any(Boolean));
     s = await service.snapshot();
     expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date' });
   });

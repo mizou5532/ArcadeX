@@ -12,8 +12,11 @@ import { parseContentLogLine } from './content-log';
  *    rapportée à la taille à installer annoncée par le journal (`stage`, sinon `download`).
  */
 export interface SteamQueueDeps {
-  /** Demande la mise à jour à Steam (discrètement). */
-  trigger(appId: string): Promise<void>;
+  /**
+   * Demande la mise à jour à Steam (discrètement). `install` d'abord (pas de vérification de tous les
+   * fichiers) ; `validate` en repli si Steam ne réagit pas (vérifie tout le jeu puis met à jour).
+   */
+  trigger(appId: string, how: 'install' | 'validate'): Promise<void>;
   /** Nouvelles lignes du journal de Steam depuis le dernier appel. */
   readLog(): Promise<string[]>;
   /** Octets déjà présents dans le dossier de téléchargement du jeu. */
@@ -35,6 +38,9 @@ interface Current {
   rate?: number;
   sample?: { t: number; bytes: number };
   logRate?: number;
+  /** Commande envoyée ; `seen` : Steam a parlé de ce jeu dans son journal depuis. */
+  how: 'install' | 'validate';
+  seen: boolean;
 }
 
 /** Sans nouvelle du jeu pendant ce délai, on vérifie le manifeste (rien à faire / déjà fini). */
@@ -86,10 +92,10 @@ export class SteamUpdateQueue {
       return;
     }
     const t = this.now();
-    this.current = { appId, since: t, lastActivity: t, phase: 'preallocating' };
+    this.current = { appId, since: t, lastActivity: t, phase: 'preallocating', how: 'install', seen: false };
     this.emit();
     try {
-      await this.deps.trigger(appId);
+      await this.deps.trigger(appId, 'install');
     } catch {
       this.deps.onState(appId, null);
       this.current = null;
@@ -143,6 +149,7 @@ export class SteamUpdateQueue {
       }
       if (e.appId !== c.appId) continue;
       c.lastActivity = t;
+      c.seen = true;
       if (e.kind === 'started') {
         c.total = e.stage > 0 ? e.stage : e.download;
         c.done = 0;
@@ -173,6 +180,15 @@ export class SteamUpdateQueue {
     const quiet = t - c.lastActivity;
     if (quiet >= QUIET_CHECK_MS && (await this.deps.isUpToDate(c.appId).catch(() => false))) {
       await this.finish();
+      return;
+    }
+    // `install` n'a rien déclenché : repli sur `validate` (vérifie le jeu, puis télécharge la mise à jour).
+    if (quiet >= QUIET_CHECK_MS && c.how === 'install' && !c.seen) {
+      c.how = 'validate';
+      c.lastActivity = t;
+      c.phase = 'verifying';
+      this.emit();
+      await this.deps.trigger(c.appId, 'validate').catch(() => undefined);
       return;
     }
     // La vérification d'un gros jeu peut durer longtemps sans écrire dans le journal.

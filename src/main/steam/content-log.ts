@@ -18,7 +18,9 @@ export type ContentLogEvent =
   | { kind: 'phase'; appId: string; phase: UpdatePhase }
   | { kind: 'rate'; bytesPerSecond: number }
   | { kind: 'finished'; appId: string }
-  | { kind: 'suspended'; appId: string };
+  | { kind: 'suspended'; appId: string }
+  /** Steam s'occupe du jeu (file, mise à jour lancée) sans étape précise. */
+  | { kind: 'activity'; appId: string };
 
 const total = (s: string): number => Number(s.split('/')[1] ?? 0) || 0;
 
@@ -50,6 +52,8 @@ export function parseContentLogLine(line: string): ContentLogEvent | null {
   if (m) return { kind: 'finished', appId: m[1] };
   m = /AppID (\d+) scheduler finished : staying in schedule \(result Suspended/.exec(line);
   if (m) return { kind: 'suspended', appId: m[1] };
+  m = /AppID (\d+) (?:state changed : .*Update (?:Queued|Running|Started)|scheduler update|update prefetch)/.exec(line);
+  if (m) return { kind: 'activity', appId: m[1] };
   return null;
 }
 

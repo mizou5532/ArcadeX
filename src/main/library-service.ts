@@ -943,9 +943,9 @@ export class LibraryService extends EventEmitter {
     void readLog();
     const byAppId = (appId: string) => this.games.find((g) => g.platform === 'steam' && g.platformId === appId);
     this.steamQueue = new SteamUpdateQueue({
-      trigger: async (appId) => {
+      trigger: async (appId, how) => {
         const running = await this.deps.isSteamRunning().catch(() => true);
-        await (this.deps.steamQuiet ?? openSteamQuietly)(`steam://validate/${appId}`, steamPath, running);
+        await (this.deps.steamQuiet ?? openSteamQuietly)(`steam://${how}/${appId}`, steamPath, running);
       },
       readLog,
       downloadedBytes: async (appId) => {
