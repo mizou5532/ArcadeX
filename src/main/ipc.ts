@@ -111,6 +111,13 @@ export function registerIpc(
         });
         return;
       }
+      // Jeux Steam : file d'attente de Steammm (un jeu à la fois), Steam reste en arrière-plan et la
+      // progression s'affiche dans le panneau. L'option « Ouvrir les téléchargements Steam » garde l'ancien comportement.
+      if (game.platform === 'steam' && (system?.get().steamUpdateMode ?? 'direct') === 'direct') {
+        if ((await service.snapshot()).demo) throw new Error('demo');
+        await service.updateSteam([gid]);
+        return;
+      }
       await launch(gid, 'update');
     },
     cancelUpdate: async (id) => service.cancelEpicUpdate(str(id)),

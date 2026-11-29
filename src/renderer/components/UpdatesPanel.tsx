@@ -73,8 +73,9 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
   const updateAll = async () => {
     setUpdatingAll(true);
     try {
+      // Steammm met les jeux Steam en file (un à la fois) et suit leur progression ici même.
       for (const g of steamAvailable) await api.update(g.id);
-      toast(`${steamAvailable.length} mises à jour lancées`);
+      toast(`${steamAvailable.length} mises à jour lancées : la progression s'affiche ici`);
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {

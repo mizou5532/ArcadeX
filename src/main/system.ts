@@ -9,7 +9,7 @@ import type { Game, SystemPrefs } from '@shared/types';
  * terminée ». Ce module ne touche pas à Electron : `index.ts` branche Tray, Notification, etc.
  */
 
-export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'launcher' };
+export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm' };
 
 /** Argument de ligne de commande qui lance un jeu (raccourcis de la barre des tâches). */
 export const PLAY_ARG = '--play=';

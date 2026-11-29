@@ -159,6 +159,23 @@ export function watchSteamApps(steamPath: string, onChange: () => void, debounce
   };
 }
 
+/** Taille totale (octets) des fichiers d'un dossier et de ses sous-dossiers ; 0 s'il n'existe pas. */
+export async function directorySize(dir: string): Promise<number> {
+  let total = 0;
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) total += await directorySize(p);
+    else if (e.isFile()) total += (await stat(p).catch(() => null))?.size ?? 0;
+  }
+  return total;
+}
+
 const STEAM_ID_BASE = 76561197960265728n;
 const SCREENSHOT_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',

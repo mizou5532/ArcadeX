@@ -932,6 +932,48 @@ describe('LibraryService — vitesse de téléchargement (n° 68)', () => {
   });
 });
 
+describe('LibraryService — mises à jour Steam en arrière-plan', () => {
+  it('met les jeux en file, prévient Steam discrètement un jeu à la fois et suit la progression', async () => {
+    const log: string[] = [];
+    const quiet = vi.fn(async () => undefined);
+    let acfStatus: 'available' | 'up-to-date' = 'available';
+    const { storage, service } = setup({
+      steamPath: async () => '/steam',
+      readSteamApps: async () => [
+        { appId: '1', name: 'Jeu 1', installPath: '/lib/steamapps/common/j1', sizeOnDisk: 1, update: { status: acfStatus } },
+        { appId: '2', name: 'Jeu 2', installPath: '/lib/steamapps/common/j2', sizeOnDisk: 1, update: { status: 'available' } },
+      ],
+      libraryFolders: async () => ['/steam'],
+      watch: () => () => undefined,
+      steamQuiet: quiet,
+      steamLog: async () => log.splice(0),
+      steamDownloadedBytes: async () => 400,
+    });
+    await storage.writeCache({
+      games: [game('steam:1', { installed: true, installPath: '/lib/steamapps/common/j1' }), game('steam:2', { installed: true, installPath: '/lib/steamapps/common/j2' })],
+      refreshedAt: null,
+    });
+    await service.updateSteam(['steam:1', 'steam:2']);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    expect(quiet).toHaveBeenCalledWith('steam://validate/1', '/steam', expect.any(Boolean));
+    let s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:2')!.update).toEqual({ status: 'queued' });
+
+    log.push('[x] AppID 1 update started : download 0/800, store 0/0, reuse 0/0, delta 0/0, stage 0/1000');
+    await service.tickSteamUpdates();
+    s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:1')!.update).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 400, bytesTotal: 1000 });
+
+    acfStatus = 'up-to-date';
+    log.push('[x] AppID 1 finished update, 1 mounted depots');
+    await service.tickSteamUpdates();
+    await service.idle();
+    expect(quiet).toHaveBeenLastCalledWith('steam://validate/2', '/steam', expect.any(Boolean));
+    s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date' });
+  });
+});
+
 describe('LibraryService — mises à jour Epic par Legendary (n° 69)', () => {
   const epicGame = () => game('epic:Fort', { installed: true, update: { status: 'available' }, epic: { namespace: 'ns', catalogItemId: 'c', appName: 'Fort' } });
 

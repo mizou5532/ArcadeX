@@ -313,6 +313,7 @@ else app.whenReady().then(async () => {
     void service.pollRunningGame();
   }, 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
+  setInterval(() => void service.tickSteamUpdates(), 1_500);
   const stopUpdateChecks = appUpdate.schedule(10_000, 6 * 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;

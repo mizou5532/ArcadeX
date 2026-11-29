@@ -15,7 +15,11 @@ import { ensureFresh } from './epic/auth';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
-import { readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
+import path from 'node:path';
+import { ContentLogTail } from './steam/content-log';
+import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
+import { openSteamQuietly } from './steam/quiet';
+import { SteamUpdateQueue } from './steam/update-queue';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
 import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
@@ -53,6 +57,12 @@ export interface LibraryDeps {
     cancel(appName: string): void;
   };
   searchArt?: typeof searchSteamGridDb;
+  /** Envoi discret d'une commande à Steam (sans le mettre au premier plan). */
+  steamQuiet?: (url: string, steamPath: string, steamRunning: boolean) => Promise<void>;
+  /** Nouvelles lignes du journal de téléchargement de Steam (remplaçable dans les tests). */
+  steamLog?: (steamPath: string) => Promise<string[]>;
+  /** Octets déjà téléchargés pour un jeu (dossier steamapps/downloading). */
+  steamDownloadedBytes?: (dir: string) => Promise<number>;
 }
 
 const ENRICH_BATCH = 10;
@@ -161,6 +171,11 @@ export class LibraryService extends EventEmitter {
   private readonly ttbTried = new Set<string>(); // n° 64 : durées pour finir tentées cette session
   private pricesTried = false; // n° 66 : prix chargés cette session
   private readonly rateSamples = new Map<string, { bytes: number; t: number; rate?: number }>();
+  /** État en direct des mises à jour Steam lancées par Steammm (prime sur les manifestes ACF). */
+  private readonly steamLive = new Map<string, UpdateState>();
+  private steamQueue: SteamUpdateQueue | null = null;
+  private steamLogTail: { path: string; tail: ContentLogTail } | null = null;
+  private lastSteamEmit = 0;
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -806,7 +821,7 @@ export class LibraryService extends EventEmitter {
       const a = byId.get(g.platformId);
       byId.delete(g.platformId);
       const u = a
-        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.withRate(g.id, a.update), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
+        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.steamLive.get(g.id) ?? this.withRate(g.id, a.update), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
         : g.installed ? notInstalled(g) : g;
       if (installKey(u) !== installKey(g)) changed = true;
       return u;
@@ -825,6 +840,83 @@ export class LibraryService extends EventEmitter {
       this.emitChanged();
     }
     await this.syncWatch();
+  }
+
+  /**
+   * Mises à jour Steam lancées par Steammm : mises en file (une à la fois, sinon Steam suspend la
+   * précédente), demandées à Steam sans le mettre au premier plan, et suivies en direct.
+   */
+  async updateSteam(ids: string[]): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    const appIds = ids
+      .map((id) => this.rawGame(id))
+      .filter((g): g is Game => !!g && g.platform === 'steam' && g.installed)
+      .map((g) => g.platformId);
+    await this.ensureSteamQueue(steamPath).enqueue(appIds);
+  }
+
+  /** Jeux Steam en cours de mise à jour par Steammm (pour la boucle de suivi). */
+  get steamUpdatesPending(): boolean {
+    return (this.steamQueue?.pending.length ?? 0) > 0;
+  }
+
+  /** À appeler toutes les ~1,5 s : avance la file et rafraîchit la progression affichée. */
+  async tickSteamUpdates(): Promise<void> {
+    if (this.steamQueue && this.steamQueue.pending.length > 0) await this.steamQueue.tick();
+  }
+
+  private ensureSteamQueue(steamPath: string): SteamUpdateQueue {
+    if (this.steamQueue) return this.steamQueue;
+    const logFile = path.join(steamPath, 'logs', 'content_log.txt');
+    const readLog = this.deps.steamLog
+      ? () => this.deps.steamLog!(steamPath)
+      : () => {
+          if (this.steamLogTail?.path !== logFile) this.steamLogTail = { path: logFile, tail: new ContentLogTail(logFile) };
+          return this.steamLogTail.tail.read();
+        };
+    // Se place à la fin du journal avant la première commande (l'historique ne compte pas).
+    void readLog();
+    const byAppId = (appId: string) => this.games.find((g) => g.platform === 'steam' && g.platformId === appId);
+    this.steamQueue = new SteamUpdateQueue({
+      trigger: async (appId) => {
+        const running = await this.deps.isSteamRunning().catch(() => true);
+        await (this.deps.steamQuiet ?? openSteamQuietly)(`steam://validate/${appId}`, steamPath, running);
+      },
+      readLog,
+      downloadedBytes: async (appId) => {
+        const g = byAppId(appId);
+        if (!g?.installPath) return 0;
+        // <bibliothèque>/steamapps/common/<jeu> → <bibliothèque>/steamapps/downloading/<appid>
+        const dir = path.join(g.installPath, '..', '..', 'downloading', appId);
+        return (this.deps.steamDownloadedBytes ?? directorySize)(dir);
+      },
+      isUpToDate: async (appId) => {
+        const apps = await (this.deps.readSteamApps ?? readInstalledSteamApps)(steamPath);
+        const a = apps.find((x) => x.appId === appId);
+        return !a || a.update.status === 'up-to-date';
+      },
+      onState: (appId, state) => {
+        const g = byAppId(appId);
+        if (!g) return;
+        if (state) this.steamLive.set(g.id, state);
+        else this.steamLive.delete(g.id);
+        if (state) {
+          this.patch(g.id, (x) => ({ ...x, update: state }));
+          const t = Date.now();
+          if (state.status !== 'downloading' || t - this.lastSteamEmit > 700) {
+            this.lastSteamEmit = t;
+            this.emitChanged();
+          }
+        } else {
+          // Fin : le manifeste ACF redevient la référence (à jour, ou encore à faire si Steam a refusé).
+          void this.refreshUpdateStates().then(() => this.emitChanged());
+        }
+      },
+    });
+    return this.steamQueue;
   }
 
   /** N° 69 : Steammm peut mettre à jour les jeux Epic lui-même (Legendary présent). */
