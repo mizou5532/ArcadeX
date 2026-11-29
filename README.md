@@ -105,3 +105,16 @@ Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workf
 - [ ] **Badge MAJ Steam apparaît pendant une MAJ et la barre avance** en direct dans le panneau Mises à jour
 - [ ] **MAJ Epic détectée** lorsqu'un jeu Epic installé n'est pas sur la dernière version
 - [ ] **Mise à jour de Steammm** : après publication d'une version plus récente, la pastille « Nouvelle version » apparaît (≤ 10 s après le lancement), le téléchargement avance et « Redémarrer pour installer » relance l'appli dans la nouvelle version
+
+### Nouveautés à vérifier (versions 0.3.26 à 0.3.37, n° 70)
+
+- [ ] **Boutons de fenêtre Windows 11** : survoler « Agrandir » affiche les dispositions Snap ; leur couleur suit le thème
+- [ ] **Fenêtre mémorisée** : taille, position et état agrandi repris au lancement suivant
+- [ ] **Barre des tâches** : clic droit sur l'icône → les 5 derniers jeux joués, et un clic lance le jeu
+- [ ] **Zone de notification** : icône près de l'horloge ; avec l'option, « Fermer » garde Steammm en arrière-plan
+- [ ] **Lancer au démarrage de Windows** (option) : Steammm démarre caché dans la zone de notification
+- [ ] **Notification** quand la mise à jour d'un jeu est terminée
+- [ ] **Effet de verre** (Apparence) : Mica et Acrylique laissent voir le fond de Windows
+- [ ] **Images** : plus de jeux sans jaquette (sinon noter 2 ou 3 jeux concernés)
+- [ ] **Mise à jour Steam directe** : « Mettre à jour » lance la mise à jour sans ouvrir la page Téléchargements de Steam ni le jeu ; étape, vitesse et temps restant s'affichent
+- [ ] **Mise à jour Epic par Steammm** (Réglages › Windows › « Par Steammm ») : la mise à jour se télécharge dans Steammm, « Annuler » fonctionne, puis le lanceur Epic voit le jeu à jour
