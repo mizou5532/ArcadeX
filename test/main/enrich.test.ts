@@ -55,6 +55,15 @@ describe('enrichGame', () => {
     expect(await enrichGame(none, { steamDetails, igdb: null, steamSearch: async () => null }, now)).toBe(none);
   });
 
+  it("Epic : ne reprend pas l'année d'une autre édition au titre plus long (GTA V → Enhanced)", async () => {
+    const steamDetails = vi.fn(async () => meta({ description: 'desc', releaseYear: 2025, genres: ['Action'] }));
+    const g = await enrichGame(game({ platform: 'epic', id: 'epic:gta', title: 'Grand Theft Auto V' }), { steamDetails, igdb: null, steamSearch: async () => ({ appId: '3240220', exact: false }) }, now);
+    expect(g.meta).toMatchObject({ description: 'desc', genres: ['Action'] });
+    expect(g.meta?.releaseYear).toBeUndefined();
+    const exact = await enrichGame(game({ platform: 'epic', id: 'epic:t', title: 'Tales' }), { steamDetails, igdb: null, steamSearch: async () => ({ appId: '1', exact: true }) }, now);
+    expect(exact.meta?.releaseYear).toBe(2025);
+  });
+
   it('IGDB HttpError returns the game unchanged', async () => {
     const orig = game();
     const igdb = { findGame: vi.fn(async () => { throw new HttpError(0, 'net'); }) } as unknown as IgdbClient;

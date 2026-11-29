@@ -35,3 +35,13 @@ describe('jaquettes Epic de secours', () => {
     expect(await searchSteamArt('X', async () => Promise.reject(new Error('réseau')))).toBeNull();
   });
 });
+
+describe('findSteamMatch', () => {
+  it('says whether the Steam title is exactly the Epic one', async () => {
+    const { findSteamMatch } = await import('../../../src/main/epic/art-fallback');
+    const search = async () => [{ id: 3240220, name: 'Grand Theft Auto V Enhanced' }];
+    expect(await findSteamMatch('Grand Theft Auto V', search)).toEqual({ appId: '3240220', exact: false });
+    expect(await findSteamMatch('Grand Theft Auto V Enhanced', search)).toEqual({ appId: '3240220', exact: true });
+    expect(await findSteamMatch('Nope', search)).toBeNull();
+  });
+});

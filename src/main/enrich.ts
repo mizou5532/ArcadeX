@@ -25,8 +25,11 @@ export async function enrichGame(
   deps: {
     steamDetails: (appId: string) => Promise<GameMeta | null>;
     igdb: IgdbClient | null;
-    /** A1 : AppID Steam du même jeu (recherche boutique par titre), pour les fiches Epic. */
-    steamSearch?: (title: string) => Promise<string | null>;
+    /**
+     * A1 : AppID Steam du même jeu (recherche boutique par titre), pour les fiches Epic.
+     * `exact: false` : autre édition au titre plus long ; son année n'est pas reprise.
+     */
+    steamSearch?: (title: string) => Promise<string | { appId: string; exact: boolean } | null>;
   },
   now: Date = new Date(),
 ): Promise<Game> {
@@ -35,12 +38,15 @@ export async function enrichGame(
     if (g.platform === 'steam') meta = await deps.steamDetails(g.platformId);
     else if (deps.steamSearch) {
       // A1 : Epic ne donne ni description, ni année, ni genres : on reprend la fiche Steam du même jeu.
-      const appId = await deps.steamSearch(g.title).catch(() => null);
-      const sm = appId ? await deps.steamDetails(appId) : null;
+      const found = await deps.steamSearch(g.title).catch(() => null);
+      const match = typeof found === 'string' ? { appId: found, exact: true } : found;
+      const sm = match ? await deps.steamDetails(match.appId) : null;
       if (sm) {
         // Le prix Steam ne vaut pas pour un jeu Epic (il fausserait la valeur de la bibliothèque).
         const { price: _price, ...rest } = sm;
         meta = rest;
+        // Autre édition (« GTA V » → « GTA V Enhanced », 2025) : son année est fausse pour ce jeu.
+        if (!match!.exact) delete meta.releaseYear;
       }
     }
 

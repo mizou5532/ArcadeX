@@ -55,9 +55,18 @@ export const steamStoreSearch: StoreSearch = async (term) => {
 
 /** AppID Steam du même jeu d'après la boutique Steam (null : rien de fiable). */
 export async function findSteamAppId(title: string, search: StoreSearch = steamStoreSearch): Promise<string | null> {
+  return (await findSteamMatch(title, search))?.appId ?? null;
+}
+
+/**
+ * Jeu Steam correspondant, avec `exact` : faux quand seul un titre plus long correspond
+ * (« GTA V » → « GTA V Enhanced ») ; l'année de cette autre édition ne vaut alors pas pour le jeu Epic.
+ */
+export async function findSteamMatch(title: string, search: StoreSearch = steamStoreSearch): Promise<{ appId: string; exact: boolean } | null> {
   const items = await search(title).catch(() => []);
   const hit = matchTitle(title, items);
-  return hit && /^\d+$/.test(String(hit.id)) ? String(hit.id) : null;
+  if (!hit || !/^\d+$/.test(String(hit.id))) return null;
+  return { appId: String(hit.id), exact: normalizeTitle(hit.name) === normalizeTitle(title) };
 }
 
 /** Images Steam d'un jeu Epic d'après la boutique Steam (null : rien de fiable). */
