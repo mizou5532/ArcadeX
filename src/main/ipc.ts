@@ -100,9 +100,12 @@ export function registerIpc(
     refresh: () => service.refresh(),
     getGameDetails: (id) => service.details(str(id)),
     getEpicFreeGames: () => getEpicFreeGames(),
+    getDiscountedDlcs: () => service.discountedDlcs(),
     openExternalUrl: async (raw) => {
       const u = str(raw);
-      if (!u.startsWith('https://store.epicgames.com/')) throw new Error('Lien non autorisé');
+      if (!u.startsWith('https://store.epicgames.com/') && !u.startsWith('https://store.steampowered.com/')) {
+        throw new Error('Lien non autorisé');
+      }
       await shell.openExternal(u);
     },
     play: async (id) => {

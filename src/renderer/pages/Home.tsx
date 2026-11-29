@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Gift } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Gift, Tag } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
+import { formatPrice } from '@shared/money';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings } from '../hooks';
@@ -301,6 +302,12 @@ export default function Home() {
   const { data: freeEpicGames = [] } = useQuery({
     queryKey: ['epic-free-games'],
     queryFn: () => api.getEpicFreeGames(),
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+  const { data: discountedDlcs = [] } = useQuery({
+    queryKey: ['discounted-dlcs'],
+    queryFn: () => api.getDiscountedDlcs(),
     staleTime: 60 * 60_000,
     retry: false,
   });
@@ -645,6 +652,60 @@ export default function Home() {
               </button>
             );
           })}
+        </RowSection>
+      )}
+
+      {discountedDlcs.length > 0 && (
+        <RowSection
+          title="DLC de tes jeux en promo"
+          right={
+            <span className="text-sm text-subtle">
+              {discountedDlcs.length} offre{discountedDlcs.length > 1 ? 's' : ''}
+            </span>
+          }
+        >
+          {discountedDlcs.map((dlc) => (
+            <button
+              key={dlc.id}
+              type="button"
+              onClick={() => void api.openExternalUrl(dlc.url).catch((e) => emitToast(actionErrorMessage(e)))}
+              className="group flex w-[300px] shrink-0 cursor-pointer flex-col gap-3 rounded-[18px] text-left transition-transform duration-200 hover:-translate-y-1"
+            >
+              <div className="cover-frame relative aspect-[460/215] w-full overflow-hidden rounded-[18px] bg-surface transition-[box-shadow,transform] duration-200 group-hover:shadow-[0_18px_40px_rgba(0,0,0,.55)]">
+                <ArtImage
+                  srcs={[dlc.image]}
+                  alt={dlc.name}
+                  fallback={
+                    <div
+                      style={{ background: titleGradient(dlc.name) }}
+                      className="flex h-full w-full items-end p-4"
+                    >
+                      <span className="truncate font-display text-base font-extrabold text-on-art">
+                        {dlc.name}
+                      </span>
+                    </div>
+                  }
+                  className="block h-full w-full object-cover"
+                />
+                <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent tabular-nums">
+                  <Tag size={12} aria-hidden />
+                  −{dlc.price.discount} %
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1 px-1">
+                <span className="truncate text-[15px] font-semibold text-text">{dlc.name}</span>
+                <span className="flex items-center justify-between gap-2 text-[13px] text-subtle">
+                  <span className="truncate">{dlc.gameTitle}</span>
+                  <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                    <span className="text-xs text-muted line-through">
+                      {formatPrice({ ...dlc.price, final: dlc.price.initial })}
+                    </span>
+                    <span className="font-semibold text-text">{formatPrice(dlc.price)}</span>
+                  </span>
+                </span>
+              </div>
+            </button>
+          ))}
         </RowSection>
       )}
       {randomOpen && <RandomGameModal games={games} onClose={() => setRandomOpen(false)} />}

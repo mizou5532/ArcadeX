@@ -1,4 +1,4 @@
-import { DEMO_GAMES, demoActivity, demoDetails, demoSessions } from '@shared/demo';
+import { DEMO_GAMES, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
 import { demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
 
 const DEMO_SESSIONS = demoSessions();
@@ -154,6 +154,7 @@ export function createDemoApi(): SteammmApi {
         upcoming: true,
       },
     ],
+    getDiscountedDlcs: async () => demoDiscountedDlcs(),
     openExternalUrl: (url) => simulated('openExternalUrl', url),
     play: (id) => simulated('play', id),
     install: (id) => simulated('install', id),

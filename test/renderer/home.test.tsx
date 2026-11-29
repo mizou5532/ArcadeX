@@ -120,4 +120,13 @@ describe('page Accueil', () => {
     expect(within(freeSection).getAllByText('À venir').length).toBeGreaterThanOrEqual(1);
     expect(within(freeSection).getAllByText(/Gratuit dès /).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('affiche la rangée DLC de tes jeux en promo avec rabais et prix (n° 85)', async () => {
+    setup();
+
+    const dlcSection = await screen.findByRole('region', { name: 'DLC de tes jeux en promo' });
+    expect(within(dlcSection).getAllByText('Cyberpunk 2077: Phantom Liberty').length).toBeGreaterThanOrEqual(1);
+    expect(within(dlcSection).getByText('−50 %')).toBeInTheDocument();
+    expect(within(dlcSection).getByText('−35 %')).toBeInTheDocument();
+  });
 });

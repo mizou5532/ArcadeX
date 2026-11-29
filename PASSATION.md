@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 (Lot 1 en cours : n° 84 fait, prochain : n° 85) ; dernière version publiée : **0.3.50**.
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 (Lot 1 en cours : n° 84, 85 faits ; prochain : n° 87) ; dernière version publiée : **0.3.50**.
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -412,9 +412,9 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 
 | N° | Titre | État | Notes / version |
 |---|---|---|---|
-| 84 | Boutique : prochains jeux gratuits Epic, avec dates | ✅ fait | `parseEpicFreeGames` lit aussi `upcomingPromotionalOffers`, tri actifs puis à venir par `startsAt`, badge « À venir » + `formatUpcomingFreeDate` (« Gratuit dès jeudi ») sur `Home.tsx`. Cible `0.3.51`. |
-| 85 | Boutique : « DLC de tes jeux en promo » | ⬜ à faire (prochain) | Croiser bibliothèque + DLC Steam (cache local, rafraîchissement au lancement, pas d'appel par jeu affiché). |
-| 87 | Boutique : calendrier des grandes soldes Steam | ⬜ à faire | Dates statiques publiques, compte à rebours, aucune requête réseau. |
+| 84 | Boutique : prochains jeux gratuits Epic, avec dates | ✅ fait (`ce143e2`) | `parseEpicFreeGames` lit aussi `upcomingPromotionalOffers`, tri actifs puis à venir par `startsAt`, badge « À venir » + `formatUpcomingFreeDate` (« Gratuit dès jeudi ») sur `Home.tsx`. Cible `0.3.51`. |
+| 85 | Boutique : « DLC de tes jeux en promo » | ✅ fait | Cache disque `cache/dlc.json` (`Storage.readDlcCache/writeDlcCache`), `LibraryService.discountedDlcs()` (TTL session 6 h, découverte bornée à 8 jeux prioritaires, prix groupés via `getPrices`), rangée « DLC de tes jeux en promo » sur `Home.tsx`, `openExternalUrl` étendu à `store.steampowered.com`. Cible `0.3.51`. |
+| 87 | Boutique : calendrier des grandes soldes Steam | ⬜ à faire (prochain) | Dates statiques publiques, compte à rebours, aucune requête réseau. |
 | 90 | Souvenirs sur l'Accueil | ⬜ à faire | Tiré de l'historique quotidien déjà conservé (n° 41 et 54). |
 | 79 | Filtre « Soirée entre amis » | ⬜ à faire | Coop locale / écran partagé / même écran à partir des catégories Steam (`getAppDetails`). |
 | 76 | Discord Rich Presence | ⬜ à faire | IPC Discord local, détection « en jeu » du n° 42, interrupteur dans Réglages (désactivé par défaut). |
@@ -526,3 +526,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **Navigation au clavier et à la manette (v0.3.50)** : l'utilisateur a constaté sur son PC que les flèches faisaient défiler la page ; la navigation clavier partout n'avait en fait jamais été construite (seulement discutée). Proposition en 6 points validée (« Oui, lance »), manette au bureau. Vérifié au clavier dans l'aperçu (Bibliothèque, fiche, Accueil, liste Amis, Échap). Relecture indépendante : 6 points corrigés (boutons internes d'une jaquette sélectionnés, sélection perdue après un menu, manette bloquée dans un champ / le curseur de taille, contour qui arrondissait les boutons, manettes non standard, boucle de lecture permanente). 618 tests OK, typecheck, build et QA propres.
 - 2026-11-29 — **Release v0.3.50 publiée** (run `46293931009`, Windows + Mac) : https://github.com/mizou5532/steammm/releases/tag/v0.3.50. À tester par l'utilisateur : navigation au clavier sur son PC, et avec une manette si possible.
 - 2026-11-29 — **N° 84 fait (Lot 1, cible v0.3.51)** : prochains jeux gratuits Epic avec dates (`parseEpicFreeGames` lit aussi `upcomingPromotionalOffers` sans nouvelle requête, tri actifs puis à venir par `startsAt`, `formatUpcomingFreeDate` « Gratuit dès jeudi » / « Gratuit dès le … », badge « À venir » sur l'Accueil, données démo complétées). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 85** (DLC de tes jeux en promo).
+- 2026-11-29 — **N° 85 fait (Lot 1, cible v0.3.51)** : « DLC de tes jeux en promo » (`dlcIds` gardés dans `GameMeta`, cache disque `cache/dlc.json` alimenté par `details()` et `discountedDlcs()`, rafraîchissement au lancement seulement / TTL 6 h, prix groupés par lots de 100 via `getPrices`, rangée « DLC de tes jeux en promo » sur l'Accueil, `openExternalUrl` autorise `store.steampowered.com`). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 87** (calendrier des grandes soldes Steam).

@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, TodoItem } from '@shared/types';
+import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, TodoItem } from '@shared/types';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { cleanLinks } from '@shared/links';
 import type { EpicSession } from './epic/auth';
@@ -101,6 +101,23 @@ export class Storage {
 
   async writeCache(c: CachedLibrary): Promise<void> {
     await this.write(path.join(this.cacheDir, 'library.json'), JSON.stringify(c));
+  }
+
+  /** N° 85 : cache local des DLC Steam par jeu (nettoyé par clearCache). */
+  async readDlcCache(): Promise<Record<string, { at: string; dlcs: Dlc[] }>> {
+    const v = await this.readJson(path.join(this.cacheDir, 'dlc.json'));
+    if (!isObject(v)) return {};
+    const out: Record<string, { at: string; dlcs: Dlc[] }> = {};
+    for (const [id, entry] of Object.entries(v)) {
+      if (isObject(entry) && typeof entry.at === 'string' && Array.isArray(entry.dlcs)) {
+        out[id] = { at: entry.at, dlcs: entry.dlcs as Dlc[] };
+      }
+    }
+    return out;
+  }
+
+  async writeDlcCache(c: Record<string, { at: string; dlcs: Dlc[] }>): Promise<void> {
+    await this.write(path.join(this.cacheDir, 'dlc.json'), JSON.stringify(c));
   }
 
   async clearCache(): Promise<void> {

@@ -172,6 +172,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
     movies?: Movie[];
     is_free?: boolean; price_overview?: PriceOverview;
+    dlc?: number[];
     platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
   } };
   const [r, reviews] = await Promise.all([
@@ -199,6 +200,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   if (trailer) meta.trailerUrl = trailer.replace(/^http:\/\//i, 'https://');
   const price = toPrice(d.price_overview, d.is_free);
   meta.price = price;
+  if (Array.isArray(d.dlc) && d.dlc.length > 0) meta.dlcIds = d.dlc.filter((n) => typeof n === 'number').map(String);
   if (d.platforms) meta.platforms = { windows: d.platforms.windows === true, mac: d.platforms.mac === true, linux: d.platforms.linux === true };
   return meta;
 }

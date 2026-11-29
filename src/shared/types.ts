@@ -30,6 +30,8 @@ export interface GameMeta {
   timeToBeat?: TimeToBeat | null;
   /** N° 66 : prix actuel (null = plus en vente / inconnu). */
   price?: Price | null;
+  /** N° 85 : identifiants Steam des DLC connus pour ce jeu (renvoyés gratuitement par appdetails). */
+  dlcIds?: string[];
   /** Systèmes pris en charge (boutique Steam) : compatibilité Mac. */
   platforms?: { windows: boolean; mac: boolean; linux: boolean };
   fetchedAt: string;
@@ -130,10 +132,13 @@ export interface SystemPrefs {
   syncFolder?: string | null;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
+/** N° 85 : DLC en rabais d'un jeu Steam possédé par l'utilisateur. */
+export interface DiscountedDlc { id: string; name: string; image?: string; price: Price; gameId: string; gameTitle: string; url: string }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
   getEpicFreeGames(): Promise<EpicFreeGame[]>;
+  getDiscountedDlcs(): Promise<DiscountedDlc[]>;
   openExternalUrl(url: string): Promise<void>;
   play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;

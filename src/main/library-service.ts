@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
-import { DEMO_GAMES, demoDetails } from '@shared/demo';
+import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
+  ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -180,6 +180,7 @@ export class LibraryService extends EventEmitter {
   private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
   private readonly ttbTried = new Set<string>(); // n° 64 : durées pour finir tentées cette session
   private pricesTried = false; // n° 66 : prix chargés cette session
+  private dlcDealsCache: { at: number; items: DiscountedDlc[] } | null = null; // n° 85 : DLC en promo (rafraîchi au lancement)
   private readonly rateSamples = new Map<string, { bytes: number; t: number; rate?: number }>();
   /** État en direct des mises à jour Steam lancées par Steammm (prime sur les manifestes ACF). */
   private readonly steamLive = new Map<string, UpdateState>();
@@ -897,11 +898,134 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
       }
     }
+    if (dlc && this.deps.storage.readDlcCache && this.deps.storage.writeDlcCache) {
+      void this.queue(async () => {
+        const cache = await this.deps.storage.readDlcCache();
+        cache[id] = { at: this.now().toISOString(), dlcs: dlc };
+        await this.deps.storage.writeDlcCache(cache);
+      }).catch(() => undefined);
+    }
     const out: GameDetails = { game: this.present(game), achievements, news, dlc };
     const history = this.gameHistory(id);
     if (history) out.history = history;
     if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
     return out;
+  }
+
+  /**
+   * N° 85 : DLC en rabais de jeux Steam possédés.
+   * Léger : cache disque (`cache/dlc.json`), rafraîchissement au lancement seulement (TTL 6 h),
+   * prix actualisés en lots de 100 via `getPrices` (pipeline n° 66), et au plus 8 appels `getDlcs`
+   * pour découvrir les DLC des jeux récents / installés pas encore en cache.
+   */
+  async discountedDlcs(): Promise<DiscountedDlc[]> {
+    await this.init();
+    if (this.isDemo) return demoDiscountedDlcs();
+
+    const nowMs = this.now().getTime();
+    const SESSION_TTL_MS = 6 * 60 * 60_000;
+    const ENTRY_TTL_MS = 24 * 60 * 60_000;
+    if (this.dlcDealsCache && nowMs - this.dlcDealsCache.at < SESSION_TTL_MS) {
+      return this.dlcDealsCache.items;
+    }
+
+    const hidden = new Set(this.userData.hidden);
+    const owned = this.games.filter((g) => g.platform === 'steam' && !hidden.has(g.id));
+    if (owned.length === 0) {
+      this.dlcDealsCache = { at: nowMs, items: [] };
+      return [];
+    }
+
+    const cache: Record<string, { at: string; dlcs: Dlc[] }> = this.deps.storage.readDlcCache
+      ? await this.deps.storage.readDlcCache().catch(() => ({}))
+      : {};
+    let dirty = false;
+
+    // 1. Découvrir les DLC des jeux prioritaires (joués récemment / installés / favoris) non encore en cache.
+    const loadDlc = this.deps.steamDlc ?? ((appId: string) => getDlcs(appId));
+    const favorites = new Set(this.userData.favorites);
+    const prioritized = [...owned].sort((a, b) => {
+      const score = (g: Game) =>
+        (g.installed ? 4 : 0) + (favorites.has(g.id) ? 2 : 0) + (g.lastPlayed ? 1 : 0);
+      const diff = score(b) - score(a);
+      if (diff !== 0) return diff;
+      return (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0);
+    });
+
+    let fetched = 0;
+    const MAX_DISCOVERY = 8;
+    for (const g of prioritized) {
+      if (fetched >= MAX_DISCOVERY) break;
+      const entry = cache[g.id];
+      const fresh = entry && nowMs - Date.parse(entry.at) < ENTRY_TTL_MS;
+      if (fresh) continue;
+      // Si la fiche sait déjà que le jeu n'a aucun DLC, éviter un appel inutile si déjà vu une fois.
+      if (entry && entry.dlcs.length === 0 && g.meta && (!g.meta.dlcIds || g.meta.dlcIds.length === 0)) continue;
+      fetched++;
+      const list = await loadDlc(g.platformId).catch(() => null);
+      if (list) {
+        cache[g.id] = { at: this.now().toISOString(), dlcs: list };
+        dirty = true;
+      }
+    }
+
+    // 2. Actualiser en une requête groupée (lots de 100) les prix de tous les DLC en cache des jeux possédés.
+    const cachedDlcIds = new Set<string>();
+    for (const g of owned) {
+      for (const d of cache[g.id]?.dlcs ?? []) cachedDlcIds.add(d.id);
+    }
+    if (cachedDlcIds.size > 0) {
+      const freshPrices = await (this.deps.steamPrices ?? getPrices)([...cachedDlcIds]).catch(
+        () => new Map<string, Price | null>(),
+      );
+      if (freshPrices.size > 0) {
+        for (const g of owned) {
+          const entry = cache[g.id];
+          if (!entry) continue;
+          let changed = false;
+          const updated = entry.dlcs.map((d) => {
+            if (!freshPrices.has(d.id)) return d;
+            const p = freshPrices.get(d.id);
+            if (!p) return d;
+            changed = true;
+            return { ...d, price: p };
+          });
+          if (changed) {
+            cache[g.id] = { at: entry.at, dlcs: updated };
+            dirty = true;
+          }
+        }
+      }
+    }
+
+    if (dirty && this.deps.storage.writeDlcCache) {
+      await this.queue(() => this.deps.storage.writeDlcCache(cache)).catch(() => undefined);
+    }
+
+    // 3. Extraire les DLC en rabais, dédupliquer et trier par % de réduction décroissant.
+    const seen = new Set<string>();
+    const deals: DiscountedDlc[] = [];
+    for (const g of owned) {
+      for (const d of cache[g.id]?.dlcs ?? []) {
+        if (seen.has(d.id)) continue;
+        if (!d.price || d.price.free || d.price.discount <= 0) continue;
+        seen.add(d.id);
+        const item: DiscountedDlc = {
+          id: d.id,
+          name: d.name,
+          price: d.price,
+          gameId: g.id,
+          gameTitle: g.title,
+          url: `https://store.steampowered.com/app/${encodeURIComponent(d.id)}`,
+        };
+        if (d.image) item.image = d.image;
+        deals.push(item);
+      }
+    }
+    deals.sort((a, b) => b.price.discount - a.price.discount || a.price.final - b.price.final || a.name.localeCompare(b.name, 'fr'));
+    const top = deals.slice(0, 20);
+    this.dlcDealsCache = { at: nowMs, items: top };
+    return top;
   }
 
   /** Re-reads only the local Steam manifests (install / update states), e.g. on a file change. */
@@ -1452,6 +1576,7 @@ export class LibraryService extends EventEmitter {
     this.achievementsTried.clear();
     this.ttbTried.clear();
     this.pricesTried = false;
+    this.dlcDealsCache = null;
     this.emitChanged();
     this.refreshSoon();
   }

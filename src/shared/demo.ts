@@ -244,3 +244,36 @@ export function demoDetails(id: string): GameDetails {
   }
   return details;
 }
+
+/** N° 85 : DLC en promo d'exemple pour des jeux Steam de la bibliothèque démo. */
+export function demoDiscountedDlcs(): import('./types').DiscountedDlc[] {
+  return [
+    {
+      id: '2138330',
+      name: 'Cyberpunk 2077: Phantom Liberty',
+      image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2138330/header.jpg',
+      price: { currency: 'EUR', initial: 2999, final: 1949, discount: 35 },
+      gameId: 'steam:1091500',
+      gameTitle: 'Cyberpunk 2077',
+      url: 'https://store.steampowered.com/app/2138330',
+    },
+    {
+      id: '2778580',
+      name: 'ELDEN RING Shadow of the Erdtree',
+      image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2778580/header.jpg',
+      price: { currency: 'EUR', initial: 3999, final: 2799, discount: 30 },
+      gameId: 'steam:1245620',
+      gameTitle: 'ELDEN RING',
+      url: 'https://store.steampowered.com/app/2778580',
+    },
+    {
+      id: '598190',
+      name: 'Hollow Knight - Official Soundtrack',
+      image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/598190/header.jpg',
+      price: { currency: 'EUR', initial: 999, final: 499, discount: 50 },
+      gameId: 'steam:367520',
+      gameTitle: 'Hollow Knight',
+      url: 'https://store.steampowered.com/app/598190',
+    },
+  ].sort((a, b) => b.price.discount - a.price.discount || a.price.final - b.price.final);
+}
