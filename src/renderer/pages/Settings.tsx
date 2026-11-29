@@ -621,7 +621,7 @@ export default function Settings() {
         {!isWelcome && settings?.steam.configured && systemPrefs && (
           <AppearanceSwitch
             label="Afficher mes amis Steam"
-            hint="Qui est en ligne et à quoi il joue (barre du haut), et tes amis qui ont un jeu sur sa fiche"
+            hint="Qui est en ligne et à quoi chacun joue (barre du haut), tes amis sur les fiches de jeu et la page Amis"
             on={systemPrefs.showFriends !== false}
             onChange={(on) => {
               changeSystem({ showFriends: on });

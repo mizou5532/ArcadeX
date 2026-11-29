@@ -299,4 +299,36 @@ describe('FriendsService activity history and overview', () => {
     expect(demo.status).toBe('ok');
     expect(demo.events.length).toBeGreaterThan(5);
   });
+
+  it('does not let a profile visit split a long session, and restarts from an old baseline without a burst', async () => {
+    let history: unknown = null;
+    let minutes = 600;
+    const writes = vi.fn(async (v: unknown) => {
+      history = JSON.parse(JSON.stringify(v));
+    });
+    const { service, api, advance } = setup({ readHistory: async () => history, writeHistory: writes });
+    api.getOwnedGames.mockImplementation(async (_k: string, id: string) => [{ appId: '10', name: 'X', playtimeMinutes: id === 'a' ? minutes : 0, lastPlayed: null }]);
+    await service.tick();
+    await service.idle();
+    await service.flushHistory();
+    // Écritures regroupées : une seule pour les 3 amis du premier relevé.
+    expect(writes).toHaveBeenCalledTimes(1);
+
+    minutes = 690;
+    await service.storeOwned('a', [{ appId: '10', name: 'X', playtimeMinutes: 690, lastPlayed: null }], 'me');
+    minutes = 780;
+    advance(25 * 60 * 60_000);
+    await service.tick();
+    await service.idle();
+    let ov = await service.overview();
+    expect(ov.events).toEqual([expect.objectContaining({ friendId: 'a', kind: 'session', minutes: 180 })]);
+
+    // 8 jours sans relevé : nouveau point de départ, pas d'événement.
+    minutes = 5000;
+    advance(8 * 24 * 60 * 60_000);
+    await service.tick();
+    await service.idle();
+    ov = await service.overview();
+    expect(ov.events.filter((e) => e.minutes === 5000 - 780)).toEqual([]);
+  });
 });

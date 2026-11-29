@@ -229,6 +229,22 @@ try {
     if (!(await p.getByRole('heading', { name: 'Profil privé' }).count())) throw new Error('private profile text missing');
   });
 
+  await step('friends: hub page (leaderboards, activity, all friends)', async () => {
+    await go('#/library'); await p.waitForTimeout(600);
+    await p.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Amis' }).click(); await p.waitForTimeout(1200);
+    for (const name of ['Classements', 'Activité de tes amis', 'Tous tes amis']) if (!(await p.getByRole('region', { name }).count())) throw new Error(name + ' missing');
+    await shot('15f-friends-hub'); await p.mouse.wheel(0, 1200); await p.waitForTimeout(400); await shot('15g-friends-hub-activity');
+  });
+  await step('friends: home activity row and library filter', async () => {
+    await go('#/'); await p.waitForTimeout(1200);
+    if (!(await p.getByRole('region', { name: 'Activité de tes amis' }).count())) throw new Error('home activity row missing');
+    await go('#/library'); await p.waitForTimeout(800);
+    await p.getByRole('button', { name: 'Joué par tes amis' }).click(); await p.waitForTimeout(500);
+    const n = await count(); log.push(`     joué par tes amis: ${n}`);
+    await shot('15h-library-friends');
+    await p.getByRole('button', { name: 'Tous' }).click(); await p.waitForTimeout(300);
+  });
+
   // SEARCH
   await step('search palette keyboard', async () => {
     await go('#/stats'); await p.keyboard.press('Control+k'); await p.keyboard.type('dredge'); await p.waitForTimeout(300); await shot('16-search');

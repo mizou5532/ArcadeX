@@ -6,7 +6,7 @@ import { buildLeaderboards, recentSummary, type Leaderboard } from '@shared/frie
 import type { FriendOverviewEntry } from '@shared/types';
 import { FriendActivityList } from '../components/FriendActivity';
 import { FriendAvatar } from '../components/FriendsButton';
-import { friendPath, useFriendsOverview, useLibrary, useSettings } from '../hooks';
+import { friendPath, useFriends, useFriendsOverview, useLibrary, useSettings } from '../hooks';
 
 /** Page « Tes amis » (spec 2026-11-29-friends-hub-design) : classements, fil d'activité, tous les amis. */
 
@@ -84,7 +84,14 @@ function FriendCard({ entry }: { entry: FriendOverviewEntry }) {
 }
 
 export default function FriendsHub() {
-  const { data: overview, isLoading } = useFriendsOverview();
+  const { data: rawOverview, isLoading } = useFriendsOverview();
+  const { data: snap } = useFriends();
+  // Présence en direct (liste Amis) par-dessus l'aperçu, relu plus rarement.
+  const overview = useMemo(() => {
+    if (!rawOverview || rawOverview.status !== 'ok' || !snap) return rawOverview;
+    const live = new Map(snap.friends.map((f) => [f.steamId, f]));
+    return { ...rawOverview, friends: rawOverview.friends.map((f) => ({ ...f, presence: live.get(f.presence.steamId) ?? f.presence })) };
+  }, [rawOverview, snap]);
   const { data: library } = useLibrary();
   const { data: settings } = useSettings();
   const games = useMemo(() => library?.games ?? [], [library]);

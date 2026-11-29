@@ -112,7 +112,7 @@ export function TopBar({
           <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
           <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
           {friendsOn && (
-            <NavLink to="/friends" className={pill(friendsActive)}>Amis</NavLink>
+            <NavLink to="/friends" className={`${pill(friendsActive)} hidden xl:inline-block`}>Amis</NavLink>
           )}
         </nav>
       )}

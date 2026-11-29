@@ -23,7 +23,9 @@ const SLACK_MS = 1000;
 type OwnedGameLite = { appId: string; name?: string; playtimeMinutes: number; lastPlayed: string | null };
 export type OwnedEntry = { at: number; games: OwnedGameLite[] | 'private'; recent?: FriendRecentGame[] | 'private' };
 /** Historique pour le fil d'activité : dernier relevé par ami et événements. */
-export interface FriendsHistory { v: 1; steamId: string; last: Record<string, GamesMap>; events: FriendEvent[] }
+export interface FriendsHistory { v: 1; steamId: string; last: Record<string, GamesMap>; events: FriendEvent[]; lastAt?: Record<string, number> }
+/** Relevé trop ancien (ami retiré puis rajouté, profil longtemps privé) : nouveau point de départ, sans rafale d'événements. */
+const BASELINE_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
 interface FriendsCache { v: 1; steamId: string; owned: Record<string, OwnedEntry> }
 
 export interface FriendsDeps {
@@ -94,7 +96,9 @@ function parseHistory(v: unknown): FriendsHistory | null {
       typeof e === 'object' && e !== null && typeof (e as FriendEvent).friendId === 'string' && kinds.has((e as FriendEvent).kind) &&
       typeof (e as FriendEvent).appId === 'string' && typeof (e as FriendEvent).name === 'string' && typeof (e as FriendEvent).at === 'string',
   );
-  return { v: 1, steamId: o.steamId, last, events };
+  const lastAt: Record<string, number> = {};
+  if (typeof o.lastAt === 'object' && o.lastAt !== null) for (const [k, n] of Object.entries(o.lastAt as Record<string, unknown>)) if (typeof n === 'number') lastAt[k] = n;
+  return { v: 1, steamId: o.steamId, last, events, lastAt };
 }
 
 function liteGames(games: { appId: string; name?: string; playtimeMinutes: number; lastPlayed: string | null }[] | 'private'): OwnedGameLite[] | 'private' {
@@ -166,8 +170,9 @@ export class FriendsService extends EventEmitter {
     if (account !== this.account) return entry;
     const prev = this.owned[id];
     if (prev?.recent) entry.recent = prev.recent;
+    // Le fil n'avance qu'avec la boucle quotidienne : un relevé du profil entre deux jours couperait
+    // une longue session en deux petites (sous le seuil).
     this.owned[id] = entry;
-    this.recordHistory(id, entry);
     if (this.account) await this.writeCache({ v: 1, steamId: this.account, owned: this.owned });
     return entry;
   }
@@ -298,15 +303,38 @@ export class FriendsService extends EventEmitter {
   /** Compare le relevé avec le précédent : événements du fil d'activité (premier relevé = point de départ). */
   private recordHistory(id: string, entry: OwnedEntry): void {
     if (!this.history || entry.games === 'private' || !this.account) return;
-    const { events, next } = diffFriendGames(id, this.history.last[id], entry.games, new Date(entry.at).toISOString());
-    this.history = { ...this.history, last: { ...this.history.last, [id]: next }, events: mergeEvents(this.history.events, events, this.now()) };
-    this.writeHistory();
+    const lastAt = this.history.lastAt?.[id];
+    const fresh = lastAt !== undefined && entry.at - lastAt <= BASELINE_MAX_AGE_MS;
+    const { events, next } = diffFriendGames(id, fresh ? this.history.last[id] : undefined, entry.games, new Date(entry.at).toISOString());
+    // Amis retirés de la liste : leur dernier relevé est oublié (le fichier ne grossit pas sans fin).
+    const keep = new Set(this.ids);
+    const last: Record<string, GamesMap> = {};
+    const at: Record<string, number> = {};
+    for (const [k, v] of Object.entries(this.history.last)) if (keep.has(k)) last[k] = v;
+    for (const [k, v] of Object.entries(this.history.lastAt ?? {})) if (keep.has(k)) at[k] = v;
+    last[id] = next;
+    at[id] = entry.at;
+    this.history = { ...this.history, last, lastAt: at, events: mergeEvents(this.history.events, events, this.now()) };
+    // Écrit par la boucle quotidienne toutes les 25 réponses et à la fin, pas à chaque ami.
   }
 
+  /** Écritures regroupées : si une écriture attend déjà, elle prendra le dernier état. */
+  private historyDirty = false;
   private writeHistory(): void {
     if (!this.history || !this.deps.writeHistory) return;
-    const copy = this.history;
-    this.historyWrites = this.historyWrites.then(() => this.deps.writeHistory!(copy)).catch(() => undefined);
+    if (this.historyDirty) return;
+    this.historyDirty = true;
+    this.historyWrites = this.historyWrites
+      .then(() => {
+        this.historyDirty = false;
+        return this.history ? this.deps.writeHistory!(this.history) : undefined;
+      })
+      .catch(() => undefined);
+  }
+
+  /** Attend les écritures en cours (tests). */
+  async flushHistory(): Promise<void> {
+    await this.historyWrites;
   }
 
   /** Tous les amis (jeux, 2 dernières semaines) et le fil d'activité. */
@@ -348,6 +376,7 @@ export class FriendsService extends EventEmitter {
           if (recent) entry.recent = recent;
           this.owned[stale[i]] = entry;
           this.recordHistory(stale[i], entry);
+          if ((i + 1) % 25 === 0) this.writeHistory();
           await this.writeCache({ v: 1, steamId: steam.steamId, owned: this.owned });
           // Toutes les 10 réponses (et à la fin) : la fiche ouverte se met à jour.
           if ((i + 1) % 10 === 0 || i === stale.length - 1) this.markGamesChanged();
@@ -355,7 +384,10 @@ export class FriendsService extends EventEmitter {
           /* réessayé au prochain passage */
         }
       }
-      if (gen === this.generation) this.markGamesChanged();
+      if (gen === this.generation) {
+        this.writeHistory();
+        this.markGamesChanged();
+      }
     })().finally(() => {
       if (this.ownedRun === run) this.ownedRun = null;
     });

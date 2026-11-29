@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
@@ -42,23 +42,38 @@ export function useSettings() {
 /** Amis Steam : présence poussée par le processus principal (`steammm:friendsChanged`). */
 export function useFriends() {
   const client = useQueryClient();
+  useEffect(() => api.onFriendsChanged((s) => client.setQueryData<FriendsSnapshot>(['friends'], s)), [client]);
+  return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
+}
+
+const friendIdsKey = (s: FriendsSnapshot) => s.friends.map((f) => f.steamId).sort().join(',');
+
+/**
+ * Monté une seule fois (Shell) : relit ce qui dépend des amis quand c'est utile. La présence seule
+ * (toutes les 2 min) ne relit que la section « Tes amis » d'une fiche ; l'aperçu (jeux de tous les amis)
+ * n'est relu que si les jeux, la liste ou l'état changent.
+ */
+export function useFriendsSync(): void {
+  const client = useQueryClient();
+  const last = useRef<FriendsSnapshot | null>(null);
   useEffect(
     () =>
       api.onFriendsChanged((s) => {
-        const prev = client.getQueryData<FriendsSnapshot>(['friends']);
-        client.setQueryData<FriendsSnapshot>(['friends'], s);
-        // Présence ou jeux des amis changés : la section « Tes amis » d'une fiche ouverte se relit.
+        const prev = last.current;
+        last.current = s;
         void client.invalidateQueries({ queryKey: ['gameFriends'] });
-        void client.invalidateQueries({ queryKey: ['friendsOverview'] });
+        const stateChanged = !prev || prev.state !== s.state || !!prev.demo !== !!s.demo;
+        if (stateChanged || prev.gamesAt !== s.gamesAt || friendIdsKey(prev) !== friendIdsKey(s)) {
+          void client.invalidateQueries({ queryKey: ['friendsOverview'] });
+        }
         // Amis coupés, mode démo ou compte Steam changé : un profil ouvert ne garde pas l'ancien état.
-        if (!prev || prev.state !== s.state || !!prev.demo !== !!s.demo) {
+        if (stateChanged) {
           void client.invalidateQueries({ queryKey: ['friendProfile'] });
           void client.invalidateQueries({ queryKey: ['friendProfileExtras'] });
         }
       }),
     [client],
   );
-  return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
 }
 
 /** Tous les amis (jeux, 2 semaines) et fil d'activité : page « Tes amis », Accueil, Bibliothèque. */

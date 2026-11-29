@@ -61,7 +61,8 @@ describe('amis dans la bibliothèque', () => {
 
 describe('queryGames / sortGames with friends context', () => {
   it('filter and sort ignore friends without context', () => {
-    expect(queryGames(DEMO_GAMES, { ...EMPTY_QUERY, states: ['friendsPlayed'] })).toEqual([]);
+    // Sans données d'amis (désactivés, en chargement) : filtre sans effet.
+    expect(queryGames(DEMO_GAMES, { ...EMPTY_QUERY, states: ['friendsPlayed'] })).toHaveLength(DEMO_GAMES.length);
     const ctx = { scores: new Map([['steam:1030300', 5], ['steam:367520', 9]]) };
     expect(queryGames(DEMO_GAMES, { ...EMPTY_QUERY, states: ['friendsPlayed'] }, ctx).map((g) => g.id).sort()).toEqual(['steam:1030300', 'steam:367520']);
     expect(sortGames(DEMO_GAMES, 'friends', 'desc', ctx).slice(0, 2).map((g) => g.id)).toEqual(['steam:367520', 'steam:1030300']);

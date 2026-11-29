@@ -345,7 +345,8 @@ export function isEmptyQuery(q: LibraryQuery): boolean {
 }
 
 const STATE_TEST: Record<GameState, (g: Game, ctx?: FriendsContext) => boolean> = {
-  friendsPlayed: (g, ctx) => (ctx?.scores.get(g.id) ?? 0) > 0,
+  // Sans données d'amis (désactivés, en chargement) : filtre sans effet (spec friends-hub §4).
+  friendsPlayed: (g, ctx) => !ctx || (ctx.scores.get(g.id) ?? 0) > 0,
   installed: (g) => g.installed,
   notInstalled: (g) => !g.installed,
   favorites: (g) => g.favorite,

@@ -204,7 +204,12 @@ export default function Library() {
     for (const [appId, list] of byApp) byGame.set(`steam:${appId}`, list);
     return byGame;
   }, [friendsOverview]);
-  const friendsCtx = useMemo(() => ({ scores: new Map([...friendsOnGames].map(([id, list]) => [id, friendsScore(list)])) }), [friendsOnGames]);
+  // Contexte seulement quand les jeux des amis sont connus : sinon filtre et tri « amis » sans effet.
+  const friendsKnown = friendsOverview?.status === 'ok' && friendsOverview.friends.some((f) => Array.isArray(f.games));
+  const friendsCtx = useMemo(
+    () => (friendsKnown ? { scores: new Map([...friendsOnGames].map(([id, list]) => [id, friendsScore(list)])) } : undefined),
+    [friendsKnown, friendsOnGames],
+  );
   const sorted = useMemo(() => sortGames(queryGames(dedupedPool, query, friendsCtx), sort, sortDir, friendsCtx), [dedupedPool, query, sort, sortDir, friendsCtx]);
   const groups = useMemo(() => groupGames(sorted, display.groupBy), [sorted, display.groupBy]);
   // Ordre réellement affiché (suivi par la navigation fiche précédente / suivante, n° 15).
