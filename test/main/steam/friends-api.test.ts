@@ -18,6 +18,10 @@ describe('getFriendList', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 401 })));
     expect(await getFriendList(KEY, '9')).toBe('private');
   });
+  it('treats a refused key (403) as an error, not a private list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 403 })));
+    await expect(getFriendList(KEY, '9')).rejects.toThrow();
+  });
   it('never leaks the key in errors', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 500 })));
     const err = await getFriendList(KEY, '9').catch((e: Error) => e);

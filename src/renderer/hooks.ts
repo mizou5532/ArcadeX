@@ -42,7 +42,15 @@ export function useSettings() {
 /** Amis Steam : présence poussée par le processus principal (`steammm:friendsChanged`). */
 export function useFriends() {
   const client = useQueryClient();
-  useEffect(() => api.onFriendsChanged((s) => client.setQueryData<FriendsSnapshot>(['friends'], s)), [client]);
+  useEffect(
+    () =>
+      api.onFriendsChanged((s) => {
+        client.setQueryData<FriendsSnapshot>(['friends'], s);
+        // Présence ou jeux des amis changés : la section « Tes amis » d'une fiche ouverte se relit.
+        void client.invalidateQueries({ queryKey: ['gameFriends'] });
+      }),
+    [client],
+  );
   return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
 }
 

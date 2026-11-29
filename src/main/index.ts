@@ -242,7 +242,7 @@ else app.whenReady().then(async () => {
       return s.steam ? { apiKey: s.steam.apiKey, steamId: s.steam.steamId } : null;
     },
     enabled: () => systemPrefs.get().showFriends !== false,
-    isDemo: async () => (await service.snapshot()).demo,
+    isDemo: () => service.demoMode(),
     visible: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
     api: { getFriendList, getPlayerSummaries, getOwnedGames, getAchievements },
     readCache: async () => JSON.parse(await readFile(friendsCacheFile, 'utf8')) as unknown,

@@ -207,6 +207,8 @@ export interface FriendPresence {
 export interface FriendsSnapshot {
   state: 'disabled' | 'unconfigured' | 'loading' | 'ok' | 'private-list' | 'error';
   friends: FriendPresence[]; updatedAt: string | null; demo?: boolean;
+  /** Dernière fois que des jeux d'amis ont été chargés : la fiche se met alors à jour. */
+  gamesAt?: string;
 }
 export interface FriendGameEntry {
   steamId: string; name: string; avatarUrl?: string; playtimeMinutes: number; lastPlayed: string | null; inGame: boolean;

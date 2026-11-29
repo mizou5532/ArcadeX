@@ -4,7 +4,10 @@ import { fetchJson, HttpError } from '../http';
 const API = 'https://api.steampowered.com';
 const qs = (o: Record<string, string>) => new URLSearchParams(o).toString();
 
-/** Liste d'amis Steam. `'private'` : la liste d'amis de l'utilisateur n'est pas publique (401). */
+/**
+ * Liste d'amis Steam. `'private'` : la liste d'amis de l'utilisateur n'est pas publique (401).
+ * Un 403 (clé refusée ou révoquée) reste une erreur : « Impossible de charger… / Réessayer ».
+ */
 export async function getFriendList(apiKey: string, steamId: string): Promise<{ steamId: string; since: string | null }[] | 'private'> {
   try {
     const r = await fetchJson<{ friendslist?: { friends?: { steamid: string; friend_since?: number }[] } }>(
@@ -12,7 +15,7 @@ export async function getFriendList(apiKey: string, steamId: string): Promise<{ 
     );
     return (r.friendslist?.friends ?? []).map((f) => ({ steamId: f.steamid, since: f.friend_since ? new Date(f.friend_since * 1000).toISOString() : null }));
   } catch (e) {
-    if (e instanceof HttpError && (e.status === 401 || e.status === 403)) return 'private';
+    if (e instanceof HttpError && e.status === 401) return 'private';
     throw e;
   }
 }

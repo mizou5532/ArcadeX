@@ -181,7 +181,8 @@ describe('FriendsService games of friends', () => {
     expect((await service.forGame('10', false)).status).toBe('loading-games');
   });
   it('uses the disk cache at start-up, ignores a cache from another account', async () => {
-    const owned = { a: { at: Date.parse('2026-11-29T11:00:00.000Z'), games: [{ appId: '10', playtimeMinutes: 5, lastPlayed: null }] } };
+    const at = Date.parse('2026-11-29T11:00:00.000Z');
+    const owned = { a: { at, games: [{ appId: '10', playtimeMinutes: 5, lastPlayed: null }] }, b: { at, games: [] }, c: { at, games: 'private' } };
     const ok = setup();
     ok.setCache({ v: 1, steamId: 'me', owned });
     ok.api.getOwnedGames.mockImplementation(async () => new Promise(() => undefined));
@@ -208,5 +209,47 @@ describe('FriendsService games of friends', () => {
     const { service } = setup({}, { listPrivate: true });
     await service.tick();
     expect((await service.forGame('10', true)).status).toBe('unavailable');
+  });
+
+  it('stops loading friends’ games as soon as friends are turned off', async () => {
+    let on = true;
+    let release: () => void = () => undefined;
+    const { service, api } = setup({ enabled: () => on });
+    api.getOwnedGames.mockImplementationOnce(async () => {
+      await new Promise<void>((r) => (release = r));
+      return [];
+    });
+    await service.tick();
+    on = false;
+    await service.refresh(true);
+    release();
+    await service.idle();
+    expect(api.getOwnedGames).toHaveBeenCalledTimes(1);
+    expect(service.snapshot().state).toBe('disabled');
+  });
+
+  it('waits for every friend before answering during the first load, then tells the renderer', async () => {
+    let release: () => void = () => undefined;
+    const { service, api } = setup();
+    api.getOwnedGames.mockImplementation(async (_k: string, id: string) => {
+      if (id === 'b') await new Promise<void>((r) => (release = r));
+      return [{ appId: '10', name: 'X', playtimeMinutes: 5, lastPlayed: null }];
+    });
+    const changed = vi.fn();
+    service.on('changed', changed);
+    await service.tick();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((await service.forGame('10', false)).status).toBe('loading-games');
+    changed.mockClear();
+    release();
+    await service.idle();
+    expect((await service.forGame('10', false)).owners).toHaveLength(3);
+    expect(changed).toHaveBeenCalled();
+    expect(service.snapshot().gamesAt).toBeDefined();
+  });
+
+  it('answers « loading » before the very first pass instead of hiding the section', async () => {
+    const { service } = setup();
+    expect((await service.forGame('10', false)).status).toBe('loading-games');
   });
 });

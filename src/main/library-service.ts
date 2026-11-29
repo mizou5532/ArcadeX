@@ -458,6 +458,12 @@ export class LibraryService extends EventEmitter {
     return this.view();
   }
 
+  /** Mode démo actif (léger : ne reconstruit pas l'instantané ; utilisé par les amis toutes les 30 s). */
+  async demoMode(): Promise<boolean> {
+    await this.init();
+    return this.isDemo;
+  }
+
   async game(id: string): Promise<Game> {
     await this.init();
     const g = (this.isDemo ? this.demoGames : this.games).find((x) => x.id === id);

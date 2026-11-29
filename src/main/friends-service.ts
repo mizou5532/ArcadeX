@@ -72,6 +72,9 @@ export class FriendsService extends EventEmitter {
   private cacheLoaded = false;
   private readonly achievements = new Map<string, { at: number; value: { unlocked: number; total: number } | null }>();
   private ownedRun: Promise<void> | null = null;
+  /** Écritures de friends.json, l'une après l'autre (même fichier temporaire). */
+  private writes: Promise<void> = Promise.resolve();
+  private gamesAt: string | undefined;
   private running: Promise<void> | null = null;
   /** Incrémenté à chaque changement de compte : une boucle en cours s'arrête. */
   private generation = 0;
@@ -113,13 +116,20 @@ export class FriendsService extends EventEmitter {
   }
 
   private async pass(opts: { ignoreVisibility: boolean; force: boolean; minAgeMs: number }): Promise<void> {
-    if (!this.deps.enabled()) return this.set({ state: 'disabled', friends: [], updatedAt: null });
+    if (!this.deps.enabled()) {
+      this.stopOwnedLoop();
+      return this.set({ state: 'disabled', friends: [], updatedAt: null });
+    }
     if (await this.deps.isDemo()) {
+      this.stopOwnedLoop();
       if (!this.state.demo) this.set({ state: 'ok', friends: demoFriends(new Date(this.now())), updatedAt: new Date(this.now()).toISOString(), demo: true });
       return;
     }
     const steam = await this.deps.getSteam().catch(() => null);
-    if (!steam) return this.set({ state: 'unconfigured', friends: [], updatedAt: null });
+    if (!steam) {
+      this.stopOwnedLoop();
+      return this.set({ state: 'unconfigured', friends: [], updatedAt: null });
+    }
     if (this.account !== steam.steamId) await this.switchAccount(steam.steamId);
     if (this.state.demo || this.state.state === 'disabled' || this.state.state === 'unconfigured') {
       this.set({ state: 'loading', friends: [], updatedAt: null });
@@ -148,7 +158,7 @@ export class FriendsService extends EventEmitter {
         const iso = new Date(now).toISOString();
         const friends = raws.map((r) => toPresence(r, prev.get(r.steamid), iso));
         this.presenceAt = now;
-        this.set({ state: 'ok', friends, updatedAt: iso });
+        this.set(this.withGamesAt({ state: 'ok', friends, updatedAt: iso }));
       }
     } catch {
       // Steam injoignable : on garde le dernier état connu ; erreur seulement sans données.
@@ -158,20 +168,36 @@ export class FriendsService extends EventEmitter {
     this.startOwnedLoop(steam);
   }
 
+  /** Arrête la boucle des jeux des amis (désactivé, démo, compte changé). */
+  private stopOwnedLoop(): void {
+    this.generation++;
+    this.ownedRun = null;
+  }
+
+  private withGamesAt(s: FriendsSnapshot): FriendsSnapshot {
+    return this.gamesAt ? { ...s, gamesAt: this.gamesAt } : s;
+  }
+
+  private writeCache(v: FriendsCache): Promise<void> {
+    const copy: FriendsCache = { v: 1, steamId: v.steamId, owned: { ...v.owned } };
+    this.writes = this.writes.then(() => this.deps.writeCache(copy)).catch(() => undefined);
+    return this.writes;
+  }
+
   private async switchAccount(steamId: string): Promise<void> {
     const hadAccount = this.account !== null;
-    this.generation++;
+    this.stopOwnedLoop();
+    this.gamesAt = undefined;
     this.account = steamId;
     this.ids = [];
     this.listAt = null;
     this.presenceAt = null;
     this.owned = {};
     this.achievements.clear();
-    this.ownedRun = null;
     this.cacheLoaded = !hadAccount ? false : true;
     if (hadAccount) {
       this.set({ state: 'loading', friends: [], updatedAt: null });
-      await this.deps.writeCache({ v: 1, steamId, owned: {} }).catch(() => undefined);
+      await this.writeCache({ v: 1, steamId, owned: {} });
     }
   }
 
@@ -193,6 +219,7 @@ export class FriendsService extends EventEmitter {
       for (let i = 0; i < stale.length; i++) {
         if (gen !== this.generation) return;
         if (i > 0) await this.sleep(OWNED_SPACING_MS);
+        if (gen !== this.generation || !this.deps.enabled()) return;
         try {
           const games = await this.deps.api.getOwnedGames(steam.apiKey, stale[i]);
           if (gen !== this.generation) return;
@@ -200,11 +227,14 @@ export class FriendsService extends EventEmitter {
             at: this.now(),
             games: games === 'private' ? 'private' : games.map((g) => ({ appId: g.appId, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed })),
           };
-          await this.deps.writeCache({ v: 1, steamId: steam.steamId, owned: this.owned }).catch(() => undefined);
+          await this.writeCache({ v: 1, steamId: steam.steamId, owned: this.owned });
+          // Toutes les 10 réponses (et à la fin) : la fiche ouverte se met à jour.
+          if ((i + 1) % 10 === 0 || i === stale.length - 1) this.markGamesChanged();
         } catch {
           /* réessayé au prochain passage */
         }
       }
+      if (gen === this.generation) this.markGamesChanged();
     })().finally(() => {
       if (this.ownedRun === run) this.ownedRun = null;
     });
@@ -216,10 +246,14 @@ export class FriendsService extends EventEmitter {
     if (!this.deps.enabled()) return { status: 'unavailable', owners: [], privateCount: 0 };
     if (await this.deps.isDemo()) return demoFriendsForGame(appId, withAchievements, new Date(this.now()));
     const steam = await this.deps.getSteam().catch(() => null);
-    if (!steam || steam.steamId !== this.account || this.state.state === 'private-list') return { status: 'unavailable', owners: [], privateCount: 0 };
+    if (!steam || this.state.state === 'private-list') return { status: 'unavailable', owners: [], privateCount: 0 };
+    // Premier passage pas encore fait (ou compte qui vient de changer) : il arrive dans un instant.
+    if (steam.steamId !== this.account) return { status: 'loading-games', owners: [], privateCount: 0 };
     const known = this.ids.length ? this.ids : Object.keys(this.owned);
     const entries = known.map((id) => [id, this.owned[id]] as const).filter((e): e is readonly [string, OwnedEntry] => !!e[1]);
-    if (entries.length === 0) {
+    // Premier chargement en cours : une réponse partielle ferait croire qu'aucun ami n'a le jeu.
+    const pending = this.ownedRun !== null && this.ids.some((id) => !this.owned[id]);
+    if (entries.length === 0 || pending) {
       if (this.state.state === 'error') return { status: 'unavailable', owners: [], privateCount: 0 };
       return { status: 'loading-games', owners: [], privateCount: 0 };
     }
@@ -261,6 +295,11 @@ export class FriendsService extends EventEmitter {
     }
     this.achievements.set(key, { at: this.now(), value });
     return value;
+  }
+
+  private markGamesChanged(): void {
+    this.gamesAt = new Date(this.now()).toISOString();
+    if (this.state.state === 'ok' && !this.state.demo) this.set(this.withGamesAt(this.state));
   }
 
   private set(next: FriendsSnapshot): void {

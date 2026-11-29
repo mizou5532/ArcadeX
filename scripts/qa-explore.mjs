@@ -43,14 +43,15 @@ async function loadPlaywright() {
   throw new Error('Playwright is not installed (npm i -g playwright, or npm i -D playwright).');
 }
 
-const VITE_BIN = resolve('node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite');
+// Vite lancé par Node lui-même : sous Windows, Node refuse d'exécuter `vite.cmd` sans shell (EINVAL).
+const VITE_JS = resolve('node_modules', 'vite', 'bin', 'vite.js');
 
 console.log('Building web preview bundle…');
-execFileSync(VITE_BIN, ['build', '--config', 'vite.web.config.ts'], { stdio: 'inherit' });
+execFileSync(process.execPath, [VITE_JS, 'build', '--config', 'vite.web.config.ts'], { stdio: 'inherit' });
 
 const preview = spawn(
-  VITE_BIN,
-  ['preview', '--config', 'vite.web.config.ts', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+  process.execPath,
+  [VITE_JS, 'preview', '--config', 'vite.web.config.ts', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
   { stdio: 'ignore', detached: process.platform !== 'win32' },
 );
 
@@ -188,6 +189,27 @@ try {
     await go('#/library'); await p.getByRole('button', { name: /^Mises à jour/ }).first().click(); await p.waitForTimeout(600); await shot('15-updates');
     const btn = p.getByRole('button', { name: /^Mettre à jour/ }); if (await btn.count()) { await btn.first().click(); await p.waitForTimeout(400); }
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  });
+
+  // AMIS STEAM
+  await step('friends: top bar button opens the list', async () => {
+    await go('#/library'); await p.waitForTimeout(800);
+    const btn = p.getByRole('button', { name: /^Amis Steam/ });
+    if (!(await btn.count())) throw new Error('friends button missing');
+    if (!/2 en jeu/.test((await btn.getAttribute('aria-label')) ?? '')) throw new Error('label ' + (await btn.getAttribute('aria-label')));
+    await btn.click(); await p.waitForTimeout(500);
+    const dlg = p.getByRole('dialog', { name: 'Amis Steam' });
+    if (!(await dlg.getByText('Karim').count())) throw new Error('Karim missing');
+    await dlg.getByRole('button', { name: /Hors ligne/ }).click(); await p.waitForTimeout(300);
+    await shot('15b-friends');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  });
+  await step('friends: game page section', async () => {
+    await go('#/game/steam%3A1030300'); await p.waitForTimeout(1500);
+    const card = p.getByRole('complementary', { name: 'Tes amis' });
+    await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(400);
+    if (!(await card.getByText('41/52').count())) throw new Error('friend achievements missing');
+    await shot('15c-game-friends');
   });
 
   // SEARCH
