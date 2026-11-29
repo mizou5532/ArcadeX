@@ -93,6 +93,7 @@ export default function Settings() {
   const [detailEditorOpen, setDetailEditorOpen] = useState(false);
   // N° 38 : intégration Windows
   const [systemPrefs, setSystemPrefs] = useState<SystemPrefs | null>(null);
+  const isMac = api.platform() === 'darwin';
   useEffect(() => {
     let alive = true;
     void api.getSystemPrefs().then((p) => alive && setSystemPrefs(p)).catch(() => undefined);
@@ -909,19 +910,21 @@ export default function Settings() {
       {!isWelcome && systemPrefs?.supported && (
         <section aria-labelledby="system-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
           <div>
-            <h2 id="system-title" className="m-0 font-display text-xl font-extrabold">Windows</h2>
+            <h2 id="system-title" className="m-0 font-display text-xl font-extrabold">{isMac ? 'Mac' : 'Windows'}</h2>
             <p className="m-0 text-xs text-subtle">
-              Clic droit sur l’icône d’ArcadeX dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.
+              {isMac
+                ? 'Clic droit sur l’icône d’ArcadeX dans le Dock ou dans la barre des menus pour lancer un jeu récent.'
+                : 'Clic droit sur l’icône d’ArcadeX dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.'}
             </p>
           </div>
           <AppearanceSwitch
-            label="Lancer au démarrage de Windows"
-            hint="ArcadeX démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)"
+            label={isMac ? 'Ouvrir à la connexion' : 'Lancer au démarrage de Windows'}
+            hint={isMac ? 'ArcadeX s’ouvre quand tu te connectes à ton Mac' : 'ArcadeX démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)'}
             on={systemPrefs.launchAtStartup}
             onChange={(on) => changeSystem({ launchAtStartup: on })}
           />
           <AppearanceSwitch
-            label="Garder ArcadeX dans la zone de notification"
+            label={isMac ? 'Garder ArcadeX dans la barre des menus' : 'Garder ArcadeX dans la zone de notification'}
             hint="« Fermer » cache la fenêtre au lieu de quitter ; « Quitter » depuis l’icône"
             on={systemPrefs.closeToTray}
             onChange={(on) => changeSystem({ closeToTray: on })}
@@ -950,6 +953,7 @@ export default function Settings() {
               })}
             </div>
           </div>
+          {!isMac && (
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold text-text">Mise à jour des jeux Epic</span>
@@ -969,6 +973,7 @@ export default function Settings() {
               })}
             </div>
           </div>
+          )}
         </section>
       )}
 
