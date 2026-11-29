@@ -172,6 +172,10 @@ export interface SteammmApi {
   /** Amis qui ont un jeu Steam (appId) ; avec leurs succès si `withAchievements`. */
   getFriendsForGame(appId: string, withAchievements: boolean): Promise<GameFriends>;
   onFriendsChanged(cb: (s: FriendsSnapshot) => void): () => void;
+  /** Profil d'un ami (null : pas un ami, amis désactivés ou Steam non configuré). */
+  getFriendProfile(steamId: string): Promise<FriendProfile | null>;
+  /** Genres (boutique) et succès de ses jeux les plus joués : plus lent, en arrière-plan. */
+  getFriendProfileExtras(steamId: string, myAppIds: string[]): Promise<FriendProfileExtras>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
@@ -216,3 +220,26 @@ export interface FriendGameEntry {
   achievements?: { unlocked: number; total: number } | null;
 }
 export interface GameFriends { status: 'ok' | 'loading-games' | 'unavailable'; owners: FriendGameEntry[]; privateCount: number }
+
+/** Profil d'un ami (spec 2026-11-29-friend-profile-design). `null` = inconnu (échec réseau). */
+export interface FriendOwnedGame { appId: string; name: string; playtimeMinutes: number; lastPlayed: string | null }
+export interface FriendRecentGame { appId: string; name: string; minutes2Weeks: number; playtimeMinutes: number }
+export interface FriendProfile {
+  presence: FriendPresence;
+  avatarFull?: string;
+  createdAt?: string;
+  country?: string;
+  friendSince?: string;
+  level: number | null;
+  badges: number | null;
+  xp: number | null;
+  recent: FriendRecentGame[] | 'private' | null;
+  games: FriendOwnedGame[] | 'private' | null;
+  commonFriends: FriendPresence[] | 'private' | null;
+}
+export interface FriendProfileExtras {
+  /** Genres (boutique) de ses jeux les plus joués que l'utilisateur n'a pas. */
+  genres: Record<string, string[]>;
+  /** Succès de ses jeux les plus joués (null = inconnu ou privé). */
+  achievements: Record<string, { unlocked: number; total: number } | null>;
+}

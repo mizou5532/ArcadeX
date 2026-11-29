@@ -1,10 +1,11 @@
 import { BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
+import type { FriendProfileService } from './friend-profile-service';
 import type { FriendsService } from './friends-service';
 import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
@@ -70,6 +71,9 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 }
 
 /** Binds every SteammmApi method to the `steammm:<name>` channel. */
+/** SteamID64 (17 chiffres) ou ami du mode démo. */
+const isFriendId = (v: unknown): v is string => typeof v === 'string' && /^(\d{17}|demo-[a-z]+)$/.test(v);
+
 export function registerIpc(
   service: LibraryService,
   settings: SettingsService,
@@ -77,6 +81,7 @@ export function registerIpc(
   getWindow: () => BrowserWindow | null,
   system?: { get(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
   friends?: FriendsService,
+  profiles?: FriendProfileService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -219,6 +224,12 @@ export function registerIpc(
     getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
     getFriends: async (): Promise<FriendsSnapshot> => friends?.snapshot() ?? { state: 'disabled', friends: [], updatedAt: null },
     refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
+    getFriendProfile: async (steamId: unknown): Promise<FriendProfile | null> =>
+      profiles && isFriendId(steamId) ? profiles.profile(steamId) : null,
+    getFriendProfileExtras: async (steamId: unknown, myAppIds: unknown): Promise<FriendProfileExtras> =>
+      profiles && isFriendId(steamId)
+        ? profiles.profileExtras(steamId, Array.isArray(myAppIds) ? myAppIds.filter((x): x is string => typeof x === 'string' && /^\d+$/.test(x)).slice(0, 20_000) : [])
+        : { genres: {}, achievements: {} },
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
   };

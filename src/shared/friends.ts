@@ -10,6 +10,9 @@ export interface RawSummary {
   gameid?: string;
   gameextrainfo?: string;
   communityvisibilitystate?: number;
+  avatarfull?: string;
+  timecreated?: number;
+  loccountrycode?: string;
 }
 
 function statusOf(raw: RawSummary): FriendStatus {

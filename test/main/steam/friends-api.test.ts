@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getFriendList, getPlayerSummaries } from '../../../src/main/steam/friends-api';
+import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getStoreGenres, getSteamLevel } from '../../../src/main/steam/friends-api';
+import { RateLimiter } from '../../../src/main/http';
 
 const KEY = '0123456789ABCDEF0123456789ABCDEF';
 afterEach(() => vi.unstubAllGlobals());
@@ -47,5 +48,37 @@ describe('getPlayerSummaries', () => {
     vi.stubGlobal('fetch', fn);
     expect(await getPlayerSummaries(KEY, [])).toEqual([]);
     expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+describe('profile calls', () => {
+  const json = (v: unknown) => vi.fn(async () => new Response(JSON.stringify(v)));
+  it('reads level and badges', async () => {
+    vi.stubGlobal('fetch', json({ response: { player_level: 42 } }));
+    expect(await getSteamLevel(KEY, '1')).toBe(42);
+    vi.stubGlobal('fetch', json({ response: {} }));
+    expect(await getSteamLevel(KEY, '1')).toBeNull();
+    vi.stubGlobal('fetch', json({ response: { badges: [{}, {}, {}], player_xp: 1234 } }));
+    expect(await getBadges(KEY, '1')).toEqual({ count: 3, xp: 1234 });
+    vi.stubGlobal('fetch', json({ response: {} }));
+    expect(await getBadges(KEY, '1')).toBeNull();
+  });
+  it('reads recent games, private or empty', async () => {
+    vi.stubGlobal('fetch', json({ response: { total_count: 1, games: [{ appid: 10, name: 'X', playtime_2weeks: 30, playtime_forever: 600 }] } }));
+    expect(await getRecentlyPlayed(KEY, '1')).toEqual([{ appId: '10', name: 'X', minutes2Weeks: 30, playtimeMinutes: 600 }]);
+    vi.stubGlobal('fetch', json({ response: { total_count: 0 } }));
+    expect(await getRecentlyPlayed(KEY, '1')).toEqual([]);
+    vi.stubGlobal('fetch', json({ response: {} }));
+    expect(await getRecentlyPlayed(KEY, '1')).toBe('private');
+  });
+  it('reads store genres through the limiter', async () => {
+    const fn = json({ '10': { success: true, data: { genres: [{ description: 'Action' }, { description: 'Indépendant' }] } } });
+    vi.stubGlobal('fetch', fn);
+    expect(await getStoreGenres('10', new RateLimiter(0))).toEqual(['Action', 'Indépendant']);
+    expect(String((fn.mock.calls[0] as unknown[])[0])).toContain('filters=genres');
+    vi.stubGlobal('fetch', json({ '10': { success: false } }));
+    expect(await getStoreGenres('10', new RateLimiter(0))).toBeNull();
+    vi.stubGlobal('fetch', json({ '10': { success: true, data: [] } }));
+    expect(await getStoreGenres('10', new RateLimiter(0))).toEqual([]);
   });
 });

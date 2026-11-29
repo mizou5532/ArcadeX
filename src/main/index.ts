@@ -20,7 +20,8 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { FriendsService } from './friends-service';
-import { getFriendList, getPlayerSummaries } from './steam/friends-api';
+import { FriendProfileService } from './friend-profile-service';
+import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getSteamLevel, getStoreGenres } from './steam/friends-api';
 import { getAchievements, getOwnedGames } from './steam/api';
 import { AppUpdateService, packagedUpdater } from './updater';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
@@ -252,12 +253,29 @@ else app.whenReady().then(async () => {
       await rename(`${friendsCacheFile}.tmp`, friendsCacheFile);
     },
   });
+  const genresFile = join(app.getPath('userData'), 'cache', 'store-genres.json');
+  const profiles = new FriendProfileService({
+    getSteam: async () => {
+      const s = await storage.readSecrets();
+      return s.steam ? { apiKey: s.steam.apiKey, steamId: s.steam.steamId } : null;
+    },
+    enabled: () => systemPrefs.get().showFriends !== false,
+    isDemo: () => service.demoMode(),
+    friends,
+    api: { getPlayerSummaries, getSteamLevel, getBadges, getRecentlyPlayed, getOwnedGames, getFriendList, getStoreGenres: (appId) => getStoreGenres(appId) },
+    readGenres: async () => JSON.parse(await readFile(genresFile, 'utf8')) as unknown,
+    writeGenres: async (v) => {
+      await mkdir(dirname(genresFile), { recursive: true });
+      await writeFile(`${genresFile}.tmp`, JSON.stringify(v));
+      await rename(`${genresFile}.tmp`, genresFile);
+    },
+  });
   const focusBeforeFriends = onWindowFocus;
   onWindowFocus = () => {
     focusBeforeFriends?.();
     void friends.refresh();
   };
-  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends);
+  registerIpc(service, settings, appUpdate, () => mainWindow, systemPrefs, friends, profiles);
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
 

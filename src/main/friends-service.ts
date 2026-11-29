@@ -19,8 +19,8 @@ const OWNED_SPACING_MS = 2000;
 /** Les relevés arrivent toutes les 30 s : petite marge pour ne pas sauter un tour. */
 const SLACK_MS = 1000;
 
-type OwnedGameLite = { appId: string; playtimeMinutes: number; lastPlayed: string | null };
-type OwnedEntry = { at: number; games: OwnedGameLite[] | 'private' };
+type OwnedGameLite = { appId: string; name?: string; playtimeMinutes: number; lastPlayed: string | null };
+export type OwnedEntry = { at: number; games: OwnedGameLite[] | 'private' };
 interface FriendsCache { v: 1; steamId: string; owned: Record<string, OwnedEntry> }
 
 export interface FriendsDeps {
@@ -31,7 +31,7 @@ export interface FriendsDeps {
   api: {
     getFriendList(apiKey: string, steamId: string): Promise<{ steamId: string; since: string | null }[] | 'private'>;
     getPlayerSummaries(apiKey: string, ids: readonly string[]): Promise<RawSummary[]>;
-    getOwnedGames(apiKey: string, steamId: string): Promise<{ appId: string; playtimeMinutes: number; lastPlayed: string | null }[] | 'private'>;
+    getOwnedGames(apiKey: string, steamId: string): Promise<{ appId: string; name?: string; playtimeMinutes: number; lastPlayed: string | null }[] | 'private'>;
     getAchievements(apiKey: string, steamId: string, appId: string): Promise<Achievement[] | null>;
   };
   readCache(): Promise<unknown>;
@@ -60,12 +60,22 @@ function parseCache(v: unknown): FriendsCache | null {
   return { v: 1, steamId: o.steamId, owned };
 }
 
+function liteGames(games: { appId: string; name?: string; playtimeMinutes: number; lastPlayed: string | null }[] | 'private'): OwnedGameLite[] | 'private' {
+  if (games === 'private') return 'private';
+  return games.map((g) => {
+    const out: OwnedGameLite = { appId: g.appId, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed };
+    if (g.name) out.name = g.name;
+    return out;
+  });
+}
+
 export class FriendsService extends EventEmitter {
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
   private state: FriendsSnapshot = { state: 'loading', friends: [], updatedAt: null };
   private account: string | null = null;
   private ids: string[] = [];
+  private since = new Map<string, string | null>();
   private listAt: number | null = null;
   private presenceAt: number | null = null;
   private owned: Record<string, OwnedEntry> = {};
@@ -87,6 +97,35 @@ export class FriendsService extends EventEmitter {
 
   snapshot(): FriendsSnapshot {
     return this.state;
+  }
+
+  // ---- accès pour le profil d'un ami (friend-profile-service) --------------------------------
+
+  /** Compte Steam pour lequel la liste est chargée (null avant le premier passage). */
+  currentAccount(): string | null {
+    return this.account;
+  }
+  isFriend(id: string): boolean {
+    return this.ids.includes(id);
+  }
+  friendIds(): readonly string[] {
+    return this.ids;
+  }
+  presenceOf(id: string): FriendPresence | undefined {
+    return this.state.friends.find((f) => f.steamId === id);
+  }
+  friendSinceOf(id: string): string | null {
+    return this.since.get(id) ?? null;
+  }
+  ownedEntry(id: string): OwnedEntry | undefined {
+    return this.owned[id];
+  }
+  /** Jeux d'un ami rechargés par le profil : gardés dans le même cache que la boucle quotidienne. */
+  async storeOwned(id: string, games: Parameters<typeof liteGames>[0]): Promise<OwnedEntry> {
+    const entry: OwnedEntry = { at: this.now(), games: liteGames(games) };
+    this.owned[id] = entry;
+    if (this.account) await this.writeCache({ v: 1, steamId: this.account, owned: this.owned });
+    return entry;
   }
 
   /** Appelé toutes les 30 s : décide seul s'il faut interroger Steam (fenêtre visible seulement). */
@@ -149,6 +188,7 @@ export class FriendsService extends EventEmitter {
           return this.set({ state: 'private-list', friends: [], updatedAt: new Date(now).toISOString() });
         }
         this.ids = list.map((f) => f.steamId);
+        this.since = new Map(list.map((f) => [f.steamId, f.since]));
         this.presenceAt = null;
       }
       if (this.state.state === 'private-list' && this.ids.length === 0 && !opts.force) return;
@@ -225,7 +265,7 @@ export class FriendsService extends EventEmitter {
           if (gen !== this.generation) return;
           this.owned[stale[i]] = {
             at: this.now(),
-            games: games === 'private' ? 'private' : games.map((g) => ({ appId: g.appId, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed })),
+            games: liteGames(games),
           };
           await this.writeCache({ v: 1, steamId: steam.steamId, owned: this.owned });
           // Toutes les 10 réponses (et à la fin) : la fiche ouverte se met à jour.
@@ -282,7 +322,7 @@ export class FriendsService extends EventEmitter {
     return { status: 'ok', owners: sortOwners(owners), privateCount };
   }
 
-  private async achievementsOf(apiKey: string, friendId: string, appId: string): Promise<{ unlocked: number; total: number } | null> {
+  async achievementsOf(apiKey: string, friendId: string, appId: string): Promise<{ unlocked: number; total: number } | null> {
     const key = `${friendId}:${appId}`;
     const hit = this.achievements.get(key);
     if (hit && this.now() - hit.at < ACH_MS) return hit.value;

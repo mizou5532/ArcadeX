@@ -1,4 +1,4 @@
-import type { FriendGameEntry, FriendPresence, GameFriends } from './types';
+import type { FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, GameFriends } from './types';
 
 /** Amis factices du mode démo : tous les cas d'affichage (en jeu, en ligne, occupé, hors ligne, privé). */
 export function demoFriends(now: Date = new Date()): FriendPresence[] {
@@ -38,4 +38,94 @@ export function demoFriendsForGame(appId: string, withAchievements: boolean, now
     return out;
   });
   return { status: 'ok', owners, privateCount: 1 };
+}
+
+// ---- Profils démo (spec 2026-11-29-friend-profile-design) --------------------------------------
+
+const NAMES: Record<string, string> = {
+  '367520': 'Hollow Knight', '1030300': 'Hollow Knight: Silksong', '1145360': 'Hades', '1145350': 'Hades II',
+  '262060': 'Darkest Dungeon', '1562430': 'DREDGE', '632470': 'Disco Elysium - The Final Cut', '1794680': 'Vampire Survivors',
+  '413150': 'Stardew Valley', '504230': 'Celeste', '646570': 'Slay the Spire', '588650': 'Dead Cells', '2379780': 'Balatro',
+  '1245620': 'ELDEN RING', '1091500': 'Cyberpunk 2077', '1086940': "Baldur's Gate 3", '730': 'Counter-Strike 2',
+  '105600': 'Terraria', '892970': 'Valheim', '1174180': 'Red Dead Redemption 2', '2358720': 'Black Myth: Wukong',
+};
+const GENRES: Record<string, string[]> = {
+  '1245620': ['Action', 'RPG'], '1091500': ['RPG', 'Action'], '1086940': ['RPG', 'Aventure', 'Stratégie'], '730': ['Action', 'Free-to-play'],
+  '105600': ['Action', 'Aventure', 'Indépendant', 'RPG'], '892970': ['Action', 'Aventure', 'Indépendant', 'RPG'],
+  '1174180': ['Action', 'Aventure'], '2358720': ['Action', 'Aventure', 'RPG'],
+};
+/** [appId, minutes, jours depuis la dernière session (null = jamais), succès [débloqués, total] | null] */
+type Row = [string, number, number | null, [number, number] | null];
+const LIBRARIES: Record<string, { rows: Row[]; level: number; badges: number; xp: number; created: string; country?: string; since: string; recent: [string, number][]; common: string[] | 'private' }> = {
+  'demo-karim': {
+    rows: [
+      ['367520', 5400, 480, [63, 63]], ['1030300', 3920, 0, [41, 52]], ['1245620', 8650, 12, [38, 42]], ['1086940', 6120, 40, [44, 54]],
+      ['646570', 2310, 90, [30, 46]], ['1145360', 1880, 200, [35, 49]], ['730', 4100, 3, null], ['588650', 960, 300, [22, 50]],
+      ['2358720', 2050, 25, [61, 81]], ['2379780', 740, 6, [10, 34]], ['105600', 0, null, null], ['1174180', 30, 700, [1, 51]],
+    ],
+    level: 47, badges: 63, xp: 15870, created: '2013-05-14T18:00:00.000Z', country: 'FR', since: '2017-09-02T20:00:00.000Z',
+    recent: [['1030300', 410], ['730', 230], ['1245620', 95]], common: ['demo-lucas', 'demo-ines', 'demo-tom'],
+  },
+  'demo-sarah': {
+    rows: [
+      ['1145350', 1500, 0, [30, 49]], ['1145360', 3300, 60, [49, 49]], ['413150', 7200, 15, [33, 40]], ['504230', 900, 400, [20, 32]],
+      ['1086940', 4300, 30, [31, 54]], ['892970', 1250, 150, [5, 11]], ['1562430', 0, null, null],
+    ],
+    level: 22, badges: 18, xp: 3420, created: '2018-01-20T18:00:00.000Z', country: 'BE', since: '2020-04-11T20:00:00.000Z',
+    recent: [['1145350', 640], ['413150', 120]], common: ['demo-karim'],
+  },
+  'demo-lucas': {
+    rows: [['1030300', 610, 9, [12, 52]], ['730', 12600, 0, null], ['1091500', 3100, 70, [28, 57]], ['105600', 2400, 200, [40, 88]], ['1794680', 300, 20, [80, 237]]],
+    level: 12, badges: 9, xp: 1620, created: '2016-07-03T18:00:00.000Z', since: '2021-12-24T20:00:00.000Z',
+    recent: [['730', 900], ['1794680', 120]], common: 'private',
+  },
+  'demo-ines': {
+    rows: [['2379780', 2600, 1, [28, 34]], ['646570', 1700, 30, [35, 46]], ['632470', 2200, 120, [30, 45]], ['1562430', 820, 60, [12, 25]]],
+    level: 31, badges: 40, xp: 7900, created: '2015-03-09T18:00:00.000Z', country: 'CA', since: '2019-06-30T20:00:00.000Z',
+    recent: [['2379780', 300]], common: ['demo-karim'],
+  },
+  'demo-yanis': {
+    rows: [['367520', 1260, 600, null], ['1174180', 5300, 100, [30, 51]], ['1245620', 400, 300, [8, 42]]],
+    level: 8, badges: 5, xp: 900, created: '2019-11-11T18:00:00.000Z', since: '2022-03-15T20:00:00.000Z',
+    recent: [], common: [],
+  },
+  'demo-nora': {
+    rows: [['1030300', 0, null, null], ['413150', 1900, 50, [20, 40]], ['504230', 650, 80, [15, 32]]],
+    level: 5, badges: 3, xp: 400, created: '2021-02-01T18:00:00.000Z', since: '2023-08-08T20:00:00.000Z',
+    recent: [], common: ['demo-sarah'],
+  },
+};
+
+export function demoFriendProfile(id: string, now: Date = new Date()): FriendProfile | null {
+  const presences = demoFriends(now);
+  const presence = presences.find((f) => f.steamId === id);
+  if (!presence) return null;
+  const lib = LIBRARIES[id];
+  if (!lib) {
+    // Tom : profil privé.
+    return { presence, createdAt: '2012-10-10T18:00:00.000Z', friendSince: '2016-01-05T20:00:00.000Z', level: null, badges: null, xp: null, recent: 'private', games: 'private', commonFriends: 'private' };
+  }
+  const day = 86_400_000;
+  const games: FriendOwnedGame[] = lib.rows.map(([appId, min, days]) => ({
+    appId, name: NAMES[appId] ?? appId, playtimeMinutes: min, lastPlayed: days === null ? null : new Date(now.getTime() - days * day).toISOString(),
+  }));
+  const out: FriendProfile = {
+    presence, createdAt: lib.created, friendSince: lib.since, level: lib.level, badges: lib.badges, xp: lib.xp,
+    recent: lib.recent.map(([appId, m]) => ({ appId, name: NAMES[appId] ?? appId, minutes2Weeks: m, playtimeMinutes: games.find((g) => g.appId === appId)?.playtimeMinutes ?? m })),
+    games,
+    commonFriends: lib.common === 'private' ? 'private' : presences.filter((p) => (lib.common as string[]).includes(p.steamId)),
+  };
+  if (lib.country) out.country = lib.country;
+  return out;
+}
+
+export function demoFriendProfileExtras(id: string, myAppIds: readonly string[]): FriendProfileExtras {
+  const lib = LIBRARIES[id];
+  const out: FriendProfileExtras = { genres: {}, achievements: {} };
+  if (!lib) return out;
+  const mine = new Set(myAppIds);
+  const played = [...lib.rows].filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  for (const [appId] of played.filter((r) => !mine.has(r[0])).slice(0, 15)) if (GENRES[appId]) out.genres[appId] = GENRES[appId];
+  for (const [appId, , , ach] of played.slice(0, 8)) out.achievements[appId] = ach ? { unlocked: ach[0], total: ach[1] } : null;
+  return out;
 }

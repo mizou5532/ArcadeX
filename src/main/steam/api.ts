@@ -8,7 +8,8 @@ const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 
 export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; playtime2Weeks?: number; lastPlayed: string | null }
 
-const storeLimiter = new RateLimiter(1600);
+/** Boutique Steam : 1 appel toutes les 1,6 s, partagé (fiches, genres des jeux des amis). */
+export const storeLimiter = new RateLimiter(1600);
 const iso = (sec: number) => new Date(sec * 1000).toISOString();
 const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
 

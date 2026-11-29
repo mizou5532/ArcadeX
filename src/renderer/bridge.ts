@@ -1,5 +1,5 @@
 import { DEMO_GAMES, demoActivity, demoDetails, demoSessions } from '@shared/demo';
-import { demoFriends, demoFriendsForGame } from '@shared/demo-friends';
+import { demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame } from '@shared/demo-friends';
 
 const DEMO_SESSIONS = demoSessions();
 const DEMO_ACTIVITY = demoActivity();
@@ -301,6 +301,8 @@ export function createDemoApi(): SteammmApi {
     refreshFriends: async () => friendsSnapshot(),
     getFriendsForGame: async (appId, withAchievements) =>
       systemPrefs.showFriends === false ? { status: 'unavailable', owners: [], privateCount: 0 } : demoFriendsForGame(appId, withAchievements),
+    getFriendProfile: async (steamId) => (systemPrefs.showFriends === false ? null : demoFriendProfile(steamId)),
+    getFriendProfileExtras: async (steamId, myAppIds) => demoFriendProfileExtras(steamId, myAppIds),
     onFriendsChanged(cb) {
       friendsListeners.add(cb);
       return () => {
