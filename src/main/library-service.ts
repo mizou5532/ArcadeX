@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, GameHistory, PlaySession, TimeToBeat,
+  ArtKind, ArtSearchResult, CustomArt, Dlc, GameHistory, PlaySession, Price, TimeToBeat,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -13,7 +13,7 @@ import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
-import { getAchievements, getAppDetails, getNews, steamArt } from './steam/api';
+import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
 import { readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
@@ -42,6 +42,9 @@ export interface LibraryDeps {
   watch?: (steamPath: string, onChange: () => void) => () => void;
   /** N° 35 : dossier des images personnalisées choisies sur le PC (absent : envoi impossible). */
   customArtFiles?: CustomArtFiles;
+  /** N° 66 : prix et DLC (boutique Steam) ; remplaçables dans les tests. */
+  steamPrices?: (appIds: string[]) => Promise<Map<string, Price | null>>;
+  steamDlc?: (appId: string) => Promise<Dlc[]>;
   searchArt?: typeof searchSteamGridDb;
 }
 
@@ -149,6 +152,7 @@ export class LibraryService extends EventEmitter {
   private readonly tried = new Set<string>(); // enrichment attempted this session
   private readonly achievementsTried = new Set<string>(); // background achievements attempted this session
   private readonly ttbTried = new Set<string>(); // n° 64 : durées pour finir tentées cette session
+  private pricesTried = false; // n° 66 : prix chargés cette session
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -579,7 +583,7 @@ export class LibraryService extends EventEmitter {
       this.enrichAgain = true;
       return;
     }
-    this.enriching = this.enrichAll().then(() => this.loadRecentAchievements()).then(() => this.loadTimeToBeat()).finally(() => {
+    this.enriching = this.enrichAll().then(() => this.loadRecentAchievements()).then(() => this.loadTimeToBeat()).then(() => this.loadPrices()).finally(() => {
       this.enriching = null;
       if (this.enrichAgain) {
         this.enrichAgain = false;
@@ -703,6 +707,23 @@ export class LibraryService extends EventEmitter {
     if (pending > 0) await flush();
   }
 
+  /** N° 66 : prix actuels des jeux Steam pas encore connus (une fois par session, par lots de 100). */
+  private async loadPrices(): Promise<void> {
+    if (this.isDemo || this.pricesTried) return;
+    this.pricesTried = true;
+    const ids = this.games.filter((g) => g.platform === 'steam' && g.meta && g.meta.price === undefined).map((g) => g.platformId);
+    if (ids.length === 0) return;
+    const prices = await (this.deps.steamPrices ?? getPrices)(ids).catch(() => new Map<string, Price | null>());
+    let changed = false;
+    for (const [appId, price] of prices) {
+      if (this.patch(`steam:${appId}`, (g) => (g.meta ? { ...g, meta: { ...g.meta, price } } : g))) changed = true;
+    }
+    if (changed) {
+      await this.persistCache();
+      this.emitChanged();
+    }
+  }
+
   private patch(id: string, fn: (g: Game) => Game): Game | null {
     const i = this.games.findIndex((g) => g.id === id);
     if (i < 0) return null;
@@ -731,10 +752,12 @@ export class LibraryService extends EventEmitter {
     const loadNews = this.deps.steamNews ?? ((appId: string) => getNews(appId));
     const loadShots = this.deps.readSteamScreenshots ?? readLocalSteamScreenshots;
     const sp = await this.steamPath();
-    const [achievements, news, localScreenshots] = await Promise.all([
+    const loadDlc = this.deps.steamDlc ?? ((appId: string) => getDlcs(appId));
+    const [achievements, news, localScreenshots, dlc] = await Promise.all([
       steam ? loadAchievements(steam.apiKey, steam.steamId, g.platformId).catch(() => null) : Promise.resolve(null),
       loadNews(g.platformId).catch(() => null),
       sp ? loadShots(sp, g.platformId, steam?.steamId).catch(() => []) : Promise.resolve([]),
+      loadDlc(g.platformId).catch(() => null),
     ]);
     let game = g;
     if (achievements) {
@@ -749,7 +772,7 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
       }
     }
-    const out: GameDetails = { game: this.present(game), achievements, news };
+    const out: GameDetails = { game: this.present(game), achievements, news, dlc };
     const history = this.gameHistory(id);
     if (history) out.history = history;
     if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
@@ -1121,6 +1144,7 @@ export class LibraryService extends EventEmitter {
     this.tried.clear();
     this.achievementsTried.clear();
     this.ttbTried.clear();
+    this.pricesTried = false;
     this.emitChanged();
     this.refreshSoon();
   }

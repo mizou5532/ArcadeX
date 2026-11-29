@@ -48,6 +48,8 @@ function setup(over: Partial<LibraryDeps> = {}) {
     steamPath: async () => null,
     isSteamRunning: async () => false,
     steamAchievements: async () => null, // never reach the real Steam API from tests
+    steamPrices: async () => new Map(),
+    steamDlc: async () => [],
     now: () => NOW,
     ...over,
   } satisfies LibraryDeps;

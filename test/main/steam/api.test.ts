@@ -229,3 +229,25 @@ describe('getStoreAssets (ticket #6)', () => {
     expect(map.has('6')).toBe(false);
   });
 });
+
+describe('prix et DLC (n° 66)', () => {
+  it('lit les prix par lots et les DLC avec nom, image et prix', async () => {
+    const { getPrices, getDlcs } = await import('../../../src/main/steam/api');
+    const urls: string[] = [];
+    const fetch = vi.fn(async (url: string) => {
+      urls.push(url);
+      if (url.includes('dlcforapp')) {
+        return { status: 1, dlc: [{ id: 598190, name: 'OST &amp; Art', header_image: 'https://shared.akamai.steamstatic.com/x.jpg', price_overview: { currency: 'EUR', initial: 999, final: 499, discount_percent: 50 } }] } as never;
+      }
+      return { '1': { success: true, data: { price_overview: { currency: 'EUR', initial: 1999, final: 1999, discount_percent: 0 } } }, '2': { success: true, data: [] }, '3': { success: false } } as never;
+    });
+    const prices = await getPrices(['1', '2', '3', 'x'], fetch as never, new RateLimiter(0));
+    expect(prices.get('1')).toEqual({ currency: 'EUR', initial: 1999, final: 1999, discount: 0 });
+    expect(prices.get('2')).toBeNull();
+    expect(prices.has('3')).toBe(false);
+    expect(decodeURIComponent(urls[0])).toContain('appids=1,2,3');
+    expect(await getDlcs('367520', fetch as never)).toEqual([
+      { id: '598190', name: 'OST & Art', image: 'https://shared.akamai.steamstatic.com/x.jpg', price: { currency: 'EUR', initial: 999, final: 499, discount: 50 } },
+    ]);
+  });
+});

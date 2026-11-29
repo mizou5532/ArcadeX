@@ -130,6 +130,12 @@ function toGame(r: Row): Game {
   } else {
     game.meta!.timeToBeat = null;
   }
+  // N° 66 : prix d'exemple (jeux Steam ; Epic sans prix connu).
+  if (r.platform === 'steam') {
+    const initial = [999, 1479, 1999, 2499, 2999, 3999, 5999][h % 7];
+    const discount = h % 4 === 0 ? 50 : 0;
+    game.meta!.price = { currency: 'EUR', initial, final: Math.round((initial * (100 - discount)) / 100), discount };
+  }
   if (r.critic !== null) {
     game.meta!.criticScore = r.critic;
     game.meta!.criticSource = r.platform === 'steam' ? 'metacritic' : 'igdb';
@@ -226,6 +232,13 @@ export function demoDetails(id: string): GameDetails {
   const history = demoHistory(game);
   if (game.platform !== 'steam') return { game, achievements: null, news: null, ...(history ? { history } : {}) };
   const details: GameDetails = { game, achievements: achievementList(ROWS[i]), news: demoNews(game), ...(history ? { history } : {}) };
+  // N° 66 : DLC d'exemple.
+  details.dlc = game.id === 'steam:367520'
+    ? [
+        { id: '598190', name: `${game.title} - Official Soundtrack`, price: { currency: 'EUR', initial: 999, final: 999, discount: 0 } },
+        { id: '916000', name: `${game.title} - Gods & Nightmares`, price: { currency: 'EUR', initial: 0, final: 0, discount: 0, free: true } },
+      ]
+    : [];
   if (game.id === 'steam:1030300' && game.art.hero && game.art.header) {
     details.localScreenshots = [game.art.header, game.art.hero];
   }

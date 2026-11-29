@@ -8,6 +8,7 @@ import {
   type PeriodPreset, type Session,
 } from '@shared/insights';
 import type { ActivityDay, Game } from '@shared/types';
+import { computeMoney, formatPrice } from '@shared/money';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS } from '../chart-theme';
 import { gamePath, useToast } from '../hooks';
 import { useReducedMotionPref } from '../appearance';
@@ -353,6 +354,37 @@ export function BacklogBlock({ games, activity }: { games: Game[]; activity: Act
           </div>
         </>
       )}
+    </Card>
+  );
+}
+
+// ---- n° 66 ------------------------------------------------------------------------------------
+
+export function MoneyBlock({ games }: { games: Game[] }) {
+  const m = useMemo(() => computeMoney(games), [games]);
+  const eur = (cents: number) => formatPrice({ currency: m.currency, initial: cents, final: cents, discount: 0 });
+  if (m.priced === 0) return <Card title="Argent"><Empty>Les prix de tes jeux Steam se chargent en arrière-plan : reviens dans un instant.</Empty></Card>;
+  const list = (title: string, rows: { game: Game; perHour: number }[]) => (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{title}</span>
+      {rows.map(({ game, perHour }) => (
+        <Link key={game.id} to={gamePath(game.id)} className="flex items-center justify-between gap-3 rounded-[10px] px-1.5 py-1 text-sm hover:bg-fg/[.04]">
+          <span className="min-w-0 truncate text-soft">{game.title}</span>
+          <span className="shrink-0 tabular-nums text-subtle">{eur(perHour)} / h</span>
+        </Link>
+      ))}
+    </div>
+  );
+  return (
+    <Card title="Argent" subtitle="Au prix actuel de la boutique Steam (pas ton prix d’achat)">
+      <div className="grid grid-cols-2 gap-3">
+        <Tile label="Valeur de la bibliothèque" value={eur(m.value)} hint={`${intFmt.format(m.priced)} jeux payants · ${intFmt.format(m.free)} gratuits`} />
+        <Tile label="Coût par heure jouée" value={m.perHour !== null ? eur(m.perHour) : '—'} />
+        <Tile label="Qui dort sur l’étagère" value={eur(m.sleeping)} hint="jeux jamais lancés" />
+        <Tile label="Sans prix connu" value={intFmt.format(m.unknown)} hint="Epic, retirés de la vente…" />
+      </div>
+      {m.best.length > 0 && list('Meilleurs investissements', m.best)}
+      {m.worst.length > 0 && list('Les plus chers à l’heure', m.worst)}
     </Card>
   );
 }

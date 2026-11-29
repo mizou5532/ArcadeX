@@ -9,6 +9,10 @@ export interface Achievement {
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
 export interface UpdateState { status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number }
 export interface SteamReviews { score: number; label: string; total: number }
+/** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit. */
+export interface Price { currency: string; initial: number; final: number; discount: number; free?: boolean }
+/** N° 66 : un DLC du jeu dans la boutique Steam. */
+export interface Dlc { id: string; name: string; image?: string; price?: Price; releaseDate?: string }
 export interface TimeToBeat { main?: number; extra?: number; completionist?: number; source: 'igdb' }
 export interface GameMeta {
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
@@ -17,6 +21,8 @@ export interface GameMeta {
   trailerUrl?: string;
   /** N° 64 : durées pour finir (minutes) : histoire, + extras, 100 %. null = cherché, introuvable. */
   timeToBeat?: TimeToBeat | null;
+  /** N° 66 : prix actuel (null = plus en vente / inconnu). */
+  price?: Price | null;
   fetchedAt: string;
 }
 /** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */
@@ -66,7 +72,7 @@ export interface Game {
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
-export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory }
+export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory; dlc?: Dlc[] | null }
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
 /** N° 41 : activité enregistrée pour une journée (YYYY-MM-DD). */
 export interface ActivityDay { date: string; minutes: number; games: string[] }

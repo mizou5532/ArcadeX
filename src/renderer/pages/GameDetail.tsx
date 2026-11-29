@@ -23,6 +23,7 @@ import { GameLinks } from '../components/GameLinks';
 import { GameJournal } from '../components/GameJournal';
 import { GameTodos } from '../components/GameTodos';
 import { GameTimeToBeat } from '../components/GameTimeToBeat';
+import { GamePrices } from '../components/GamePrices';
 import { GameHistoryPanel } from '../components/GameHistoryPanel';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
@@ -471,6 +472,12 @@ export default function GameDetail() {
               return (
                 <DetailSection key={id} card title="Durée pour finir" collapsedByDefault={collapsed} resetKey={rk}>
                   <GameTimeToBeat game={game} />
+                </DetailSection>
+              );
+            case 'dlc':
+              return (
+                <DetailSection key={id} card title="Prix et DLC" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GamePrices game={game} dlc={details ? (details.dlc ?? (isSteam ? null : [])) : undefined} />
                 </DetailSection>
               );
             case 'screenshots': {

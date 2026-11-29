@@ -1,4 +1,4 @@
-import type { Achievement, Game, GameMeta, NewsItem } from '@shared/types';
+import type { Achievement, Dlc, Game, GameMeta, NewsItem, Price } from '@shared/types';
 import { isTechnicalCategory } from '@shared/library';
 import { fetchJson, HttpError, RateLimiter } from '../http';
 
@@ -170,6 +170,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     metacritic?: { score: number }; developers?: string[]; publishers?: string[];
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
     movies?: Movie[];
+    is_free?: boolean; price_overview?: PriceOverview;
   } };
   const [r, reviews] = await Promise.all([
     limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`)),
@@ -194,7 +195,64 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   const rawMovie = d.movies?.find((m) => m.mp4?.['480'] || m.mp4?.max || m.webm?.['480'] || m.webm?.max);
   const trailer = rawMovie?.mp4?.['480'] ?? rawMovie?.mp4?.max ?? rawMovie?.webm?.['480'] ?? rawMovie?.webm?.max;
   if (trailer) meta.trailerUrl = trailer.replace(/^http:\/\//i, 'https://');
+  const price = toPrice(d.price_overview, d.is_free);
+  meta.price = price;
   return meta;
+}
+
+// ---- n° 66 : prix et DLC ------------------------------------------------------------------------
+
+interface PriceOverview { currency?: string; initial?: number; final?: number; discount_percent?: number }
+
+function toPrice(p: PriceOverview | undefined, free?: boolean): Price | null {
+  if (free) return { currency: 'EUR', initial: 0, final: 0, discount: 0, free: true };
+  if (!p || typeof p.final !== 'number' || typeof p.currency !== 'string') return null;
+  return { currency: p.currency, initial: typeof p.initial === 'number' ? p.initial : p.final, final: p.final, discount: p.discount_percent ?? 0 };
+}
+
+/** Prix actuels de plusieurs jeux (100 par appel, filtre `price_overview` de la boutique). */
+export async function getPrices(
+  appIds: readonly string[],
+  fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url),
+  limiter: RateLimiter = storeLimiter,
+): Promise<Map<string, Price | null>> {
+  const out = new Map<string, Price | null>();
+  const ids = [...new Set(appIds.filter((id) => /^\d+$/.test(id)))];
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100);
+    type E = { success?: boolean; data?: { price_overview?: PriceOverview } | [] };
+    let r: Record<string, E>;
+    try {
+      r = await limiter.schedule(() => fetch<Record<string, E>>(`${STORE}?${qs({ appids: batch.join(','), cc: 'FR', filters: 'price_overview' })}`));
+    } catch {
+      continue;
+    }
+    for (const id of batch) {
+      const e = r[id];
+      if (!e?.success) continue;
+      const data = Array.isArray(e.data) ? undefined : e.data;
+      out.set(id, toPrice(data?.price_overview));
+    }
+  }
+  return out;
+}
+
+/** DLC d'un jeu (nom, image, prix) depuis la boutique Steam. */
+export async function getDlcs(appId: string, fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url)): Promise<Dlc[]> {
+  type R = { status?: number; dlc?: { id?: number; name?: string; header_image?: string; price_overview?: PriceOverview; is_free?: boolean; release_date?: { steam?: string } }[] };
+  const r = await fetch<R>(`https://store.steampowered.com/api/dlcforapp/?${qs({ appid: appId, cc: 'FR', l: 'french' })}`);
+  if (r.status !== 1 || !Array.isArray(r.dlc)) return [];
+  return r.dlc
+    .filter((d) => typeof d.id === 'number' && typeof d.name === 'string')
+    .map((d) => {
+      const out: Dlc = { id: String(d.id), name: decodeEntities(d.name!) };
+      if (d.header_image?.startsWith('https://')) out.image = d.header_image;
+      const price = toPrice(d.price_overview, d.is_free);
+      if (price) out.price = price;
+      const sec = Number(d.release_date?.steam);
+      if (sec > 0) out.releaseDate = new Date(sec * 1000).toISOString();
+      return out;
+    });
 }
 
 /**
