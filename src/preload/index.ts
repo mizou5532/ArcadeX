@@ -53,6 +53,8 @@ const api: SteammmApi = {
   deleteCollection: invoke('deleteCollection'),
   editCollection: invoke('editCollection'),
   setCollectionLayout: invoke('setCollectionLayout'),
+  saveSmartCollection: invoke('saveSmartCollection'),
+  deleteSmartCollection: invoke('deleteSmartCollection'),
   getSettings: invoke('getSettings'),
   saveSteam: invoke('saveSteam'),
   epicLogin: invoke('epicLogin'),

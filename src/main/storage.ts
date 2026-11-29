@@ -1,8 +1,9 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, TodoItem } from '@shared/types';
+import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, SmartCollection, TodoItem } from '@shared/types';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { cleanLinks } from '@shared/links';
+import { sanitizeSmartRules } from '@shared/smart-collections';
 import type { EpicSession } from './epic/auth';
 
 export interface UserData {
@@ -14,6 +15,8 @@ export interface UserData {
   /** N° 14 : ordre et couleur des collections. */
   collectionOrder: string[];
   collectionStyles: CollectionStyles;
+  /** N° 88 : collections intelligentes (remplies automatiquement par règles). */
+  smartCollections?: SmartCollection[];
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   notes?: Record<string, GameUserNote>;
   /** N° 35 : images personnalisées par jeu (adresse https ou steammm-img://custom/…). */
@@ -157,6 +160,14 @@ export class Storage {
       collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],
       collectionStyles,
     };
+    if (Array.isArray(o.smartCollections)) {
+      const smart: SmartCollection[] = [];
+      for (const raw of o.smartCollections) {
+        if (!isObject(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || !raw.name.trim()) continue;
+        smart.push({ id: raw.id.slice(0, 80), name: raw.name.trim().slice(0, 60), rules: sanitizeSmartRules(raw.rules) });
+      }
+      if (smart.length > 0) out.smartCollections = smart;
+    }
     if (Object.keys(notes).length > 0) out.notes = notes;
     const artMap = (v: unknown): Record<string, CustomArt> => {
       const map: Record<string, CustomArt> = {};

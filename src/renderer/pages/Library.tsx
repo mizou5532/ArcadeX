@@ -706,7 +706,14 @@ export default function Library() {
           onDone={() => setSelected(null)}
         />
       )}
-      {managerOpen && <CollectionsManager collections={collectionList} onClose={() => setManagerOpen(false)} />}
+      {managerOpen && (
+        <CollectionsManager
+          collections={collectionList}
+          smartCollections={library?.smartCollections}
+          genres={categories}
+          onClose={() => setManagerOpen(false)}
+        />
+      )}
       {randomOpen && <RandomGameModal games={unhiddenGames} onClose={() => setRandomOpen(false)} />}
       {activeMenuGame && menu && (
         <GameMenu

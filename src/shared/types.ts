@@ -97,6 +97,8 @@ export interface LibrarySnapshot {
   enrichment?: { done: number; total: number } | null;
   /** N° 14 : collections dans l'ordre choisi, avec leur nombre de jeux et leur couleur. */
   collections?: CollectionInfo[];
+  /** N° 88 : définitions des collections intelligentes. */
+  smartCollections?: SmartCollection[];
   /** N° 41 : historique quotidien de jeu enregistré. */
   activity?: ActivityDay[];
   /** N° 42 : session de jeu en cours en direct. */
@@ -105,7 +107,20 @@ export interface LibrarySnapshot {
   sessions?: (PlaySession & { gameId: string })[];
 }
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
-export interface CollectionInfo { name: string; count: number; color?: string }
+export interface CollectionInfo { name: string; count: number; color?: string; smart?: boolean; smartId?: string }
+/** N° 88 : règles d'une collection intelligente (toutes les règles définies doivent correspondre). */
+export interface SmartCollectionRules {
+  platform?: Platform;
+  genre?: string;
+  installed?: boolean;
+  neverPlayed?: boolean;
+  maxHoursToBeat?: number;
+  status?: GameStatus;
+  minRating?: number;
+  localCoop?: boolean;
+  completedAchievements?: boolean;
+}
+export interface SmartCollection { id: string; name: string; rules: SmartCollectionRules }
 export type CollectionStyles = Record<string, { color?: string }>;
 export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; steamgriddb?: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
@@ -224,6 +239,9 @@ export interface SteammmApi {
   renameCollection(from: string, to: string): Promise<void>; deleteCollection(name: string): Promise<void>;
   editCollection(ids: string[], name: string, add: boolean): Promise<void>;
   setCollectionLayout(order: string[], styles: CollectionStyles): Promise<void>;
+  /** N° 88 : collections intelligentes (créer / modifier / supprimer). */
+  saveSmartCollection(col: SmartCollection): Promise<void>;
+  deleteSmartCollection(id: string): Promise<void>;
   getSettings(): Promise<SettingsView>;
   saveSteam(input: { apiKey: string; profile: string }): Promise<SettingsView>;
   epicLogin(): Promise<SettingsView>; epicLoginWithCode(code: string): Promise<SettingsView>; epicLogout(): Promise<SettingsView>;

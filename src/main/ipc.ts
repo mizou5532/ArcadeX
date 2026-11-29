@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
+import type { AppUpdateState, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -219,6 +219,16 @@ export function registerIpc(
       }
       return service.setCollectionLayout(order.map(str), clean);
     },
+    saveSmartCollection: (col) => {
+      if (typeof col !== 'object' || col === null) throw new Error('Argument invalide');
+      const c = col as unknown as Record<string, unknown>;
+      return service.saveSmartCollection({
+        id: str(c.id),
+        name: str(c.name),
+        rules: (typeof c.rules === 'object' && c.rules !== null ? c.rules : {}) as SmartCollection['rules'],
+      });
+    },
+    deleteSmartCollection: (id) => service.deleteSmartCollection(str(id)),
     getSettings: () => settings.getSettings(),
     saveSteam: async (input) => {
       const view = await settings.saveSteam({ apiKey: str(input?.apiKey), profile: str(input?.profile) });

@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 en cours** (n° 71, 72, 82, 83, 86, 89, 78 faits ; prochain : n° 88).
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 en cours** (n° 71, 72, 82, 83, 86, 89, 78, 88 faits ; prochain : n° 80).
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -429,9 +429,9 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 83 | Boutique : « Ta wishlist en promo » (après le 72) | ✅ fait (`89b86c8`) — rangée « Ta wishlist en promo » sur `Home.tsx` réutilisant `useWishlist()` et `discountedWishlistItems()` du n° 72 (0 appel réseau supplémentaire), triée par rabais décroissant avec prix avant/après. |
 | 86 | Boutique : badge « Plus bas prix historique » (IsThereAnyDeal) | ✅ fait (`949e15b`) — `src/main/itad.ts` (`ItadLowService` : 2 requêtes POST groupées lookup + overview, cache disque `cache/itad-lows.json` TTL 12 h, repli silencieux), hook `useHistoricalLows` groupé sur `Wishlist.tsx`, `Home.tsx` et `GamePrices.tsx`. |
 | 89 | Pause automatique des mises à jour pendant le jeu | ✅ fait (`5e9364e`) — `SystemPrefs.autoPauseUpdates` (vrai par défaut, interrupteur dans `Settings.tsx`), `SteamUpdateQueue.pause/resume`, pause/reprise auto des mises à jour Steam et Epic (Legendary) dans `LibraryService.pollRunningGame()`. |
-| 78 | Recommandations personnalisées | ✅ fait — `src/shared/recommendations.ts` (`buildRecommendations` : croise jeux notés 4–5★, genres les plus joués et jeux joués par les amis absents de la bibliothèque, 0 requête réseau), rangée « Parce que tu as aimé … » avec raison par suggestion sur `Home.tsx`. |
-| 88 | Collections intelligentes | ⬜ à faire (prochain) |
-| 80 | Prix réellement payé par jeu | ⬜ à faire |
+| 78 | Recommandations personnalisées | ✅ fait (`4a39bbd`) — `src/shared/recommendations.ts` (`buildRecommendations` : croise jeux notés 4–5★, genres les plus joués et jeux joués par les amis absents de la bibliothèque, 0 requête réseau), rangée « Parce que tu as aimé … » avec raison par suggestion sur `Home.tsx`. |
+| 88 | Collections intelligentes | ✅ fait — `src/shared/smart-collections.ts` (règles combinées plateforme, genre, installé, jamais lancé, durée max, statut, note min, soirée entre amis, succès 100 % + 4 modèles), persistance `UserData.smartCollections` + synchro PC/Mac (`sync-merge.ts`), recalcul automatique dans `LibraryService`, éditeur dans `CollectionsManager.tsx`. |
+| 80 | Prix réellement payé par jeu | ⬜ à faire (prochain) |
 | 81 | Suivi des mods Workshop | ⬜ à faire |
 
 ### Lot 3 — gros chantiers ou à valider avant de coder (en attente de l'OK après le lot 2)
@@ -539,3 +539,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 86 fait (Lot 2, cible v0.3.52)** : badge « Plus bas historique » via IsThereAnyDeal (`src/main/itad.ts`, `ItadLowService` avec requêtes groupées lookup + overview, cache disque `cache/itad-lows.json` TTL 12 h et repli silencieux ; hook groupé `useHistoricalLows` sur `Wishlist.tsx`, `Home.tsx` et `GamePrices.tsx`). 101 fichiers / 651 tests OK, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 89** (pause automatique des mises à jour pendant le jeu).
 - 2026-11-29 — **N° 89 fait (Lot 2, cible v0.3.52)** : pause automatique des mises à jour pendant le jeu (`SystemPrefs.autoPauseUpdates` activé par défaut + interrupteur dans Réglages › Windows/Mac, `SteamUpdateQueue.pause/resume`, suspension/reprise automatique des mises à jour Steam et Epic/Legendary dans `LibraryService.pollRunningGame()`). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 78** (recommandations personnalisées).
 - 2026-11-29 — **N° 78 fait (Lot 2, cible v0.3.52)** : recommandations personnalisées (`src/shared/recommendations.ts`, `buildRecommendations` croisant jeux notés 4–5★, genres les plus joués et jeux joués par les amis absents de la bibliothèque, zéro appel réseau ; rangée « Parce que tu as aimé … » sur `Home.tsx` avec raison par carte). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 88** (collections intelligentes).
+- 2026-11-29 — **N° 88 fait (Lot 2, cible v0.3.52)** : collections intelligentes (`src/shared/smart-collections.ts`, règles combinées + 4 modèles, persistance `UserData.smartCollections` + synchro PC/Mac, recalcul automatique dans `LibraryService.view()`, création/modification/suppression dans `CollectionsManager.tsx` avec badge « Auto » et mêmes couleurs/ordre/filtres que les collections manuelles). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 80** (prix réellement payé par jeu).

@@ -3,11 +3,12 @@ import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
-  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
+  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
+import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
 import { isArtKind, isValidCustomArtUrl, type CustomArtFiles } from './custom-art';
 import { needsEnrichment, type enrichGame } from './enrich';
 import type { loadEpicGames } from './epic/provider';
@@ -298,18 +299,23 @@ export class LibraryService extends EventEmitter {
   }
 
   private view(): LibrarySnapshot {
+    const smart = this.userData.smartCollections ?? [];
     if (this.isDemo) {
+      const games = applySmartCollections(this.demoGames, smart);
       return {
-        games: this.presentAll(this.demoGames), refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
-        collections: this.collectionList(this.demoGames),
+        games: this.presentAll(games), refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
+        collections: this.collectionList(games),
+        ...(smart.length > 0 ? { smartCollections: smart } : {}),
       };
     }
     const activity = this.activityList();
     const sessions = this.sessionList();
+    const games = applySmartCollections(this.withTrackedEpic(this.games), smart);
     return {
-      games: this.presentAll(this.withTrackedEpic(this.games)), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
+      games: this.presentAll(games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
-      collections: this.collectionList(this.games),
+      collections: this.collectionList(games),
+      ...(smart.length > 0 ? { smartCollections: smart } : {}),
       ...(activity.length > 0 ? { activity } : {}),
       ...(this.activeSession ? { activeSession: this.activeSession } : {}),
       ...(sessions.length > 0 ? { sessions } : {}),
@@ -427,7 +433,8 @@ export class LibraryService extends EventEmitter {
   }
 
   private collectionList(games: Game[]) {
-    return collectionInfos(games, this.userData.collectionOrder, this.userData.collectionStyles);
+    const base = collectionInfos(games, this.userData.collectionOrder, this.userData.collectionStyles);
+    return mergeSmartCollectionInfos(base, this.userData.smartCollections ?? [], this.userData.collectionStyles);
   }
 
   private emitChanged(): void {
@@ -1623,6 +1630,39 @@ export class LibraryService extends EventEmitter {
   async setCollectionLayout(order: string[], styles: CollectionStyles): Promise<void> {
     await this.init();
     this.userData = { ...this.userData, collectionOrder: [...new Set(order)], collectionStyles: styles };
+    await this.persistUserData();
+    this.emitChanged();
+  }
+
+  /** N° 88 : crée ou met à jour une collection intelligente. */
+  async saveSmartCollection(col: SmartCollection): Promise<void> {
+    await this.init();
+    const id = col.id.trim().slice(0, 80) || `smart:${Date.now()}`;
+    const name = col.name.trim().slice(0, 60);
+    if (!name) throw new Error('Nom de collection requis');
+    const clean: SmartCollection = { id, name, rules: sanitizeSmartRules(col.rules) };
+    const prev = this.userData.smartCollections ?? [];
+    const idx = prev.findIndex((c) => c.id === id);
+    const next = idx >= 0 ? prev.map((c, i) => (i === idx ? clean : c)) : [...prev, clean];
+    this.userData = { ...this.userData, smartCollections: next };
+    await this.persistUserData();
+    this.emitChanged();
+  }
+
+  /** N° 88 : supprime une collection intelligente. */
+  async deleteSmartCollection(id: string): Promise<void> {
+    await this.init();
+    const prev = this.userData.smartCollections ?? [];
+    const removed = prev.find((c) => c.id === id);
+    if (!removed) return;
+    const next = prev.filter((c) => c.id !== id);
+    const { [removed.name]: _gone, ...styles } = this.userData.collectionStyles;
+    this.userData = {
+      ...this.userData,
+      smartCollections: next.length > 0 ? next : undefined,
+      collectionOrder: this.userData.collectionOrder.filter((n) => n !== removed.name),
+      collectionStyles: styles,
+    };
     await this.persistUserData();
     this.emitChanged();
   }

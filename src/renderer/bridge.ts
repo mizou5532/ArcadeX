@@ -8,7 +8,8 @@ const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
+import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, LibrarySnapshot, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -38,6 +39,7 @@ export function createDemoApi(): SteammmApi {
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
+  let smartCollections: SmartCollection[] = [];
 
   // N° 35 : images personnalisées (en mémoire).
   const customArt = new Map<string, CustomArt>();
@@ -46,18 +48,22 @@ export function createDemoApi(): SteammmApi {
     const kinds = c ? (Object.keys(c) as ArtKind[]) : [];
     return kinds.length ? { ...g, art: { ...g.art, ...c }, customArt: kinds } : g;
   };
-  const demoGames = () => DEMO_GAMES.map((g) => withArt({ ...g, ...overrides.get(g.id) }));
-  const snapshot = (): LibrarySnapshot => ({
-    games: demoGames(),
-    collections: collectionInfos(demoGames(), collectionOrder, collectionStyles),
-    refreshedAt: new Date().toISOString(),
-    refreshing: false,
-    errors: [],
-    steamRunning: true,
-    demo: true,
-    activity: DEMO_ACTIVITY,
-    sessions: DEMO_SESSIONS,
-  });
+  const demoGames = () => applySmartCollections(DEMO_GAMES.map((g) => withArt({ ...g, ...overrides.get(g.id) })), smartCollections);
+  const snapshot = (): LibrarySnapshot => {
+    const games = demoGames();
+    return {
+      games,
+      collections: mergeSmartCollectionInfos(collectionInfos(games, collectionOrder, collectionStyles), smartCollections, collectionStyles),
+      ...(smartCollections.length > 0 ? { smartCollections: [...smartCollections] } : {}),
+      refreshedAt: new Date().toISOString(),
+      refreshing: false,
+      errors: [],
+      steamRunning: true,
+      demo: true,
+      activity: DEMO_ACTIVITY,
+      sessions: DEMO_SESSIONS,
+    };
+  };
   const emit = () => {
     const s = snapshot();
     listeners.forEach((l) => l(s));
@@ -367,6 +373,24 @@ export function createDemoApi(): SteammmApi {
     setCollectionLayout: async (order, styles) => {
       collectionOrder = [...order];
       collectionStyles = { ...styles };
+      emit();
+    },
+    saveSmartCollection: async (col) => {
+      const id = col.id.trim() || `smart:${Date.now()}`;
+      const name = col.name.trim();
+      if (!name) throw new Error('Nom de collection requis');
+      const clean: SmartCollection = { id, name, rules: sanitizeSmartRules(col.rules) };
+      const idx = smartCollections.findIndex((c) => c.id === id);
+      smartCollections = idx >= 0 ? smartCollections.map((c, i) => (i === idx ? clean : c)) : [...smartCollections, clean];
+      emit();
+    },
+    deleteSmartCollection: async (id) => {
+      const removed = smartCollections.find((c) => c.id === id);
+      if (!removed) return;
+      smartCollections = smartCollections.filter((c) => c.id !== id);
+      collectionOrder = collectionOrder.filter((n) => n !== removed.name);
+      const { [removed.name]: _gone, ...rest } = collectionStyles;
+      collectionStyles = rest;
       emit();
     },
     getSettings: async () => ({ ...state }),
