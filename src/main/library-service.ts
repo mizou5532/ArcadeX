@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt,
+  ArtKind, ArtSearchResult, CustomArt, GameHistory, PlaySession,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -250,26 +250,52 @@ export class LibraryService extends EventEmitter {
     const appId = await this.deps.runningSteamAppId().catch(() => null);
     const nextId = appId ? `steam:${appId}` : null;
     const known = nextId && this.games.some((g) => g.id === nextId) ? nextId : null;
-    if (known) {
-      if (this.activeSession?.gameId === known) return;
-      this.activeSession = { gameId: known, startedAt: this.now().toISOString() };
-      this.emitChanged();
-      return;
-    }
-    if (!this.activeSession) return;
-    const ended = this.activeSession;
+    if (known && this.activeSession?.gameId === known) return;
+    if (this.activeSession) await this.endSession(this.activeSession);
+    this.activeSession = known ? { gameId: known, startedAt: this.now().toISOString() } : null;
+    this.emitChanged();
+  }
+
+  /** N° 42 et 54 : fin d'une session en direct : journée, jeu et liste des sessions. */
+  private async endSession(ended: LiveSession): Promise<void> {
     this.activeSession = null;
     const now = this.now();
     const elapsedMin = Math.max(1, Math.round((now.getTime() - Date.parse(ended.startedAt)) / 60_000));
     const today = dayKey(now);
-    if (today && Number.isFinite(elapsedMin)) {
-      const entry = this.history.days[today] ?? { minutes: 0, games: [] };
-      entry.minutes += elapsedMin;
-      if (!entry.games.includes(ended.gameId)) entry.games.push(ended.gameId);
-      this.history.days[today] = entry;
-      await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
-    }
-    this.emitChanged();
+    if (!today || !Number.isFinite(elapsedMin)) return;
+    this.addPlaytime(ended.gameId, today, elapsedMin);
+    this.addSession(ended.gameId, { start: ended.startedAt, minutes: elapsedMin, live: true });
+    // Ces minutes reviendront dans le temps de jeu Steam : elles ne seront pas recomptées.
+    const counted = (this.history.liveCounted ??= {});
+    counted[ended.gameId] = (counted[ended.gameId] ?? 0) + elapsedMin;
+    await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+  }
+
+  /** N° 54 : historique d'un jeu pour sa fiche (null s'il n'y a encore rien). */
+  private gameHistory(id: string): GameHistory | null {
+    const perDay = this.history.perGame?.[id] ?? {};
+    const sessions = this.history.sessions?.[id] ?? [];
+    const days = Object.entries(perDay).map(([date, minutes]) => ({ date, minutes })).sort((a, b) => a.date.localeCompare(b.date));
+    if (days.length === 0 && sessions.length === 0) return null;
+    return { days, sessions: [...sessions] };
+  }
+
+  /** N° 41 et 54 : ajoute des minutes de jeu à une journée (total et par jeu). */
+  private addPlaytime(gameId: string, day: string, minutes: number): void {
+    const entry = this.history.days[day] ?? { minutes: 0, games: [] };
+    entry.minutes += minutes;
+    if (!entry.games.includes(gameId)) entry.games.push(gameId);
+    this.history.days[day] = entry;
+    const perGame = (this.history.perGame ??= {});
+    const g = (perGame[gameId] ??= {});
+    g[day] = (g[day] ?? 0) + minutes;
+  }
+
+  private addSession(gameId: string, session: PlaySession): void {
+    const all = (this.history.sessions ??= {});
+    const list = (all[gameId] ??= []);
+    list.push(session);
+    if (list.length > 200) list.splice(0, list.length - 200);
   }
 
   private collectionList(games: Game[]) {
@@ -448,11 +474,18 @@ export class LibraryService extends EventEmitter {
       } else if (g.playtimeMinutes > prev) {
         const delta = g.playtimeMinutes - prev;
         this.history.lastSeen[g.id] = g.playtimeMinutes;
-        if (today) {
-          const entry = this.history.days[today] ?? { minutes: 0, games: [] };
-          entry.minutes += delta;
-          if (!entry.games.includes(g.id)) entry.games.push(g.id);
-          this.history.days[today] = entry;
+        // N° 54 : les minutes déjà chronométrées en direct ne sont pas recomptées.
+        const live = this.history.liveCounted?.[g.id] ?? 0;
+        const fresh = Math.max(0, delta - live);
+        if (live > 0) {
+          const left = live - Math.min(live, delta);
+          if (left > 0) this.history.liveCounted![g.id] = left;
+          else delete this.history.liveCounted![g.id];
+        }
+        if (today && fresh > 0) {
+          this.addPlaytime(g.id, today, fresh);
+          // Session déduite (jeu fermé avant que Steammm ne la voie, ou jeu Epic).
+          this.addSession(g.id, { start: isoNow, minutes: fresh });
         }
         if (g.platform === 'epic') this.history.epicLastPlayed[g.id] = isoNow;
         changed = true;
@@ -610,7 +643,10 @@ export class LibraryService extends EventEmitter {
     }
     const g = this.rawGame(id);
     if (!g) throw new Error(`Jeu introuvable : ${id}`);
-    if (g.platform !== 'steam') return { game: this.present(g), achievements: null, news: null };
+    if (g.platform !== 'steam') {
+      const history = this.gameHistory(id);
+      return { game: this.present(g), achievements: null, news: null, ...(history ? { history } : {}) };
+    }
     const { steam } = await this.deps.storage.readSecrets();
     const loadAchievements = this.deps.steamAchievements ?? getAchievements;
     const loadNews = this.deps.steamNews ?? ((appId: string) => getNews(appId));
@@ -635,6 +671,8 @@ export class LibraryService extends EventEmitter {
       }
     }
     const out: GameDetails = { game: this.present(game), achievements, news };
+    const history = this.gameHistory(id);
+    if (history) out.history = history;
     if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
     return out;
   }

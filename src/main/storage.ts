@@ -1,6 +1,6 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote } from '@shared/types';
+import type { CollectionStyles, CustomArt, Game, GameLink, GameStatus, GameUserNote, PlaySession } from '@shared/types';
 import { cleanLinks } from '@shared/links';
 import type { EpicSession } from './epic/auth';
 
@@ -39,6 +39,12 @@ export interface PlaytimeHistory {
   days: Record<string, { minutes: number; games: string[] }>;
   /** N° 47 : date ISO de première détection par jeu (pour le badge « Nouveau »). */
   firstSeen?: Record<string, string>;
+  /** N° 54 : minutes par jeu et par jour (YYYY-MM-DD). */
+  perGame?: Record<string, Record<string, number>>;
+  /** N° 54 : sessions par jeu (200 dernières). */
+  sessions?: Record<string, PlaySession[]>;
+  /** N° 54 : minutes chronométrées en direct pas encore retrouvées dans le temps de jeu de la plateforme. */
+  liveCounted?: Record<string, number>;
 }
 export interface Crypto { encrypt(s: string): Buffer; decrypt(b: Buffer): string }
 
@@ -183,9 +189,35 @@ export class Storage {
     if (isObject(o.firstSeen)) {
       for (const [id, iso] of Object.entries(o.firstSeen)) if (typeof iso === 'string') firstSeen[id] = iso;
     }
-    return Object.keys(firstSeen).length > 0
-      ? { lastSeen, epicLastPlayed, days, firstSeen }
-      : { lastSeen, epicLastPlayed, days };
+    const out: PlaytimeHistory = { lastSeen, epicLastPlayed, days };
+    if (Object.keys(firstSeen).length > 0) out.firstSeen = firstSeen;
+    const perGame: NonNullable<PlaytimeHistory['perGame']> = {};
+    if (isObject(o.perGame)) {
+      for (const [id, raw] of Object.entries(o.perGame)) {
+        if (!isObject(raw)) continue;
+        const m: Record<string, number> = {};
+        for (const [d, n] of Object.entries(raw)) if (/^\d{4}-\d\d-\d\d$/.test(d) && typeof n === 'number' && n > 0) m[d] = n;
+        if (Object.keys(m).length) perGame[id] = m;
+      }
+    }
+    if (Object.keys(perGame).length) out.perGame = perGame;
+    const sessions: NonNullable<PlaytimeHistory['sessions']> = {};
+    if (isObject(o.sessions)) {
+      for (const [id, raw] of Object.entries(o.sessions)) {
+        if (!Array.isArray(raw)) continue;
+        const list = raw.filter(
+          (x): x is PlaySession => isObject(x) && typeof x.start === 'string' && typeof x.minutes === 'number' && x.minutes > 0,
+        ).map((x) => (x.live ? { start: x.start, minutes: x.minutes, live: true } : { start: x.start, minutes: x.minutes }));
+        if (list.length) sessions[id] = list;
+      }
+    }
+    if (Object.keys(sessions).length) out.sessions = sessions;
+    const liveCounted: Record<string, number> = {};
+    if (isObject(o.liveCounted)) {
+      for (const [id, n] of Object.entries(o.liveCounted)) if (typeof n === 'number' && n > 0) liveCounted[id] = n;
+    }
+    if (Object.keys(liveCounted).length) out.liveCounted = liveCounted;
+    return out;
   }
 
   async writeHistory(h: PlaytimeHistory): Promise<void> {

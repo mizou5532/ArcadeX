@@ -20,6 +20,10 @@ export interface GameMeta {
 export interface InstallInfo { installedAt?: string; updatedAt?: string; buildId?: string; branch?: string }
 /** N° 52 : lien perso ajouté sur la fiche d'un jeu (https seulement). */
 export interface GameLink { title: string; url: string }
+/** N° 54 : une session de jeu (début ISO, durée en minutes ; `live` = chronométrée en direct). */
+export interface PlaySession { start: string; minutes: number; live?: boolean }
+/** N° 54 : historique d'un jeu. */
+export interface GameHistory { days: { date: string; minutes: number }[]; sessions: PlaySession[] }
 export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
@@ -51,7 +55,7 @@ export interface Game {
   update: UpdateState | null; epic?: EpicIds;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
-export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[] }
+export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory }
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
 /** N° 41 : activité enregistrée pour une journée (YYYY-MM-DD). */
 export interface ActivityDay { date: string; minutes: number; games: string[] }

@@ -20,6 +20,7 @@ import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
 import { GameLinks } from '../components/GameLinks';
+import { GameHistoryPanel } from '../components/GameHistoryPanel';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
 
@@ -443,6 +444,12 @@ export default function GameDetail() {
                       pour compléter automatiquement le résumé, la note et les captures de ce jeu Epic.
                     </p>
                   )}
+                </DetailSection>
+              );
+            case 'history':
+              return (
+                <DetailSection key={id} title="Ton historique" collapsedByDefault={collapsed} resetKey={rk}>
+                  <GameHistoryPanel history={details?.history} />
                 </DetailSection>
               );
             case 'screenshots': {

@@ -1,4 +1,4 @@
-import type { Achievement, AchievementSummary, Game, GameDetails, NewsItem, UpdateState } from './types';
+import type { GameHistory, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, UpdateState } from './types';
 
 // Demo dataset: real Steam appids (art from the Steam CDN), dates relative to 2026-11-28.
 // Epic entries carry fake launcher ids but borrow the Steam CDN art of the same game.
@@ -169,12 +169,37 @@ function demoNews(g: Game): NewsItem[] {
   ];
 }
 
+/**
+ * N° 54 : historique d'exemple déterministe : sessions réparties sur les 120 jours précédant la
+ * dernière partie (aucune si le jeu n'a jamais été lancé).
+ */
+function demoHistory(g: Game): GameHistory | undefined {
+  if (!g.lastPlayed || !g.playtimeMinutes) return undefined;
+  const end = Date.parse(g.lastPlayed);
+  if (Number.isNaN(end)) return undefined;
+  let seed = [...g.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) % 1000) / 1000;
+  const sessions: PlaySession[] = [];
+  for (let t = end, n = 0; n < 28 && t > end - 120 * 86_400_000; n++) {
+    const minutes = 20 + Math.round(rnd() * 160);
+    sessions.unshift({ start: new Date(t - minutes * 60_000).toISOString(), minutes, ...(rnd() > 0.3 ? { live: true } : {}) });
+    t -= (1 + Math.round(rnd() * 7)) * 86_400_000;
+  }
+  const perDay = new Map<string, number>();
+  for (const x of sessions) {
+    const d = x.start.slice(0, 10);
+    perDay.set(d, (perDay.get(d) ?? 0) + x.minutes);
+  }
+  return { days: [...perDay].map(([date, minutes]) => ({ date, minutes })).sort((a, b) => a.date.localeCompare(b.date)), sessions };
+}
+
 export function demoDetails(id: string): GameDetails {
   const i = DEMO_GAMES.findIndex((g) => g.id === id);
   if (i < 0) throw new Error(`Jeu introuvable : ${id}`);
   const game = DEMO_GAMES[i];
-  if (game.platform !== 'steam') return { game, achievements: null, news: null };
-  const details: GameDetails = { game, achievements: achievementList(ROWS[i]), news: demoNews(game) };
+  const history = demoHistory(game);
+  if (game.platform !== 'steam') return { game, achievements: null, news: null, ...(history ? { history } : {}) };
+  const details: GameDetails = { game, achievements: achievementList(ROWS[i]), news: demoNews(game), ...(history ? { history } : {}) };
   if (game.id === 'steam:1030300' && game.art.hero && game.art.header) {
     details.localScreenshots = [game.art.header, game.art.hero];
   }

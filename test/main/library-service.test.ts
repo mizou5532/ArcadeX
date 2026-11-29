@@ -812,3 +812,48 @@ describe('LibraryService — images de remplacement', () => {
     expect((await service.snapshot()).games.find((g) => g.id === 'steam:2')!.art.hero).toBe('https://images.igdb.com/igdb/image/upload/t_1080p/x.jpg');
   });
 });
+
+describe('LibraryService — historique par jeu (n° 54)', () => {
+  it('ne recompte pas une session en direct quand le temps Steam remonte, et garde les sessions', async () => {
+    let running: string | null = '1';
+    let clock = new Date('2026-11-28T14:00:00.000Z');
+    let playtime = 100;
+    const { storage, service } = setup({
+      runningSteamAppId: async () => running,
+      now: () => clock,
+      loadSteam: async () => ({ games: [game('steam:1', { playtimeMinutes: playtime })], errors: [] }),
+    });
+    await storage.writeSecrets({ steam: STEAM });
+    await service.refresh(); // référence : 100 min
+    await service.pollRunningGame();
+    clock = new Date('2026-11-28T14:30:00.000Z');
+    running = null;
+    await service.pollRunningGame(); // 30 min chronométrées en direct
+    playtime = 135; // Steam remonte 35 min (dont les 30 déjà comptées)
+    clock = new Date('2026-11-28T15:00:00.000Z');
+    await service.refresh();
+    const s = await service.snapshot();
+    expect(s.activity).toEqual([{ date: '2026-11-28', minutes: 35, games: ['steam:1'] }]);
+    const d = await service.details('steam:1');
+    expect(d.history?.days).toEqual([{ date: '2026-11-28', minutes: 35 }]);
+    expect(d.history?.sessions).toEqual([
+      { start: '2026-11-28T14:00:00.000Z', minutes: 30, live: true },
+      { start: '2026-11-28T15:00:00.000Z', minutes: 5 },
+    ]);
+    const h = await storage.readHistory();
+    expect(h.liveCounted).toBeUndefined();
+  });
+
+  it('termine la session précédente quand on passe directement à un autre jeu', async () => {
+    let running: string | null = '1';
+    let clock = new Date('2026-11-28T14:00:00.000Z');
+    const { storage, service } = setup({ runningSteamAppId: async () => running, now: () => clock });
+    await storage.writeCache({ games: [game('steam:1'), game('steam:2')], refreshedAt: null });
+    await service.pollRunningGame();
+    clock = new Date('2026-11-28T14:20:00.000Z');
+    running = '2';
+    await service.pollRunningGame();
+    expect((await service.snapshot()).activeSession?.gameId).toBe('steam:2');
+    expect((await storage.readHistory()).sessions?.['steam:1']).toEqual([{ start: '2026-11-28T14:00:00.000Z', minutes: 20, live: true }]);
+  });
+});
