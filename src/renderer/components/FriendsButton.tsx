@@ -171,6 +171,18 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
     >
       <div className="font-display text-lg font-extrabold text-text">Amis Steam</div>
       {body}
+      {snap.state === 'ok' && (
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            navigate('/friends');
+          }}
+          className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
+        >
+          Tout voir : classements et activité
+        </button>
+      )}
       {snap.updatedAt && !snap.demo && (
         <div className="text-[11px] text-subtle">{formatRefreshedAt(snap.updatedAt).replace('Actualisée', 'Mis à jour')}</div>
       )}

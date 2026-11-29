@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Heart, Home, Library, Settings } from 'lucide-react';
+import { BarChart3, Heart, Home, Library, Settings, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useLibrary, useSettings } from '../hooks';
+import { useFriends, useLibrary, useSettings } from '../hooks';
 import { imageSrc } from '../image-src';
 
 /**
@@ -14,6 +14,8 @@ export function BrumeSidebar() {
   const navigate = useNavigate();
   const { data } = useLibrary();
   const { data: settings } = useSettings();
+  const { data: friendsSnap } = useFriends();
+  const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
@@ -82,6 +84,12 @@ export function BrumeSidebar() {
             <BarChart3 size={16} aria-hidden />
             <span>Statistiques</span>
           </NavLink>
+          {friendsOn && (
+            <NavLink to="/friends" className={itemCls(pathname.startsWith('/friend'))}>
+              <Users size={16} aria-hidden />
+              <span>Amis</span>
+            </NavLink>
+          )}
           <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
             <Settings size={16} aria-hidden />
             <span>Réglages</span>

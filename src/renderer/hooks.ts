@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -49,6 +49,7 @@ export function useFriends() {
         client.setQueryData<FriendsSnapshot>(['friends'], s);
         // Présence ou jeux des amis changés : la section « Tes amis » d'une fiche ouverte se relit.
         void client.invalidateQueries({ queryKey: ['gameFriends'] });
+        void client.invalidateQueries({ queryKey: ['friendsOverview'] });
         // Amis coupés, mode démo ou compte Steam changé : un profil ouvert ne garde pas l'ancien état.
         if (!prev || prev.state !== s.state || !!prev.demo !== !!s.demo) {
           void client.invalidateQueries({ queryKey: ['friendProfile'] });
@@ -58,6 +59,11 @@ export function useFriends() {
     [client],
   );
   return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
+}
+
+/** Tous les amis (jeux, 2 semaines) et fil d'activité : page « Tes amis », Accueil, Bibliothèque. */
+export function useFriendsOverview() {
+  return useQuery<FriendsOverview>({ queryKey: ['friendsOverview'], queryFn: () => api.getFriendsOverview(), staleTime: 60_000 });
 }
 
 /** Profil d'un ami (identité, jeux, amis en commun) ; null = introuvable. */

@@ -70,7 +70,7 @@ describe('friendsByApp and score', () => {
 
 describe('buildLeaderboards', () => {
   const mine = (id: string, min: number, two = 0): Game =>
-    ({ id: `steam:${id}`, platform: 'steam', platformId: id, title: id, installed: false, playtimeMinutes: min, playtime2Weeks: two, lastPlayed: null, achievements: null, art: {}, meta: null, collections: [], favorite: false }) as Game;
+    ({ id: `steam:${id}`, platform: 'steam', platformId: id, title: id, installed: false, playtimeMinutes: min, playtime2Weeks: two, lastPlayed: null, achievements: null, art: {}, meta: null, collections: [], favorite: false }) as unknown as Game;
   it('ranks me with my friends, me excluded from affinity', () => {
     const boards = buildLeaderboards(demoFriendsOverview(new Date(AT)), [mine('1030300', 2406, 300), mine('367520', 100)], { name: 'Toi' });
     const total = boards.find((b) => b.id === 'total')!;

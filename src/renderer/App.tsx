@@ -20,6 +20,7 @@ import Library from './pages/Library';
 import GameDetail from './pages/GameDetail';
 import Stats from './pages/Stats';
 import FriendProfile from './pages/FriendProfile';
+import FriendsHub from './pages/FriendsHub';
 import Settings from './pages/Settings';
 import { useAppearance, useReducedMotionPref } from './appearance';
 
@@ -114,6 +115,7 @@ export function Shell() {
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/stats" element={<Stats />} />
             <Route path="/friend/:steamId" element={<FriendProfile />} />
+            <Route path="/friends" element={<FriendsHub />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

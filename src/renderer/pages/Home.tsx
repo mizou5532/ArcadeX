@@ -7,7 +7,8 @@ import { formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
-import { gamePath, useAction, useLibrary, useSettings } from '../hooks';
+import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings } from '../hooks';
+import { FriendActivityList } from '../components/FriendActivity';
 import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, primaryGameAction, type GameAction } from '../components/GameCover';
@@ -292,6 +293,7 @@ export default function Home() {
   const terminal = useAppearance().theme === 'terminal';
   const { data: library, isLoading } = useLibrary();
   const { data: settings } = useSettings();
+  const { data: friendsOverview } = useFriendsOverview();
   const actions = useAction();
   const [menu, setMenu] = useState<{ game: Game; position: { x: number; y: number } } | null>(null);
   const [randomOpen, setRandomOpen] = useState(false);
@@ -450,6 +452,18 @@ export default function Home() {
           ))}
         </RowSection>
       ))}
+
+      {friendsOverview?.status === 'ok' && friendsOverview.events.length > 0 && (
+        <section aria-label="Activité de tes amis" className="flex flex-col gap-4 px-14 pt-10">
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="m-0 font-display text-[26px] font-extrabold">Activité de tes amis</h2>
+            <Link to="/friends" className="text-sm font-semibold text-subtle hover:text-text">
+              Tout voir →
+            </Link>
+          </div>
+          <FriendActivityList overview={friendsOverview} games={library?.games ?? []} limit={6} compact />
+        </section>
+      )}
 
       {playing.length > 0 && (terminal ? (
         <TerminalSection title="En cours" right={playingRight} games={playing} onOpen={openGame} onAction={handleAction} />
