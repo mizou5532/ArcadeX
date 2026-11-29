@@ -1,7 +1,8 @@
-# Améliorations souhaitées — n° 71 à 77
+# Améliorations souhaitées — n° 71 à 81
 
 > Idées dictées par le propriétaire le 29 novembre 2026, à attaquer plus tard
-> (n° 77 ajouté le même jour, après discussion sur le jeu au salon).
+> (n° 77 ajouté après discussion sur le jeu au salon ; n° 78 à 81 choisis le même
+> jour par le propriétaire dans une deuxième liste d'idées vérifiées absentes).
 > Vérifiées absentes de la version 0.3.50 (branche `main`) le 29 novembre 2026 :
 > chacune a été cherchée dans PASSATION et dans le code avant d'être notée ici.
 > Format aligné sur le tableau de bord de PASSATION (n°, titre, description, effort).
@@ -15,3 +16,7 @@
 | 75 | Sauvegarde des parties (backup des saves) | Pour chaque jeu, repérer le dossier de sauvegarde (les emplacements sont documentés par PCGamingWiki, déjà lié sur les fiches au n° 52), proposer « Sauvegarder » / « Restaurer » en un clic : copie horodatée dans un dossier de backups choisi par l'utilisateur, liste des sauvegardes par jeu avec date et taille. | moyen |
 | 76 | Discord Rich Presence | Afficher le jeu en cours dans le statut Discord de l'utilisateur, via l'application Discord locale (IPC). Le jeu lancé est déjà détecté en direct (n° 42) : nom du jeu, temps écoulé, éventuellement plateforme. Interrupteur dans les Réglages, désactivé par défaut. | petit |
 | 77 | Mode salon : jouer sur la télé (Sunshine + Moonlight) | Permettre de jouer aux jeux du PC sur la télé du salon en streaming local : Sunshine sur le PC (encodage matériel NVENC), Moonlight sur la télé. Côté ArcadeX : un « mode salon » pensé pour la télé — interface lisible à distance, navigation à la manette (déjà là depuis la 0.3.50) — pour choisir et lancer ses jeux Steam et Epic depuis le divan. Conditions de fluidité visées : PC branché en Ethernet, télé en Ethernet ou en Wi-Fi 5/6 GHz proche du routeur, 1080p/4K à 60 images/s selon la télé. Manette Bluetooth appairée directement à la télé, commandes renvoyées au PC par Moonlight. | moyen |
+| 78 | Recommandations personnalisées | Rangée « Parce que tu as aimé X » sur l'Accueil : suggestions fondées sur les genres les plus joués, les jeux notés 4–5 étoiles dans « Mon suivi » (n° 40) et les jeux que les amis possèdent et pas l'utilisateur (données déjà là : « X l'a, pas toi » du profil d'ami, v0.3.47). La raison de chaque suggestion est affichée. | moyen |
+| 79 | Filtre « Soirée entre amis » | Filtre de bibliothèque : coop locale, écran partagé, multijoueur sur le même écran — à partir des catégories Steam déjà récupérées par `getAppDetails`. Puce rapide dans les filtres, pensée pour les soirées entre amis à la maison ; se marie avec le mode salon (n° 77). | petit |
+| 80 | Prix réellement payé par jeu | Saisie du prix payé par jeu (et de la date d'achat), manuellement ou en lot. Le bloc Argent (n° 66) distingue alors la valeur au prix actuel du total réellement dépensé, et le « coût par heure » devient le vrai coût par heure de l'utilisateur. Champ optionnel : un jeu sans prix payé reste évalué au prix actuel. | petit à moyen |
+| 81 | Suivi des mods | Sur la fiche d'un jeu Steam : liste des abonnements Workshop de l'utilisateur pour ce jeu (mods souscrits, taille, dernière mise à jour), lien direct vers le Workshop pour en ajouter, et badge sur la jaquette quand des mods sont présents. | moyen |
