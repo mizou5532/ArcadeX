@@ -22,9 +22,14 @@ describe('isAllowedImageUrl (n° 9)', () => {
   it('accepte seulement les images https des CDN Steam, Epic et IGDB', () => {
     expect(isAllowedImageUrl(COVER)).toBe(true);
     expect(isAllowedImageUrl('https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1/header.jpg')).toBe(true);
+    expect(isAllowedImageUrl('https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/367520/abc.jpg')).toBe(true);
+    expect(isAllowedImageUrl('https://steamcommunity-a.akamaihd.net/economy/image/xyz')).toBe(true);
+    expect(isAllowedImageUrl('https://steamuserimages-a.akamaihd.net/ugc/123/456/')).toBe(true);
     expect(isAllowedImageUrl('https://cdn1.epicgames.com/offer/abc/tall.jpg')).toBe(true);
     expect(isAllowedImageUrl('https://images.igdb.com/igdb/image/upload/t_1080p/x.jpg')).toBe(true);
+    expect(isAllowedImageUrl('https://evil.akamaihd.net/x.jpg')).toBe(false);
     expect(isAllowedImageUrl('http://cdn.cloudflare.steamstatic.com/x.jpg')).toBe(false);
+    expect(isAllowedImageUrl('http://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/1/a.jpg')).toBe(false);
     expect(isAllowedImageUrl('https://evil.example.com/steamstatic.com.jpg')).toBe(false);
     expect(isAllowedImageUrl('https://steamstatic.com.evil.net/x.jpg')).toBe(false);
     expect(isAllowedImageUrl('file:///C:/secret.txt')).toBe(false);

@@ -13,6 +13,9 @@ import { imageSrc } from '../image-src';
 /** Avatar rond d'un ami (initiale si l'image manque). */
 export function FriendAvatar({ name, url, size = 32 }: { name: string; url?: string; size?: number }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
   const style = { width: size, height: size };
   if (url && !failed) return <img src={imageSrc(url)} alt="" style={style} onError={() => setFailed(true)} className="shrink-0 rounded-full object-cover" />;
   return (

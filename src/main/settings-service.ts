@@ -22,17 +22,67 @@ export interface SettingsDeps {
  * Every change is stored through the library (secrets / user data), which then refreshes.
  */
 export class SettingsService {
+  private readonly profileChecked = new Set<string>();
+  private profileSyncInflight: Promise<void> | null = null;
+
   constructor(private readonly deps: SettingsDeps) {}
+
+  /** Récupère l'avatar Steam (et rafraîchit le pseudo) pour les comptes connectés avant la v0.3.19 ou modifiés depuis. */
+  private syncSteamProfile(steam: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string }): Promise<void> {
+    if (this.profileSyncInflight) return this.profileSyncInflight;
+    const key = `${steam.steamId}:${steam.apiKey}`;
+    this.profileChecked.add(key);
+    const task = (async () => {
+      try {
+        const profile = await (this.deps.resolveSteamId ?? resolveSteamId)(steam.apiKey, steam.steamId);
+        const nextAvatar = profile.avatarUrl?.replace(/^http:\/\//i, 'https://');
+        const nextName = profile.personaName || steam.personaName;
+        if ((nextAvatar && nextAvatar !== steam.avatarUrl) || nextName !== steam.personaName) {
+          await this.deps.library.updateSecrets((cur) => {
+            if (!cur.steam || cur.steam.steamId !== steam.steamId) return cur;
+            return {
+              ...cur,
+              steam: {
+                ...cur.steam,
+                personaName: nextName,
+                ...(nextAvatar ? { avatarUrl: nextAvatar } : {}),
+              },
+            };
+          });
+        }
+      } catch {
+        // Hors ligne ou clé refusée : on garde les infos déjà enregistrées sans bloquer l'affichage.
+      }
+    })().finally(() => {
+      if (this.profileSyncInflight === task) this.profileSyncInflight = null;
+    });
+    this.profileSyncInflight = task;
+    return task;
+  }
 
   async getSettings(): Promise<SettingsView> {
     const { storage, library } = this.deps;
-    const [s, { demo }] = await Promise.all([storage.readSecrets(), library.snapshot()]);
+    let [s, { demo }] = await Promise.all([storage.readSecrets(), library.snapshot()]);
+    if (s.steam && !demo) {
+      const checkKey = `${s.steam.steamId}:${s.steam.apiKey}`;
+      if (!this.profileChecked.has(checkKey)) {
+        if (!s.steam.avatarUrl) {
+          // Avatar manquant (compte configuré avant la v0.3.19) : on le récupère tout de suite.
+          await this.syncSteamProfile(s.steam);
+          s = await storage.readSecrets();
+        } else {
+          // Déjà un avatar : rafraîchissement discret en arrière-plan une fois par session.
+          void this.syncSteamProfile(s.steam);
+        }
+      }
+    }
+    const avatarUrl = s.steam?.avatarUrl?.replace(/^http:\/\//i, 'https://');
     const steam: SettingsView['steam'] = s.steam
       ? {
           configured: true,
           steamId: s.steam.steamId,
           personaName: s.steam.personaName,
-          ...(s.steam.avatarUrl ? { avatarUrl: s.steam.avatarUrl } : {}),
+          ...(avatarUrl ? { avatarUrl } : {}),
         }
       : { configured: false };
     if (!s.steam) {
@@ -55,6 +105,7 @@ export class SettingsService {
       if (e instanceof HttpError) throw new Error(e.status === 401 || e.status === 403 ? 'bad-key' : 'network');
       throw new Error('profile-not-found');
     }
+    this.profileChecked.add(`${profile.steamId}:${apiKey}`);
     await this.deps.library.updateSecrets((s) => ({ ...s, steam: { apiKey, ...profile } }));
     this.deps.library.refreshSoon();
     return this.getSettings();

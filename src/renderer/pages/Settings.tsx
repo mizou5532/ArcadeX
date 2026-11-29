@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, FolderOpen, HardDriveDownload, LogOut, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FolderOpen, HardDriveDownload, Layers, LogOut, Sparkles, Trash2 } from 'lucide-react';
 import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
+import { FriendAvatar } from '../components/FriendsButton';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
+import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -116,6 +118,10 @@ export default function Settings() {
   const updateAppearance = (patch: Partial<Appearance>) => setAppearance({ ...appearance, ...patch });
   const chooseTheme = (theme: ThemeId) => updateAppearance({ theme });
   const chooseAccent = (accent: AccentId) => updateAppearance({ accent });
+
+  // Regroupement des doublons et éditions
+  const grouping = useGameGrouping();
+  const overrideCount = Object.keys(grouping.primaryOverrides).length;
 
   // Cache confirmation
   const [confirmClear, setConfirmClear] = useState(false);
@@ -521,6 +527,79 @@ export default function Settings() {
 
       {!isWelcome && appearanceSection}
 
+      {!isWelcome && (
+        <section
+          aria-label="Doublons et versions"
+          className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7"
+        >
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/15 text-accent">
+              <Layers size={18} aria-hidden />
+            </span>
+            <div>
+              <h2 className="m-0 font-display text-xl font-extrabold">Doublons et versions</h2>
+              <p className="m-0 text-xs text-subtle">
+                Réunit les jeux possédés sur plusieurs plateformes ou en plusieurs éditions (Enhanced, Remastered, Legacy…) sur une seule fiche.
+              </p>
+            </div>
+          </div>
+
+          <AppearanceSwitch
+            label="Regrouper les doublons et versions d'un même jeu"
+            hint="Une seule jaquette par jeu dans l'Accueil, la Bibliothèque, la recherche et le Mode salon, avec un sélecteur de version sur la fiche."
+            on={grouping.enabled}
+            onChange={(enabled) => setGameGrouping({ ...grouping, enabled })}
+          />
+
+          {grouping.enabled && (
+            <div className="flex flex-col gap-2.5">
+              <span className="text-sm font-semibold text-text">Version mise en avant par défaut</span>
+              <div role="radiogroup" aria-label="Version mise en avant par défaut" className="flex flex-wrap gap-2">
+                {GROUP_PRIORITIES.map((p) => {
+                  const on = grouping.priority === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      title={p.hint}
+                      onClick={() => setGameGrouping({ ...grouping, priority: p.id })}
+                      className={PILL(on)}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-xs text-subtle">
+                {GROUP_PRIORITIES.find((p) => p.id === grouping.priority)?.hint}. Tu peux aussi choisir une version précise sur la fiche d&apos;un jeu.
+              </span>
+            </div>
+          )}
+
+          {overrideCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-fg/[.08] bg-fg/[.03] px-4 py-3">
+              <span className="text-xs text-subtle">
+                {overrideCount === 1
+                  ? '1 jeu a une version principale choisie manuellement.'
+                  : `${overrideCount} jeux ont une version principale choisie manuellement.`}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearAllGroupOverrides();
+                  toast('Choix par jeu réinitialisés');
+                }}
+                className="ghost h-8 cursor-pointer rounded-full border border-fg/12 px-3 text-xs font-semibold text-text"
+              >
+                Réinitialiser
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Step 1: Steam */}
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -535,8 +614,12 @@ export default function Settings() {
           </div>
 
           {settings?.steam.configured && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
-              <CheckCircle2 size={14} aria-hidden />
+            <span className="inline-flex items-center gap-2 rounded-full bg-recent/15 py-1 pl-1.5 pr-3 text-xs font-semibold text-recent">
+              {settings.steam.avatarUrl && !settings.demo ? (
+                <FriendAvatar name={settings.steam.personaName || 'Steam'} url={settings.steam.avatarUrl} size={22} />
+              ) : (
+                <CheckCircle2 size={14} className="ml-1.5" aria-hidden />
+              )}
               Connecté{settings.steam.personaName ? ` · ${settings.steam.personaName}` : ''}
             </span>
           )}

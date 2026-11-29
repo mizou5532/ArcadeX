@@ -6,7 +6,6 @@ import { Check, CheckSquare, ChevronDown, Dices, Layers, LayoutGrid, List } from
 import {
   allCategories,
   collectionInfos,
-  dedupeGames,
   defaultSortDir,
   EMPTY_QUERY,
   groupGames,
@@ -18,6 +17,7 @@ import {
   type SortDir,
   type SortKey,
 } from '@shared/library';
+import { groupDuplicateGames } from '@shared/game-groups';
 import type { Game } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { CollectionsManager } from '../components/CollectionsManager';
@@ -31,6 +31,7 @@ import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { gamePath, useAction, useFriendsOverview, useLibrary } from '../hooks';
 import { friendsByApp, friendsScore, type FriendOnGame } from '@shared/friends-hub';
 import { gridColumns, useAppearance, useReducedMotionPref } from '../appearance';
+import { setGameGrouping, useGameGrouping } from '../game-grouping';
 
 const SORT_LABELS: Record<SortKey, string> = {
   recent: 'Récemment joué',
@@ -182,11 +183,8 @@ export default function Library() {
     if (showHidden && hiddenGames.length === 0) setShowHidden(false);
   }, [showHidden, hiddenGames.length]);
 
+  const grouping = useGameGrouping();
   const games = showHidden ? hiddenGames : unhiddenGames;
-  const dedupedPool = useMemo(
-    () => (display.dedupe && !showHidden ? dedupeGames(games).games : games),
-    [games, display.dedupe, showHidden],
-  );
   const updatesCount = useMemo(() => unhiddenGames.filter(hasUpdate).length, [unhiddenGames]);
   const categories = useMemo(() => allCategories(unhiddenGames), [unhiddenGames]);
   const userCollections = useMemo(() => {
@@ -210,7 +208,12 @@ export default function Library() {
     () => (friendsKnown ? { scores: new Map([...friendsOnGames].map(([id, list]) => [id, friendsScore(list)])) } : undefined),
     [friendsKnown, friendsOnGames],
   );
-  const sorted = useMemo(() => sortGames(queryGames(dedupedPool, query, friendsCtx), sort, sortDir, friendsCtx), [dedupedPool, query, sort, sortDir, friendsCtx]);
+  const queried = useMemo(() => queryGames(games, query, friendsCtx), [games, query, friendsCtx]);
+  const grouped = useMemo(
+    () => groupDuplicateGames(queried, showHidden ? { ...grouping, enabled: false } : grouping),
+    [queried, grouping, showHidden],
+  );
+  const sorted = useMemo(() => sortGames(grouped.games, sort, sortDir, friendsCtx), [grouped.games, sort, sortDir, friendsCtx]);
   const groups = useMemo(() => groupGames(sorted, display.groupBy), [sorted, display.groupBy]);
   // Ordre réellement affiché (suivi par la navigation fiche précédente / suivante, n° 15).
   const visible = useMemo(() => groups.flatMap((gr) => gr.games), [groups]);
@@ -459,13 +462,13 @@ export default function Library() {
                 <button
                   type="button"
                   role="menuitemcheckbox"
-                  aria-checked={display.dedupe}
-                  onClick={() => setDisplay((d) => ({ ...d, dedupe: !d.dedupe }))}
+                  aria-checked={grouping.enabled}
+                  onClick={() => setGameGrouping({ ...grouping, enabled: !grouping.enabled })}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
                 >
-                  <span>Regrouper les doublons Steam / Epic</span>
+                  <span>Regrouper les doublons et versions</span>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
-                    {display.dedupe && <Check size={12} className="text-accent" aria-hidden />}
+                    {grouping.enabled && <Check size={12} className="text-accent" aria-hidden />}
                   </span>
                 </button>
               </div>
@@ -666,6 +669,7 @@ export default function Library() {
                         onAction={handleAction}
                         onMenu={handleMenu}
                         friends={friendsOnGames.get(game.id)}
+                        versions={grouped.byPrimaryId.get(game.id)?.versions}
                         selection={
                           selected
                             ? {

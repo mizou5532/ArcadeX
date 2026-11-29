@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Sparkles, Tag, TrendingDown } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
+import { groupDuplicateGames } from '@shared/game-groups';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import { buildMemories } from '@shared/memories';
 import { formatPrice } from '@shared/money';
@@ -22,6 +23,7 @@ import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
+import { useGameGrouping } from '../game-grouping';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
@@ -206,15 +208,18 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
     update();
     el.addEventListener('scroll', update, { passive: true });
 
+    // La molette verticale fait toujours défiler la page (haut/bas) ; seul Maj + molette décale la rangée.
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.deltaY === 0) return;
+      if (!e.shiftKey) return;
+      const delta = e.deltaY !== 0 ? e.deltaY : e.deltaX;
+      if (delta === 0) return;
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 4) return;
-      const goingRight = e.deltaY > 0 && el.scrollLeft < max - 1;
-      const goingLeft = e.deltaY < 0 && el.scrollLeft > 1;
+      const goingRight = delta > 0 && el.scrollLeft < max - 1;
+      const goingLeft = delta < 0 && el.scrollLeft > 1;
       if (!goingRight && !goingLeft) return;
       e.preventDefault();
-      el.scrollLeft = Math.max(0, Math.min(max, el.scrollLeft + e.deltaY));
+      el.scrollLeft = Math.max(0, Math.min(max, el.scrollLeft + delta));
       update();
     };
     el.addEventListener('wheel', onWheel, { passive: false });
@@ -356,7 +361,9 @@ export default function Home() {
     }
   };
 
-  const games = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
+  const grouping = useGameGrouping();
+  const rawGames = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
+  const games = useMemo(() => groupDuplicateGames(rawGames, grouping).games, [rawGames, grouping]);
   const memories = useMemo(
     () => buildMemories(games, library?.activity ?? [], library?.sessions ?? []),
     [games, library?.activity, library?.sessions],

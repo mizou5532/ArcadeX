@@ -27,6 +27,8 @@ export interface GameCoverProps {
   selection?: { selected: boolean; onToggle: () => void };
   /** Amis qui ont joué à ce jeu (mini-avatars, 3 au plus puis « +N »). */
   friends?: readonly FriendOnGame[];
+  /** Versions / plateformes regroupées sur cette jaquette (quand > 1). */
+  versions?: readonly Game[];
 }
 
 export function primaryGameAction(game: Game): { action: GameAction; label: string } {
@@ -49,12 +51,19 @@ export function formatCoverMeta(game: Game): string {
   return `${last} · ${playtime}`;
 }
 
-export function GameCover({ game, index, onOpen, onAction, onMenu, selection, friends }: GameCoverProps) {
+export function GameCover({ game, index, onOpen, onAction, onMenu, selection, friends, versions }: GameCoverProps) {
   const updatable = hasUpdate(game);
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
   const meta = formatCoverMeta(game);
   const platformColor = game.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+  const versionList = versions && versions.length > 1 ? versions : null;
+  const distinctPlatforms = versionList
+    ? [...new Set(versionList.map((v) => v.platform))]
+    : [game.platform];
+  const platformTitle = versionList
+    ? `${versionList.length} versions : ${versionList.map((v) => `${v.title} (${PLATFORM_NAME[v.platform]})`).join(' · ')}`
+    : PLATFORM_NAME[game.platform];
   const { tilt } = useAppearance();
   const reduced = useReducedMotionPref();
   const tiltOn = tilt && !reduced;
@@ -138,12 +147,21 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
         )}
 
         <span
-          title={PLATFORM_NAME[game.platform]}
-          className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-bg/75 backdrop-blur-sm"
+          title={platformTitle}
+          className={`absolute left-2 top-2 flex h-6 items-center justify-center gap-1 rounded-full bg-bg/75 backdrop-blur-sm ${
+            versionList ? 'px-2' : 'w-6'
+          }`}
           style={{ color: platformColor }}
         >
-          <PlatformIcon platform={game.platform} size={13} />
-          <span className="sr-only">{PLATFORM_NAME[game.platform]}</span>
+          {distinctPlatforms.map((p) => (
+            <span key={p} style={{ color: p === 'steam' ? 'var(--steam)' : 'var(--epic)' }} className="inline-flex">
+              <PlatformIcon platform={p} size={13} />
+            </span>
+          ))}
+          {versionList && (
+            <span className="text-[10px] font-bold text-text tabular-nums">×{versionList.length}</span>
+          )}
+          <span className="sr-only">{platformTitle}</span>
         </span>
         {api.platform() === 'darwin' && isMacCompatible(game) === true && (
           <span className="absolute bottom-2 left-2 rounded-full bg-bg/75 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm" title="Jouable sur ce Mac">

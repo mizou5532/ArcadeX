@@ -44,7 +44,8 @@ function setup(over: Partial<Omit<SettingsDeps, 'storage' | 'library'>> = {}, li
   } satisfies LibraryDeps;
   const library = new LibraryService(deps);
   libraries.push(library);
-  const settings = new SettingsService({ storage, library, ...over, steamPath });
+  const resolveSteamId = over.resolveSteamId ?? (async () => ({ steamId: STEAM.steamId, personaName: STEAM.personaName }));
+  const settings = new SettingsService({ storage, library, resolveSteamId, ...over, steamPath });
   return { storage, deps, library, settings };
 }
 
@@ -60,6 +61,23 @@ describe('SettingsService', () => {
     expect(await settings.getSettings()).toEqual({
       steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, steamgriddb: { configured: false }, demo: false,
     });
+  });
+
+  it('getSettings récupère et enregistre automatiquement avatarUrl quand il manque sur un ancien compte Steam', async () => {
+    const avatarUrl = 'https://avatars.steamstatic.com/abc_full.jpg';
+    const resolveSteamId = vi.fn<NonNullable<SettingsDeps['resolveSteamId']>>(async () => ({
+      steamId: STEAM.steamId,
+      personaName: 'Benj',
+      avatarUrl: 'http://avatars.steamstatic.com/abc_full.jpg',
+    }));
+    const { storage, settings } = setup({ resolveSteamId });
+    await storage.writeSecrets({ steam: STEAM });
+    const first = await settings.getSettings();
+    expect(first.steam.avatarUrl).toBe(avatarUrl);
+    expect((await storage.readSecrets()).steam?.avatarUrl).toBe(avatarUrl);
+    // Un second appel ne rappelle pas Steam pendant la session.
+    await settings.getSettings();
+    expect(resolveSteamId).toHaveBeenCalledTimes(1);
   });
 
   it('saveSteam resolves the profile, stores it and refreshes', async () => {

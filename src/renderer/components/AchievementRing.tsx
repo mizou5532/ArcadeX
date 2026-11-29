@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Sparkles, Trophy, X } from 'lucide-react';
 import { formatLastPlayed } from '@shared/format';
 import type { Achievement, AchievementSummary } from '@shared/types';
-import { imageSrc } from '../image-src';
+import { imageSrc, normalizeImageUrl } from '../image-src';
 import { useReducedMotionPref } from '../appearance';
 
 const RADIUS = 52;
@@ -14,6 +14,80 @@ const BADGE_GRADIENTS = [
   'linear-gradient(135deg, color-mix(in srgb, var(--score-low) 20%, black), var(--score-low))',
   'linear-gradient(135deg, color-mix(in srgb, var(--recent) 20%, black), var(--recent))',
 ];
+
+/** Construit la liste d'adresses candidates pour une icône de succès Steam (miroirs CDN officiels en secours). */
+export function achievementIconSrcs(icon?: string): string[] {
+  if (!icon) return [];
+  const primary = normalizeImageUrl(icon.trim());
+  if (!primary) return [];
+  const out = [primary];
+  const m = /\/(?:steamcommunity\/public|community_assets)\/images\/apps\/(\d+\/[^?#]+)/i.exec(primary);
+  if (m) {
+    const suffix = m[1];
+    const mirrors = [
+      `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${suffix}`,
+      `https://shared.fastly.steamstatic.com/community_assets/images/apps/${suffix}`,
+      `https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/${suffix}`,
+    ];
+    for (const u of mirrors) {
+      if (!out.includes(u)) out.push(u);
+    }
+  }
+  return out;
+}
+
+function AchievementIcon({
+  icon,
+  unlocked,
+  index,
+  masked = false,
+  size = 'md',
+}: {
+  icon?: string;
+  unlocked: boolean;
+  index: number;
+  masked?: boolean;
+  size?: 'sm' | 'md';
+}) {
+  const srcs = useMemo(() => (masked ? [] : achievementIconSrcs(icon)), [icon, masked]);
+  const [idx, setIdx] = useState(0);
+
+  useEffect(() => {
+    setIdx(0);
+  }, [icon, masked]);
+
+  const boxCls = size === 'sm' ? 'h-11 w-11 rounded-lg' : 'h-12 w-12 rounded-xl';
+  const current = srcs[idx];
+
+  if (current) {
+    return (
+      <img
+        src={imageSrc(current)}
+        alt=""
+        loading="lazy"
+        onError={() => setIdx((i) => i + 1)}
+        className={`${boxCls} shrink-0 object-cover ${unlocked ? '' : 'grayscale'}`}
+      />
+    );
+  }
+
+  if (unlocked) {
+    return (
+      <span
+        style={{ background: BADGE_GRADIENTS[index % BADGE_GRADIENTS.length] }}
+        className={`flex ${boxCls} shrink-0 items-center justify-center text-on-accent`}
+      >
+        <Trophy size={size === 'sm' ? 18 : 20} aria-hidden />
+      </span>
+    );
+  }
+
+  return (
+    <span className={`flex ${boxCls} shrink-0 items-center justify-center bg-surface-2 text-muted`}>
+      <Lock size={16} aria-hidden />
+    </span>
+  );
+}
 
 type AchFilter = 'all' | 'unlocked' | 'locked' | 'rare';
 type AchSort = 'recent' | 'rare';
@@ -181,16 +255,7 @@ export function AchievementRing({
                 const isRare = a.globalPercent !== undefined && a.globalPercent < RARE_THRESHOLD;
                 return (
                   <div key={a.id} className="flex items-center gap-3.5">
-                    {a.icon ? (
-                      <img src={imageSrc(a.icon)} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />
-                    ) : (
-                      <span
-                        style={{ background: BADGE_GRADIENTS[i % BADGE_GRADIENTS.length] }}
-                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-on-accent"
-                      >
-                        <Trophy size={20} aria-hidden />
-                      </span>
-                    )}
+                    <AchievementIcon icon={a.icon} unlocked index={i} size="md" />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-[15px] font-semibold text-text">{a.name}</span>
                       <span className="truncate text-[13px] text-subtle">{formatUnlockedAt(a.unlockedAt)}</span>
@@ -310,24 +375,7 @@ export function AchievementRing({
                         a.unlocked ? 'bg-surface-2/60' : 'bg-fg/[.03] opacity-75'
                       }`}
                     >
-                      {a.icon && !isHiddenMasked ? (
-                        <img
-                          src={imageSrc(a.icon)}
-                          alt=""
-                          className={`h-11 w-11 shrink-0 rounded-lg object-cover ${a.unlocked ? '' : 'grayscale'}`}
-                        />
-                      ) : a.unlocked ? (
-                        <span
-                          style={{ background: BADGE_GRADIENTS[i % BADGE_GRADIENTS.length] }}
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-on-accent"
-                        >
-                          <Trophy size={18} aria-hidden />
-                        </span>
-                      ) : (
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
-                          <Lock size={16} aria-hidden />
-                        </span>
-                      )}
+                      <AchievementIcon icon={a.icon} unlocked={a.unlocked} index={i} masked={isHiddenMasked} size="sm" />
 
                       <div className="min-w-0 flex-1">
                         {isHiddenMasked ? (

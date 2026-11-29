@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, Calendar, ExternalLink, Plus, RefreshCw, Tag, Trash2, TrendingDown } from 'lucide-react';
 import { formatPrice } from '@shared/money';
@@ -15,6 +15,7 @@ import { ArtImage, titleGradient } from '../components/ArtImage';
 import { Chip } from '../components/Chip';
 import { useHistoricalLows, useWishlist } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
+import { markWishlistAlertsSeen } from '../wishlist-seen';
 
 type FilterMode = 'all' | 'deals' | 'alerts';
 const THRESHOLDS = [25, 50, 75] as const;
@@ -69,6 +70,11 @@ function PriceCell({
 export default function Wishlist() {
   const queryClient = useQueryClient();
   const { data: snapshot, isLoading } = useWishlist();
+
+  // Dès que l'utilisateur consulte la liste de souhaits, les alertes actuelles sont marquées comme vues.
+  useEffect(() => {
+    if (snapshot && !isLoading) markWishlistAlertsSeen(snapshot);
+  }, [snapshot, isLoading]);
   const [filter, setFilter] = useState<FilterMode>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [adding, setAdding] = useState(false);

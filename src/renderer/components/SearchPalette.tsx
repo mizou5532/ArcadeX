@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CornerDownLeft, Search, Sparkles } from 'lucide-react';
+import { groupDuplicateGames } from '@shared/game-groups';
 import { normalize, paletteSearch, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { THEMES, getAppearance, setAppearance } from '../appearance';
+import { useGameGrouping } from '../game-grouping';
 import { api } from '../bridge';
 import { gamePath, useAction, useLibrary } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
@@ -33,10 +35,14 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
   const navigate = useNavigate();
   const { data } = useLibrary();
   const actions = useAction();
+  const grouping = useGameGrouping();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const games = useMemo(() => (data?.games ?? []).filter((g) => !g.hidden), [data?.games]);
+  const games = useMemo(
+    () => groupDuplicateGames((data?.games ?? []).filter((g) => !g.hidden), grouping).games,
+    [data?.games, grouping],
+  );
 
   const commands = useMemo<Command[]>(
     () => [

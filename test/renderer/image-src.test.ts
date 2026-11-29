@@ -12,9 +12,12 @@ describe('imageSrc (n° 9)', () => {
     expect(imageSrc(COVER)).toBe(COVER);
   });
 
-  it("dans l'appli, passe par le cache disque du processus principal", () => {
+  it("dans l'appli, passe par le cache disque du processus principal et passe en https les anciens liens Steam", () => {
     (globalThis as { window?: unknown }).window = { steammm: {} };
     expect(imageSrc(COVER)).toBe(`${IMAGE_SCHEME}://img/?u=${encodeURIComponent(COVER)}`);
     expect(imageSrc('data:image/png;base64,xx')).toBe('data:image/png;base64,xx');
+    const legacy = 'http://media.steampowered.com/steamcommunity/public/images/apps/367520/abc.jpg';
+    const upgraded = 'https://media.steampowered.com/steamcommunity/public/images/apps/367520/abc.jpg';
+    expect(imageSrc(legacy)).toBe(`${IMAGE_SCHEME}://img/?u=${encodeURIComponent(upgraded)}`);
   });
 });

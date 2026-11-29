@@ -30,6 +30,13 @@ function cleanText(s: string): string {
   return decodeEntities(s.replace(/<\s*(?:br|\/p|\/div|\/li)[^>]*>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\[\/?[a-z0-9_*]+(?:=[^\]]*)?\]/gi, ' ')).replace(/\s+/g, ' ').trim();
 }
 
+function normalizeSteamImageUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (!trimmed) return undefined;
+  return trimmed.replace(/^http:\/\//i, 'https://');
+}
+
 export async function resolveSteamId(apiKey: string, profile: string): Promise<{ steamId: string; personaName: string; avatarUrl?: string }> {
   const p = profile.trim();
   let steamId: string | null = null;
@@ -46,11 +53,11 @@ export async function resolveSteamId(apiKey: string, profile: string): Promise<{
     if (r.response.success !== 1 || !r.response.steamid) throw new Error('Profil Steam introuvable.');
     steamId = r.response.steamid;
   }
-  const s = await fetchJson<{ response: { players?: { personaname?: string; avatarfull?: string; avatarmedium?: string }[] } }>(
+  const s = await fetchJson<{ response: { players?: { personaname?: string; avatarfull?: string; avatarmedium?: string; avatar?: string }[] } }>(
     `${API}/ISteamUser/GetPlayerSummaries/v2/?${qs({ key: apiKey, steamids: steamId })}`,
   );
   const player = s.response.players?.[0];
-  const avatarUrl = player?.avatarfull || player?.avatarmedium;
+  const avatarUrl = normalizeSteamImageUrl(player?.avatarfull || player?.avatarmedium || player?.avatar);
   const out: { steamId: string; personaName: string; avatarUrl?: string } = {
     steamId,
     personaName: player?.personaname ?? steamId,
@@ -99,7 +106,7 @@ export async function getAchievements(apiKey: string, steamId: string, appId: st
       const unlocked = a.achieved === 1;
       const out: Achievement = { id: a.apiname, name: d?.displayName ?? a.apiname, unlocked };
       if (d?.description) out.description = d.description;
-      const icon = unlocked ? d?.icon : d?.icongray ?? d?.icon;
+      const icon = normalizeSteamImageUrl(unlocked ? d?.icon : d?.icongray ?? d?.icon);
       if (icon) out.icon = icon;
       if (unlocked && a.unlocktime) out.unlockedAt = iso(a.unlocktime);
       if (d?.hidden === 1) out.hidden = true;

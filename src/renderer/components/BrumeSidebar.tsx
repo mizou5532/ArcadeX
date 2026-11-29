@@ -4,6 +4,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
+import { useUnseenWishlistAlerts } from '../wishlist-seen';
 
 /**
  * Colonne latérale douce du thème « Brume du Matin » :
@@ -17,7 +18,7 @@ export function BrumeSidebar() {
   const { data: settings } = useSettings();
   const { data: friendsSnap } = useFriends();
   const { data: wishlistSnap } = useWishlist();
-  const wishlistAlerts = wishlistSnap?.alertCount ?? 0;
+  const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
   const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
   const [avatarFailed, setAvatarFailed] = useState(false);
 

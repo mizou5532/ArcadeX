@@ -12,6 +12,7 @@ import { AppUpdatePill } from './AppUpdatePill';
 import { FriendsButton } from './FriendsButton';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
+import { useUnseenWishlistAlerts } from '../wishlist-seen';
 
 const ICON_BTN =
   'ghost no-drag relative flex h-11 w-11 items-center justify-center rounded-full border border-border text-text cursor-pointer';
@@ -98,7 +99,7 @@ export function TopBar({
   const persona = settings?.steam.personaName || 'Mon profil';
   const { data: friendsSnap } = useFriends();
   const { data: wishlistSnap } = useWishlist();
-  const wishlistAlerts = wishlistSnap?.alertCount ?? 0;
+  const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
   const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
   const friendsActive = pathname.startsWith('/friend');
 

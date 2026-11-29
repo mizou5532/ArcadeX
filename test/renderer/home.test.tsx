@@ -97,15 +97,22 @@ describe('page Accueil', () => {
 
     // Molette verticale → défilement horizontal (preventDefault actif)
     const before = scrollLeft;
-    const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
-    track.dispatchEvent(wheel);
-    expect(wheel.defaultPrevented).toBe(true);
+    // La molette verticale normale ne capture PAS la rangée : elle laisse défiler la page
+    const normalWheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+    track.dispatchEvent(normalWheel);
+    expect(normalWheel.defaultPrevented).toBe(false);
+    expect(scrollLeft).toBe(before);
+
+    // Maj + molette fait défiler la rangée horizontalement
+    const shiftWheel = new WheelEvent('wheel', { deltaY: 120, shiftKey: true, cancelable: true });
+    track.dispatchEvent(shiftWheel);
+    expect(shiftWheel.defaultPrevented).toBe(true);
     expect(scrollLeft).toBe(before + 120);
 
-    // Au bord droit, la molette vers le bas laisse défiler la page
+    // Au bord droit, Maj + molette vers le bas laisse défiler la page
     scrollLeft = 1200;
     track.dispatchEvent(new Event('scroll'));
-    const wheelEnd = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+    const wheelEnd = new WheelEvent('wheel', { deltaY: 120, shiftKey: true, cancelable: true });
     track.dispatchEvent(wheelEnd);
     expect(wheelEnd.defaultPrevented).toBe(false);
   });

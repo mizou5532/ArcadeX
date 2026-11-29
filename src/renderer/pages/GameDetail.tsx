@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, LayoutList, Puzzle } from 'lucide-react';
-import { formatBytes, formatLastPlayed } from '@shared/format';
+import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Layers, LayoutList, Puzzle, Star } from 'lucide-react';
+import { formatBytes, formatLastPlayed, formatPlaytime } from '@shared/format';
+import { combinedPlaytime, editionLabel, findGameGroup } from '@shared/game-groups';
 import { isTechnicalCategory, queryGames, similarGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
 import { api } from '../bridge';
 import { imageSrc } from '../image-src';
 import { useAppearance } from '../appearance';
+import { setGroupPrimaryOverride, useGameGrouping } from '../game-grouping';
 import { ambientStyle, useAmbientColor } from '../ambient';
 import { loadQuery, loadSort } from '../library-query';
 import { gamePath, useAction, useGameDetails, useLibrary, useToast } from '../hooks';
@@ -16,6 +18,7 @@ import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { GameTrackerCard } from '../components/GameTrackerCard';
 import { Hero } from '../components/Hero';
+import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
@@ -140,6 +143,12 @@ export default function GameDetail() {
       update: gameFromLibrary.update,
     };
   }, [details, gameFromLibrary]);
+
+  const grouping = useGameGrouping();
+  const gameGroup = useMemo(
+    () => (game ? findGameGroup(games, game.id, grouping) : null),
+    [games, game, grouping],
+  );
 
   // N° 31 : la fiche entière prend la teinte (et, en mode « Couleur du jeu », l'accent) de l'illustration.
   const { ambient, accent } = useAppearance();
@@ -401,7 +410,110 @@ export default function GameDetail() {
         rightContent={<StatTiles game={game} />}
       />
 
-      <div className="flex flex-wrap gap-2.5 px-14 pt-2">
+      {gameGroup && gameGroup.versions.length > 1 && (() => {
+        const versions = gameGroup.versions;
+        const totalMin = combinedPlaytime(versions);
+        const multiPlaytimeCount = versions.filter((v) => (v.playtimeMinutes ?? 0) > 0).length;
+        const isCurrentPrimary = gameGroup.primary.id === game.id;
+        const hasManualOverride = grouping.primaryOverrides[gameGroup.key] === game.id;
+        return (
+          <section
+            aria-label="Versions et plateformes"
+            className="mx-14 mt-4 flex flex-col gap-3 rounded-[20px] border border-fg/[.08] bg-surface/90 px-5 py-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-subtle">
+                  <Layers size={14} className="text-accent" aria-hidden />
+                  Versions disponibles ({versions.length})
+                </span>
+                {totalMin !== null && multiPlaytimeCount >= 2 && (
+                  <span className="rounded-full bg-fg/[.06] px-2.5 py-0.5 text-xs font-semibold text-soft tabular-nums">
+                    Total combiné : {formatPlaytime(totalMin)}
+                  </span>
+                )}
+              </div>
+              {isCurrentPrimary ? (
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                    <Star size={12} aria-hidden />
+                    Version principale
+                  </span>
+                  {hasManualOverride && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGroupPrimaryOverride(gameGroup.key, null);
+                        toast('Priorité automatique rétablie pour ce jeu');
+                      }}
+                      className="cursor-pointer bg-transparent p-0 text-xs font-semibold text-subtle underline-offset-2 hover:text-text hover:underline"
+                    >
+                      Rétablir auto
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGroupPrimaryOverride(gameGroup.key, game.id);
+                    toast('Version mise en avant par défaut');
+                  }}
+                  className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-text hover:border-accent"
+                >
+                  <Star size={12} aria-hidden />
+                  Mettre en avant par défaut
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Choisir une version du jeu">
+              {versions.map((v) => {
+                const active = v.id === game.id;
+                const edition = editionLabel(v, versions);
+                const label = edition ? `${PLATFORM_NAME[v.platform]} · ${edition}` : PLATFORM_NAME[v.platform];
+                const playLabel = v.playtimeMinutes && v.playtimeMinutes > 0 ? formatPlaytime(v.playtimeMinutes) : null;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      if (!active) navigate(gamePath(v.id), { replace: true, state: location.state });
+                    }}
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      active
+                        ? 'border-accent bg-accent/15 text-text'
+                        : 'border-fg/10 bg-surface-2/60 text-soft hover:border-fg/25 hover:text-text'
+                    }`}
+                  >
+                    <span
+                      style={{ color: v.platform === 'steam' ? 'var(--steam)' : 'var(--epic)' }}
+                      className="inline-flex shrink-0"
+                    >
+                      <PlatformIcon platform={v.platform} size={14} />
+                    </span>
+                    <span>{label}</span>
+                    {playLabel && (
+                      <span className="text-xs font-medium text-subtle tabular-nums">· {playLabel}</span>
+                    )}
+                    {v.installed && (
+                      <span
+                        title="Installé sur ce PC"
+                        className="h-2 w-2 shrink-0 rounded-full bg-recent"
+                        aria-label="Installé"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
+
+      <div className="flex flex-wrap gap-2.5 px-14 pt-4">
         <button type="button" onClick={() => setLayoutOpen(true)} className={linkCls}>
           <LayoutList size={15} aria-hidden />
           Personnaliser la fiche

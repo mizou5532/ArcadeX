@@ -16,9 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import { formatPlaytime } from '@shared/format';
+import { groupDuplicateGames } from '@shared/game-groups';
 import { isLocalMultiplayer, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { useReducedMotionPref } from '../appearance';
+import { useGameGrouping } from '../game-grouping';
 import { api } from '../bridge';
 import { ArtImage, CoverArt } from '../components/ArtImage';
 import { primaryGameAction } from '../components/GameCover';
@@ -80,7 +82,11 @@ export default function Salon() {
     navigate('/');
   }, [navigate]);
 
-  const visibleGames = useMemo(() => (library?.games ?? []).filter((g) => !g.hidden), [library?.games]);
+  const grouping = useGameGrouping();
+  const visibleGames = useMemo(
+    () => groupDuplicateGames((library?.games ?? []).filter((g) => !g.hidden), grouping).games,
+    [library?.games, grouping],
+  );
 
   const list = useMemo(() => {
     const byRecent = sortGames(visibleGames, 'recent');
