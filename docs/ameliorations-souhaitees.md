@@ -1,9 +1,10 @@
-# Améliorations souhaitées — n° 71 à 87
+# Améliorations souhaitées — n° 71 à 91
 
 > Idées dictées par le propriétaire le 29 novembre 2026, à attaquer plus tard
 > (n° 77 ajouté après discussion sur le jeu au salon ; n° 78 à 81 choisis le même
 > jour par le propriétaire dans une deuxième liste d'idées vérifiées absentes ;
-> n° 82 à 87 = le bloc « boutique », choisi en entier le même jour).
+> n° 82 à 87 = le bloc « boutique », choisi en entier le même jour ;
+> n° 88 à 91 choisis le même jour dans une troisième liste).
 > Contrainte du propriétaire pour le bloc boutique : l'application ne doit pas
 > devenir lente ni lourde — cache local, rafraîchissement au lancement seulement,
 > et réutilisation du pipeline de prix déjà en place (n° 66, n° 48).
@@ -30,3 +31,7 @@
 | 85 | Boutique : « DLC de tes jeux en promo » | Croiser la bibliothèque (jeux possédés) et les prix des DLC déjà affichés sur les fiches (n° 66) : une section qui ne liste que les DLC en rabais de jeux que l'utilisateur possède déjà. | petit |
 | 86 | Boutique : badge « Plus bas prix historique » | Sur la fiche et dans les sections d'offres : repère indiquant si le prix actuel égale le plus bas prix historique du jeu (données IsThereAnyDeal, déjà lié sur les fiches aux n° 52 et 66). Évite d'acheter un « −50 % » qui revient chaque mois. Une requête groupée pour les jeux affichés, en cache. | petit à moyen |
 | 87 | Boutique : calendrier des grandes soldes Steam | Petit compte à rebours « Prochaine grosse solde Steam dans X jours » (soldes d'été, d'automne, d'hiver — dates publiques, quelques dates par année, aucune requête réseau). À combiner avec la wishlist (n° 72/83) : si un jeu souhaité n'est pas en rabais et qu'une grosse solde approche, suggérer d'attendre. | petit |
+| 88 | Collections intelligentes | Collections qui se remplissent toutes seules selon des règles définies par l'utilisateur (p. ex. genre + jamais lancé + moins de 10 h à finir ; terminé à 100 % ; notés 4–5 étoiles), en complément des collections manuelles existantes. Recalculées quand la bibliothèque ou le suivi changent, avec les mêmes affichages que les collections normales. | moyen |
+| 89 | Pause automatique des mises à jour pendant le jeu | Quand un jeu est détecté en cours (détection en direct, n° 42), mettre en pause les téléchargements et les mises à jour gérés par Steammm (Steam n° 68, Epic n° 69) et les reprendre automatiquement à la fin de la partie. Objectif : ne jamais voler de bande passante ni de ressources pendant le jeu. Interrupteur dans les Réglages. | petit à moyen |
+| 90 | Souvenirs sur l'Accueil | Petite rangée « Souvenirs » sur l'Accueil, tirée de l'historique quotidien déjà conservé (n° 41 et 54) : « Il y a un an, tu finissais X », « Ça fait 100 jours que tu n'as pas touché à Y », « Ton plus gros mois : … ». Aucune nouvelle donnée à recueillir. | petit |
+| 91 | Succès Epic sur les fiches | Afficher les succès des jeux Epic sur leur fiche, comme les fiches Steam (anneau de progression, liste, raretés). Point incertain à valider d'abord : ce qu'Epic expose réellement pour les succès d'un compte (API publique ou données accessibles via la session Epic déjà utilisée). Si la source existe, brancher l'affichage existant des succès Steam dessus. | moyen (si la source existe) |
