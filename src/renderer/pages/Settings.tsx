@@ -17,7 +17,7 @@ function appUpdateText(s: AppUpdateState): string {
     case 'unsupported':
       return "Mises à jour automatiques disponibles dans l'appli installée";
     case 'idle':
-      return 'Steammm recherche les nouvelles versions au démarrage, puis toutes les 6 heures.';
+      return 'Steammm recherche les nouvelles versions au démarrage, puis toutes les heures et quand tu reviens dans l’appli.';
     case 'checking':
       return 'Recherche de mises à jour…';
     case 'not-available':
