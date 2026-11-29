@@ -21,6 +21,7 @@ interface RawElement {
   price?: { totalPrice?: { discountPrice?: number; originalPrice?: number } };
   promotions?: {
     promotionalOffers?: { promotionalOffers?: RawPromoOffer[] }[];
+    upcomingPromotionalOffers?: { promotionalOffers?: RawPromoOffer[] }[];
   } | null;
 }
 
@@ -46,37 +47,75 @@ function pickSlug(el: RawElement): string | null {
   return raw.replace(/\/home$/, '').replace(/^\/+/, '');
 }
 
-/** Parse la réponse publique `freeGamesPromotions` d'Epic et garde les jeux gratuits en ce moment. */
+function buildUrl(el: RawElement): string {
+  const slug = pickSlug(el);
+  return slug
+    ? `https://store.epicgames.com/fr/p/${encodeURIComponent(slug)}`
+    : 'https://store.epicgames.com/fr/free-games';
+}
+
+/** Parse la réponse publique `freeGamesPromotions` d'Epic : jeux gratuits en ce moment puis prochains gratuits (n° 48 et 84). */
 export function parseEpicFreeGames(raw: RawResponse, nowMs = Date.now()): EpicFreeGame[] {
   const elements = raw?.data?.Catalog?.searchStore?.elements ?? [];
-  const out: EpicFreeGame[] = [];
+  const active: EpicFreeGame[] = [];
+  const upcoming: { startMs: number; item: EpicFreeGame }[] = [];
 
   for (const el of elements) {
     if (!el.id || !el.title) continue;
-    const offers = (el.promotions?.promotionalOffers ?? []).flatMap((g) => g.promotionalOffers ?? []);
-    const activeFree = offers.find((o) => {
+    const promoOffers = (el.promotions?.promotionalOffers ?? []).flatMap((g) => g.promotionalOffers ?? []);
+    const activeFree = promoOffers.find((o) => {
       if (o.discountSetting?.discountPercentage !== 0) return false;
       const start = o.startDate ? Date.parse(o.startDate) : NaN;
       const end = o.endDate ? Date.parse(o.endDate) : NaN;
       if (Number.isNaN(start) || Number.isNaN(end)) return false;
       return start <= nowMs && nowMs < end;
     });
-    if (!activeFree) continue;
-    // Ignorer les articles qui sont gratuits en permanence (originalPrice === 0) sauf si promo explicite
-    const discountPrice = el.price?.totalPrice?.discountPrice;
-    if (discountPrice !== undefined && discountPrice !== 0) continue;
 
-    const slug = pickSlug(el);
-    const url = slug
-      ? `https://store.epicgames.com/fr/p/${encodeURIComponent(slug)}`
-      : 'https://store.epicgames.com/fr/free-games';
-    const image = pickImage(el.keyImages);
-    const item: EpicFreeGame = { id: el.id, title: el.title, url };
-    if (image) item.image = image;
-    if (activeFree.endDate) item.endsAt = activeFree.endDate;
-    out.push(item);
+    if (activeFree) {
+      // Ignorer les articles qui sont gratuits en permanence (originalPrice === 0) sauf si promo explicite
+      const discountPrice = el.price?.totalPrice?.discountPrice;
+      if (discountPrice !== undefined && discountPrice !== 0) continue;
+
+      const image = pickImage(el.keyImages);
+      const item: EpicFreeGame = { id: el.id, title: el.title, url: buildUrl(el) };
+      if (image) item.image = image;
+      if (activeFree.startDate) item.startsAt = activeFree.startDate;
+      if (activeFree.endDate) item.endsAt = activeFree.endDate;
+      active.push(item);
+      continue;
+    }
+
+    const upcomingOffers = [
+      ...(el.promotions?.upcomingPromotionalOffers ?? []).flatMap((g) => g.promotionalOffers ?? []),
+      ...promoOffers,
+    ];
+    let earliest: { startMs: number; offer: RawPromoOffer } | null = null;
+    for (const o of upcomingOffers) {
+      if (o.discountSetting?.discountPercentage !== 0) continue;
+      const start = o.startDate ? Date.parse(o.startDate) : NaN;
+      const end = o.endDate ? Date.parse(o.endDate) : NaN;
+      if (Number.isNaN(start) || Number.isNaN(end)) continue;
+      if (start <= nowMs || end <= start) continue;
+      if (!earliest || start < earliest.startMs) earliest = { startMs: start, offer: o };
+    }
+
+    if (earliest) {
+      const image = pickImage(el.keyImages);
+      const item: EpicFreeGame = {
+        id: el.id,
+        title: el.title,
+        url: buildUrl(el),
+        upcoming: true,
+      };
+      if (image) item.image = image;
+      if (earliest.offer.startDate) item.startsAt = earliest.offer.startDate;
+      if (earliest.offer.endDate) item.endsAt = earliest.offer.endDate;
+      upcoming.push({ startMs: earliest.startMs, item });
+    }
   }
-  return out;
+
+  upcoming.sort((a, b) => a.startMs - b.startMs);
+  return [...active, ...upcoming.map((u) => u.item)];
 }
 
 let cached: { at: number; games: EpicFreeGame[] } | null = null;

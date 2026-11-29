@@ -109,4 +109,15 @@ describe('page Accueil', () => {
     track.dispatchEvent(wheelEnd);
     expect(wheelEnd.defaultPrevented).toBe(false);
   });
+
+  it('affiche les jeux gratuits Epic en cours et les prochains gratuits avec leur date (n° 84)', async () => {
+    setup();
+
+    const freeSection = await screen.findByRole('region', { name: 'Gratuit sur Epic cette semaine' });
+    expect(within(freeSection).getAllByText('Control Ultimate Edition').length).toBeGreaterThanOrEqual(1);
+    expect(within(freeSection).getAllByText('Celeste').length).toBeGreaterThanOrEqual(1);
+    expect(within(freeSection).getAllByText('Gratuit').length).toBeGreaterThanOrEqual(1);
+    expect(within(freeSection).getAllByText('À venir').length).toBeGreaterThanOrEqual(1);
+    expect(within(freeSection).getAllByText(/Gratuit dès /).length).toBeGreaterThanOrEqual(1);
+  });
 });

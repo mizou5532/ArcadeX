@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatBytes, formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
-import { formatRefreshedAt } from '@shared/format';
+import { formatRefreshedAt, formatUpcomingFreeDate } from '@shared/format';
 
 const now = new Date('2026-11-28T12:00:00');
 
@@ -58,5 +58,17 @@ describe('formatRefreshedAt (n° 10)', () => {
     expect(formatRefreshedAt('2026-11-28T09:30:00', now)).toBe('Actualisée il y a 2 h');
     expect(formatRefreshedAt('2026-11-26T09:30:00', now)).toBe('Actualisée le 26 novembre');
     expect(formatRefreshedAt('pas une date', now)).toBe('Jamais actualisée');
+  });
+});
+
+describe('formatUpcomingFreeDate (n° 84)', () => {
+  const ref = new Date('2026-11-28T12:00:00'); // samedi
+  it('formate aujourd’hui, demain, le jour de la semaine et les dates plus lointaines', () => {
+    expect(formatUpcomingFreeDate(undefined, ref)).toBe('Bientôt gratuit');
+    expect(formatUpcomingFreeDate('invalide', ref)).toBe('Bientôt gratuit');
+    expect(formatUpcomingFreeDate('2026-11-28T16:00:00', ref)).toBe("Gratuit dès aujourd'hui");
+    expect(formatUpcomingFreeDate('2026-11-29T16:00:00', ref)).toBe('Gratuit dès demain');
+    expect(formatUpcomingFreeDate('2026-12-03T16:00:00', ref)).toBe('Gratuit dès jeudi');
+    expect(formatUpcomingFreeDate('2026-12-10T16:00:00', ref)).toBe('Gratuit dès le 10 décembre');
   });
 });

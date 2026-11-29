@@ -129,7 +129,7 @@ export interface SystemPrefs {
   /** Dossier de synchronisation PC ↔ Mac (null = pas de synchro). Changé par chooseSyncFolder / stopSync. */
   syncFolder?: string | null;
 }
-export interface EpicFreeGame { id: string; title: string; image?: string; url: string; endsAt?: string }
+export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;

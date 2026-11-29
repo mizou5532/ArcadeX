@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Dices, ExternalLink, Gift } from 'lucide-react';
-import { formatPlaytime, isRecentlyPlayed } from '@shared/format';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Gift } from 'lucide-react';
+import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
@@ -598,9 +598,11 @@ export default function Home() {
           }
         >
           {freeEpicGames.map((item) => {
-            const endLabel = item.endsAt
-              ? `Jusqu'au ${new Date(item.endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
-              : 'Offre limitée';
+            const subLabel = item.upcoming
+              ? formatUpcomingFreeDate(item.startsAt)
+              : item.endsAt
+                ? `Jusqu'au ${new Date(item.endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
+                : 'Offre limitée';
             return (
               <button
                 key={item.id}
@@ -622,16 +624,23 @@ export default function Home() {
                         </span>
                       </div>
                     }
-                    className="block h-full w-full object-cover"
+                    className={`block h-full w-full object-cover${item.upcoming ? ' opacity-85' : ''}`}
                   />
-                  <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent">
-                    <Gift size={12} aria-hidden />
-                    Gratuit
-                  </span>
+                  {item.upcoming ? (
+                    <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-fg/20 bg-bg/80 px-2.5 py-[3px] text-[11px] font-bold text-text backdrop-blur-sm">
+                      <Calendar size={12} aria-hidden />
+                      À venir
+                    </span>
+                  ) : (
+                    <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent">
+                      <Gift size={12} aria-hidden />
+                      Gratuit
+                    </span>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1 px-1">
                   <span className="truncate text-[15px] font-semibold text-text">{item.title}</span>
-                  <span className="truncate text-[13px] text-subtle">{endLabel}</span>
+                  <span className="truncate text-[13px] text-subtle">{subLabel}</span>
                 </div>
               </button>
             );

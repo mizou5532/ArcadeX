@@ -48,6 +48,7 @@ export function isRecentlyPlayed(iso: string | null, now: Date = new Date()): bo
 }
 
 const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+const weekdayName = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
 
 /** N° 10 : « Actualisée il y a 3 min » (bouton Actualiser). */
 export function formatRefreshedAt(iso: string | null, now: Date = new Date()): string {
@@ -59,4 +60,16 @@ export function formatRefreshedAt(iso: string | null, now: Date = new Date()): s
   const h = Math.floor(min / 60);
   if (h < 24) return `Actualisée il y a ${h} h`;
   return `Actualisée le ${dayMonth.format(new Date(t))}`;
+}
+
+/** N° 84 : libellé de date pour un prochain jeu gratuit Epic (« Gratuit dès jeudi », « Gratuit dès le 10 décembre »). */
+export function formatUpcomingFreeDate(iso?: string, now: Date = new Date()): string {
+  if (!iso) return 'Bientôt gratuit';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Bientôt gratuit';
+  const diffDays = Math.round((startOfDay(d) - startOfDay(now)) / DAY_MS);
+  if (diffDays <= 0) return "Gratuit dès aujourd'hui";
+  if (diffDays === 1) return 'Gratuit dès demain';
+  if (diffDays <= 6) return `Gratuit dès ${weekdayName.format(d)}`;
+  return `Gratuit dès le ${dayMonth.format(d)}`;
 }
