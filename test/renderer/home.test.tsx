@@ -129,4 +129,11 @@ describe('page Accueil', () => {
     expect(within(dlcSection).getByText('−50 %')).toBeInTheDocument();
     expect(within(dlcSection).getByText('−35 %')).toBeInTheDocument();
   });
+
+  it('affiche le bandeau compte à rebours des grandes soldes Steam (n° 87)', async () => {
+    setup();
+
+    const saleSection = await screen.findByRole('region', { name: 'Calendrier des soldes Steam' });
+    expect(within(saleSection).getByText(/Soldes .* Steam/i)).toBeInTheDocument();
+  });
 });

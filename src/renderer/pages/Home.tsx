@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Gift, Tag } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, Tag } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import { formatPrice } from '@shared/money';
+import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } from '@shared/steam-sales';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings } from '../hooks';
@@ -585,6 +586,47 @@ export default function Home() {
           ))}
         </RowSection>
       )}
+
+      {(() => {
+        const steamSale = getSteamSaleStatus();
+        const isActive = steamSale.state === 'active';
+        return (
+          <section aria-label="Calendrier des soldes Steam" className="px-14 pt-10">
+            <button
+              type="button"
+              onClick={() =>
+                void api
+                  .openExternalUrl('https://store.steampowered.com/specials')
+                  .catch((e) => emitToast(actionErrorMessage(e)))
+              }
+              className="group flex w-full cursor-pointer flex-wrap items-center justify-between gap-4 rounded-[18px] border border-fg/10 bg-surface px-5 py-4 text-left transition-colors hover:border-accent/40"
+            >
+              <div className="flex min-w-0 items-center gap-3.5">
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    isActive ? 'bg-accent text-on-accent' : 'bg-fg/8 text-accent'
+                  }`}
+                >
+                  {isActive ? <Flame size={19} aria-hidden /> : <Calendar size={19} aria-hidden />}
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-[15px] font-bold text-text">
+                    {formatSteamSaleHeadline(steamSale)}
+                  </span>
+                  <span className="truncate text-xs text-subtle">
+                    {formatSteamSaleRange(steamSale.sale)}
+                    {!isActive && steamSale.soon ? ' · Pense à attendre avant d’acheter plein tarif' : ''}
+                  </span>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-soft group-hover:text-fg">
+                Boutique Steam
+                <ExternalLink size={13} aria-hidden />
+              </span>
+            </button>
+          </section>
+        );
+      })()}
 
       {freeEpicGames.length > 0 && (
         <RowSection
