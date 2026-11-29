@@ -79,6 +79,8 @@ export interface LibrarySnapshot {
   activity?: ActivityDay[];
   /** N° 42 : session de jeu en cours en direct. */
   activeSession?: LiveSession | null;
+  /** N° 58 : sessions récentes de toute la bibliothèque (2 000 au plus). */
+  sessions?: (PlaySession & { gameId: string })[];
 }
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string }

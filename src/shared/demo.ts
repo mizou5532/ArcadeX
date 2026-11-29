@@ -193,6 +193,24 @@ function demoHistory(g: Game): GameHistory | undefined {
   return { days: [...perDay].map(([date, minutes]) => ({ date, minutes })).sort((a, b) => a.date.localeCompare(b.date)), sessions };
 }
 
+/** N° 58 : sessions d'exemple de toute la bibliothèque de démo. */
+export function demoSessions(): (PlaySession & { gameId: string })[] {
+  return DEMO_GAMES.flatMap((g) => (demoHistory(g)?.sessions ?? []).map((s) => ({ ...s, gameId: g.id }))).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/** N° 58 : activité quotidienne d'exemple déduite des sessions de démo. */
+export function demoActivity(): { date: string; minutes: number; games: string[] }[] {
+  const days = new Map<string, { minutes: number; games: Set<string> }>();
+  for (const s of demoSessions()) {
+    const d = s.start.slice(0, 10);
+    const e = days.get(d) ?? { minutes: 0, games: new Set<string>() };
+    e.minutes += s.minutes;
+    e.games.add(s.gameId);
+    days.set(d, e);
+  }
+  return [...days].map(([date, e]) => ({ date, minutes: e.minutes, games: [...e.games] })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 export function demoDetails(id: string): GameDetails {
   const i = DEMO_GAMES.findIndex((g) => g.id === id);
   if (i < 0) throw new Error(`Jeu introuvable : ${id}`);

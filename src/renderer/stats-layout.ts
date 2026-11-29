@@ -20,7 +20,7 @@ export const STATS_BLOCKS: StatsBlockInfo[] = [
   { id: 'genres', label: 'Heures par genre', wide: false },
   { id: 'top', label: 'Tes 10 jeux les plus joués', wide: false },
   { id: 'years', label: 'Jeux par année de dernière session', wide: false },
-  { id: 'library', label: 'Ta bibliothèque', wide: true },
+  { id: 'library', label: 'Ta bibliothèque en chiffres', wide: true },
   { id: 'achievements', label: 'Succès', wide: true },
   { id: 'backlog', label: 'Backlog', wide: false },
   { id: 'money', label: 'Argent', wide: false },

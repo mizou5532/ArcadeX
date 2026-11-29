@@ -1,4 +1,7 @@
-import { DEMO_GAMES, demoDetails } from '@shared/demo';
+import { DEMO_GAMES, demoActivity, demoDetails, demoSessions } from '@shared/demo';
+
+const DEMO_SESSIONS = demoSessions();
+const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
@@ -40,6 +43,8 @@ export function createDemoApi(): SteammmApi {
     errors: [],
     steamRunning: true,
     demo: true,
+    activity: DEMO_ACTIVITY,
+    sessions: DEMO_SESSIONS,
   });
   const emit = () => {
     const s = snapshot();

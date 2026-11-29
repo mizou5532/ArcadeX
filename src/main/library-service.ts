@@ -260,13 +260,23 @@ export class LibraryService extends EventEmitter {
       };
     }
     const activity = this.activityList();
+    const sessions = this.sessionList();
     return {
       games: this.presentAll(this.games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
       collections: this.collectionList(this.games),
       ...(activity.length > 0 ? { activity } : {}),
       ...(this.activeSession ? { activeSession: this.activeSession } : {}),
+      ...(sessions.length > 0 ? { sessions } : {}),
     };
+  }
+
+  /** N° 58 : toutes les sessions enregistrées, les plus récentes (2 000 au plus). */
+  private sessionList(): (PlaySession & { gameId: string })[] {
+    const all: (PlaySession & { gameId: string })[] = [];
+    for (const [gameId, list] of Object.entries(this.history.sessions ?? {})) for (const x of list) all.push({ ...x, gameId });
+    all.sort((a, b) => a.start.localeCompare(b.start));
+    return all.slice(-2000);
   }
 
   /** N° 42 : détecte le jeu Steam en cours d'exécution et chronomètre la session. */

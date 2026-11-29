@@ -23,6 +23,7 @@ import { AmbientBackdrop } from '../components/AmbientBackdrop';
 import { StoragePanel } from '../components/StoragePanel';
 import { YearRecapModal } from '../components/YearRecapModal';
 import { StatsLayoutEditor } from '../components/StatsLayoutEditor';
+import { AchievementsBlock, BadgesBlock, CompareBlock, FunBlock, HabitsBlock, LibraryBlock } from '../components/StatsInsights';
 import { STATS_BLOCKS, useStatsLayout, type StatsBlockId } from '../stats-layout';
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
@@ -111,6 +112,8 @@ export default function Stats() {
   const [recapOpen, setRecapOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const statsLayout = useStatsLayout();
+  const activity = useMemo(() => library?.activity ?? [], [library?.activity]);
+  const sessions = useMemo(() => library?.sessions ?? [], [library?.sessions]);
   const recapYear = stats.byLastPlayedYear.at(-1)?.year ?? new Date().getFullYear();
 
   const anim = !reduced;
@@ -428,6 +431,12 @@ export default function Stats() {
       </section>
     ),
     storage: <StoragePanel games={games} />,
+    habits: <HabitsBlock activity={activity} sessions={sessions} />,
+    compare: <CompareBlock games={games} activity={activity} sessions={sessions} />,
+    library: <LibraryBlock games={games} />,
+    achievements: <AchievementsBlock games={games} />,
+    fun: <FunBlock games={games} activity={activity} sessions={sessions} />,
+    badges: <BadgesBlock games={games} activity={activity} sessions={sessions} />,
   };
   const visibleBlocks = statsLayout.filter((p) => p.visible && blocks[p.id] != null);
 
