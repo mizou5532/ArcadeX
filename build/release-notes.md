@@ -1,9 +1,9 @@
-### Nouveautés : ton suivi perso sur chaque fiche
+### Nouveautés : des stats beaucoup plus riches
 
-- **Ton historique** : pour chaque jeu, ton temps de jeu par semaine sur 6 mois, ta première et ta dernière partie, le nombre de sessions, la moyenne et la plus longue session, et tes 5 dernières sessions. L'historique se remplit au fil de tes parties.
-- **Journal de partie** : plusieurs notes datées par jeu (titre, **gras**, *italique*, listes, liens). Tes anciennes « notes personnelles » sont devenues la première entrée du journal.
-- **À faire** : une liste d'objectifs par jeu (quêtes, boss, collectibles) à cocher, avec progression, ordre modifiable et objectifs faits masquables.
-
-### Correction
-
-- Le temps d'une session détectée en direct n'est plus compté deux fois dans l'activité.
+- **Personnaliser** (bouton en haut de la page Stats) : affiche, masque et range chaque bloc comme tu veux.
+- **Tes habitudes** : jour préféré, plus longue série de jours et série en cours, session moyenne, mois record, heure habituelle, fin la plus tardive.
+- **Comparer deux périodes** : cette semaine, ce mois ou cette année face à la précédente (temps, jours joués, jeux, sessions, nouveaux jeux, succès).
+- **Ta bibliothèque en chiffres** : jamais lancés, terminés, abandonnés, taux de finition, jeux par année de sortie, top des studios et éditeurs.
+- **Succès** : moyenne par jeu, jeux à 100 %, le plus rare, jeux presque finis.
+- **Stats loufoques** : ton temps de jeu en tours du monde, en films, en marathons, ton jeu doudou, ta lettre préférée, le grand oublié, tes jeux en disquettes…
+- **Badges Steammm** : 14 trophées à débloquer (Centurion, En feu, Insomniaque, Chroniqueur…), avec leur progression.
