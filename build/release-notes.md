@@ -1,7 +1,12 @@
-### Nouveautés : mises à jour Epic sans le lanceur Epic (expérimental)
+### Mises à jour des jeux vraiment dans Steammm
 
-- **Mettre à jour les jeux Epic par Steammm** : dans Réglages › Windows › « Mise à jour des jeux Epic », choisis **Par Steammm**. Le bouton « Mettre à jour » télécharge alors la mise à jour avec **Legendary** (outil libre utilisé par le lanceur Heroic), **sans ouvrir le lanceur Epic ni lancer le jeu**, avec la progression, la vitesse et le temps restant dans Steammm, et un bouton **Annuler**.
-- Le lanceur Epic reste informé de la nouvelle version (synchronisation automatique).
-- « Tout mettre à jour » inclut alors aussi les jeux Epic.
+- **Steam reste en arrière-plan** : « Mettre à jour » et « Tout mettre à jour » ne mettent plus Steam au premier plan. Si Steam est fermé, il démarre discrètement dans la zone de notification.
+- **Une mise à jour à la fois** : Steammm envoie les jeux à Steam l'un après l'autre (avant, chaque demande suspendait la précédente). Les autres s'affichent « En file d'attente ».
+- **Progression en direct** dans le panneau Mises à jour : étape (vérification, téléchargement, installation), pourcentage, vitesse et temps restant.
+- **Jeux Epic mis à jour par Steammm par défaut** (avec Legendary), sans ouvrir le lanceur Epic ni lancer le jeu. « Tout mettre à jour » inclut aussi les jeux Epic. Tu peux revenir à « Par le lanceur Epic » dans Réglages › Windows.
 
-Option désactivée par défaut le temps que tu l'essaies : si quelque chose cloche, repasse sur « Par le lanceur Epic ».
+### Corrections
+
+- Les jeux Epic sans jaquette (GTA V, Tales from the Borderlands…) reprennent les images Steam du même jeu.
+- Le calendrier d'activité occupe toute la largeur (jusqu'à un an d'historique).
+- Réglages › Images personnalisées : guide pas à pas pour obtenir la clé SteamGridDB.
