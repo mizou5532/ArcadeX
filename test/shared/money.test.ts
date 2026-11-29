@@ -9,8 +9,10 @@ const g = (id: string, minutes: number, final: number | null): Game => ({
 });
 
 describe('argent (n° 66)', () => {
-  it('formate les prix en euros', () => {
+  it('formate les prix en euros et en dollars canadiens', () => {
     expect(formatPrice({ currency: 'EUR', initial: 1479, final: 1479, discount: 0 }).replace(/\s/g, ' ')).toBe('14,79 €');
+    expect(formatPrice({ currency: 'CAD', initial: 1979, final: 1979, discount: 0 }).replace(/\s/g, ' ')).toContain('19,79');
+    expect(formatPrice({ currency: 'CAD', initial: 1979, final: 1979, discount: 0 })).toContain('$');
     expect(formatPrice({ currency: 'EUR', initial: 0, final: 0, discount: 0, free: true })).toBe('Gratuit');
     expect(formatPrice(null)).toBe('—');
   });

@@ -134,7 +134,7 @@ function toGame(r: Row): Game {
   if (r.platform === 'steam') {
     const initial = [999, 1479, 1999, 2499, 2999, 3999, 5999][h % 7];
     const discount = h % 4 === 0 ? 50 : 0;
-    game.meta!.price = { currency: 'EUR', initial, final: Math.round((initial * (100 - discount)) / 100), discount };
+    game.meta!.price = { currency: 'CAD', initial, final: Math.round((initial * (100 - discount)) / 100), discount };
   }
   if (r.critic !== null) {
     game.meta!.criticScore = r.critic;
@@ -237,8 +237,8 @@ export function demoDetails(id: string): GameDetails {
   // N° 66 : DLC d'exemple.
   details.dlc = game.id === 'steam:367520'
     ? [
-        { id: '598190', name: `${game.title} - Official Soundtrack`, price: { currency: 'EUR', initial: 999, final: 999, discount: 0 } },
-        { id: '916000', name: `${game.title} - Gods & Nightmares`, price: { currency: 'EUR', initial: 0, final: 0, discount: 0, free: true } },
+        { id: '598190', name: `${game.title} - Official Soundtrack`, price: { currency: 'CAD', initial: 999, final: 999, discount: 0 } },
+        { id: '916000', name: `${game.title} - Gods & Nightmares`, price: { currency: 'CAD', initial: 0, final: 0, discount: 0, free: true } },
       ]
     : [];
   if (game.id === 'steam:1030300' && game.art.hero && game.art.header) {
@@ -261,7 +261,7 @@ export function demoDiscountedDlcs(): import('./types').DiscountedDlc[] {
       id: '2138330',
       name: 'Cyberpunk 2077: Phantom Liberty',
       image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2138330/header.jpg',
-      price: { currency: 'EUR', initial: 2999, final: 1949, discount: 35 },
+      price: { currency: 'CAD', initial: 2999, final: 1949, discount: 35 },
       gameId: 'steam:1091500',
       gameTitle: 'Cyberpunk 2077',
       url: 'https://store.steampowered.com/app/2138330',
@@ -270,7 +270,7 @@ export function demoDiscountedDlcs(): import('./types').DiscountedDlc[] {
       id: '2778580',
       name: 'ELDEN RING Shadow of the Erdtree',
       image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2778580/header.jpg',
-      price: { currency: 'EUR', initial: 3999, final: 2799, discount: 30 },
+      price: { currency: 'CAD', initial: 3999, final: 2799, discount: 30 },
       gameId: 'steam:1245620',
       gameTitle: 'ELDEN RING',
       url: 'https://store.steampowered.com/app/2778580',
@@ -279,7 +279,7 @@ export function demoDiscountedDlcs(): import('./types').DiscountedDlc[] {
       id: '598190',
       name: 'Hollow Knight - Official Soundtrack',
       image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/598190/header.jpg',
-      price: { currency: 'EUR', initial: 999, final: 499, discount: 50 },
+      price: { currency: 'CAD', initial: 999, final: 499, discount: 50 },
       gameId: 'steam:367520',
       gameTitle: 'Hollow Knight',
       url: 'https://store.steampowered.com/app/598190',

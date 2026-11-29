@@ -15,7 +15,7 @@ import type { loadEpicGames } from './epic/provider';
 import { ensureFresh } from './epic/auth';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
-import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
+import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt, STORE_CURRENCY } from './steam/api';
 import path from 'node:path';
 import { borrowTwinArt, epicGamesNeedingArt, findSteamMatch, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
@@ -859,7 +859,14 @@ export class LibraryService extends EventEmitter {
   private async loadPrices(): Promise<void> {
     if (this.isDemo || this.pricesTried) return;
     this.pricesTried = true;
-    const ids = this.games.filter((g) => g.platform === 'steam' && g.meta && g.meta.price === undefined).map((g) => g.platformId);
+    const ids = this.games
+      .filter(
+        (g) =>
+          g.platform === 'steam' &&
+          g.meta &&
+          (g.meta.price === undefined || (g.meta.price !== null && !g.meta.price.free && g.meta.price.currency !== STORE_CURRENCY)),
+      )
+      .map((g) => g.platformId);
     if (ids.length === 0) return;
     const prices = await (this.deps.steamPrices ?? getPrices)(ids).catch(() => new Map<string, Price | null>());
     let changed = false;

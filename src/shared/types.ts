@@ -318,7 +318,7 @@ export interface SteammmApi {
   /** N° 36 : couleur des symboles des boutons natifs (texte du thème). */
   setTitleBarSymbolColor(color: string): void;
   /** N° 36 : fenêtre agrandie ou non (boutons dessinés par l'appli). */
-  getWindowState(): Promise<{ maximized: boolean }>;
+  getWindowState(): Promise<{ maximized: boolean; fullScreen?: boolean }>;
   /** N° 39 : Mica / Acrylic disponibles (Windows 11 22H2+). */
   windowMaterialSupported(): boolean;
   /** N° 39 : matière de fond de la fenêtre ; `dark` = teinte sombre (thème). */

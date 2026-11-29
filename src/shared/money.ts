@@ -1,10 +1,12 @@
 import type { Game, Price } from './types';
 
-/** N° 66 : affichage d'un prix en euros (centimes → « 14,79 € »), « Gratuit » si gratuit. */
+/** N° 66 : affichage d'un prix (centimes → « 19,79 $ » en CAD, « 14,79 € » en EUR), « Gratuit » si gratuit. */
 export function formatPrice(p: Price | null | undefined): string {
   if (!p) return '—';
   if (p.free || p.final === 0) return 'Gratuit';
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: p.currency || 'EUR' }).format(p.final / 100);
+  const currency = p.currency || 'CAD';
+  const locale = currency === 'CAD' ? 'fr-CA' : 'fr-FR';
+  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(p.final / 100);
 }
 
 export interface MoneyInsights {
@@ -37,7 +39,7 @@ export function effectiveGameCost(g: Game, currency: string): number | null {
 
 export function computeMoney(games: Game[]): MoneyInsights {
   const rows = games.filter((g) => g.meta?.price);
-  const currency = rows.find((g) => !g.meta!.price!.free)?.meta!.price!.currency ?? 'EUR';
+  const currency = rows.find((g) => !g.meta!.price!.free)?.meta!.price!.currency ?? 'CAD';
   const paidStore = rows.filter((g) => !g.meta!.price!.free && g.meta!.price!.final > 0 && g.meta!.price!.currency === currency);
   const value = paidStore.reduce((s, g) => s + g.meta!.price!.final, 0);
 

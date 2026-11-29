@@ -11,6 +11,7 @@ export const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: 'Ctrl ,', label: 'Réglages' },
   { keys: 'Alt ← · Alt →', label: 'Page précédente · suivante (ou boutons latéraux de la souris)' },
   { keys: 'F5', label: 'Actualiser la bibliothèque' },
+  { keys: 'F11', label: 'Basculer le plein écran' },
   { keys: 'Ctrl + · Ctrl − · Ctrl 0', label: "Agrandir · réduire · taille normale de l'interface" },
   { keys: '← ↑ → ↓', label: 'Se déplacer partout (jaquettes, boutons, menus) ; la 1re flèche sélectionne' },
   { keys: 'Page préc. · Page suiv.', label: 'Fiche précédente · suivante (sur une fiche)' },
@@ -44,7 +45,12 @@ export function useGlobalShortcuts({ openSearch, openHelp }: { openSearch: () =>
       } else if (e.altKey && e.key === 'ArrowLeft') navigate(-1);
       else if (e.altKey && e.key === 'ArrowRight') navigate(1);
       else if (e.key === 'F5') void api.refresh().catch((err: unknown) => emitToast(actionErrorMessage(err)));
-      else if (ctrl && (e.key === '=' || e.key === '+')) stepZoom(1);
+      else if (e.key === 'F11') {
+        void api
+          .getWindowState()
+          .then((s) => api.setFullScreen(!s.fullScreen))
+          .catch(() => undefined);
+      } else if (ctrl && (e.key === '=' || e.key === '+')) stepZoom(1);
       else if (ctrl && e.key === '-') stepZoom(-1);
       else if (ctrl && e.key === '0') stepZoom(0);
       else if (e.key === '?' && !isTyping(e.target)) openHelp();

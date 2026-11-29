@@ -60,6 +60,9 @@ export default function Salon() {
   const [copied, setCopied] = useState(false);
   const [clock, setClock] = useState(() => formatClock(new Date()));
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const playBtnRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef<Map<SalonTab, HTMLButtonElement>>(new Map());
+  const initialFocusedRef = useRef(false);
 
   // Horloge en direct (mise à jour toutes les 15 s)
   useEffect(() => {
@@ -100,6 +103,16 @@ export default function Salon() {
   const safeIndex = list.length > 0 ? Math.min(selectedIndex, list.length - 1) : 0;
   const current: Game | null = list[safeIndex] ?? null;
 
+  // Focus initial sur la première jaquette pour pouvoir jouer immédiatement avec A ou flèches
+  useEffect(() => {
+    if (initialFocusedRef.current || !current) return;
+    const el = cardRefs.current.get(current.id);
+    if (el) {
+      initialFocusedRef.current = true;
+      el.focus({ preventScroll: true });
+    }
+  }, [current]);
+
   // Centre la jaquette sélectionnée dans le carrousel
   useEffect(() => {
     if (!current) return;
@@ -115,7 +128,7 @@ export default function Salon() {
     void actions[action](current.id);
   }, [current, actions]);
 
-  // Navigation dédiée manette + clavier (← → carrousel, LB/RB = PageUp/PageDown onglets, Échap/B quitter)
+  // Navigation dédiée manette + clavier (← → carrousel, ↑ ↓ entre zones, LB/RB onglets, Échap/B quitter)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -138,11 +151,41 @@ export default function Salon() {
         return;
       }
 
+      const active = document.activeElement;
+      const inHeader = Boolean(active && active.closest('[data-salon-header]'));
+      const inActions = Boolean(active && active.closest('[data-salon-actions]'));
+      const inCarousel = Boolean(active && active.closest('[data-salon-carousel]'));
+
+      if (e.key === 'ArrowUp') {
+        if (inCarousel && playBtnRef.current) {
+          e.preventDefault();
+          playBtnRef.current.focus({ preventScroll: true });
+          return;
+        }
+        if (inActions) {
+          e.preventDefault();
+          tabRefs.current.get(tab)?.focus({ preventScroll: true });
+          return;
+        }
+      }
+
+      if (e.key === 'ArrowDown') {
+        if (inHeader) {
+          e.preventDefault();
+          if (playBtnRef.current) playBtnRef.current.focus({ preventScroll: true });
+          else if (current) cardRefs.current.get(current.id)?.focus({ preventScroll: true });
+          return;
+        }
+        if (inActions && current) {
+          e.preventDefault();
+          cardRefs.current.get(current.id)?.focus({ preventScroll: true });
+          return;
+        }
+      }
+
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         if (list.length === 0) return;
-        const active = document.activeElement;
-        // Laisse les onglets / boutons du haut naviguer si le focus y est explicitement
-        if (active && active.closest('[data-salon-header]')) return;
+        if (inHeader || inActions) return;
         e.preventDefault();
         const dir = e.key === 'ArrowRight' ? 1 : -1;
         const nextIdx = Math.max(0, Math.min(list.length - 1, safeIndex + dir));
@@ -153,7 +196,7 @@ export default function Salon() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [guideOpen, exitSalon, list, safeIndex]);
+  }, [guideOpen, exitSalon, list, safeIndex, tab, current]);
 
   const copyLaunchCommand = async () => {
     const cmd = salonInfo?.launchCommand;
@@ -215,13 +258,17 @@ export default function Salon() {
               return (
                 <button
                   key={t.id}
+                  ref={(el) => {
+                    if (el) tabRefs.current.set(t.id, el);
+                    else tabRefs.current.delete(t.id);
+                  }}
                   type="button"
                   aria-pressed={active}
                   onClick={() => {
                     setTab(t.id);
                     setSelectedIndex(0);
                   }}
-                  className={`cursor-pointer rounded-full px-5 py-2.5 text-base font-bold transition-colors ${
+                  className={`cursor-pointer rounded-full px-5 py-2.5 text-base font-bold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-accent ${
                     active
                       ? 'bg-accent text-on-accent shadow-lg'
                       : 'bg-surface/75 text-soft hover:bg-surface hover:text-text'
@@ -241,7 +288,7 @@ export default function Salon() {
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text hover:border-accent/50"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
           >
             <Tv size={16} aria-hidden />
             Guide TV (Sunshine)
@@ -249,7 +296,7 @@ export default function Salon() {
           <button
             type="button"
             onClick={exitSalon}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-soft hover:text-text"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-soft outline-none hover:text-text focus-visible:ring-4 focus-visible:ring-accent"
           >
             <LogOut size={16} aria-hidden />
             Quitter
@@ -258,7 +305,7 @@ export default function Salon() {
       </header>
 
       {/* Zone centrale : jeu en vedette */}
-      <section className="relative z-10 flex min-h-0 flex-1 flex-col justify-center px-12 py-4">
+      <section aria-live="polite" className="relative z-10 flex min-h-0 flex-1 flex-col justify-center px-12 py-4">
         {current ? (
           <div className="flex max-w-3xl flex-col gap-5">
             <div className="flex flex-wrap items-center gap-3">
@@ -296,13 +343,14 @@ export default function Salon() {
               </p>
             )}
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div data-salon-actions className="flex flex-wrap items-center gap-4 pt-2">
               {primary && (
                 <button
+                  ref={playBtnRef}
                   type="button"
                   data-nav-default
                   onClick={launchCurrent}
-                  className="inline-flex h-14 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] transition-transform hover:scale-[1.03]"
+                  className="inline-flex h-14 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] outline-none transition-transform hover:scale-[1.03] focus-visible:ring-4 focus-visible:ring-fg"
                 >
                   <PrimaryIcon size={22} aria-hidden />
                   {primary.label}
@@ -314,7 +362,7 @@ export default function Salon() {
                   void api.setFullScreen(false).catch(() => undefined);
                   navigate(gamePath(current.id));
                 }}
-                className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm hover:border-accent/50"
+                className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
               >
                 <Info size={19} aria-hidden />
                 Fiche du jeu
@@ -332,8 +380,8 @@ export default function Salon() {
       </section>
 
       {/* Carrousel géant en bas */}
-      <section aria-label="Jeux du mode salon" className="relative z-10 px-10 pb-4">
-        <div className="flex items-end gap-5 overflow-x-auto px-2 py-4">
+      <section data-salon-carousel aria-label="Jeux du mode salon" className="relative z-10 px-10 pb-4">
+        <div className="flex items-end gap-5 overflow-x-auto px-2 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {list.map((g, i) => {
             const selected = i === safeIndex;
             return (

@@ -4,7 +4,7 @@ import { demoWishlistSnapshot } from '@shared/demo-wishlist';
 import type { Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
-import { getPrices, steamArt } from './steam/api';
+import { getPrices, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
 
 /**
  * N° 72 : service de wishlist unifiée Steam + Epic.
@@ -111,7 +111,9 @@ export class WishlistService {
     try {
       const raw = JSON.parse(await readFile(this.cacheFile, 'utf8')) as unknown;
       if (isObject(raw) && typeof raw.updatedAt === 'string' && Array.isArray(raw.steamItems)) {
-        this.cache = { updatedAt: raw.updatedAt, steamItems: raw.steamItems as WishlistItem[] };
+        const items = raw.steamItems as WishlistItem[];
+        const hasWrongCurrency = items.some((it) => it.steamPrice && !it.steamPrice.free && it.steamPrice.currency !== STORE_CURRENCY);
+        this.cache = hasWrongCurrency ? null : { updatedAt: raw.updatedAt, steamItems: items };
       }
     } catch {
       this.cache = null;
@@ -214,7 +216,7 @@ export class WishlistService {
         try {
           const input = JSON.stringify({
             ids: batch.map((id) => ({ appid: Number(id) })),
-            context: { language: 'french', country_code: 'FR' },
+            context: { language: 'french', country_code: STORE_COUNTRY },
             data_request: { include_basic_info: true },
           });
           type StoreRes = { response?: { store_items?: { appid?: number; name?: string }[] } };

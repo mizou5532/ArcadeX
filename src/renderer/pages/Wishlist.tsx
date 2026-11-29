@@ -240,7 +240,7 @@ export default function Wishlist() {
             />
           </label>
           <label className="flex w-[130px] flex-col gap-1 text-xs font-semibold text-subtle">
-            Prix cible (€)
+            Prix cible ($ CAD)
             <input
               value={targetEur}
               onChange={(e) => setTargetEur(e.target.value)}
@@ -383,7 +383,7 @@ export default function Wishlist() {
                           className="cursor-pointer text-xs font-medium text-subtle hover:text-text"
                         >
                           {item.targetPrice
-                            ? `Cible : ≤ ${formatPrice({ currency: 'EUR', initial: item.targetPrice, final: item.targetPrice, discount: 0 })}`
+                            ? `Cible : ≤ ${formatPrice({ currency: item.steamPrice?.currency ?? item.epicPrice?.currency ?? 'CAD', initial: item.targetPrice, final: item.targetPrice, discount: 0 })}`
                             : 'Définir un prix cible'}
                         </button>
                       )}

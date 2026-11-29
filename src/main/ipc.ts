@@ -292,7 +292,10 @@ export function registerIpc(
     checkAppUpdate: () => appUpdate.check(),
     downloadAppUpdate: () => appUpdate.download(),
     installAppUpdate: () => appUpdate.install(),
-    getWindowState: async () => ({ maximized: getWindow()?.isMaximized() ?? false }),
+    getWindowState: async () => ({
+      maximized: getWindow()?.isMaximized() ?? false,
+      fullScreen: getWindow()?.isFullScreen() ?? false,
+    }),
     getFriends: async (): Promise<FriendsSnapshot> => friends?.snapshot() ?? { state: 'disabled', friends: [], updatedAt: null },
     refreshFriends: async (): Promise<FriendsSnapshot> => (friends ? friends.refresh() : { state: 'disabled', friends: [], updatedAt: null }),
     getSync: async (): Promise<SyncState> => sync?.snapshot() ?? { status: 'off' },

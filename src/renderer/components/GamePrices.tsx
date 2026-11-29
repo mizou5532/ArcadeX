@@ -16,7 +16,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
   const q = encodeURIComponent(game.title);
   const dlcs = dlc ?? [];
   const dlcTotal = dlcs.reduce((s, d) => s + (d.price && !d.price.free ? d.price.final : 0), 0);
-  const currency = price?.currency ?? dlcs.find((d) => d.price)?.price?.currency ?? 'EUR';
+  const currency = price?.currency ?? dlcs.find((d) => d.price)?.price?.currency ?? 'CAD';
 
   const [editingPaid, setEditingPaid] = useState(false);
   const [paidDraft, setPaidDraft] = useState('');

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Download, Home, RefreshCw, Search, Tag, Tv } from 'lucide-react';
+import { ArrowLeft, Download, Home, Maximize2, Minimize2, RefreshCw, Search, Tag, Tv } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
@@ -48,6 +48,31 @@ export function TopBar({
     const id = window.setInterval(() => setTick((t) => t + 1), 30_000);
     return () => window.clearInterval(id);
   }, [activeSession]);
+
+  const [fullScreen, setFullScreen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const sync = () => {
+      void api.getWindowState().then((s) => alive && setFullScreen(Boolean(s.fullScreen))).catch(() => undefined);
+    };
+    sync();
+    const onFs = () => sync();
+    document.addEventListener('fullscreenchange', onFs);
+    window.addEventListener('resize', onFs);
+    return () => {
+      alive = false;
+      document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('resize', onFs);
+    };
+  }, []);
+
+  const toggleFullScreen = () => {
+    void api
+      .setFullScreen(!fullScreen)
+      .then((next) => setFullScreen(next))
+      .catch(() => undefined);
+  };
 
   useEffect(() => {
     if (!updatesOpen) return;
@@ -172,6 +197,16 @@ export function TopBar({
             <Tv size={17} />
           </button>
         )}
+        <button
+          type="button"
+          aria-label={fullScreen ? 'Quitter le plein écran' : 'Plein écran'}
+          aria-pressed={fullScreen}
+          title={fullScreen ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'}
+          className={`${ICON_BTN} ${glass} ${fullScreen ? 'text-accent' : ''}`}
+          onClick={toggleFullScreen}
+        >
+          {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
         <div ref={updatesWrapRef} className="relative">
           <button
             type="button"

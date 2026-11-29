@@ -4,6 +4,9 @@ import { fetchJson, HttpError, RateLimiter } from '../http';
 
 const API = 'https://api.steampowered.com';
 const STORE = 'https://store.steampowered.com/api/appdetails';
+/** Pays et devise utilisés pour interroger la boutique Steam (Canada / CAD). */
+export const STORE_COUNTRY = 'CA';
+export const STORE_CURRENCY = 'CAD';
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 
 export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; playtime2Weeks?: number; lastPlayed: string | null }
@@ -176,7 +179,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
   } };
   const [r, reviews] = await Promise.all([
-    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: 'FR' })}`)),
+    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: STORE_COUNTRY })}`)),
     getSteamReviews(appId).catch(() => null),
   ]);
   const e = r[appId];
@@ -210,7 +213,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
 interface PriceOverview { currency?: string; initial?: number; final?: number; discount_percent?: number }
 
 function toPrice(p: PriceOverview | undefined, free?: boolean): Price | null {
-  if (free) return { currency: 'EUR', initial: 0, final: 0, discount: 0, free: true };
+  if (free) return { currency: STORE_CURRENCY, initial: 0, final: 0, discount: 0, free: true };
   if (!p || typeof p.final !== 'number' || typeof p.currency !== 'string') return null;
   return { currency: p.currency, initial: typeof p.initial === 'number' ? p.initial : p.final, final: p.final, discount: p.discount_percent ?? 0 };
 }
@@ -228,7 +231,7 @@ export async function getPrices(
     type E = { success?: boolean; data?: { price_overview?: PriceOverview } | [] };
     let r: Record<string, E>;
     try {
-      r = await limiter.schedule(() => fetch<Record<string, E>>(`${STORE}?${qs({ appids: batch.join(','), cc: 'FR', filters: 'price_overview' })}`));
+      r = await limiter.schedule(() => fetch<Record<string, E>>(`${STORE}?${qs({ appids: batch.join(','), cc: STORE_COUNTRY, filters: 'price_overview' })}`));
     } catch {
       continue;
     }
@@ -245,7 +248,7 @@ export async function getPrices(
 /** DLC d'un jeu (nom, image, prix) depuis la boutique Steam. */
 export async function getDlcs(appId: string, fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url)): Promise<Dlc[]> {
   type R = { status?: number; dlc?: { id?: number; name?: string; header_image?: string; price_overview?: PriceOverview; is_free?: boolean; release_date?: { steam?: string } }[] };
-  const r = await fetch<R>(`https://store.steampowered.com/api/dlcforapp/?${qs({ appid: appId, cc: 'FR', l: 'french' })}`);
+  const r = await fetch<R>(`https://store.steampowered.com/api/dlcforapp/?${qs({ appid: appId, cc: STORE_COUNTRY, l: 'french' })}`);
   if (r.status !== 1 || !Array.isArray(r.dlc)) return [];
   return r.dlc
     .filter((d) => typeof d.id === 'number' && typeof d.name === 'string')
@@ -283,7 +286,7 @@ export async function getStoreAssets(
   const ids = [...new Set(appIds.filter((id) => /^\d+$/.test(id)))];
   for (let i = 0; i < ids.length; i += ASSET_BATCH) {
     const batch = ids.slice(i, i + ASSET_BATCH);
-    const input = { ids: batch.map((appid) => ({ appid: Number(appid) })), context: { language: 'french', country_code: 'FR' }, data_request: { include_assets: true } };
+    const input = { ids: batch.map((appid) => ({ appid: Number(appid) })), context: { language: 'french', country_code: STORE_COUNTRY }, data_request: { include_assets: true } };
     let r: StoreItems;
     try {
       r = await fetch<StoreItems>(`${API}/IStoreBrowseService/GetItems/v1?${qs({ input_json: JSON.stringify(input) })}`);

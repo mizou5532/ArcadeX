@@ -203,10 +203,10 @@ export function createDemoApi(): SteammmApi {
     ],
     getHistoricalLows: async (ids) => {
       const demoLows: Record<string, import('@shared/types').HistoricalLow> = {
-        '1174180': { amount: 1979, currency: 'EUR', cut: 67, at: '2026-11-25T00:00:00Z', isCurrentLow: true },
+        '1174180': { amount: 1979, currency: 'CAD', cut: 67, at: '2026-11-25T00:00:00Z', isCurrentLow: true },
         '1245620': { amount: 1199, currency: 'CAD', cut: 85, at: '2026-11-28T00:00:00Z', isCurrentLow: true },
         '292030': { amount: 1119, currency: 'CAD', cut: 80, at: '2026-11-28T00:00:00Z', isCurrentLow: true },
-        '367520': { amount: 739, currency: 'EUR', cut: 50, at: '2025-12-20T00:00:00Z', isCurrentLow: false },
+        '367520': { amount: 739, currency: 'CAD', cut: 50, at: '2025-12-20T00:00:00Z', isCurrentLow: false },
       };
       const out: Record<string, import('@shared/types').HistoricalLow> = {};
       for (const id of ids) if (demoLows[id]) out[id] = demoLows[id];
@@ -224,8 +224,8 @@ export function createDemoApi(): SteammmApi {
           title,
           platform: input.platform,
           platformId: pid,
-          steamPrice: input.platform === 'steam' ? { currency: 'EUR', initial: 3999, final: 3999, discount: 0 } : null,
-          epicPrice: input.platform === 'epic' ? { currency: 'EUR', initial: 3999, final: 3999, discount: 0 } : null,
+          steamPrice: input.platform === 'steam' ? { currency: 'CAD', initial: 3999, final: 3999, discount: 0 } : null,
+          epicPrice: input.platform === 'epic' ? { currency: 'CAD', initial: 3999, final: 3999, discount: 0 } : null,
           ...(input.targetPrice ? { targetPrice: input.targetPrice } : {}),
           ...(input.steamUrl ? { steamUrl: input.steamUrl } : {}),
           ...(input.epicUrl ? { epicUrl: input.epicUrl } : {}),
@@ -540,7 +540,7 @@ export function createDemoApi(): SteammmApi {
     windowMaterialSupported: () => false,
     setWindowMaterial: () => undefined,
     setTitleBarSymbolColor: () => undefined,
-    getWindowState: async () => ({ maximized: false }),
+    getWindowState: async () => ({ maximized: false, fullScreen: typeof document !== 'undefined' && Boolean(document.fullscreenElement) }),
     onWindowState: () => () => undefined,
     // Hors Electron : le zoom passe par la propriété CSS (appearance.ts) ; window.steammm est absent.
     setZoom: () => undefined,
