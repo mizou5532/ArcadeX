@@ -16,6 +16,7 @@ import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt } from './steam/api';
 import path from 'node:path';
+import { borrowTwinArt, epicGamesNeedingArt, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { openSteamQuietly } from './steam/quiet';
@@ -63,6 +64,8 @@ export interface LibraryDeps {
   steamLog?: (steamPath: string) => Promise<string[]>;
   /** Octets déjà téléchargés pour un jeu (dossier steamapps/downloading). */
   steamDownloadedBytes?: (dir: string) => Promise<number>;
+  /** Recherche de la boutique Steam (jaquettes Epic de secours). */
+  steamStoreSearch?: StoreSearch;
 }
 
 const ENRICH_BATCH = 10;
@@ -176,6 +179,7 @@ export class LibraryService extends EventEmitter {
   private steamQueue: SteamUpdateQueue | null = null;
   private steamLogTail: { path: string; tail: ContentLogTail } | null = null;
   private lastSteamEmit = 0;
+  private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
 
   private watching = false;
@@ -439,6 +443,7 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
         await this.syncWatch();
         this.startEnrichment();
+        void this.fillMissingEpicArt();
         if (this.refreshQueued) {
           this.refreshQueued = false;
           void this.refresh();
@@ -459,6 +464,24 @@ export class LibraryService extends EventEmitter {
     if (this.isDemo || this.inflight) return;
     const last = this.refreshedAt ? Date.parse(this.refreshedAt) : NaN;
     if (Number.isNaN(last) || this.now().getTime() - last > maxAgeMs) await this.refresh();
+  }
+
+  /** Jaquettes Epic absentes du catalogue Epic : images Steam du même jeu (recherche boutique, une fois par jeu). */
+  async fillMissingEpicArt(): Promise<void> {
+    if (this.isDemo) return;
+    let changed = false;
+    for (const g of epicGamesNeedingArt(this.games)) {
+      if (this.artSearched.has(g.id)) continue;
+      this.artSearched.add(g.id);
+      const art = await searchSteamArt(g.title, this.deps.steamStoreSearch).catch(() => null);
+      if (!art) continue;
+      this.patch(g.id, (x) => ({ ...x, art: { ...art, ...x.art } }));
+      changed = true;
+    }
+    if (changed) {
+      await this.persistCache();
+      this.emitChanged();
+    }
   }
 
   /** Refresh after a settings change: never reuse a refresh started with the old settings. */
@@ -499,7 +522,7 @@ export class LibraryService extends EventEmitter {
     }
 
     // Assign before any await: background enrichment may patch this.games meanwhile.
-    const rawGames = [...steamGames, ...epicGames];
+    const rawGames = borrowTwinArt([...steamGames, ...epicGames]);
     const historyChanged = this.recordHistory(rawGames);
     this.games = this.withUserData(rawGames);
     this.errors = errors;

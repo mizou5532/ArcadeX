@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildActivityCalendar, type CalendarCell } from '@shared/activity';
 import { formatPlaytime } from '@shared/format';
 import type { ActivityDay, Game } from '@shared/types';
@@ -25,8 +25,27 @@ function cellTitle(c: CalendarCell): string {
 /**
  * N° 41 : calendrier d'activité façon « contributions » sur les 26 dernières semaines (6 mois).
  */
+/** Cellule 14 px + espace 6 px : nombre de semaines qui tiennent dans la largeur (6 mois à 1 an). */
+const COLUMN_PX = 20;
+export const weeksForWidth = (width: number): number => Math.max(26, Math.min(53, Math.floor((width + 6) / COLUMN_PX)));
+
+function periodLabel(weeks: number): string {
+  if (weeks >= 52) return 'Dernière année';
+  return `${Math.max(6, Math.round(weeks / 4.35))} derniers mois`;
+}
+
 export function ActivityCalendar({ games, activity }: { games: Game[]; activity: ActivityDay[] }) {
-  const cal = useMemo(() => buildActivityCalendar(games, activity, new Date(), 26), [games, activity]);
+  // Remplit toute la largeur de la carte : autant de semaines qu'il en tient (6 mois minimum, 1 an maximum).
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [weekCount, setWeekCount] = useState(26);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => setWeekCount(weeksForWidth(entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const cal = useMemo(() => buildActivityCalendar(games, activity, new Date(), weekCount), [games, activity, weekCount]);
 
   const weeks = useMemo(() => {
     const cols: CalendarCell[][] = [];
@@ -45,7 +64,7 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
         <div>
           <h2 className="m-0 font-display text-xl font-extrabold text-text">Calendrier d'activité</h2>
           <p className="m-0 mt-1 text-xs text-subtle">
-            6 derniers mois (sessions enregistrées, dernières parties et succès débloqués)
+            {periodLabel(weekCount)} (sessions enregistrées, dernières parties et succès débloqués)
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -65,8 +84,8 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-flex gap-1.5" role="grid" aria-label="Jours d'activité">
+      <div ref={gridRef} className="w-full overflow-x-auto pb-1">
+        <div className="flex w-full min-w-max justify-between gap-1.5" role="grid" aria-label="Jours d'activité">
           {weeks.map((week, wi) => (
             <div key={week[0]?.date ?? wi} className="flex flex-col gap-1.5" role="row">
               {week.map((cell) => (

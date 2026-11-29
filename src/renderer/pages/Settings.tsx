@@ -810,6 +810,21 @@ export default function Settings() {
           }}
           className="flex flex-col gap-4"
         >
+          {!settings?.steamgriddb?.configured && (
+            <ol aria-label="Obtenir une clé SteamGridDB, pas à pas" className="m-0 flex list-none flex-col gap-2.5 rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-sm text-soft">
+              {[
+                <>Clique sur <strong className="text-text">« Obtenir une clé sur SteamGridDB »</strong> (en bas) : le site s'ouvre dans ton navigateur. C'est gratuit.</>,
+                <>En haut à droite, clique sur <strong className="text-text">Login</strong>, puis <strong className="text-text">« Sign in through Steam »</strong> : tu te connectes avec ton compte Steam habituel, aucun nouveau mot de passe.</>,
+                <>Tu arrives sur la page <strong className="text-text">API</strong> de tes préférences (sinon : ton avatar › Preferences › API). Clique sur <strong className="text-text">« Generate API Key »</strong>.</>,
+                <>Copie la clé affichée, colle-la dans le champ ci-dessous, puis <strong className="text-text">« Enregistrer la clé »</strong>. Ensuite : clic droit sur un jeu › « Personnaliser les images… ».</>,
+              ].map((step, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent">{i + 1}</span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+          )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="sgdb-key" className="text-sm font-semibold text-text">
               Clé SteamGridDB
