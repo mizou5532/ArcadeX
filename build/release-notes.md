@@ -1,10 +1,11 @@
 ### Nouveautés
 
-- **ArcadeX sur Mac** :
-  - télécharge `ArcadeX-…-arm64.dmg` pour un Mac Apple Silicon (M1, M2…) ou `ArcadeX-…-x64.dmg` pour un Mac Intel ;
-  - au premier lancement, autorise l'appli dans **Réglages Système › Confidentialité et sécurité** (« Ouvrir quand même ») ;
-  - sur Mac, la pastille « Nouvelle version » ouvre cette page de téléchargement.
-- **Jeux compatibles Mac** : un badge « Mac », un filtre **Jouable sur ce Mac**, et « Windows seulement » pour les autres jeux.
-- **Synchronisation PC ↔ Mac**, dans **Réglages › Synchronisation** :
-  - choisis le même dossier cloud sur les deux ordinateurs (OneDrive, iCloud Drive, Dropbox ou Google Drive) ;
-  - sont partagés : favoris, collections, suivi, notes, journal, « À faire », liens, jeux masqués et historique de jeu.
+- **Navigation au clavier partout** :
+  - les flèches sélectionnent un jeu, un bouton ou un menu et passent au suivant (la première flèche sélectionne au lieu de faire défiler) ;
+  - **Entrée** ouvre ou valide, **Échap** ferme un menu ou revient en arrière.
+- **Manette** (Xbox ou PlayStation, reconnue toute seule) :
+  - croix ou stick pour se déplacer, **A** pour valider, **B** pour revenir ;
+  - **LB / RB** pour le jeu précédent / suivant ;
+  - **Menu** pour rechercher.
+- Sur la fiche d'un jeu, jeu précédent / suivant : **Page préc. / Page suiv.** (les flèches servent maintenant à la sélection).
+- Rappel des raccourcis : touche **?**.

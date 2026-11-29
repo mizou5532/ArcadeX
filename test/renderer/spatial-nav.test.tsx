@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { moveFocus, pickNext, useSpatialNavigation, type Box } from '../../src/renderer/spatial-nav';
+import { moveFocus, pickNext, resetFocusMemory, useSpatialNavigation, type Box } from '../../src/renderer/spatial-nav';
 import { dispatchPadAction, padActions, REPEAT_DELAY_MS, REPEAT_EVERY_MS, type PadLike, type PadState } from '../../src/renderer/gamepad';
 
 const box = (left: number, top: number, width = 100, height = 100): Box => ({ left, top, width, height });
@@ -44,6 +44,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   document.documentElement.removeAttribute('data-nav');
+  resetFocusMemory();
 });
 
 function Where() {
@@ -55,7 +56,7 @@ function Page() {
     <main>
       <button data-box="0,0,80,40">Retour</button>
       <input aria-label="Recherche" data-box="100,0,200,40" />
-      <a href="#/game/1" data-nav-default data-box="0,100,150,200">Jeu 1</a>
+      <a href="#/game/1" data-nav-default data-box="0,100,150,200">Jeu 1<button data-box="100,250,40,40">Jouer à Jeu 1</button></a>
       <a href="#/game/2" data-nav-default data-box="170,100,150,200">Jeu 2</a>
       <a href="#/game/3" data-nav-default data-box="0,320,150,200">Jeu 3</a>
       <Where />
@@ -163,4 +164,43 @@ describe('manette', () => {
     dispatchPadAction('Search', search);
     expect(search).toHaveBeenCalled();
   });
+
+  it('ignores non-standard devices (wheels, pedals)', () => {
+    expect(padActions({ ...pad([], [-1, -1]), mapping: '' }, new Map(), 0)).toEqual([]);
+    expect(padActions({ ...pad([13]), mapping: 'standard' }, new Map(), 0)).toEqual(['ArrowDown']);
+  });
+
+  it('moves out of a text field with the gamepad', () => {
+    renderPage();
+    const field = screen.getByLabelText('Recherche');
+    field.focus();
+    dispatchPadAction('ArrowRight', () => undefined);
+    expect(field).not.toHaveFocus();
+  });
+});
+
+describe('mémoire de la sélection', () => {
+  it('never selects the buttons inside the selected cover', () => {
+    renderPage();
+    screen.getByText('Jeu 1', { selector: 'a' }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(screen.getByText('Jeu 3')).toHaveFocus();
+  });
+
+  it('comes back to the button that opened a menu once it closes', () => {
+    renderPage();
+    const opener = screen.getByText('Retour');
+    opener.focus();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('data-box', '0,50,200,100');
+    menu.innerHTML = '<button data-box="0,60,200,30">Trier par nom</button>';
+    document.body.appendChild(menu);
+    (menu.firstChild as HTMLElement).focus();
+    menu.remove();
+    expect(document.activeElement).toBe(document.body);
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' });
+    expect(opener).toHaveFocus();
+  });
+
 });

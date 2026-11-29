@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { setKeyNavMode } from './spatial-nav';
+import { padEvents, setKeyNavMode } from './spatial-nav';
 import { emitToast } from './toast';
 
 /**
@@ -17,7 +17,7 @@ export const REPEAT_DELAY_MS = 350;
 export const REPEAT_EVERY_MS = 110;
 const STICK = 0.55;
 
-export interface PadLike { buttons: readonly { pressed: boolean }[]; axes: readonly number[] }
+export interface PadLike { buttons: readonly { pressed: boolean }[]; axes: readonly number[]; mapping?: string }
 /** Action tenue et moment de son prochain envoi (répétition). */
 export type PadState = Map<PadAction, number>;
 
@@ -39,6 +39,8 @@ function held(pad: PadLike): Set<PadAction> {
  * se répète (350 ms puis toutes les 110 ms) ; les autres boutons ne se répètent pas.
  */
 export function padActions(pad: PadLike, state: PadState, now: number): PadAction[] {
+  // Volants, pédales, joysticks… (disposition non standard) : ignorés, un axe au repos à ±1 enverrait des flèches sans fin.
+  if (pad.mapping !== undefined && pad.mapping !== 'standard') return [];
   const down = held(pad);
   const out: PadAction[] = [];
   for (const a of [...state.keys()]) if (!down.has(a)) state.delete(a);
@@ -64,7 +66,9 @@ export function dispatchPadAction(a: PadAction, openSearch: () => void, doc: Doc
     target.click();
     return;
   }
-  target.dispatchEvent(new KeyboardEvent('keydown', { key: a, bubbles: true, cancelable: true }));
+  const ev = new KeyboardEvent('keydown', { key: a, bubbles: true, cancelable: true });
+  padEvents.add(ev);
+  target.dispatchEvent(ev);
 }
 
 /** Monté une fois (Shell) : lit les manettes quand la fenêtre a le focus. */
@@ -73,9 +77,12 @@ export function useGamepadNavigation({ openSearch }: { openSearch: () => void })
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
     const states = new Map<number, PadState>();
     let frame = 0;
+    const anyPad = () => [...navigator.getGamepads()].some((p) => p?.connected && p.mapping === 'standard');
     const loop = () => {
+      frame = 0;
+      // Pas de manette ou fenêtre en arrière-plan : la boucle s'arrête (relancée au branchement / au retour).
+      if (!document.hasFocus() || !anyPad()) return;
       frame = requestAnimationFrame(loop);
-      if (!document.hasFocus()) return;
       const now = performance.now();
       for (const pad of navigator.getGamepads()) {
         if (!pad || !pad.connected) continue;
@@ -92,13 +99,16 @@ export function useGamepadNavigation({ openSearch }: { openSearch: () => void })
       start();
     };
     const onDisconnect = (e: GamepadEvent) => states.delete(e.gamepad.index);
+    const onFocus = () => start();
     window.addEventListener('gamepadconnected', onConnect);
     window.addEventListener('gamepaddisconnected', onDisconnect);
+    window.addEventListener('focus', onFocus);
     // Manette déjà branchée au lancement (Chromium la signale au premier appui).
-    if ([...navigator.getGamepads()].some((p) => p?.connected)) start();
+    if (anyPad()) start();
     return () => {
       window.removeEventListener('gamepadconnected', onConnect);
       window.removeEventListener('gamepaddisconnected', onDisconnect);
+      window.removeEventListener('focus', onFocus);
       cancelAnimationFrame(frame);
       frame = 0;
     };

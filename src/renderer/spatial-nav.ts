@@ -11,6 +11,9 @@ import { useNavigate } from 'react-router-dom';
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export interface Box { left: number; top: number; width: number; height: number }
 
+/** Touches envoyées par la manette (dispatchPadAction) : elles ne font rien dans un champ, on y déplace la sélection. */
+export const padEvents = new WeakSet<Event>();
+
 const KEY_DIR: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 /**
@@ -66,7 +69,8 @@ export function navScope(doc: Document = document): ParentNode {
 
 function candidates(scope: ParentNode, except: Element | null): { item: HTMLElement; box: Box }[] {
   return [...scope.querySelectorAll<HTMLElement>(FOCUSABLE)]
-    .filter((el) => el !== except && visible(el))
+    // Ni l'élément sélectionné, ni ce qu'il contient (boutons « Jouer » / « … » d'une jaquette), ni ce qui le contient.
+    .filter((el) => el !== except && !(except && (except.contains(el) || el.contains(except))) && visible(el))
     .map((el) => {
       const r = el.getBoundingClientRect();
       return { item: el, box: { left: r.left, top: r.top, width: r.width, height: r.height } };
@@ -104,12 +108,56 @@ export function setKeyNavMode(on: boolean): void {
   else root.removeAttribute('data-nav');
 }
 
+/**
+ * Mémoire de la sélection : le dernier élément sélectionné (et sa position) et l'élément qui a ouvert
+ * la fenêtre / le menu en cours. Quand un menu se ferme ou qu'une section se replie, la sélection
+ * retombe sur la page : la flèche suivante repart de là, pas de la première jaquette.
+ */
+const memory: { last: HTMLElement | null; lastBox: Box | null; opener: HTMLElement | null } = { last: null, lastBox: null, opener: null };
+const layerOf = (el: Element | null) => el?.closest('[role="dialog"], [role="menu"], [aria-modal="true"]') ?? null;
+
+export function rememberFocus(el: Element | null): void {
+  if (!(el instanceof HTMLElement) || el === document.body) return;
+  const prev = memory.last;
+  // Entrée dans une fenêtre / un menu depuis la page : on retient qui l'a ouvert.
+  if (layerOf(el) && prev && !layerOf(prev)) memory.opener = prev;
+  memory.last = el;
+  const r = el.getBoundingClientRect();
+  memory.lastBox = { left: r.left, top: r.top, width: r.width, height: r.height };
+}
+
+export function resetFocusMemory(): void {
+  memory.last = null;
+  memory.lastBox = null;
+  memory.opener = null;
+}
+
 /** Traite une flèche : true si la sélection a bougé (ou a été posée). */
 export function moveFocus(dir: Direction, doc: Document = document): boolean {
   const scope = navScope(doc);
   const active = doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body ? doc.activeElement : null;
   const inScope = active && (scope === doc || (scope as Element).contains(active)) && visible(active);
   if (!inScope) {
+    const inside = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && visible(el) && (scope === doc || (scope as Element).contains(el));
+    // Menu / fenêtre refermé : retour sur ce qui l'avait ouvert, sinon sur le dernier élément sélectionné.
+    if (scope === doc && inside(memory.opener)) {
+      const back = memory.opener;
+      memory.opener = null;
+      focusEl(back);
+      return true;
+    }
+    if (inside(memory.last)) {
+      focusEl(memory.last);
+      return true;
+    }
+    // L'élément a disparu (section repliée…) : on repart de sa position.
+    if (memory.lastBox) {
+      const near = pickNext(memory.lastBox, candidates(scope, null), dir);
+      if (near) {
+        focusEl(near);
+        return true;
+      }
+    }
     const first = firstTarget(scope);
     if (!first) return false;
     focusEl(first);
@@ -138,15 +186,20 @@ export function useSpatialNavigation(): void {
       if (dir) {
         if (e.shiftKey) return;
         setKeyNavMode(true);
-        // Champs : les flèches déplacent le curseur ; ↑ / ↓ sortent d'un champ d'une ligne.
-        if (isTextField(target) && (target.tagName !== 'INPUT' || dir === 'left' || dir === 'right')) return;
-        if (target?.closest('[role="slider"], input[type="range"]')) return;
+        // Champs : les flèches déplacent le curseur ; ↑ / ↓ sortent d'un champ d'une ligne. Curseurs (taille) :
+        // ← / → leur reviennent. Touches simulées (manette) : elles ne font rien dans un champ, on déplace donc la sélection.
+        if (!padEvents.has(e)) {
+          if (isTextField(target) && (target.tagName !== 'INPUT' || dir === 'left' || dir === 'right')) return;
+          if ((dir === 'left' || dir === 'right') && target?.closest('[role="slider"], input[type="range"]')) return;
+        }
         if (moveFocus(dir)) e.preventDefault();
         return;
       }
       if (e.key === 'Escape') {
-        if (layerOpenAtEscape || isTextField(target)) {
-          if (isTextField(target)) (target as HTMLElement).blur();
+        // Dans un champ (texte, liste, curseur…), Échap / B le quitte seulement.
+        const field = target?.closest('input, select, textarea, [contenteditable="true"], [role="slider"]');
+        if (layerOpenAtEscape || field) {
+          if (field instanceof HTMLElement) field.blur();
           return;
         }
         if (window.location.hash.replace(/^#/, '') !== '/' && window.history.length > 1) {
@@ -158,12 +211,15 @@ export function useSpatialNavigation(): void {
       if (e.key === 'Tab' || e.key === 'Enter') setKeyNavMode(true);
     };
     const onMouse = () => setKeyNavMode(false);
+    const onFocusIn = (e: FocusEvent) => rememberFocus(e.target as Element | null);
+    document.addEventListener('focusin', onFocusIn);
     window.addEventListener('keydown', onCapture, true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('mousemove', onMouse, { passive: true });
     window.addEventListener('mousedown', onMouse, { passive: true });
     return () => {
       window.removeEventListener('keydown', onCapture, true);
+      document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('mousemove', onMouse);
       window.removeEventListener('mousedown', onMouse);

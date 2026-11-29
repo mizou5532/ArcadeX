@@ -296,7 +296,10 @@ export default function Library() {
 
   // N° 11 : flèches entre les jaquettes (ou lignes en vue Liste).
   const onGridKeyDown = (e: React.KeyboardEvent) => {
-    const from = Number((e.target as HTMLElement).getAttribute?.('data-index'));
+    // Seulement depuis une jaquette (ou une ligne) elle-même, pas depuis un de ses boutons.
+    const rawIndex = (e.target as HTMLElement).getAttribute?.('data-index');
+    if (rawIndex === null || rawIndex === undefined) return;
+    const from = Number(rawIndex);
     const stepMap =
       display.mode === 'list'
         ? { ArrowDown: 1, ArrowUp: -1 }
