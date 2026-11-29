@@ -932,6 +932,23 @@ describe('LibraryService — vitesse de téléchargement (n° 68)', () => {
   });
 });
 
+describe('LibraryService — « Jouer » discret', () => {
+  it('lance Steam et Epic sans fenêtre au premier plan, et rend la main au lancement normal en démo', async () => {
+    const steamQuiet = vi.fn(async () => undefined);
+    const epicQuiet = vi.fn(async () => undefined);
+    const { storage, service } = setup({ steamPath: async () => 'C:\\Steam', steamQuiet, epicQuiet, isEpicRunning: async () => false });
+    await storage.writeCache({
+      games: [game('steam:440', { installed: true }), game('epic:sol', { platform: 'epic', installed: true, epic: { namespace: 'ns', catalogItemId: 'cat', appName: 'Sol' } })],
+      refreshedAt: null,
+    });
+    expect(await service.playQuietly('steam:440')).toBe(true);
+    expect(steamQuiet).toHaveBeenCalledWith('steam://rungameid/440', 'C:\\Steam', expect.any(Boolean), undefined, { mainWindowOnly: true });
+    expect(await service.playQuietly('epic:sol')).toBe(true);
+    expect(epicQuiet).toHaveBeenCalledWith('com.epicgames.launcher://apps/ns%3Acat%3ASol?action=launch&silent=true', false);
+    expect(await service.playQuietly('steam:inconnu')).toBe(false);
+  });
+});
+
 describe('LibraryService — temps de jeu Epic chronométré (A2)', () => {
   it('reconnaît un jeu Epic lancé par son dossier et affiche le temps suivi', async () => {
     let paths = ['C:\\Windows\\explorer.exe', 'D:\\Epic Games\\SolCesto\\SolCesto.exe'];

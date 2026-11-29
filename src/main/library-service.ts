@@ -19,9 +19,9 @@ import path from 'node:path';
 import { borrowTwinArt, epicGamesNeedingArt, findSteamAppId, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
-import { openSteamQuietly } from './steam/quiet';
+import { openEpicQuietly, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
-import { epicGameFromPaths } from './launcher';
+import { epicGameFromPaths, isEpicLauncherRunning, launchUrl } from './launcher';
 import { SteamUpdateQueue } from './steam/update-queue';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
@@ -63,7 +63,10 @@ export interface LibraryDeps {
   };
   searchArt?: typeof searchSteamGridDb;
   /** Envoi discret d'une commande à Steam (sans le mettre au premier plan). */
-  steamQuiet?: (url: string, steamPath: string, steamRunning: boolean) => Promise<void>;
+  steamQuiet?: (url: string, steamPath: string, steamRunning: boolean, deps?: undefined, opts?: { mainWindowOnly?: boolean }) => Promise<void>;
+  /** « Jouer » un jeu Epic sans mettre le lanceur Epic au premier plan. */
+  epicQuiet?: (url: string, epicRunning: boolean) => Promise<void>;
+  isEpicRunning?: () => Promise<boolean>;
   /** Nouvelles lignes du journal de téléchargement de Steam (remplaçable dans les tests). */
   steamLog?: (steamPath: string) => Promise<string[]>;
   /** Octets déjà téléchargés pour un jeu (dossier steamapps/downloading). */
@@ -918,6 +921,30 @@ export class LibraryService extends EventEmitter {
       .filter((g): g is Game => !!g && g.platform === 'steam' && g.installed)
       .map((g) => g.platformId);
     await this.ensureSteamQueue(steamPath).enqueue(appIds);
+  }
+
+  /**
+   * « Jouer » sans que Steam ou le lanceur Epic passe au premier plan. Rend false quand ce n'est pas
+   * possible (mode démo, autre système que Windows, Steam introuvable) : l'appelant lance alors normalement.
+   */
+  async playQuietly(id: string): Promise<boolean> {
+    await this.init();
+    if (this.isDemo) return false;
+    const quietSteam = this.deps.steamQuiet ?? (process.platform === 'win32' ? openSteamQuietly : null);
+    const quietEpic = this.deps.epicQuiet ?? (process.platform === 'win32' ? openEpicQuietly : null);
+    const g = this.rawGame(id);
+    if (!g) return false;
+    if (g.platform === 'steam') {
+      const steamPath = await this.steamPath();
+      if (!steamPath || !quietSteam || !/^\d+$/.test(g.platformId)) return false;
+      const running = await this.deps.isSteamRunning().catch(() => true);
+      await quietSteam(`steam://rungameid/${g.platformId}`, steamPath, running, undefined, { mainWindowOnly: true });
+      return true;
+    }
+    if (!g.epic || !quietEpic) return false;
+    const running = await (this.deps.isEpicRunning ?? isEpicLauncherRunning)().catch(() => true);
+    await quietEpic(launchUrl(g, 'play'), running);
+    return true;
   }
 
   /** Jeux Steam en cours de mise à jour par Steammm (pour la boucle de suivi). */

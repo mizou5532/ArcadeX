@@ -25,6 +25,8 @@ public static class SteammmWin {
   [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr h);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int cmd);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  public static string Title(long h) { var s = new System.Text.StringBuilder(256); GetWindowText(new IntPtr(h), s, 256); return s.ToString(); }
   public static List<long> Visible(HashSet<uint> pids) {
     var r = new List<long>();
     EnumWindows((h, l) => {
@@ -36,23 +38,27 @@ public static class SteammmWin {
   }
 }
 "@
+$procs = ($env:STEAMMM_PROCS -split ',') | Where-Object { $_ }
 function Get-SteamPids {
   $s = New-Object 'System.Collections.Generic.HashSet[uint32]'
-  Get-Process steam, steamwebhelper | ForEach-Object { [void]$s.Add([uint32]$_.Id) }
+  Get-Process -Name $procs | ForEach-Object { [void]$s.Add([uint32]$_.Id) }
   return ,$s
 }
 $before = New-Object 'System.Collections.Generic.HashSet[long]'
 foreach ($h in [SteammmWin]::Visible((Get-SteamPids))) { [void]$before.Add($h) }
-$running = $env:STEAMMM_STEAM_RUNNING -eq '1'
-if ($running) { $argList = @($env:STEAMMM_URL) } else { $argList = @('-silent', $env:STEAMMM_URL) }
-Start-Process -FilePath $env:STEAMMM_STEAM_EXE -ArgumentList $argList
-$seconds = 12
-if (-not $running) { $seconds = 40 }
-$end = (Get-Date).AddSeconds($seconds)
+if ($env:STEAMMM_LAUNCH_EXE) {
+  if ($env:STEAMMM_SILENT -eq '1') { $argList = @('-silent', $env:STEAMMM_URL) } else { $argList = @($env:STEAMMM_URL) }
+  Start-Process -FilePath $env:STEAMMM_LAUNCH_EXE -ArgumentList $argList
+} else {
+  Start-Process $env:STEAMMM_URL
+}
+$end = (Get-Date).AddSeconds([int]$env:STEAMMM_SECONDS)
 while ((Get-Date) -lt $end) {
   Start-Sleep -Milliseconds 200
   foreach ($h in [SteammmWin]::Visible((Get-SteamPids))) {
-    if (-not $before.Contains($h)) { [void][SteammmWin]::ShowWindowAsync([IntPtr]$h, 6) }
+    if ($before.Contains($h)) { continue }
+    if ($env:STEAMMM_TITLE -and ([SteammmWin]::Title($h) -notmatch $env:STEAMMM_TITLE)) { continue }
+    [void][SteammmWin]::ShowWindowAsync([IntPtr]$h, 6)
   }
 }
 `;
@@ -78,15 +84,57 @@ export function isAllowedSteamUrl(url: string): boolean {
   return /^steam:\/\/(validate|install|rungameid|open\/[a-z]+)\/?\d*$/.test(url);
 }
 
-/**
- * Lance la commande discrètement. La promesse se résout dès que la commande est partie ; la
- * surveillance des fenêtres continue en arrière-plan quelques secondes.
- */
-export async function openSteamQuietly(url: string, steamPath: string, steamRunning: boolean, deps: QuietDeps = {}): Promise<void> {
-  if (!isAllowedSteamUrl(url)) throw new Error('Commande Steam non autorisée');
-  const env = { STEAMMM_URL: url, STEAMMM_STEAM_EXE: steamExePath(steamPath), STEAMMM_STEAM_RUNNING: steamRunning ? '1' : '0' };
+/** Lien de lancement Epic accepté (identifiants encodés, aucun texte libre). */
+export function isAllowedEpicUrl(url: string): boolean {
+  return /^com\.epicgames\.launcher:\/\/apps\/[\w.%-]+\?action=launch&silent=true$/.test(url);
+}
+
+async function runQuiet(env: Record<string, string>, deps: QuietDeps): Promise<void> {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', encodedQuietScript()];
   void (deps.run ?? runHidden)('powershell.exe', args, env);
   // Laisse le temps à PowerShell de compiler l'aide et d'envoyer la commande.
   await new Promise((r) => setTimeout(r, deps.run ? 0 : 2500));
+}
+
+export interface QuietOptions {
+  /** « Jouer » : ne réduire que la fenêtre principale (une fenêtre qui pose une question reste visible). */
+  mainWindowOnly?: boolean;
+}
+
+/**
+ * Lance la commande discrètement. La promesse se résout dès que la commande est partie ; la
+ * surveillance des fenêtres continue en arrière-plan quelques secondes.
+ */
+export async function openSteamQuietly(url: string, steamPath: string, steamRunning: boolean, deps: QuietDeps = {}, opts: QuietOptions = {}): Promise<void> {
+  if (!isAllowedSteamUrl(url)) throw new Error('Commande Steam non autorisée');
+  await runQuiet(
+    {
+      STEAMMM_URL: url,
+      STEAMMM_LAUNCH_EXE: steamExePath(steamPath),
+      STEAMMM_SILENT: steamRunning ? '0' : '1',
+      STEAMMM_PROCS: 'steam,steamwebhelper',
+      STEAMMM_SECONDS: steamRunning ? '12' : '40',
+      STEAMMM_TITLE: opts.mainWindowOnly ? '^(Steam|Amis|Friends List|Liste d.amis)$' : '',
+    },
+    deps,
+  );
+}
+
+/**
+ * « Jouer » un jeu Epic sans que le lanceur Epic passe au premier plan : sa fenêtre principale est
+ * réduite si elle apparaît (le jeu, lui, s'ouvre normalement).
+ */
+export async function openEpicQuietly(url: string, epicRunning: boolean, deps: QuietDeps = {}): Promise<void> {
+  if (!isAllowedEpicUrl(url)) throw new Error('Commande Epic non autorisée');
+  await runQuiet(
+    {
+      STEAMMM_URL: url,
+      STEAMMM_LAUNCH_EXE: '',
+      STEAMMM_SILENT: '0',
+      STEAMMM_PROCS: 'EpicGamesLauncher,EpicWebHelper',
+      STEAMMM_SECONDS: epicRunning ? '15' : '60',
+      STEAMMM_TITLE: '^(Epic Games Launcher|Lanceur Epic Games)$',
+    },
+    deps,
+  );
 }

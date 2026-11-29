@@ -47,6 +47,17 @@ export async function isSteamRunning(platform: NodeJS.Platform = process.platfor
   }
 }
 
+/** « Jouer » discret : le lanceur Epic tourne-t-il déjà ? (Windows seulement) */
+export async function isEpicLauncherRunning(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<boolean> {
+  if (platform !== 'win32') return false;
+  try {
+    const out = await run('tasklist', ['/FI', 'IMAGENAME eq EpicGamesLauncher.exe', '/NH']);
+    return /^EpicGamesLauncher\.exe\s/im.test(out);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A2 : chemins des programmes en cours (Windows), pour reconnaître un jeu Epic lancé
  * (Epic ne publie pas le jeu en cours comme Steam le fait avec RunningAppID).

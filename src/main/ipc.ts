@@ -95,6 +95,11 @@ export function registerIpc(
     },
     play: async (id) => {
       const gid = str(id);
+      // Lancement discret : Steam / le lanceur Epic ne passent pas au premier plan.
+      if (service.playQuietly && (await service.playQuietly(gid))) {
+        await service.markLaunched?.(gid);
+        return;
+      }
       await launch(gid, 'play');
       await service.markLaunched?.(gid);
     },
