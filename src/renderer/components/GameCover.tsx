@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent } from 'react';
-import { Check, Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
+import { Check, Download, MoreHorizontal, Play, Puzzle, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { hasUpdate, isMacCompatible } from '@shared/library';
 import { api } from '../bridge';
@@ -147,6 +147,15 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
         {api.platform() === 'darwin' && isMacCompatible(game) === true && (
           <span className="absolute bottom-2 left-2 rounded-full bg-bg/75 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm" title="Jouable sur ce Mac">
             Mac
+          </span>
+        )}
+        {(game.workshopModCount ?? 0) > 0 && (
+          <span
+            className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-bg/80 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm tabular-nums"
+            title={`${game.workshopModCount} mod${game.workshopModCount! > 1 ? 's' : ''} Workshop`}
+          >
+            <Puzzle size={10} aria-hidden />
+            {game.workshopModCount}
           </span>
         )}
 

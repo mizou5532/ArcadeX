@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, FolderOpen, LayoutList } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, LayoutList, Puzzle } from 'lucide-react';
 import { formatBytes, formatLastPlayed } from '@shared/format';
 import { isTechnicalCategory, queryGames, similarGames, sortGames } from '@shared/library';
 import type { Game, NewsItem } from '@shared/types';
@@ -482,6 +482,67 @@ export default function GameDetail() {
                   <GamePrices game={game} dlc={details ? (details.dlc ?? (isSteam ? null : [])) : undefined} />
                 </DetailSection>
               );
+            case 'workshop': {
+              if (!isSteam) return null;
+              const mods = details?.workshopMods ?? [];
+              if (mods.length === 0 && !game.installed) return null;
+              const totalSize = mods.reduce((s, m) => s + (m.size ?? 0), 0);
+              const workshopUrl = `https://steamcommunity.com/app/${game.platformId}/workshop/`;
+              return (
+                <DetailSection key={id} card title="Mods Workshop" collapsedByDefault={collapsed} resetKey={rk}>
+                  <aside aria-label="Mods Workshop" className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
+                        <Puzzle size={20} className="text-accent" aria-hidden />
+                        Mods Workshop
+                      </h2>
+                      {mods.length > 0 && (
+                        <span className="text-xs font-semibold text-subtle tabular-nums">
+                          {mods.length} mod{mods.length > 1 ? 's' : ''}
+                          {totalSize > 0 ? ` · ${formatBytes(totalSize)}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    {mods.length > 0 ? (
+                      <ul className="m-0 flex max-h-[260px] list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1">
+                        {mods.map((mod) => (
+                          <li key={mod.id}>
+                            <button
+                              type="button"
+                              onClick={() => void api.openExternalUrl(mod.url).catch((e) => toast(e instanceof Error ? e.message : String(e)))}
+                              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[12px] px-2 py-1.5 text-left hover:bg-fg/[.04]"
+                            >
+                              <span className="flex min-w-0 flex-col">
+                                <span className="truncate text-sm font-medium text-text">{mod.title}</span>
+                                {mod.updatedAt && (
+                                  <span className="text-[11px] text-subtle">
+                                    Mis à jour le {new Date(mod.updatedAt).toLocaleDateString('fr-FR')}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-subtle">
+                                {mod.size ? formatBytes(mod.size) : ''}
+                                <ExternalLink size={11} aria-hidden />
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="m-0 text-sm text-subtle">Aucun mod Workshop installé pour ce jeu.</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void api.openExternalUrl(workshopUrl).catch((e) => toast(e instanceof Error ? e.message : String(e)))}
+                      className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-steam hover:underline"
+                    >
+                      Ouvrir le Workshop Steam
+                      <ExternalLink size={12} aria-hidden />
+                    </button>
+                  </aside>
+                </DetailSection>
+              );
+            }
             case 'my-screenshots':
               if (localScreenshots.length === 0) return null;
               return (

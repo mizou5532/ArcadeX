@@ -20,6 +20,7 @@ import path from 'node:path';
 import { borrowTwinArt, epicGamesNeedingArt, findSteamMatch, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
+import { readGameWorkshopMods } from './steam/workshop';
 import { openEpicQuietly, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
 import { epicGameFromPaths, isEpicLauncherRunning, launchUrl } from './launcher';
@@ -908,11 +909,12 @@ export class LibraryService extends EventEmitter {
     const loadShots = this.deps.readSteamScreenshots ?? readLocalSteamScreenshots;
     const sp = await this.steamPath();
     const loadDlc = this.deps.steamDlc ?? ((appId: string) => getDlcs(appId));
-    const [achievements, news, localScreenshots, dlc] = await Promise.all([
+    const [achievements, news, localScreenshots, dlc, workshopMods] = await Promise.all([
       steam ? loadAchievements(steam.apiKey, steam.steamId, g.platformId).catch(() => null) : Promise.resolve(null),
       loadNews(g.platformId).catch(() => null),
       sp ? loadShots(sp, g.platformId, steam?.steamId).catch(() => []) : Promise.resolve([]),
       loadDlc(g.platformId).catch(() => null),
+      sp ? readGameWorkshopMods(sp, g.platformId).catch(() => []) : Promise.resolve([]),
     ]);
     let game = g;
     if (achievements) {
@@ -938,6 +940,7 @@ export class LibraryService extends EventEmitter {
     const history = this.gameHistory(id);
     if (history) out.history = history;
     if (localScreenshots.length > 0) out.localScreenshots = localScreenshots;
+    if (workshopMods.length > 0) out.workshopMods = workshopMods;
     return out;
   }
 

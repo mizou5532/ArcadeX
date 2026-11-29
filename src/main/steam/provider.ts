@@ -2,6 +2,7 @@ import type { Game, SourceError } from '@shared/types';
 import { HttpError } from '../http';
 import { getOwnedGames, getStoreAssets, steamArt, type OwnedGame } from './api';
 import { readInstalledSteamApps, type InstalledSteamApp } from './local';
+import { readInstalledWorkshopCounts } from './workshop';
 import { isSteamTool } from './tools';
 
 function toError(e: unknown): SourceError {
@@ -29,9 +30,13 @@ export async function loadSteamGames(
     }
   }
   let installed: InstalledSteamApp[] = [];
+  let workshopCounts = new Map<string, number>();
   if (steamPath) {
     try {
-      installed = await readInstalledSteamApps(steamPath);
+      [installed, workshopCounts] = await Promise.all([
+        readInstalledSteamApps(steamPath),
+        readInstalledWorkshopCounts(steamPath).catch(() => new Map<string, number>()),
+      ]);
     } catch (err) {
       console.warn('[steam] failed to read local manifests:', err instanceof Error ? err.message : String(err));
       installed = [];
@@ -59,6 +64,8 @@ export async function loadSteamGames(
       game.sizeOnDisk = i.sizeOnDisk;
       if (i.install && Object.keys(i.install).length > 0) game.install = i.install;
     }
+    const modCount = workshopCounts.get(appId);
+    if (modCount && modCount > 0) game.workshopModCount = modCount;
     if (o?.playtime2Weeks && o.playtime2Weeks > 0) game.playtime2Weeks = o.playtime2Weeks;
     return game;
   });

@@ -164,6 +164,8 @@ function toGame(r: Row): Game {
     game.userRating = 5;
   } else if (game.id === 'steam:2379780') {
     game.status = 'playing';
+  } else if (game.id === 'steam:367520') {
+    game.workshopModCount = 3;
   }
   return game;
 }
@@ -241,6 +243,13 @@ export function demoDetails(id: string): GameDetails {
     : [];
   if (game.id === 'steam:1030300' && game.art.hero && game.art.header) {
     details.localScreenshots = [game.art.header, game.art.hero];
+  }
+  if (game.id === 'steam:367520') {
+    details.workshopMods = [
+      { id: '2980142101', title: 'Custom Knight (Textures HD)', size: 48_200_000, updatedAt: '2026-10-12T18:00:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142101' },
+      { id: '2980142102', title: 'Benchwarp & Raccourcis', size: 3_400_000, updatedAt: '2026-09-25T14:30:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142102' },
+      { id: '2980142103', title: 'Pack Musiques Orchestrales', size: 142_000_000, updatedAt: '2026-08-03T09:15:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142103' },
+    ];
   }
   return details;
 }

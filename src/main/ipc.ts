@@ -130,7 +130,8 @@ export function registerIpc(
       if (
         !u.startsWith('https://store.epicgames.com/') &&
         !u.startsWith('https://store.steampowered.com/') &&
-        !u.startsWith('https://isthereanydeal.com/')
+        !u.startsWith('https://isthereanydeal.com/') &&
+        !u.startsWith('https://steamcommunity.com/')
       ) {
         throw new Error('Lien non autorisé');
       }

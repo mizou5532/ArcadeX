@@ -86,14 +86,24 @@ export interface Game {
   /** N° 80 : prix réellement payé (centimes, 0 = gratuit/offert) et date d'achat (YYYY-MM-DD). */
   paidPrice?: number;
   purchasedAt?: string;
+  /** N° 81 : nombre de mods Steam Workshop souscrits localement pour ce jeu. */
+  workshopModCount?: number;
 }
 /** N° 80 : prix payé et date d'achat saisis par l'utilisateur. */
 export interface GamePurchase {
   paidPrice?: number | null;
   purchasedAt?: string | null;
 }
+/** N° 81 : mod Steam Workshop installé / souscrit (lu depuis appworkshop_<appId>.acf). */
+export interface WorkshopMod {
+  id: string;
+  title: string;
+  size?: number;
+  updatedAt?: string;
+  url: string;
+}
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
-export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory; dlc?: Dlc[] | null }
+export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory; dlc?: Dlc[] | null; workshopMods?: WorkshopMod[] }
 export interface SourceError { source: Platform | 'igdb'; code: 'private-profile' | 'auth' | 'network' | 'bad-key' | 'unknown'; message: string }
 /** N° 41 : activité enregistrée pour une journée (YYYY-MM-DD). */
 export interface ActivityDay { date: string; minutes: number; games: string[] }
