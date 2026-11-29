@@ -936,6 +936,12 @@ export default function Settings() {
             onChange={(on) => changeSystem({ notifications: on })}
           />
           <AppearanceSwitch
+            label="Mettre en pause les mises à jour pendant le jeu"
+            hint="Suspend automatiquement les téléchargements gérés par ArcadeX dès qu’un jeu se lance et les reprend à la fin"
+            on={systemPrefs.autoPauseUpdates !== false}
+            onChange={(on) => changeSystem({ autoPauseUpdates: on })}
+          />
+          <AppearanceSwitch
             label="Discord Rich Presence"
             hint="Affiche le jeu en cours (nom, plateforme et temps écoulé) dans ton statut Discord local"
             on={systemPrefs.discordRpc === true}

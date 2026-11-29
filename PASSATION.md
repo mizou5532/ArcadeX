@@ -4,7 +4,7 @@
 > Ce fichier dit ce qui a été fait, ce qui est en cours et ce qui reste à faire.
 > **Mets-le à jour à la fin de chaque étape** (section « État » + « Journal »), puis commit + push.
 
-Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 en cours** (n° 71, 72, 82, 83, 86 faits ; prochain : n° 89).
+Dernière mise à jour : 2026-11-29 — Chantier n° 71 à 91 : Lot 1 publié (`v0.3.51`), **Lot 2 en cours** (n° 71, 72, 82, 83, 86, 89 faits ; prochain : n° 78).
 
 
 ## 0. Reprise (à lire en premier — état au 2026-11-28)
@@ -427,9 +427,9 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 | 72 | Wishlist unifiée Steam + Epic et alertes de rabais | ✅ fait (`b15232b`) — `src/shared/wishlist.ts`, `src/main/wishlist-service.ts` (import Steam groupé + ajouts manuels, prix via `getPrices`, cache `cache/wishlist.json` TTL 6 h), page `/wishlist` (prix Steam/Epic côte à côte, seuil réglable, prix cible, IsThereAnyDeal, conseil soldes Steam n° 87), pastille alerte dans `TopBar` et `BrumeSidebar`. |
 | 82 | Boutique : « Meilleures offres du moment » | ✅ fait (`af66fd8`) — `src/main/steam/specials.ts` (un seul appel `featuredcategories?cc=CA&l=french`, cache 6 h, prix CAD), rangée sur `Home.tsx` avec seuil réglable (`−50 %+`, `−75 %+`, `−80 %+`). |
 | 83 | Boutique : « Ta wishlist en promo » (après le 72) | ✅ fait (`89b86c8`) — rangée « Ta wishlist en promo » sur `Home.tsx` réutilisant `useWishlist()` et `discountedWishlistItems()` du n° 72 (0 appel réseau supplémentaire), triée par rabais décroissant avec prix avant/après. |
-| 86 | Boutique : badge « Plus bas prix historique » (IsThereAnyDeal) | ✅ fait — `src/main/itad.ts` (`ItadLowService` : 2 requêtes POST groupées lookup + overview, cache disque `cache/itad-lows.json` TTL 12 h, repli silencieux), hook `useHistoricalLows` groupé sur `Wishlist.tsx`, `Home.tsx` et `GamePrices.tsx`. |
-| 89 | Pause automatique des mises à jour pendant le jeu | ⬜ à faire (prochain) |
-| 78 | Recommandations personnalisées | ⬜ à faire |
+| 86 | Boutique : badge « Plus bas prix historique » (IsThereAnyDeal) | ✅ fait (`949e15b`) — `src/main/itad.ts` (`ItadLowService` : 2 requêtes POST groupées lookup + overview, cache disque `cache/itad-lows.json` TTL 12 h, repli silencieux), hook `useHistoricalLows` groupé sur `Wishlist.tsx`, `Home.tsx` et `GamePrices.tsx`. |
+| 89 | Pause automatique des mises à jour pendant le jeu | ✅ fait — `SystemPrefs.autoPauseUpdates` (vrai par défaut, interrupteur dans `Settings.tsx`), `SteamUpdateQueue.pause/resume`, pause/reprise auto des mises à jour Steam et Epic (Legendary) dans `LibraryService.pollRunningGame()`. |
+| 78 | Recommandations personnalisées | ⬜ à faire (prochain) |
 | 88 | Collections intelligentes | ⬜ à faire |
 | 80 | Prix réellement payé par jeu | ⬜ à faire |
 | 81 | Suivi des mods Workshop | ⬜ à faire |
@@ -537,3 +537,4 @@ Source : `docs/ameliorations-souhaitees.md` (dictée par le propriétaire le 202
 - 2026-11-29 — **N° 82 fait (Lot 2, cible v0.3.52)** : « Meilleures offres du moment » (`src/main/steam/specials.ts`, une requête `featuredcategories?cc=CA&l=french`, cache 6 h, prix en CAD, rangée sur `Home.tsx` avec seuil réglable `−50 %+` / `−75 %+` / `−80 %+`). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 83** (« Ta wishlist en promo »).
 - 2026-11-29 — **N° 83 fait (Lot 2, cible v0.3.52)** : rangée « Ta wishlist en promo » sur `Home.tsx` réutilisant `useWishlist()` et `discountedWishlistItems()` du n° 72 (zéro appel réseau supplémentaire, triée par % de rabais avec prix avant/après). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 86** (badge « Plus bas prix historique » via IsThereAnyDeal).
 - 2026-11-29 — **N° 86 fait (Lot 2, cible v0.3.52)** : badge « Plus bas historique » via IsThereAnyDeal (`src/main/itad.ts`, `ItadLowService` avec requêtes groupées lookup + overview, cache disque `cache/itad-lows.json` TTL 12 h et repli silencieux ; hook groupé `useHistoricalLows` sur `Wishlist.tsx`, `Home.tsx` et `GamePrices.tsx`). 101 fichiers / 651 tests OK, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 89** (pause automatique des mises à jour pendant le jeu).
+- 2026-11-29 — **N° 89 fait (Lot 2, cible v0.3.52)** : pause automatique des mises à jour pendant le jeu (`SystemPrefs.autoPauseUpdates` activé par défaut + interrupteur dans Réglages › Windows/Mac, `SteamUpdateQueue.pause/resume`, suspension/reprise automatique des mises à jour Steam et Epic/Legendary dans `LibraryService.pollRunningGame()`). Tests ciblés, typecheck, build et vérification visuelle OK (0 erreur console). Prochain : **n° 78** (recommandations personnalisées).

@@ -44,4 +44,20 @@ describe('Réglages › Windows (n° 38)', () => {
     expect(await screen.findByRole('switch', { name: 'Discord Rich Presence' })).toHaveAttribute('aria-checked', 'true');
     expect(await api.getSystemPrefs()).toMatchObject({ discordRpc: true });
   });
+
+  it('propose la pause automatique des mises à jour activée par défaut (n° 89)', async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Settings />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const sw = await screen.findByRole('switch', { name: 'Mettre en pause les mises à jour pendant le jeu' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    await user.click(sw);
+    expect(await screen.findByRole('switch', { name: 'Mettre en pause les mises à jour pendant le jeu' })).toHaveAttribute('aria-checked', 'false');
+    expect(await api.getSystemPrefs()).toMatchObject({ autoPauseUpdates: false });
+  });
 });

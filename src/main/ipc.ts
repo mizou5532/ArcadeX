@@ -250,9 +250,11 @@ export function registerIpc(
       if (p.epicUpdateMode === 'launcher' || p.epicUpdateMode === 'steammm') clean.epicUpdateMode = p.epicUpdateMode;
       if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
       if (typeof p.discordRpc === 'boolean') clean.discordRpc = p.discordRpc;
+      if (typeof p.autoPauseUpdates === 'boolean') clean.autoPauseUpdates = p.autoPauseUpdates;
       const next = await system.update(clean);
       if (clean.showFriends !== undefined) void friends?.refresh(true);
       if (clean.discordRpc !== undefined) onDiscordRpcChange?.();
+      if (clean.autoPauseUpdates !== undefined) service.syncAutoPauseUpdates();
       return next;
     },
     getAppUpdate: async () => appUpdate.state(),

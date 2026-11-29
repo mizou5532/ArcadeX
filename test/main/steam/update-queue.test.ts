@@ -154,4 +154,19 @@ describe('SteamUpdateQueue', () => {
     expect(q.pending).toEqual(['2']);
     expect(s.last('3')).toBeNull();
   });
+
+  it('met en pause les jeux en attente pendant le jeu puis reprend à la fin (n° 89)', async () => {
+    const s = setup();
+    s.q.pause();
+    expect(s.q.isPaused).toBe(true);
+    await s.q.enqueue(['10', '20']);
+    expect(s.triggered).toEqual([]);
+    expect(s.last('10')?.status).toBe('paused');
+    expect(s.last('20')?.status).toBe('paused');
+
+    await s.q.resume();
+    expect(s.q.isPaused).toBe(false);
+    expect(s.triggered).toEqual(['10']);
+    expect(s.last('20')?.status).toBe('queued');
+  });
 });

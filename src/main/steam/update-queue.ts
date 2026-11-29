@@ -52,11 +52,16 @@ export class SteamUpdateQueue {
   private readonly waiting: string[] = [];
   private current: Current | null = null;
   private busy = false;
+  private paused = false;
 
   constructor(private readonly deps: SteamQueueDeps) {}
 
   private now(): number {
     return this.deps.now?.() ?? Date.now();
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
   }
 
   /** Jeux en cours ou en attente (dans l'ordre). */
@@ -68,13 +73,28 @@ export class SteamUpdateQueue {
     return this.current?.appId === appId || this.waiting.includes(appId);
   }
 
+  /** N° 89 : suspend le démarrage des mises à jour en attente pendant qu'un jeu tourne. */
+  pause(): void {
+    if (this.paused) return;
+    this.paused = true;
+    for (const id of this.waiting) this.deps.onState(id, { status: 'paused' });
+  }
+
+  /** N° 89 : reprend la file des mises à jour en attente en fin de partie. */
+  async resume(): Promise<void> {
+    if (!this.paused) return;
+    this.paused = false;
+    for (const id of this.waiting) this.deps.onState(id, { status: 'queued' });
+    if (!this.current) await this.startNext();
+  }
+
   async enqueue(appIds: string[]): Promise<void> {
     for (const id of appIds) {
       if (!/^\d+$/.test(id) || this.has(id)) continue;
       this.waiting.push(id);
-      this.deps.onState(id, { status: 'queued' });
+      this.deps.onState(id, { status: this.paused ? 'paused' : 'queued' });
     }
-    if (!this.current) await this.startNext();
+    if (!this.current && !this.paused) await this.startNext();
   }
 
   /** Retire un jeu en attente (celui en cours se gère dans Steam). */
@@ -86,6 +106,7 @@ export class SteamUpdateQueue {
   }
 
   private async startNext(): Promise<void> {
+    if (this.paused) return;
     const appId = this.waiting.shift();
     if (!appId) {
       this.current = null;
@@ -126,7 +147,7 @@ export class SteamUpdateQueue {
 
   /** À appeler régulièrement (≈ 1,5 s) tant que la file n'est pas vide. */
   async tick(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.paused) return;
     this.busy = true;
     try {
       await this.step();

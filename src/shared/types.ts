@@ -130,6 +130,8 @@ export interface SystemPrefs {
   showFriends?: boolean;
   /** N° 76 : afficher le jeu en cours dans Discord Rich Presence local (désactivé par défaut). */
   discordRpc?: boolean;
+  /** N° 89 : met en pause les mises à jour gérées par ArcadeX pendant qu'un jeu tourne. */
+  autoPauseUpdates?: boolean;
   /** Dossier de synchronisation PC ↔ Mac (null = pas de synchro). Changé par chooseSyncFolder / stopSync. */
   syncFolder?: string | null;
 }

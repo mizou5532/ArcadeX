@@ -73,7 +73,7 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, supported: true };
   let wishlistItems: WishlistItem[] = demoWishlistItems();
   let wishlistSettings: WishlistSettings = { ...DEFAULT_WISHLIST_SETTINGS };
   const wishlistSnapshot = (): WishlistSnapshot => ({

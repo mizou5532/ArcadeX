@@ -213,6 +213,7 @@ else app.whenReady().then(async () => {
     getAccessToken: () => (tokenSource ? tokenSource() : Promise.resolve(null)),
   });
   const localShots = new LocalScreenshotRegistry();
+  let autoPausePref = () => true;
   const service = new LibraryService({
     epicUpdater,
     customArtFiles: customArt,
@@ -226,6 +227,7 @@ else app.whenReady().then(async () => {
     isSteamRunning: () => isSteamRunning(),
     runningSteamAppId: () => detectRunningSteamAppId(),
     runningProcessPaths: () => runningProcessPaths(),
+    autoPauseUpdates: () => autoPausePref(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();
@@ -273,6 +275,7 @@ else app.whenReady().then(async () => {
         : null,
   );
   const prefs = await systemPrefs.load();
+  autoPausePref = () => systemPrefs.get().autoPauseUpdates !== false;
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
   // Amis Steam : présence (2 min, fenêtre visible), jeux des amis (24 h, cache disque), succès à la demande.
   const friendsCacheFile = join(app.getPath('userData'), 'cache', 'friends.json');

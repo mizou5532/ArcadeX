@@ -75,6 +75,8 @@ export interface LibraryDeps {
   steamDownloadedBytes?: (dir: string) => Promise<number>;
   /** Recherche de la boutique Steam (jaquettes Epic de secours). */
   steamStoreSearch?: StoreSearch;
+  /** N° 89 : mettre automatiquement les mises à jour en pause pendant le jeu (vrai par défaut). */
+  autoPauseUpdates?: () => boolean;
 }
 
 const ENRICH_BATCH = 10;
@@ -331,8 +333,14 @@ export class LibraryService extends EventEmitter {
     const nextId = appId ? `steam:${appId}` : await this.runningEpicGame();
     const known = nextId && this.games.some((g) => g.id === nextId) ? nextId : null;
     if (known && this.activeSession?.gameId === known) return;
+    const wasPlaying = this.activeSession !== null;
     if (this.activeSession) await this.endSession(this.activeSession);
     this.activeSession = known ? { gameId: known, startedAt: this.now().toISOString() } : null;
+    if (this.activeSession && !wasPlaying && this.deps.autoPauseUpdates?.() !== false) {
+      this.pauseUpdatesForGame();
+    } else if (!this.activeSession && wasPlaying) {
+      this.resumeUpdatesAfterGame();
+    }
     this.emitChanged();
   }
 
@@ -1186,6 +1194,10 @@ export class LibraryService extends EventEmitter {
     return !!this.deps.epicUpdater?.available && !this.isDemo;
   }
 
+  /** N° 89 : mises à jour Epic actives et mises en pause automatiquement pendant le jeu. */
+  private readonly activeEpicUpdates = new Set<string>();
+  private readonly pausedEpicUpdates = new Set<string>();
+
   /**
    * N° 69 : met à jour un jeu Epic avec Legendary ; la progression s'affiche comme celle d'un jeu
    * Steam (panneau des mises à jour). Rejette avec Error('cancelled') si l'utilisateur annule.
@@ -1205,6 +1217,8 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
       }
     };
+    this.pausedEpicUpdates.delete(id);
+    this.activeEpicUpdates.add(id);
     setState({ status: 'downloading', phase: 'preallocating' }, true);
     try {
       await updater.update(g.epic.appName, (p) => {
@@ -1221,8 +1235,14 @@ export class LibraryService extends EventEmitter {
       await this.persistCache();
       this.refreshSoon();
     } catch (e) {
+      if (this.pausedEpicUpdates.has(id)) {
+        setState({ status: 'paused' }, true);
+        return;
+      }
       setState(before ?? { status: 'available' }, true);
       throw e;
+    } finally {
+      this.activeEpicUpdates.delete(id);
     }
   }
 
@@ -1240,8 +1260,38 @@ export class LibraryService extends EventEmitter {
   }
 
   cancelEpicUpdate(id: string): void {
+    this.pausedEpicUpdates.delete(id);
     const g = this.rawGame(id);
     if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
+  }
+
+  /** N° 89 : met en pause la file Steam et suspend les mises à jour Epic actives pendant le jeu. */
+  pauseUpdatesForGame(): void {
+    this.steamQueue?.pause();
+    for (const id of [...this.activeEpicUpdates]) {
+      this.pausedEpicUpdates.add(id);
+      const g = this.rawGame(id);
+      if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
+      this.patch(id, (x) => ({ ...x, update: { status: 'paused' } }));
+    }
+  }
+
+  /** N° 89 : reprend automatiquement les mises à jour suspendues à la fin de la session. */
+  resumeUpdatesAfterGame(): void {
+    void this.steamQueue?.resume();
+    const toResume = [...this.pausedEpicUpdates];
+    this.pausedEpicUpdates.clear();
+    for (const id of toResume) {
+      void this.updateEpic(id).catch(() => undefined);
+    }
+  }
+
+  /** N° 89 : applique immédiatement un changement du réglage autoPauseUpdates. */
+  syncAutoPauseUpdates(): void {
+    if (!this.activeSession) return;
+    if (this.deps.autoPauseUpdates?.() !== false) this.pauseUpdatesForGame();
+    else this.resumeUpdatesAfterGame();
+    this.emitChanged();
   }
 
   /** N° 68 : vitesse lissée d'un téléchargement à partir des relevés successifs des octets. */
