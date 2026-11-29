@@ -3,6 +3,8 @@ import { Check, Download, MoreHorizontal, Play, RefreshCw } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
+import type { FriendOnGame } from '@shared/friends-hub';
+import { imageSrc } from '../image-src';
 import { CoverArt } from './ArtImage';
 import { PLATFORM_NAME, PlatformIcon } from './PlatformBadge';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
@@ -22,6 +24,8 @@ export interface GameCoverProps {
   onMenu?: (e: MouseEvent, game: Game) => void;
   /** N° 14 : mode sélection : un clic coche ou décoche au lieu d'ouvrir la fiche. */
   selection?: { selected: boolean; onToggle: () => void };
+  /** Amis qui ont joué à ce jeu (mini-avatars, 3 au plus puis « +N »). */
+  friends?: readonly FriendOnGame[];
 }
 
 export function primaryGameAction(game: Game): { action: GameAction; label: string } {
@@ -42,7 +46,7 @@ export function formatCoverMeta(game: Game): string {
   return `${last} · ${playtime}`;
 }
 
-export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: GameCoverProps) {
+export function GameCover({ game, index, onOpen, onAction, onMenu, selection, friends }: GameCoverProps) {
   const updatable = hasUpdate(game);
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
@@ -136,6 +140,21 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection }: 
           <PlatformIcon platform={game.platform} size={13} />
           <span className="sr-only">{PLATFORM_NAME[game.platform]}</span>
         </span>
+
+        {friends && friends.length > 0 && (
+          <span
+            className="absolute left-9 top-2 flex items-center rounded-full bg-bg/75 p-[3px] pr-1.5 backdrop-blur-sm"
+            title={`Joué par ${friends.map((f) => f.name).join(', ')}`}
+          >
+            <span className="sr-only">{`Joué par ${friends.length} ami${friends.length > 1 ? 's' : ''}`}</span>
+            {friends.slice(0, 3).map((f, i) => (
+              <span key={f.steamId} className={`flex h-[18px] w-[18px] items-center justify-center overflow-hidden rounded-full bg-surface-3 text-[9px] font-bold text-soft ring-1 ring-bg ${i ? '-ml-1.5' : ''}`} aria-hidden>
+                {f.avatarUrl ? <img src={imageSrc(f.avatarUrl)} alt="" className="h-full w-full object-cover" /> : f.name.charAt(0).toUpperCase()}
+              </span>
+            ))}
+            {friends.length > 3 && <span className="ml-1 text-[10px] font-bold text-text" aria-hidden>+{friends.length - 3}</span>}
+          </span>
+        )}
 
         {updatable ? (
           <span className="absolute right-2 top-2 rounded-full bg-accent px-2 py-[3px] text-[11px] font-bold text-on-accent shadow">

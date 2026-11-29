@@ -28,7 +28,8 @@ import { loadDisplay, loadQuery, loadSort, saveDisplay, saveQuery, saveSort, typ
 import { GameCover, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
-import { gamePath, useAction, useLibrary } from '../hooks';
+import { gamePath, useAction, useFriendsOverview, useLibrary } from '../hooks';
+import { friendsByApp, friendsScore, type FriendOnGame } from '@shared/friends-hub';
 import { gridColumns, useAppearance, useReducedMotionPref } from '../appearance';
 
 const SORT_LABELS: Record<SortKey, string> = {
@@ -40,9 +41,10 @@ const SORT_LABELS: Record<SortKey, string> = {
   release: 'Année de sortie',
   achievements: 'Progression des succès',
   size: 'Taille sur le disque',
+  friends: 'Populaire chez tes amis',
 };
 
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size', 'friends'];
 
 const GROUP_LABELS: Record<GroupBy, string> = {
   none: 'Aucun regroupement',
@@ -194,7 +196,16 @@ export default function Library() {
   }, [allGames]);
 
   const collectionList = useMemo(() => library?.collections ?? collectionInfos(allGames, [], {}), [library?.collections, allGames]);
-  const sorted = useMemo(() => sortGames(queryGames(dedupedPool, query), sort, sortDir), [dedupedPool, query, sort, sortDir]);
+  // Amis Steam : qui a joué à quel jeu (filtre, tri et mini-avatars des jaquettes).
+  const { data: friendsOverview } = useFriendsOverview();
+  const friendsOnGames = useMemo(() => {
+    const byApp = friendsByApp(friendsOverview);
+    const byGame = new Map<string, FriendOnGame[]>();
+    for (const [appId, list] of byApp) byGame.set(`steam:${appId}`, list);
+    return byGame;
+  }, [friendsOverview]);
+  const friendsCtx = useMemo(() => ({ scores: new Map([...friendsOnGames].map(([id, list]) => [id, friendsScore(list)])) }), [friendsOnGames]);
+  const sorted = useMemo(() => sortGames(queryGames(dedupedPool, query, friendsCtx), sort, sortDir, friendsCtx), [dedupedPool, query, sort, sortDir, friendsCtx]);
   const groups = useMemo(() => groupGames(sorted, display.groupBy), [sorted, display.groupBy]);
   // Ordre réellement affiché (suivi par la navigation fiche précédente / suivante, n° 15).
   const visible = useMemo(() => groups.flatMap((gr) => gr.games), [groups]);
@@ -515,6 +526,7 @@ export default function Library() {
         hiddenCount={hiddenGames.length}
         showHidden={showHidden}
         onToggleHidden={() => setShowHidden((h) => !h)}
+        friendsAvailable={friendsOverview?.status === 'ok'}
         onManageCollections={() => setManagerOpen(true)}
       />
 
@@ -645,6 +657,7 @@ export default function Library() {
                         onOpen={handleOpen}
                         onAction={handleAction}
                         onMenu={handleMenu}
+                        friends={friendsOnGames.get(game.id)}
                         selection={
                           selected
                             ? {

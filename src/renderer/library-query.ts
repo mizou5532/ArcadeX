@@ -9,7 +9,7 @@ const LEGACY_FILTER_KEY = 'steammm.library.filter';
 const VIEWS_KEY = 'steammm.library.views';
 
 const PLATFORMS: Platform[] = ['steam', 'epic'];
-const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed', ...GAME_STATUSES];
+const STATES: GameState[] = ['installed', 'notInstalled', 'favorites', 'updates', 'neverPlayed', 'friendsPlayed', ...GAME_STATUSES];
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 function sanitize(v: unknown): LibraryQuery {
@@ -80,7 +80,7 @@ export function saveViews(views: SavedView[]): void {
 }
 
 const SORT_KEY = 'steammm.library.sort';
-const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size'];
+const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size', 'friends'];
 
 export function loadSort(): SortKey {
   try {

@@ -81,6 +81,7 @@ export function LibraryFilters({
   showHidden = false,
   onToggleHidden,
   onManageCollections,
+  friendsAvailable = false,
 }: {
   query: LibraryQuery;
   onChange: (q: LibraryQuery) => void;
@@ -93,6 +94,8 @@ export function LibraryFilters({
   showHidden?: boolean;
   onToggleHidden?: () => void;
   onManageCollections: () => void;
+  /** Amis Steam chargés : filtre « Joué par tes amis ». */
+  friendsAvailable?: boolean;
 }) {
   const [views, setViews] = useState<SavedView[]>(loadViews);
   const [pinned, setPinned] = useState<string[]>(loadPinnedCategories);
@@ -129,6 +132,7 @@ export function LibraryFilters({
         <Chip {...platform('epic')}>Epic</Chip>
         <Chip {...state('favorites')}>Favoris</Chip>
         <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
+        {(friendsAvailable || query.states.includes('friendsPlayed')) && <Chip {...state('friendsPlayed')}>Joué par tes amis</Chip>}
         {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
         {hiddenCount > 0 && onToggleHidden && (
           <Chip active={showHidden} onClick={onToggleHidden}>

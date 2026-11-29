@@ -1,6 +1,8 @@
 import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
 
-export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'reviews' | 'release' | 'achievements' | 'size';
+export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'reviews' | 'release' | 'achievements' | 'size' | 'friends';
+/** Amis Steam (spec friends-hub §1.3) : popularité de chaque jeu chez les amis (id du jeu → score, > 0). */
+export interface FriendsContext { scores: ReadonlyMap<string, number> }
 export type SortDir = 'asc' | 'desc';
 export type Filter =
   | { kind: 'all' | 'installed' | 'steam' | 'epic' | 'favorites' | 'updates' }
@@ -50,7 +52,7 @@ function achievementRatio(g: Game): number | null {
 }
 
 /** Numeric value to sort on; null always sorts last. */
-function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
+function sortValue(g: Game, key: Exclude<SortKey, 'name'>, ctx?: FriendsContext): number | null {
   switch (key) {
     case 'recent':
       return dateMs(g.lastPlayed);
@@ -66,6 +68,8 @@ function sortValue(g: Game, key: Exclude<SortKey, 'name'>): number | null {
       return achievementRatio(g);
     case 'size':
       return g.sizeOnDisk ?? null;
+    case 'friends':
+      return ctx?.scores.get(g.id) || null;
   }
 }
 
@@ -73,13 +77,13 @@ export function defaultSortDir(key: SortKey): SortDir {
   return key === 'name' ? 'asc' : 'desc';
 }
 
-export function sortGames(games: Game[], key: SortKey, dir: SortDir = defaultSortDir(key)): Game[] {
+export function sortGames(games: Game[], key: SortKey, dir: SortDir = defaultSortDir(key), ctx?: FriendsContext): Game[] {
   const byName = (a: Game, b: Game) => collator.compare(a.title, b.title);
   if (key === 'name') return [...games].sort((a, b) => (dir === 'asc' ? byName(a, b) : byName(b, a)));
   const mult = dir === 'desc' ? -1 : 1;
   return [...games].sort((a, b) => {
-    const va = sortValue(a, key);
-    const vb = sortValue(b, key);
+    const va = sortValue(a, key, ctx);
+    const vb = sortValue(b, key, ctx);
     if (va === null && vb === null) return byName(a, b);
     if (va === null) return 1;
     if (vb === null) return -1;
@@ -326,7 +330,7 @@ export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> 
   abandoned: 'Abandonné',
 };
 
-export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | (typeof GAME_STATUSES)[number];
+export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | (typeof GAME_STATUSES)[number];
 export interface LibraryQuery {
   text: string;
   platforms: Platform[];
@@ -340,7 +344,8 @@ export function isEmptyQuery(q: LibraryQuery): boolean {
   return !q.text.trim() && !q.platforms.length && !q.states.length && !q.categories.length && !q.collections.length;
 }
 
-const STATE_TEST: Record<GameState, (g: Game) => boolean> = {
+const STATE_TEST: Record<GameState, (g: Game, ctx?: FriendsContext) => boolean> = {
+  friendsPlayed: (g, ctx) => (ctx?.scores.get(g.id) ?? 0) > 0,
   installed: (g) => g.installed,
   notInstalled: (g) => !g.installed,
   favorites: (g) => g.favorite,
@@ -353,11 +358,11 @@ const STATE_TEST: Record<GameState, (g: Game) => boolean> = {
   abandoned: (g) => g.status === 'abandoned',
 };
 
-export function queryGames(games: Game[], q: LibraryQuery): Game[] {
+export function queryGames(games: Game[], q: LibraryQuery, ctx?: FriendsContext): Game[] {
   const text = normalize(q.text);
   return games.filter((g) => {
     if (q.platforms.length && !q.platforms.includes(g.platform)) return false;
-    if (!q.states.every((s) => STATE_TEST[s](g))) return false;
+    if (!q.states.every((s) => STATE_TEST[s](g, ctx))) return false;
     const cats = [...(g.meta?.genres ?? []), ...(g.meta?.tags ?? [])];
     if (!q.categories.every((c) => cats.includes(c))) return false;
     if (!q.collections.every((c) => g.collections.includes(c))) return false;
