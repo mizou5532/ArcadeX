@@ -1,15 +1,9 @@
-## Nouveautés de la version 0.3.52
+## Nouveautés de la version 0.3.53
 
-### Boutique et liste de souhaits
-- **Wishlist unifiée Steam + Epic et alertes de rabais** : nouvelle page « Liste de souhaits » accessible depuis la barre du haut et la barre latérale, avec import groupé de ta wishlist Steam, ajouts manuels Steam/Epic, prix côte à côte, seuil d'alerte réglable (`−25 %`, `−50 %`, `−75 %`), prix cible par jeu, lien direct IsThereAnyDeal et conseil avant les grandes soldes Steam.
-- **Meilleures offres du moment** : rangée sur l'Accueil listant les promos Steam du moment (prix en CAD) avec filtre de réduction (`−50 %+`, `−75 %+`, `−80 %+`).
-- **Ta wishlist en promo** : rangée dédiée sur l'Accueil mettant en avant tes jeux suivis actuellement en rabais (sans appel réseau supplémentaire).
-- **Badge « Plus bas historique »** : vérification groupée et mise en cache (12 h) via IsThereAnyDeal, affichée sur la wishlist, l'Accueil et la fiche de jeu.
+### Mode salon & Plein écran
+- **Mode salon pour la télé (Sunshine + Moonlight)** : nouvelle vue plein écran `/salon` pensée pour être lisible à 3 mètres avec fond immersif, carrousel géant, catégories rapides (`Récents`, `Installés`, `Favoris`, `Soirée entre amis`, `Tous`) navigables à la manette (`LB / RB`, croix directionnelle, `A` pour jouer, `B` pour quitter), horloge en direct et guide intégré Sunshine + Moonlight avec la commande `"<exe>" --salon` prête à copier.
+- **Plein écran partout sur PC** : nouveau bouton **Plein écran / Quitter le plein écran** dans la barre du haut et raccourci clavier `F11` disponibles sur tout ArcadeX.
 
-### Bibliothèque, fiches et confort
-- **Captures d'écran personnelles** : section « Tes captures » dédiée et dépliée sur la fiche de jeu, avec détection locale sécurisée des captures Epic en complément de Steam.
-- **Recommandations personnalisées** : rangée « Parce que tu as aimé … » sur l'Accueil croisant tes jeux notés 4–5★, tes genres favoris et les jeux joués par tes amis, avec la raison de chaque suggestion.
-- **Collections intelligentes** : création de collections automatiques basées sur des règles combinables (plateforme, genre, installé, jamais lancé, durée max, statut, note min, soirée entre amis, succès 100 %) et 4 modèles prêts à l'emploi, synchronisées PC ↔ Mac.
-- **Prix réellement payé par jeu** : saisie optionnelle du montant payé et de la date d'achat sur chaque fiche ; le bloc Argent des Statistiques distingue désormais le total réellement dépensé de la valeur actuelle et calcule ton vrai coût par heure.
-- **Suivi des mods Steam Workshop** : lecture locale des abonnements Workshop (`appworkshop_*.acf`), badge de nombre de mods sur les jaquettes et section « Mods Workshop » sur la fiche des jeux Steam.
-- **Pause automatique des mises à jour pendant le jeu** : suspend automatiquement les mises à jour gérées par ArcadeX (Steam et Epic/Legendary) dès qu'un jeu tourne et les reprend en fin de partie (interrupteur dans Réglages).
+### Correctifs & finitions
+- **Prix Steam en dollars canadiens (CAD)** : toutes les requêtes boutique Steam et la liste de souhaits utilisent désormais la région Canada (`cc=CA`, `CAD`), avec migration automatique des anciens prix mis en cache en euros dès le lancement.
+- **Finition visuelle des jaquettes et carrousels** : l'anneau de focus clavier/manette entoure désormais uniquement la jaquette arrondie sans jamais toucher le texte en dessous, les carrousels disposent d'un espacement généreux sans rognage et les barres de défilement horizontales parasites ont été masquées.
