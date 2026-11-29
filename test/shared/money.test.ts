@@ -21,4 +21,16 @@ describe('argent (n° 66)', () => {
     expect(m.best.map((x) => x.game.id)).toEqual(['a', 'b']);
     expect(m.worst[0].game.id).toBe('b');
   });
+
+  it('distingue valeur actuelle et total réellement dépensé avec paidPrice (n° 80)', () => {
+    const discounted = { ...g('a', 600, 6000), paidPrice: 1500, purchasedAt: '2025-11-28' };
+    const gifted = { ...g('b', 120, 4000), paidPrice: 0 };
+    const fallback = g('c', 60, 2000);
+    const m = computeMoney([discounted, gifted, fallback]);
+    expect(m.value).toBe(12000);
+    expect(m.spent).toBe(3500);
+    expect(m.customPaidCount).toBe(2);
+    expect(m.free).toBe(1);
+    expect(m.perHour).toBe(Math.round(3500 / 11));
+  });
 });

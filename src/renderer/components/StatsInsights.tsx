@@ -375,10 +375,22 @@ export function MoneyBlock({ games }: { games: Game[] }) {
       ))}
     </div>
   );
+  const subtitle =
+    m.customPaidCount > 0
+      ? `Coût par heure calculé sur tes ${intFmt.format(m.customPaidCount)} prix payés saisis (prix boutique pour le reste)`
+      : 'Au prix actuel de la boutique Steam (saisis tes prix payés sur chaque fiche)';
   return (
-    <Card title="Argent" subtitle="Au prix actuel de la boutique Steam (pas ton prix d’achat)">
+    <Card title="Argent" subtitle={subtitle}>
       <div className="grid grid-cols-2 gap-3">
-        <Tile label="Valeur de la bibliothèque" value={eur(m.value)} hint={`${intFmt.format(m.priced)} jeux payants · ${intFmt.format(m.free)} gratuits`} />
+        <Tile
+          label={m.customPaidCount > 0 ? 'Total réellement dépensé' : 'Valeur de la bibliothèque'}
+          value={eur(m.customPaidCount > 0 ? m.spent : m.value)}
+          hint={
+            m.customPaidCount > 0
+              ? `Valeur actuelle : ${eur(m.value)}`
+              : `${intFmt.format(m.priced)} jeux payants · ${intFmt.format(m.free)} gratuits`
+          }
+        />
         <Tile label="Coût par heure jouée" value={m.perHour !== null ? eur(m.perHour) : '—'} />
         <Tile label="Qui dort sur l’étagère" value={eur(m.sleeping)} hint="jeux jamais lancés" />
         <Tile label="Sans prix connu" value={intFmt.format(m.unknown)} hint="Epic, retirés de la vente…" />

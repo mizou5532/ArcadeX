@@ -31,6 +31,7 @@ export function flattenUserData(u: UserData): SyncItems {
   for (const [id, j] of Object.entries(u.journal ?? {})) if (j.length) out[`journal:${id}`] = j;
   for (const [id, t] of Object.entries(u.todos ?? {})) if (t.length) out[`todo:${id}`] = t;
   for (const sc of u.smartCollections ?? []) out[`smartCol:${sc.id}`] = sc;
+  for (const [id, p] of Object.entries(u.purchases ?? {})) out[`purchase:${id}`] = p;
   return out;
 }
 
@@ -46,6 +47,7 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   const journal: NonNullable<UserData['journal']> = {};
   const todos: NonNullable<UserData['todos']> = {};
   const smartCollections: NonNullable<UserData['smartCollections']> = [];
+  const purchases: NonNullable<UserData['purchases']> = {};
   for (const [key, value] of Object.entries(items)) {
     const i = key.indexOf(':');
     const kind = i < 0 ? key : key.slice(0, i);
@@ -62,6 +64,7 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
       case 'journal': journal[id] = value as NonNullable<UserData['journal']>[string]; break;
       case 'todo': todos[id] = value as NonNullable<UserData['todos']>[string]; break;
       case 'smartCol': smartCollections.push(value as NonNullable<UserData['smartCollections']>[number]); break;
+      case 'purchase': purchases[id] = value as NonNullable<UserData['purchases']>[string]; break;
       default: break;
     }
   }
@@ -72,6 +75,7 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   }
   if (Object.keys(notes).length) out.notes = notes;
   if (smartCollections.length) out.smartCollections = smartCollections.sort((a, b) => a.id.localeCompare(b.id));
+  if (Object.keys(purchases).length) out.purchases = purchases;
   if (Object.keys(art).length) out.customArt = art;
   if (Object.keys(links).length) out.links = links;
   if (Object.keys(journal).length) out.journal = journal;

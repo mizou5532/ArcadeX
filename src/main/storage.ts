@@ -28,6 +28,8 @@ export interface UserData {
   /** N° 55 et 56 : journal de partie et liste « À faire » par jeu. */
   journal?: Record<string, JournalEntry[]>;
   todos?: Record<string, TodoItem[]>;
+  /** N° 80 : prix réellement payé (centimes) et date d'achat (YYYY-MM-DD) par jeu. */
+  purchases?: Record<string, { paidPrice?: number; purchasedAt?: string }>;
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -167,6 +169,21 @@ export class Storage {
         smart.push({ id: raw.id.slice(0, 80), name: raw.name.trim().slice(0, 60), rules: sanitizeSmartRules(raw.rules) });
       }
       if (smart.length > 0) out.smartCollections = smart;
+    }
+    if (isObject(o.purchases)) {
+      const purchases: NonNullable<UserData['purchases']> = {};
+      for (const [id, raw] of Object.entries(o.purchases)) {
+        if (!isObject(raw)) continue;
+        const entry: { paidPrice?: number; purchasedAt?: string } = {};
+        if (typeof raw.paidPrice === 'number' && Number.isFinite(raw.paidPrice) && raw.paidPrice >= 0) {
+          entry.paidPrice = Math.round(raw.paidPrice);
+        }
+        if (typeof raw.purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.purchasedAt)) {
+          entry.purchasedAt = raw.purchasedAt;
+        }
+        if (entry.paidPrice !== undefined || entry.purchasedAt !== undefined) purchases[id] = entry;
+      }
+      if (Object.keys(purchases).length > 0) out.purchases = purchases;
     }
     if (Object.keys(notes).length > 0) out.notes = notes;
     const artMap = (v: unknown): Record<string, CustomArt> => {

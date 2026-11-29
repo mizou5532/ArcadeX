@@ -1,11 +1,14 @@
-import { ExternalLink, TrendingDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ExternalLink, Pencil, TrendingDown } from 'lucide-react';
 import { formatPrice } from '@shared/money';
 import type { Dlc, Game } from '@shared/types';
-import { useHistoricalLows } from '../hooks';
+import { api } from '../bridge';
+import { useHistoricalLows, useToast } from '../hooks';
 import { imageSrc } from '../image-src';
 
-/** N° 66 et 86 : prix actuel du jeu (avec réduction), plus bas historique (ITAD) et liste des DLC. */
+/** N° 66, 80 et 86 : prix actuel, prix réellement payé, plus bas historique (ITAD) et liste des DLC. */
 export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | undefined }) {
+  const toast = useToast();
   const price = game.meta?.price;
   const isSteam = game.platform === 'steam';
   const { data: lows } = useHistoricalLows(isSteam ? [game.platformId] : []);
@@ -13,7 +16,47 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
   const q = encodeURIComponent(game.title);
   const dlcs = dlc ?? [];
   const dlcTotal = dlcs.reduce((s, d) => s + (d.price && !d.price.free ? d.price.final : 0), 0);
-  const currency = dlcs.find((d) => d.price)?.price?.currency ?? 'EUR';
+  const currency = price?.currency ?? dlcs.find((d) => d.price)?.price?.currency ?? 'EUR';
+
+  const [editingPaid, setEditingPaid] = useState(false);
+  const [paidDraft, setPaidDraft] = useState('');
+  const [dateDraft, setDateDraft] = useState('');
+
+  useEffect(() => {
+    setEditingPaid(false);
+    setPaidDraft(game.paidPrice !== undefined ? (game.paidPrice / 100).toFixed(2).replace('.', ',') : '');
+    setDateDraft(game.purchasedAt ?? '');
+  }, [game.id, game.paidPrice, game.purchasedAt]);
+
+  const savePaid = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = paidDraft.trim().replace(',', '.');
+    let cents: number | null = null;
+    if (raw !== '') {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        toast('Indique un prix valide (ex. 14,99 ou 0).');
+        return;
+      }
+      cents = Math.round(n * 100);
+    }
+    const dt = dateDraft.trim() || null;
+    try {
+      await api.setGamePurchase(game.id, cents === null && dt === null ? null : { paidPrice: cents, purchasedAt: dt });
+      setEditingPaid(false);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const clearPaid = async () => {
+    try {
+      await api.setGamePurchase(game.id, null);
+      setEditingPaid(false);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   return (
     <aside aria-label="Prix et DLC" className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
@@ -32,6 +75,77 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
           </span>
         </span>
       </div>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-fg/[.08] bg-surface-2/40 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-subtle">Prix réellement payé</span>
+          {!editingPaid && (
+            <button
+              type="button"
+              onClick={() => setEditingPaid(true)}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
+            >
+              <Pencil size={11} aria-hidden />
+              {game.paidPrice !== undefined || game.purchasedAt ? 'Modifier' : 'Renseigner'}
+            </button>
+          )}
+        </div>
+        {!editingPaid ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+            <span className="font-semibold tabular-nums text-text">
+              {game.paidPrice !== undefined
+                ? formatPrice({ currency, initial: game.paidPrice, final: game.paidPrice, discount: 0, free: game.paidPrice === 0 })
+                : 'Non renseigné'}
+            </span>
+            {game.purchasedAt && (
+              <span className="text-xs text-subtle">
+                Acheté le {new Date(`${game.purchasedAt}T12:00:00Z`).toLocaleDateString('fr-FR')}
+              </span>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={(e) => void savePaid(e)} className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-[11px] text-subtle">
+                Montant ({currency})
+                <input
+                  aria-label="Prix payé"
+                  value={paidDraft}
+                  onChange={(e) => setPaidDraft(e.target.value)}
+                  placeholder="Ex. 14,99 ou 0"
+                  className="h-8 rounded-lg border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] text-subtle">
+                Date d'achat
+                <input
+                  type="date"
+                  aria-label="Date d'achat"
+                  value={dateDraft}
+                  onChange={(e) => setDateDraft(e.target.value)}
+                  className="h-8 rounded-lg border border-fg/15 bg-bg px-2 text-xs text-text outline-none focus:border-accent"
+                />
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button type="submit" className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent">
+                  Enregistrer
+                </button>
+                <button type="button" onClick={() => setEditingPaid(false)} className="cursor-pointer text-xs text-subtle hover:text-text">
+                  Annuler
+                </button>
+              </div>
+              {(game.paidPrice !== undefined || game.purchasedAt) && (
+                <button type="button" onClick={() => void clearPaid()} className="cursor-pointer text-xs text-subtle hover:text-text">
+                  Effacer
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+
       {low && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fg/[.08] bg-surface-2/60 px-3 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 text-subtle">

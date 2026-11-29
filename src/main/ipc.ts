@@ -194,6 +194,15 @@ export function registerIpc(
       if ('note' in p) clean.note = typeof p.note === 'string' ? p.note : null;
       return service.setGameNote(str(id), clean);
     },
+    setGamePurchase: (id, purchase) => {
+      if (purchase === null) return service.setGamePurchase(str(id), null);
+      if (typeof purchase !== 'object') throw new Error('Argument invalide');
+      const p = purchase as unknown as Record<string, unknown>;
+      return service.setGamePurchase(str(id), {
+        paidPrice: typeof p.paidPrice === 'number' ? p.paidPrice : null,
+        purchasedAt: typeof p.purchasedAt === 'string' ? p.purchasedAt : null,
+      });
+    },
     setGameLinks: (id, links) => service.setGameLinks(str(id), links),
     setGameJournal: (id, entries) => service.setGameJournal(str(id), entries),
     setGameTodos: (id, todos) => service.setGameTodos(str(id), todos),

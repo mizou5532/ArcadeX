@@ -35,7 +35,7 @@ function demoPlatform(): string | null {
 
 /** Implémentation en mémoire utilisée hors Electron (dev:web, tests). */
 export function createDemoApi(): SteammmApi {
-  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links' | 'journal' | 'todos'>>();
+  const overrides = new Map<string, Pick<Game, 'favorite' | 'hidden' | 'collections' | 'status' | 'userRating' | 'userNote' | 'links' | 'journal' | 'todos' | 'paidPrice' | 'purchasedAt'>>();
   const listeners = new Set<(s: LibrarySnapshot) => void>();
   let collectionOrder: string[] = [];
   let collectionStyles: CollectionStyles = {};
@@ -292,6 +292,26 @@ export function createDemoApi(): SteammmApi {
       if ('note' in patch) {
         if (patch.note && patch.note.trim()) next.userNote = patch.note;
         else delete next.userNote;
+      }
+      overrides.set(id, next);
+      emit();
+    },
+    setGamePurchase: async (id, purchase) => {
+      const next = { ...current(id) };
+      if (!purchase) {
+        delete next.paidPrice;
+        delete next.purchasedAt;
+      } else {
+        if (typeof purchase.paidPrice === 'number' && Number.isFinite(purchase.paidPrice) && purchase.paidPrice >= 0) {
+          next.paidPrice = Math.round(purchase.paidPrice);
+        } else {
+          delete next.paidPrice;
+        }
+        if (typeof purchase.purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(purchase.purchasedAt)) {
+          next.purchasedAt = purchase.purchasedAt;
+        } else {
+          delete next.purchasedAt;
+        }
       }
       overrides.set(id, next);
       emit();

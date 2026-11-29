@@ -42,6 +42,7 @@ const api: SteammmApi = {
   setHidden: invoke('setHidden'),
   setCollections: invoke('setCollections'),
   setGameNote: invoke('setGameNote'),
+  setGamePurchase: invoke('setGamePurchase'),
   setGameLinks: invoke('setGameLinks'),
   setGameJournal: invoke('setGameJournal'),
   setGameTodos: invoke('setGameTodos'),

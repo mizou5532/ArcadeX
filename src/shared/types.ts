@@ -83,6 +83,14 @@ export interface Game {
   update: UpdateState | null; epic?: EpicIds;
   /** Compatibilité Mac connue par la plateforme elle-même (catalogue Epic, installation sur ce Mac). */
   macSupport?: boolean;
+  /** N° 80 : prix réellement payé (centimes, 0 = gratuit/offert) et date d'achat (YYYY-MM-DD). */
+  paidPrice?: number;
+  purchasedAt?: string;
+}
+/** N° 80 : prix payé et date d'achat saisis par l'utilisateur. */
+export interface GamePurchase {
+  paidPrice?: number | null;
+  purchasedAt?: string | null;
 }
 export interface NewsItem { id: string; title: string; url: string; date: string; excerpt: string; kind: 'news' | 'patch'; image?: string }
 export interface GameDetails { game: Game; achievements: Achievement[] | null; news: NewsItem[] | null; localScreenshots?: string[]; history?: GameHistory; dlc?: Dlc[] | null }
@@ -223,6 +231,8 @@ export interface SteammmApi {
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   setGameNote(id: string, patch: GameUserNote): Promise<void>;
+  /** N° 80 : prix réellement payé et date d'achat d'un jeu. */
+  setGamePurchase(id: string, purchase: GamePurchase | null): Promise<void>;
   /** N° 52 : liens perso d'un jeu (remplace la liste). */
   setGameLinks(id: string, links: GameLink[]): Promise<void>;
   /** N° 55 et 56 : journal et liste « À faire » d'un jeu (remplacent la liste). */

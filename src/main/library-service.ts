@@ -3,7 +3,7 @@ import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
-  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
+  Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
@@ -246,7 +246,7 @@ export class LibraryService extends EventEmitter {
     const nowMs = this.now().getTime();
     const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
-      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, journal: _j, todos: _t, ...rest } = g;
+      const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, journal: _j, todos: _t, paidPrice: _pp, purchasedAt: _pa, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
       if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
@@ -254,6 +254,9 @@ export class LibraryService extends EventEmitter {
       if (n?.status) out.status = n.status;
       if (n?.rating) out.userRating = n.rating;
       if (n?.note) out.userNote = n.note;
+      const purchase = this.userData.purchases?.[g.id];
+      if (purchase?.paidPrice !== undefined) out.paidPrice = purchase.paidPrice;
+      if (purchase?.purchasedAt) out.purchasedAt = purchase.purchasedAt;
       const seenIso = firstSeen[g.id];
       if (seenIso) out.addedAt = seenIso;
       const links = this.userData.links?.[g.id];
@@ -1438,6 +1441,41 @@ export class LibraryService extends EventEmitter {
       else delete notes[id];
       const { notes: _old, ...base } = this.userData;
       this.userData = Object.keys(notes).length > 0 ? { ...base, notes } : base;
+      await this.persistUserData();
+      this.games = this.withUserData(this.games);
+    }
+    this.emitChanged();
+  }
+
+  /** N° 80 : prix réellement payé (centimes) et date d'achat (YYYY-MM-DD) par jeu. */
+  async setGamePurchase(id: string, purchase: GamePurchase | null): Promise<void> {
+    await this.init();
+    const clean: { paidPrice?: number; purchasedAt?: string } = {};
+    if (purchase) {
+      if (typeof purchase.paidPrice === 'number' && Number.isFinite(purchase.paidPrice) && purchase.paidPrice >= 0) {
+        clean.paidPrice = Math.min(100_000_00, Math.round(purchase.paidPrice));
+      }
+      if (typeof purchase.purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(purchase.purchasedAt)) {
+        clean.purchasedAt = purchase.purchasedAt;
+      }
+    }
+    const hasValue = clean.paidPrice !== undefined || clean.purchasedAt !== undefined;
+    if (this.isDemo) {
+      this.demoGames = this.demoGames.map((g) => {
+        if (g.id !== id) return g;
+        const { paidPrice: _pp, purchasedAt: _pa, ...rest } = g;
+        return {
+          ...rest,
+          ...(clean.paidPrice !== undefined ? { paidPrice: clean.paidPrice } : {}),
+          ...(clean.purchasedAt ? { purchasedAt: clean.purchasedAt } : {}),
+        };
+      });
+    } else {
+      const purchases = { ...(this.userData.purchases ?? {}) };
+      if (hasValue) purchases[id] = clean;
+      else delete purchases[id];
+      const { purchases: _old, ...base } = this.userData;
+      this.userData = Object.keys(purchases).length > 0 ? { ...base, purchases } : base;
       await this.persistUserData();
       this.games = this.withUserData(this.games);
     }
