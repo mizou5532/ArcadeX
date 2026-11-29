@@ -178,12 +178,21 @@ export interface SteamSpecialDeal {
   price: Price;
   url: string;
 }
+/** N° 86 : plus bas prix historique (IsThereAnyDeal). */
+export interface HistoricalLow {
+  amount: number;
+  currency: string;
+  cut: number;
+  at?: string;
+  isCurrentLow: boolean;
+}
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
   getEpicFreeGames(): Promise<EpicFreeGame[]>;
   getDiscountedDlcs(): Promise<DiscountedDlc[]>;
   getSteamSpecials(): Promise<SteamSpecialDeal[]>;
+  getHistoricalLows(steamAppIds: string[]): Promise<Record<string, HistoricalLow>>;
   getWishlist(): Promise<WishlistSnapshot>;
   refreshWishlist(): Promise<WishlistSnapshot>;
   addWishlistItem(input: WishlistAddInput): Promise<WishlistSnapshot>;

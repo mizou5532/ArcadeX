@@ -15,6 +15,7 @@ import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
 import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
+import { ItadLowService } from './itad';
 import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
@@ -391,6 +392,9 @@ else app.whenReady().then(async () => {
     getSteamId: async () => (await storage.readSecrets()).steam?.steamId ?? null,
     isDemo: () => service.demoMode(),
   });
+  const itad = new ItadLowService({
+    cacheFile: join(app.getPath('userData'), 'cache', 'itad-lows.json'),
+  });
   registerIpc(
     service,
     settings,
@@ -404,6 +408,7 @@ else app.whenReady().then(async () => {
       void service.snapshot().then(syncDiscordFromSnapshot);
     },
     wishlist,
+    itad,
   );
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);

@@ -195,6 +195,17 @@ export function createDemoApi(): SteammmApi {
         url: 'https://store.steampowered.com/app/814380',
       },
     ],
+    getHistoricalLows: async (ids) => {
+      const demoLows: Record<string, import('@shared/types').HistoricalLow> = {
+        '1174180': { amount: 1979, currency: 'EUR', cut: 67, at: '2026-11-25T00:00:00Z', isCurrentLow: true },
+        '1245620': { amount: 1199, currency: 'CAD', cut: 85, at: '2026-11-28T00:00:00Z', isCurrentLow: true },
+        '292030': { amount: 1119, currency: 'CAD', cut: 80, at: '2026-11-28T00:00:00Z', isCurrentLow: true },
+        '367520': { amount: 739, currency: 'EUR', cut: 50, at: '2025-12-20T00:00:00Z', isCurrentLow: false },
+      };
+      const out: Record<string, import('@shared/types').HistoricalLow> = {};
+      for (const id of ids) if (demoLows[id]) out[id] = demoLows[id];
+      return out;
+    },
     getWishlist: async () => wishlistSnapshot(),
     refreshWishlist: async () => wishlistSnapshot(),
     addWishlistItem: async (input) => {

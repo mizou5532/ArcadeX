@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -149,6 +149,20 @@ export function useWishlist() {
     queryKey: ['wishlist'],
     queryFn: () => api.getWishlist(),
     staleTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
+/** N° 86 : requête groupée des plus bas prix historiques (IsThereAnyDeal) pour les AppID Steam affichés. */
+export function useHistoricalLows(steamAppIds: readonly string[]) {
+  const sorted = [...new Set(steamAppIds.filter((id) => /^\d+$/.test(id)))].sort();
+  const key = sorted.join(',');
+  return useQuery({
+    queryKey: ['historical-lows', key],
+    queryFn: (): Promise<Record<string, HistoricalLow>> =>
+      sorted.length > 0 ? api.getHistoricalLows(sorted) : Promise.resolve({}),
+    enabled: sorted.length > 0,
+    staleTime: 6 * 60 * 60_000,
     retry: false,
   });
 }

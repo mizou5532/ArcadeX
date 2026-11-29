@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Calendar, ExternalLink, Plus, RefreshCw, Tag, Trash2 } from 'lucide-react';
+import { Bell, Calendar, ExternalLink, Plus, RefreshCw, Tag, Trash2, TrendingDown } from 'lucide-react';
 import { formatPrice } from '@shared/money';
 import { upcomingSoonSale } from '@shared/steam-sales';
 import type { Platform, Price, WishlistItem, WishlistSnapshot } from '@shared/types';
@@ -13,7 +13,7 @@ import {
 import { api } from '../bridge';
 import { ArtImage, titleGradient } from '../components/ArtImage';
 import { Chip } from '../components/Chip';
-import { useWishlist } from '../hooks';
+import { useHistoricalLows, useWishlist } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 
 type FilterMode = 'all' | 'deals' | 'alerts';
@@ -81,6 +81,11 @@ export default function Wishlist() {
   const settings = snapshot?.settings ?? DEFAULT_WISHLIST_SETTINGS;
   const items = snapshot?.items ?? [];
   const soonSale = useMemo(() => upcomingSoonSale(), []);
+  const steamAppIds = useMemo(
+    () => items.filter((i) => i.platform === 'steam' && /^\d+$/.test(i.platformId)).map((i) => i.platformId),
+    [items],
+  );
+  const { data: historicalLows = {} } = useHistoricalLows(steamAppIds);
 
   const updateCache = (next: WishlistSnapshot) => {
     queryClient.setQueryData(['wishlist'], next);
@@ -336,6 +341,12 @@ export default function Wishlist() {
                         <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">
                           <Bell size={11} aria-hidden />
                           Alerte rabais
+                        </span>
+                      )}
+                      {item.platform === 'steam' && historicalLows[item.platformId]?.isCurrentLow && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-recent/35 bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
+                          <TrendingDown size={11} aria-hidden />
+                          Plus bas historique
                         </span>
                       )}
                     </div>

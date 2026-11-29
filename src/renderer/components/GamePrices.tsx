@@ -1,12 +1,15 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, TrendingDown } from 'lucide-react';
 import { formatPrice } from '@shared/money';
 import type { Dlc, Game } from '@shared/types';
+import { useHistoricalLows } from '../hooks';
 import { imageSrc } from '../image-src';
 
-/** N° 66 : prix actuel du jeu (avec réduction), liens d'historique de prix et liste des DLC. */
+/** N° 66 et 86 : prix actuel du jeu (avec réduction), plus bas historique (ITAD) et liste des DLC. */
 export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | undefined }) {
   const price = game.meta?.price;
   const isSteam = game.platform === 'steam';
+  const { data: lows } = useHistoricalLows(isSteam ? [game.platformId] : []);
+  const low = isSteam ? lows?.[game.platformId] : undefined;
   const q = encodeURIComponent(game.title);
   const dlcs = dlc ?? [];
   const dlcTotal = dlcs.reduce((s, d) => s + (d.price && !d.price.free ? d.price.final : 0), 0);
@@ -29,6 +32,23 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
           </span>
         </span>
       </div>
+      {low && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fg/[.08] bg-surface-2/60 px-3 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-subtle">
+            <TrendingDown size={13} className="text-recent" aria-hidden />
+            Plus bas historique :{' '}
+            <strong className="font-semibold text-text">
+              {formatPrice({ currency: low.currency, initial: low.amount, final: low.amount, discount: low.cut })}
+            </strong>
+            {low.cut > 0 ? ` (−${low.cut} %)` : ''}
+          </span>
+          {low.isCurrentLow && (
+            <span className="rounded-full border border-recent/35 bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
+              Plus bas historique
+            </span>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {isSteam && (
           <a href={`https://steamdb.info/app/${game.platformId}/`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline">

@@ -14,6 +14,7 @@ import type { LibraryService } from './library-service';
 import type { SettingsService } from './settings-service';
 import type { AppUpdateService } from './updater';
 import type { WishlistService } from './wishlist-service';
+import type { ItadLowService } from './itad';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
@@ -89,6 +90,7 @@ export function registerIpc(
   sync?: SyncService,
   onDiscordRpcChange?: () => void,
   wishlist?: WishlistService,
+  itad?: ItadLowService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -108,6 +110,8 @@ export function registerIpc(
     getEpicFreeGames: () => getEpicFreeGames(),
     getDiscountedDlcs: () => service.discountedDlcs(),
     getSteamSpecials: () => getSteamSpecials(),
+    getHistoricalLows: (ids) =>
+      itad && Array.isArray(ids) ? itad.getLows(ids.filter((x): x is string => typeof x === 'string')) : Promise.resolve({}),
     getWishlist: () => (wishlist ? wishlist.get() : Promise.resolve(emptyWishlist)),
     refreshWishlist: () => (wishlist ? wishlist.refresh() : Promise.resolve(emptyWishlist)),
     addWishlistItem: (input) => (wishlist ? wishlist.addItem(input as WishlistAddInput) : Promise.resolve(emptyWishlist)),

@@ -29,6 +29,7 @@ describe('page Liste de souhaits (n° 72)', () => {
     expect(await screen.findByRole('heading', { name: 'Red Dead Redemption 2' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Alan Wake 2' })).toBeInTheDocument();
     expect(screen.getAllByText('Alerte rabais').length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText('Plus bas historique')).length).toBeGreaterThanOrEqual(1);
 
     // Changement du seuil d'alerte à −75 % → les alertes basées sur le % disparaissent (seul le prix cible reste)
     await user.click(screen.getByRole('button', { name: '−75 %' }));

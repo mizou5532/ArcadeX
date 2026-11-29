@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Tag } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Dices, ExternalLink, Flame, Gift, History, Tag, TrendingDown } from 'lucide-react';
 import { formatPlaytime, formatUpcomingFreeDate, isRecentlyPlayed } from '@shared/format';
 import { almostFinished, bestUnplayed, hasUpdate, longTimeNoPlay, sortGames } from '@shared/library';
 import { buildMemories } from '@shared/memories';
@@ -11,7 +11,7 @@ import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } fro
 import { bestWishlistOffer, discountedWishlistItems, maxWishlistDiscount } from '@shared/wishlist';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
-import { gamePath, useAction, useFriendsOverview, useLibrary, useSettings, useWishlist } from '../hooks';
+import { gamePath, useAction, useFriendsOverview, useHistoricalLows, useLibrary, useSettings, useWishlist } from '../hooks';
 import { FriendActivityList } from '../components/FriendActivity';
 import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
@@ -334,6 +334,13 @@ export default function Home() {
     () => steamSpecials.filter((d) => d.price.discount >= specialsMinDiscount),
     [steamSpecials, specialsMinDiscount],
   );
+  const homeDealAppIds = useMemo(() => {
+    const ids: string[] = [];
+    for (const item of wishlistDeals) if (item.platform === 'steam' && item.platformId) ids.push(item.platformId);
+    for (const deal of steamSpecials) if (deal.id) ids.push(deal.id);
+    return ids;
+  }, [wishlistDeals, steamSpecials]);
+  const { data: historicalLows = {} } = useHistoricalLows(homeDealAppIds);
   const chooseSpecialsMin = (pct: number) => {
     setSpecialsMinDiscount(pct);
     try {
@@ -709,6 +716,7 @@ export default function Home() {
             const best = bestWishlistOffer(item);
             const discount = maxWishlistDiscount(item);
             const url = (best?.platform === 'epic' ? item.epicUrl : item.steamUrl) ?? item.steamUrl ?? item.epicUrl;
+            const isLow = item.platform === 'steam' && item.platformId ? historicalLows[item.platformId]?.isCurrentLow : false;
             return (
               <button
                 key={item.id}
@@ -739,6 +747,12 @@ export default function Home() {
                     <Tag size={12} aria-hidden />
                     −{discount} %
                   </span>
+                  {isLow && (
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-recent/40 bg-bg/85 px-2.5 py-[3px] text-[11px] font-bold text-recent backdrop-blur-sm">
+                      <TrendingDown size={12} aria-hidden />
+                      Plus bas historique
+                    </span>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1 px-1">
                   <span className="truncate text-[15px] font-semibold text-text">{item.title}</span>
@@ -907,7 +921,9 @@ export default function Home() {
             }
           >
             {filteredSpecials.length > 0 ? (
-              filteredSpecials.map((deal) => (
+              filteredSpecials.map((deal) => {
+                const isLow = historicalLows[deal.id]?.isCurrentLow;
+                return (
                 <button
                   key={deal.id}
                   type="button"
@@ -934,6 +950,12 @@ export default function Home() {
                       <Tag size={12} aria-hidden />
                       −{deal.price.discount} %
                     </span>
+                    {isLow && (
+                      <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-recent/40 bg-bg/85 px-2.5 py-[3px] text-[11px] font-bold text-recent backdrop-blur-sm">
+                        <TrendingDown size={12} aria-hidden />
+                        Plus bas historique
+                      </span>
+                    )}
                   </div>
                   <div className="flex min-w-0 flex-col gap-1 px-1">
                     <span className="truncate text-[15px] font-semibold text-text">{deal.title}</span>
@@ -945,7 +967,8 @@ export default function Home() {
                     </span>
                   </div>
                 </button>
-              ))
+                );
+              })
             ) : (
               <p className="m-0 py-4 text-sm text-subtle">
                 Aucune offre Steam en ce moment à −{specialsMinDiscount} % et plus.
