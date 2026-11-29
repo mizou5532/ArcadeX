@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '@shared/types';
-import { detectRunningSteamAppId, isSteamRunning, launchUrl, parseRunningAppId, storeUrl } from '../../src/main/launcher';
+import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, storeUrl } from '../../src/main/launcher';
 
 const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
   installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
@@ -64,5 +64,19 @@ describe('detectRunningSteamAppId (n° 42)', () => {
     expect(await detectRunningSteamAppId('linux', run)).toBeNull();
     expect(run).not.toHaveBeenCalled();
     expect(await detectRunningSteamAppId('win32', run)).toBe('1245684');
+  });
+});
+
+describe('epicGameFromPaths (A2)', () => {
+  const games = [
+    { id: 'epic:a', installPath: 'D:\\Epic Games\\Jeu' },
+    { id: 'epic:b', installPath: 'D:\\Epic Games\\Jeu Deux\\' },
+    { id: 'epic:racine', installPath: 'D:\\' },
+    { id: 'epic:sans' },
+  ];
+  it('trouve le jeu dont le dossier contient un programme en cours, sans confondre les préfixes', () => {
+    expect(epicGameFromPaths(['d:/epic games/jeu deux/bin/x.exe'], games)).toBe('epic:b');
+    expect(epicGameFromPaths(['D:\\Epic Games\\Jeu\\Jeu.exe'], games)).toBe('epic:a');
+    expect(epicGameFromPaths(['D:\\Autre\\x.exe', 'C:\\Windows\\explorer.exe'], games)).toBeNull();
   });
 });

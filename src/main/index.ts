@@ -11,7 +11,7 @@ import { loadEpicGames } from './epic/provider';
 import { IgdbClient } from './igdb/client';
 import { ImageCache } from './image-cache';
 import { registerIpc } from './ipc';
-import { detectRunningSteamAppId, isSteamRunning, launchUrl } from './launcher';
+import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
@@ -196,6 +196,7 @@ else app.whenReady().then(async () => {
     steamPath,
     isSteamRunning: () => isSteamRunning(),
     runningSteamAppId: () => detectRunningSteamAppId(),
+    runningProcessPaths: () => runningProcessPaths(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();

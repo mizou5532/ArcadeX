@@ -47,6 +47,34 @@ export async function isSteamRunning(platform: NodeJS.Platform = process.platfor
   }
 }
 
+/**
+ * A2 : chemins des programmes en cours (Windows), pour reconnaître un jeu Epic lancé
+ * (Epic ne publie pas le jeu en cours comme Steam le fait avec RunningAppID).
+ */
+export async function runningProcessPaths(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<string[]> {
+  if (platform !== 'win32') return [];
+  try {
+    const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }']);
+    return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** A2 : le jeu Epic installé dont le dossier contient un programme en cours (le plus long dossier gagne). */
+export function epicGameFromPaths(paths: string[], games: { id: string; installPath?: string }[]): string | null {
+  const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+  const running = paths.map(norm);
+  let best: { id: string; len: number } | null = null;
+  for (const g of games) {
+    if (!g.installPath) continue;
+    const dir = `${norm(g.installPath)}\\`;
+    if (dir.length < 6) continue; // jamais un dossier racine (« d:\ »)
+    if (running.some((p) => p.startsWith(dir)) && (!best || dir.length > best.len)) best = { id: g.id, len: dir.length };
+  }
+  return best?.id ?? null;
+}
+
 /** N° 42 : extrait RunningAppID (hexadécimal ou décimal) de la sortie `reg query`. */
 export function parseRunningAppId(stdout: string): string | null {
   const m = /RunningAppID\s+REG_DWORD\s+(0x[0-9a-f]+|\d+)/i.exec(stdout);

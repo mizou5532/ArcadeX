@@ -21,6 +21,7 @@ import { ContentLogTail } from './steam/content-log';
 import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
+import { epicGameFromPaths } from './launcher';
 import { SteamUpdateQueue } from './steam/update-queue';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
@@ -36,6 +37,8 @@ export interface LibraryDeps {
   isSteamRunning: () => Promise<boolean>;
   /** N° 42 : AppID du jeu Steam actuellement lancé (null sinon). */
   runningSteamAppId?: () => Promise<string | null>;
+  /** A2 : chemins des programmes en cours (jeux Epic lancés). */
+  runningProcessPaths?: () => Promise<string[]>;
   now?: () => Date;
   /** STEAMMM_DEMO=1: demo mode regardless of the user setting. */
   forceDemo?: boolean;
@@ -262,7 +265,8 @@ export class LibraryService extends EventEmitter {
    * N° 35 : applique les images personnalisées au moment de l'envoi au rendu seulement : `this.games`
    * (et le cache) gardent les images d'origine, que l'actualisation et l'enrichissement complètent.
    */
-  private present(g: Game): Game {
+  private present(game: Game): Game {
+    const g = this.isDemo ? game : this.withTrackedEpic([game])[0];
     const auto = this.isDemo ? undefined : this.userData.autoArt?.[g.id];
     const custom = (this.isDemo ? this.demoArt : this.userData.customArt ?? {})[g.id];
     if (!custom && !auto) return g;
@@ -295,7 +299,7 @@ export class LibraryService extends EventEmitter {
     const activity = this.activityList();
     const sessions = this.sessionList();
     return {
-      games: this.presentAll(this.games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
+      games: this.presentAll(this.withTrackedEpic(this.games)), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
       collections: this.collectionList(this.games),
       ...(activity.length > 0 ? { activity } : {}),
@@ -312,18 +316,51 @@ export class LibraryService extends EventEmitter {
     return all.slice(-2000);
   }
 
-  /** N° 42 : détecte le jeu Steam en cours d'exécution et chronomètre la session. */
+  /** N° 42 : détecte le jeu Steam (ou, A2, Epic) en cours d'exécution et chronomètre la session. */
   async pollRunningGame(): Promise<void> {
     if (!this.deps.runningSteamAppId) return;
     await this.init();
     if (this.isDemo) return;
     const appId = await this.deps.runningSteamAppId().catch(() => null);
-    const nextId = appId ? `steam:${appId}` : null;
+    const nextId = appId ? `steam:${appId}` : await this.runningEpicGame();
     const known = nextId && this.games.some((g) => g.id === nextId) ? nextId : null;
     if (known && this.activeSession?.gameId === known) return;
     if (this.activeSession) await this.endSession(this.activeSession);
     this.activeSession = known ? { gameId: known, startedAt: this.now().toISOString() } : null;
     this.emitChanged();
+  }
+
+  /** A2 : jeu Epic installé dont un programme tourne (liste des programmes lue au plus toutes les 20 s). */
+  private lastEpicScan = 0;
+  private lastEpicRunning: string | null = null;
+  private async runningEpicGame(): Promise<string | null> {
+    if (!this.deps.runningProcessPaths) return null;
+    const epic = this.games.filter((g) => g.platform === 'epic' && g.installed && g.installPath);
+    if (epic.length === 0) return null;
+    const t = this.now().getTime();
+    if (t - this.lastEpicScan < 20_000) return this.lastEpicRunning;
+    this.lastEpicScan = t;
+    const paths = await this.deps.runningProcessPaths().catch(() => [] as string[]);
+    this.lastEpicRunning = epicGameFromPaths(paths, epic);
+    return this.lastEpicRunning;
+  }
+
+  /**
+   * A2 : Epic ne donne le temps de jeu que pour quelques jeux. Pour les autres, on affiche le temps
+   * chronométré par Steammm (sessions en direct) et la fin de la dernière session.
+   */
+  private withTrackedEpic(games: Game[]): Game[] {
+    const perGame = this.history.perGame ?? {};
+    const sessions = this.history.sessions ?? {};
+    return games.map((g) => {
+      if (g.platform !== 'epic' || g.playtimeMinutes !== null) return g;
+      const days = perGame[g.id];
+      const minutes = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
+      if (minutes <= 0) return g;
+      const last = sessions[g.id]?.at(-1);
+      const lastEnd = last ? new Date(Date.parse(last.start) + last.minutes * 60_000).toISOString() : null;
+      return { ...g, playtimeMinutes: minutes, lastPlayed: g.lastPlayed ?? lastEnd };
+    });
   }
 
   /** N° 42 et 54 : fin d'une session en direct : journée, jeu et liste des sessions. */

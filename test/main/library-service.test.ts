@@ -932,6 +932,37 @@ describe('LibraryService — vitesse de téléchargement (n° 68)', () => {
   });
 });
 
+describe('LibraryService — temps de jeu Epic chronométré (A2)', () => {
+  it('reconnaît un jeu Epic lancé par son dossier et affiche le temps suivi', async () => {
+    let paths = ['C:\\Windows\\explorer.exe', 'D:\\Epic Games\\SolCesto\\SolCesto.exe'];
+    let clock = new Date('2026-11-28T14:00:00.000Z');
+    const { storage, service } = setup({
+      runningSteamAppId: async () => null,
+      runningProcessPaths: async () => paths,
+      now: () => clock,
+    });
+    await storage.writeCache({
+      games: [
+        game('epic:sol', { platform: 'epic', installed: true, installPath: 'D:\\Epic Games\\SolCesto', playtimeMinutes: null }),
+        game('epic:fort', { platform: 'epic', installed: true, installPath: 'D:\\Epic Games\\Fortnite', playtimeMinutes: 500 }),
+      ],
+      refreshedAt: null,
+    });
+    await service.pollRunningGame();
+    expect((await service.snapshot()).activeSession?.gameId).toBe('epic:sol');
+    clock = new Date('2026-11-28T14:45:00.000Z');
+    paths = ['C:\\Windows\\explorer.exe'];
+    await service.pollRunningGame();
+    const s = await service.snapshot();
+    expect(s.activeSession).toBeUndefined();
+    const sol = s.games.find((g) => g.id === 'epic:sol')!;
+    expect(sol.playtimeMinutes).toBe(45);
+    expect(sol.lastPlayed).toBe('2026-11-28T14:45:00.000Z');
+    // Un jeu dont Epic donne déjà le temps garde le chiffre d'Epic.
+    expect(s.games.find((g) => g.id === 'epic:fort')!.playtimeMinutes).toBe(500);
+  });
+});
+
 describe('LibraryService — mises à jour Steam en arrière-plan', () => {
   it('met les jeux en file, prévient Steam discrètement un jeu à la fois et suit la progression', async () => {
     const log: string[] = [];
