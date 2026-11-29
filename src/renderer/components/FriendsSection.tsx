@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import type { FriendGameEntry, Game } from '@shared/types';
-import { useGameFriends, useSettings } from '../hooks';
+import { friendPath, useGameFriends, useSettings } from '../hooks';
 import { DetailSection } from './DetailSection';
 import { FriendAvatar } from './FriendsButton';
 
@@ -23,7 +24,7 @@ function Achievements({ value, loading }: { value: FriendGameEntry['achievements
   );
 }
 
-function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, inGame, me = false }: {
+function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, inGame, me = false, to }: {
   name: string;
   avatarUrl?: string;
   playtime: number | null;
@@ -32,6 +33,7 @@ function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, 
   loadingAch: boolean;
   inGame: boolean;
   me?: boolean;
+  to?: string;
 }) {
   const never = playtime === 0;
   return (
@@ -39,7 +41,13 @@ function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, 
       <FriendAvatar name={name} url={avatarUrl} size={34} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-semibold text-text">{name}</span>
+          {to ? (
+            <Link to={to} className="truncate text-sm font-semibold text-text hover:underline">
+              {name}
+            </Link>
+          ) : (
+            <span className="truncate text-sm font-semibold text-text">{name}</span>
+          )}
           {inGame && <span className="shrink-0 rounded-full bg-recent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-recent">En jeu</span>}
         </span>
         <span className="truncate text-xs text-subtle">
@@ -105,6 +113,7 @@ export function FriendsSection({ game }: { game: Game }) {
                 achievements={o.achievements}
                 loadingAch={full.isFetching || (!full.data && full.fetchStatus !== 'idle')}
                 inGame={o.inGame}
+                to={friendPath(o.steamId)}
               />
             ))}
           </ul>

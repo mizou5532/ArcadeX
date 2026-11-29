@@ -7,7 +7,7 @@ import { formatInGameFor, formatSeenAgo, friendsPillLabel, groupFriends } from '
 import type { FriendPresence, FriendsSnapshot, PresenceGroup } from '@shared/types';
 import { useReducedMotionPref } from '../appearance';
 import { api } from '../bridge';
-import { gamePath, useFriends, useLibrary } from '../hooks';
+import { friendPath, gamePath, useFriends, useLibrary } from '../hooks';
 import { imageSrc } from '../image-src';
 
 /** Avatar rond d'un ami (initiale si l'image manque). */
@@ -40,18 +40,24 @@ function statusLine(f: FriendPresence, now: Date): string {
   }
 }
 
-function FriendRow({ f, group, ownedIds, onOpenGame }: { f: FriendPresence; group: PresenceGroup; ownedIds: Set<string>; onOpenGame: (id: string) => void }) {
+function FriendRow({ f, group, ownedIds, onOpenGame, onOpenProfile }: { f: FriendPresence; group: PresenceGroup; ownedIds: Set<string>; onOpenGame: (id: string) => void; onOpenProfile: (steamId: string) => void }) {
   const now = new Date();
   const ownedId = f.gameAppId ? `steam:${f.gameAppId}` : null;
   const since = formatInGameFor(f.inGameSince, now);
   return (
-    <li className="flex items-center gap-3 rounded-xl px-2 py-1.5">
-      <span className="relative">
+    <li className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-fg/[.05]">
+      <button type="button" onClick={() => onOpenProfile(f.steamId)} aria-label={`Profil de ${f.name}`} className="relative cursor-pointer">
         <FriendAvatar name={f.name} url={f.avatarUrl} />
         <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-popover ${DOT[group]}`} aria-hidden />
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className={`truncate text-sm font-semibold ${group === 'offline' ? 'text-soft' : 'text-text'}`}>{f.name}</span>
+      </button>
+      <span className="flex min-w-0 flex-col items-start">
+        <button
+          type="button"
+          onClick={() => onOpenProfile(f.steamId)}
+          className={`max-w-full cursor-pointer truncate text-left text-sm font-semibold hover:underline ${group === 'offline' ? 'text-soft' : 'text-text'}`}
+        >
+          {f.name}
+        </button>
         {f.status === 'ingame' ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-recent">
             {ownedId && ownedIds.has(ownedId) ? (
@@ -82,6 +88,10 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
   const openGame = (id: string) => {
     onClose();
     navigate(gamePath(id));
+  };
+  const openProfile = (steamId: string) => {
+    onClose();
+    navigate(friendPath(steamId));
   };
   const retry = () => {
     setRetrying(true);
@@ -119,7 +129,7 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
               </h3>
               <ul className="m-0 list-none p-0">
                 {groups[g].map((f) => (
-                  <FriendRow key={f.steamId} f={f} group={g} ownedIds={ownedIds} onOpenGame={openGame} />
+                  <FriendRow key={f.steamId} f={f} group={g} ownedIds={ownedIds} onOpenGame={openGame} onOpenProfile={openProfile} />
                 ))}
               </ul>
             </section>
@@ -139,7 +149,7 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
             {offlineOpen && (
               <ul className="m-0 mt-1 list-none p-0">
                 {groups.offline.map((f) => (
-                  <FriendRow key={f.steamId} f={f} group="offline" ownedIds={ownedIds} onOpenGame={openGame} />
+                  <FriendRow key={f.steamId} f={f} group="offline" ownedIds={ownedIds} onOpenGame={openGame} onOpenProfile={openProfile} />
                 ))}
               </ul>
             )}

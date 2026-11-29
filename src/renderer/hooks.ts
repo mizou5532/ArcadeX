@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AppUpdateState, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameDetails, GameFriends, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -54,6 +54,21 @@ export function useFriends() {
   return useQuery({ queryKey: ['friends'], queryFn: () => api.getFriends() });
 }
 
+/** Profil d'un ami (identité, jeux, amis en commun) ; null = introuvable. */
+export function useFriendProfile(steamId: string) {
+  return useQuery<FriendProfile | null>({ queryKey: ['friendProfile', steamId], queryFn: () => api.getFriendProfile(steamId), staleTime: 60_000 });
+}
+
+/** Genres et succès des jeux les plus joués d'un ami (plus lent : demandé une fois le profil chargé). */
+export function useFriendProfileExtras(steamId: string, myAppIds: string[] | null) {
+  return useQuery<FriendProfileExtras>({
+    queryKey: ['friendProfileExtras', steamId],
+    queryFn: () => api.getFriendProfileExtras(steamId, myAppIds ?? []),
+    enabled: myAppIds !== null,
+    staleTime: 10 * 60_000,
+  });
+}
+
 /** Amis qui ont un jeu Steam ; deux requêtes : tout de suite sans succès, puis avec. */
 export function useGameFriends(appId: string | null, withAchievements: boolean) {
   return useQuery<GameFriends>({
@@ -96,3 +111,4 @@ export function useAction() {
 
 /** Chemin de la fiche d'un jeu ; l'id (ex. steam:367520) est encodé. */
 export const gamePath = (id: string) => `/game/${encodeURIComponent(id)}`;
+export const friendPath = (steamId: string) => `/friend/${encodeURIComponent(steamId)}`;
