@@ -29,6 +29,14 @@ Dernière mise à jour : 2026-11-28 — Lots 1–5 terminés (43/49 idées) ; de
   - **0.3.39 publiée et installée sur le PC** (20:54) : calendrier pleine largeur (« Dernière année ») et guide SteamGridDB vérifiés à l'écran ; « Par Steammm » est bien le choix Epic par défaut ; Sol Cesto vu « à jour » par Steammm et par la fiche du lanceur Epic (1.01.4b gardée après redémarrage d'Epic). L'utilisateur a refusé l'accès à la fenêtre du lanceur Epic : vérification faite par ses fichiers.
   - **RESTE À FAIRE** : (1) **tester une vraie MAJ Steam** (aucun jeu Steam n'avait de MAJ en attente le 2026-11-28) : vérifier que Steam reste réduit, que le panneau montre Vérification → Téléchargement % → Installation, que « Tout mettre à jour » enchaîne les jeux ; (2) tester une MAJ Epic avec la 0.3.39 sur un autre jeu (premier passage = `import` + `repair` : la vérification relit tout le jeu, long sur un gros jeu) ; (3) ✅ doublon `C:\Users\Hamza\Games\SolCesto` (237 Mo) mis à la corbeille avec l'accord de l'utilisateur (aucune fiche Legendary ni Epic ne pointait dessus) ; (4) Legendary embarqué en 0.20.34, la 0.21.1 existe (pas urgent).
   - **Pas un bug** : « Temps non communiqué pour 104 jeux » est juste (97 Epic sans temps + 7 Steam : SteamVR, Steamworks Common Redistributables, GOALS…). Seuls 7 jeux Epic ont un temps de jeu côté Epic.
+- **CHANTIER EN COURS (2026-11-28, soir) — lot « A » choisi par l'utilisateur** parmi les propositions faites après la 0.3.39 :
+  - **A1 Fiches Epic enrichies** : description, année, genres, captures, note de la critique, via la fiche Steam du même jeu (même correspondance de titre que les jaquettes de secours), sans IGDB ; le tri par année doit marcher pour les jeux Epic.
+  - **A2 Temps de jeu Epic mesuré par Steammm** : Epic ne donne le temps que pour 7 jeux sur 104 ; repérer les processus des jeux Epic installés (dossier `InstallLocation`) et compter les sessions.
+  - **A3 Masquer les outils Steam** (SteamVR, Steamworks Common Redistributables…) par défaut : ils faussent les stats.
+  - **A4 MAJ Steam sans vérification complète** : `steam://validate` relit tout le jeu ; chercher une commande qui lance seulement la MAJ.
+  - **A6 Pastille « Nouvelle version »** : vérifier aussi au démarrage et au retour dans l'appli (le 2026-11-28 il a fallu cliquer « Rechercher »).
+  - Aussi demandés : **3 propositions de logo** et **5 propositions de nom** (« Steammm » est un nom temporaire).
+  - Non retenus pour l'instant : guide IGDB, clic de filtre parfois ignoré, contraste du filtre actif au survol, Legendary 0.21.1.
 - **N° 49 (mode salon, manette) mis de côté** par l'utilisateur le 2026-11-28 : à reprendre peut-être plus tard, ne pas le commencer sans son accord.
 - **Méthode par idée** (demandée par l'utilisateur, qui veut toutes les idées, une par une) :
   1. tests d'abord (Vitest ; jsdom pour le rendu) → code → `npm test`, `npm run typecheck`, `npm run build` ;
