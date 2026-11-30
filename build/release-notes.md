@@ -1,12 +1,15 @@
-## Nouveautés et correctifs de la version 0.3.55
+## Nouveautés de la version 0.3.56
 
-### Regroupement des doublons et éditions
-- **Une seule fiche par jeu (multi-plateformes et versions)** : les jeux possédés sur plusieurs plateformes (Steam + Epic) ou en plusieurs éditions (*Enhanced*, *Remastered*, *Legacy*, *Definitive Edition*, *Director's Cut*…) sont désormais regroupés automatiquement sur une seule jaquette et une seule fiche.
-- **La version la plus jouée en premier plan** : par défaut, ArcadeX met en avant la version où tu as le plus d'heures ; tu peux changer cette règle dans **Réglages › Doublons et versions** (`La plus jouée`, `Installée`, `Steam`, `Epic Games`) ou choisir la version par défaut directement sur la fiche du jeu.
-- **Sélecteur de version sur la fiche** : bascule en un clic entre toutes les versions/plateformes d'un jeu pour lancer celle que tu veux, avec temps de jeu combiné affiché.
+### Télémétrie en direct & HUD TV (Mode salon)
+- **Overlay « Stats TV » affichable/masquable en 1 clic** (ou touche `F3`) dans le Mode salon : affiche en direct les **FPS**, le **frametime (ms)**, la **résolution physique et fréquence (Hz)**, la **latence locale Sunshine**, l'utilisation **CPU / RAM / GPU (et température °C NVIDIA)**, le type de réseau (**Ethernet / Wi-Fi**) et l'état du stream **Sunshine**.
 
-### Correctifs
-- **Images des succès Steam réparées** : autorisation des CDN officiels Valve (`steamcdn-a.akamaihd.net`, `steamcommunity-a.akamaihd.net`, `steamuserimages-a.akamaihd.net`), passage automatique de `http://` vers `https://`, miroirs CDN automatiques et badge trophée de secours en cas d'erreur (plus aucune icône d'image cassée).
-- **Photo de profil Steam restaurée** : récupération et enregistrement automatiques de ton avatar Steam pour les comptes configurés avant la v0.3.19, désormais affiché dans la barre du haut, les Réglages, les classements et la section « Tes amis ».
-- **Molette verticale sur l'Accueil** : la molette de la souris fait désormais toujours défiler la page vers le haut et le bas sans jamais se bloquer dans les rangées horizontales (utilise les flèches de survol ou `Maj + molette` pour défiler horizontalement).
-- **Notification Wishlist moins intrusive** : la pastille en haut ne s'affiche désormais que lorsqu'un **nouveau** jeu suivi passe en rabais (ou baisse davantage) et disparaît dès que tu consultes la liste de souhaits.
+### Signaler un problème & Rapports de diagnostic
+- **Bouton « Problème » dans le Mode salon** (et accès dans **Réglages › Diagnostic & manette**) :
+  - **Enregistrement continu d'incident** (`● REC`) : enregistre en continu les métriques (FPS, pics de frametime, CPU/GPU/RAM, latence, manettes et extrait nettoyé de `sunshine.log`) depuis le début du problème jusqu'à son arrêt.
+  - **Capture instantanée** : sauvegarde un rapport complet en un clic (format `.json` + résumé `.md` prêt à copier pour déboguer, sans aucun mot de passe ni clé API).
+  - Historique des rapports avec boutons **Copier**, **Ouvrir le dossier** et **Supprimer**, plus rappel du raccourci Moonlight en jeu (`L1 + R1 + Create + Options`).
+
+### Test manette & latence (PS5 DualSense / Xbox)
+- **Zone « Test manette » dédiée dans le Mode salon et les Réglages** :
+  - Détection automatique des manettes **PlayStation DualSense/DualShock** (`✕ ○ □ △ L1 R1 L2 R2 Create Options`) et **Xbox**, avec suspension automatique de la navigation manette pendant le test.
+  - Visualisation temps réel des **sticks gauche/droit** avec détection de dérive au repos, **barres de pression L2/R2**, grille interactive de tous les boutons, **fréquence de sondage (Hz)**, **test de vibrations** et **mini-test de latence / réactivité (ms)**.
