@@ -1,7 +1,8 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { basename, dirname, join } from 'node:path';
-import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LibrarySnapshot } from '@shared/types';
 import { CustomArtFiles } from './custom-art';
@@ -32,7 +33,10 @@ import { FriendProfileService } from './friend-profile-service';
 import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getSteamLevel, getStoreGenres } from './steam/friends-api';
 import { getAchievements, getOwnedGames } from './steam/api';
 import { AppUpdateService, packagedUpdater } from './updater';
-import { githubCheckOnlyUpdater, releasePageUrl } from './github-release';
+import { MacSelfUpdater } from './mac-self-update';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { spawn, execFile } from 'node:child_process';
 import { fetchJson } from './http';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
 import { hasSalonArg } from './salon';
@@ -241,15 +245,14 @@ else app.whenReady().then(async () => {
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({
-    // Mac sans certificat Apple : vérification seulement, « Télécharger » ouvre la page de la release.
+    // Mac sans certificat Apple : mise à jour intégrée maison (.zip vérifié par SHA-256, remplacement, relance).
     updater:
       process.platform === 'darwin'
         ? app.isPackaged
-          ? githubCheckOnlyUpdater(app.getVersion(), (url) => fetchJson(url, { headers: { Accept: 'application/vnd.github+json' } }))
+          ? createMacSelfUpdater()
           : null
         : packagedUpdater(app.isPackaged, () => autoUpdater),
     currentVersion: app.getVersion(),
-    ...(process.platform === 'darwin' ? { manualDownload: (v: string) => shell.openExternal(releasePageUrl(v)) } : {}),
   });
   onWindowFocus = () => {
     void service.refreshIfStale(5 * 60_000);
@@ -581,6 +584,66 @@ else app.whenReady().then(async () => {
     else showMainWindow();
   });
 });
+
+/** Mac : branchement réel de la mise à jour intégrée (src/main/mac-self-update.ts). */
+function createMacSelfUpdater(): MacSelfUpdater {
+  const run = (cmd: string, args: string[]) =>
+    new Promise<string>((resolve, reject) => execFile(cmd, args, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))));
+  return new MacSelfUpdater({
+    currentVersion: app.getVersion(),
+    arch: process.arch,
+    exePath: process.execPath,
+    pid: process.pid,
+    tempDir: app.getPath('temp'),
+    fetchJson: (url) => fetchJson(url, { headers: { Accept: 'application/vnd.github+json' } }),
+    fetchText: async (url) => {
+      const r = await net.fetch(url);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.text();
+    },
+    download: async (url, file, onProgress) => {
+      const r = await net.fetch(url);
+      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+      const total = Number(r.headers.get('content-length')) || 0;
+      const out = createWriteStream(file);
+      let done = 0;
+      const reader = r.body.getReader();
+      try {
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          done += value.length;
+          if (!out.write(value)) await new Promise((res) => out.once('drain', res));
+          if (total) onProgress(done / total);
+        }
+      } finally {
+        await new Promise<void>((res, rej) => out.end((err?: Error | null) => (err ? rej(err) : res())));
+      }
+    },
+    sha256: (file) =>
+      new Promise((resolve, reject) => {
+        const h = createHash('sha256');
+        createReadStream(file).on('data', (d) => h.update(d)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+      }),
+    unzip: async (zip, dir) => {
+      await run('/usr/bin/ditto', ['-x', '-k', zip, dir]);
+    },
+    bundleVersion: (bundle) =>
+      run('/usr/bin/plutil', ['-extract', 'CFBundleShortVersionString', 'raw', '-o', '-', join(bundle, 'Contents', 'Info.plist')]).then((v) => v.trim(), () => null),
+    canWrite: (dir) => access(dir, fsConstants.W_OK).then(() => true, () => false),
+    mkdirClean: async (dir) => {
+      await rm(dir, { recursive: true, force: true });
+      await mkdir(dir, { recursive: true });
+    },
+    writeScript: async (file, text) => {
+      await writeFile(file, text, { mode: 0o755 });
+    },
+    runDetached: (file) => {
+      spawn('/bin/bash', [file], { detached: true, stdio: 'ignore' }).unref();
+    },
+    quit: () => app.quit(),
+  });
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();

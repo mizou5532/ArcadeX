@@ -233,7 +233,9 @@ export class AppUpdateService extends EventEmitter {
     if (this.current.status !== 'downloading') return;
     warn(e);
     const { version, notes } = this.current;
-    this.set({ status: 'error', version, notes, error: DOWNLOAD_ERROR, failedAction: 'download' });
+    // Mac : message précis (déplacer l'appli dans Applications, empreinte différente…).
+    const precise = e instanceof Error && (e as { userFacing?: boolean }).userFacing === true ? e.message : null;
+    this.set({ status: 'error', version, notes, error: precise ?? DOWNLOAD_ERROR, failedAction: 'download' });
   }
 
   private set(next: Omit<AppUpdateState, 'currentVersion'>): void {

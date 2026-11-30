@@ -31,8 +31,14 @@ mac:
   category: public.app-category.games
   identity: null
   hardenedRuntime: false
+  # .zip : utilisé par la mise à jour intégrée sur Mac (src/main/mac-self-update.ts) ; .dmg : première installation.
+  artifactName: ArcadeX-${version}-${arch}-mac.${ext}
   target:
     - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
       arch:
         - arm64
         - x64
