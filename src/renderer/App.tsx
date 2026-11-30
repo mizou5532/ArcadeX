@@ -48,6 +48,15 @@ export function Shell() {
   useLibrarySync();
   useFriendsSync();
   useEffect(() => api.onNotice(emitToast), []);
+  useEffect(
+    () =>
+      api.onEnterSalon(() => {
+        setSearchOpen(false);
+        setHelpOpen(false);
+        navigate('/salon', { replace: true });
+      }),
+    [navigate],
+  );
   const { data: library } = useLibrary();
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -66,11 +75,24 @@ export function Shell() {
 
   // N° 11 : raccourcis clavier (Ctrl+K, Ctrl+1/2/3, Alt+←, F5, zoom, « ? ») et boutons de la souris.
   const [helpOpen, setHelpOpen] = useState(false);
-  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const isSalonRoute = location.pathname === '/salon';
+  const openSearch = useCallback(() => {
+    if (isSalonRoute) {
+      window.dispatchEvent(new CustomEvent('steammm:salon-menu'));
+      return;
+    }
+    setSearchOpen(true);
+  }, [isSalonRoute]);
+  const openSalonMenu = useCallback(() => {
+    if (isSalonRoute) window.dispatchEvent(new CustomEvent('steammm:salon-menu'));
+  }, [isSalonRoute]);
+  const openSalonDetails = useCallback(() => {
+    if (isSalonRoute) window.dispatchEvent(new CustomEvent('steammm:salon-details'));
+  }, [isSalonRoute]);
   const openHelp = useCallback(() => setHelpOpen(true), []);
   useGlobalShortcuts({ openSearch, openHelp });
   useSpatialNavigation();
-  useGamepadNavigation({ openSearch });
+  useGamepadNavigation({ openSearch, onHome: openSalonMenu, onDetails: openSalonDetails });
 
   const overlay = !brume && isOverlayRoute(location.pathname);
   const onMainScroll = (e: React.UIEvent<HTMLElement>) => {

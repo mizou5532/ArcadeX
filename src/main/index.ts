@@ -39,7 +39,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
 import { fetchJson } from './http';
 import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
-import { hasSalonArg } from './salon';
+import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
 
@@ -111,7 +111,7 @@ function registerImageProtocol(
   });
 }
 
-function createWindow(store: WindowStateStore, saved: WindowState | null, startHidden = false): void {
+function createWindow(store: WindowStateStore, saved: WindowState | null, startHidden = false, startInSalon = false): void {
   // N° 37 : reprend la taille, la position et l'état agrandi du dernier lancement.
   const start = initialBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
   const win = new BrowserWindow({
@@ -134,7 +134,13 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
     if (mainWindow === win) mainWindow = null;
   });
   win.once('ready-to-show', () => {
-    if (startHidden) return; // lancé avec Windows : reste dans la zone de notification
+    if (startHidden && !startInSalon) return; // lancé avec Windows : reste dans la zone de notification
+    if (startInSalon) {
+      win.show();
+      win.setFullScreen(true);
+      win.focus();
+      return;
+    }
     if (start.maximized) win.maximize();
     win.show();
   });
@@ -172,8 +178,14 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
     e.preventDefault();
     if (decision === 'external') void shell.openExternal(e.url);
   });
-  const startInSalon = hasSalonArg(process.argv);
-  if (startInSalon) win.setFullScreen(true);
+  if (startInSalon) {
+    win.webContents.once('did-finish-load', () => {
+      if (win.isDestroyed()) return;
+      if (!win.isVisible()) win.show();
+      if (!win.isFullScreen()) win.setFullScreen(true);
+      win.focus();
+    });
+  }
   if (process.env['ELECTRON_RENDERER_URL']) {
     const base = process.env['ELECTRON_RENDERER_URL'];
     void win.loadURL(startInSalon ? `${base}#/salon` : base);
@@ -194,6 +206,16 @@ function showMainWindow(): void {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) win.restore();
   if (!win.isVisible()) win.show();
+  win.focus();
+}
+
+/** Bascule directement la fenêtre en Mode salon plein écran (argument --salon ou session Moonlight). */
+function enterSalonMode(): void {
+  const win = mainWindow;
+  if (!win || win.isDestroyed()) return;
+  showMainWindow();
+  win.setFullScreen(true);
+  win.webContents.send('steammm:enterSalon');
   win.focus();
 }
 
@@ -455,8 +477,14 @@ else app.whenReady().then(async () => {
     saves,
     diagnostics,
   );
-  const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
-  createWindow(windowStore, savedWindow, startHidden);
+  const salonEnv = detectSalonInfo(process.execPath);
+  const initialMoonlightActive =
+    salonEnv.sunshineInstalled && prefs.autoSalonOnMoonlight !== false
+      ? await diagnostics.isSunshineSessionActive().catch(() => false)
+      : false;
+  const startInSalon = hasSalonArg(process.argv) || initialMoonlightActive;
+  const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray && !startInSalon;
+  createWindow(windowStore, savedWindow, startHidden, startInSalon);
 
   // N° 38 : « Jouer à … » depuis la barre des tâches ou l'icône de notification.
   const play = async (id: string): Promise<void> => {
@@ -474,11 +502,7 @@ else app.whenReady().then(async () => {
     if (id) {
       void play(id);
     } else if (hasSalonArg(argv)) {
-      showMainWindow();
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.setFullScreen(true);
-        void mainWindow.webContents.executeJavaScript('window.location.hash = "#/salon"').catch(() => undefined);
-      }
+      enterSalonMode();
     } else {
       showMainWindow();
     }
@@ -506,6 +530,7 @@ else app.whenReady().then(async () => {
       tray.setContextMenu(
         Menu.buildFromTemplate([
           { label: 'Ouvrir ArcadeX', click: showMainWindow },
+          { label: 'Mode salon (plein écran)', click: enterSalonMode },
           { type: 'separator' },
           ...(recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }]),
           { type: 'separator' },
@@ -533,9 +558,17 @@ else app.whenReady().then(async () => {
       }
     }
   };
-  // Notification Windows quand la mise à jour d'un jeu se termine.
+  // Notification Windows quand la mise à jour d'un jeu se termine + retour au Mode salon après un jeu.
   let lastGames: Game[] | null = null;
+  let wasInGame = false;
   service.on('changed', (s: LibrarySnapshot) => {
+    const inGame = Boolean(s.activeSession);
+    if (wasInGame && !inGame && mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents.getURL().includes('#/salon')) {
+      showMainWindow();
+      mainWindow.setFullScreen(true);
+    }
+    wasInGame = inGame;
+
     updateSystemMenus(s.demo ? [] : s.games);
     syncDiscordFromSnapshot(s);
     if (s.demo) {
@@ -551,6 +584,30 @@ else app.whenReady().then(async () => {
     }
     lastGames = s.games;
   });
+
+  // Bascule automatique en Mode salon plein écran dès qu'une session Moonlight démarre.
+  let wasSunshineSessionActive = initialMoonlightActive;
+  let sunshinePollBusy = false;
+  const sunshineWatcher = salonEnv.sunshineInstalled
+    ? setInterval(() => {
+        if (sunshinePollBusy || systemPrefs.get().autoSalonOnMoonlight === false) return;
+        sunshinePollBusy = true;
+        void diagnostics
+          .isSunshineSessionActive()
+          .then((active) => {
+            if (active && !wasSunshineSessionActive) {
+              diagnostics.recordEvent('salon', 'Session Moonlight détectée → bascule automatique en Mode salon');
+              enterSalonMode();
+            }
+            wasSunshineSessionActive = active;
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            sunshinePollBusy = false;
+          });
+      }, 3_000)
+    : null;
+  sunshineWatcher?.unref?.();
 
   void service.snapshot().then((s) => {
     updateSystemMenus(s.demo ? [] : s.games);
@@ -572,6 +629,7 @@ else app.whenReady().then(async () => {
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;
+    if (sunshineWatcher) clearInterval(sunshineWatcher);
     service.stopWatching();
     stopUpdateChecks();
     discordRpc.disconnect();

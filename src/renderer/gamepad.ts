@@ -8,10 +8,22 @@ import { emitToast } from './toast';
  * qui marche au clavier marche à la manette.
  */
 
-export type PadAction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Escape' | 'PageUp' | 'PageDown' | 'Search';
+export type PadAction = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | 'Enter' | 'Escape' | 'PageUp' | 'PageDown' | 'Search' | 'Home' | 'Details';
 
 /** Boutons de la disposition standard → action. */
-const BUTTONS: Record<number, PadAction> = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape', 4: 'PageUp', 5: 'PageDown', 9: 'Search' };
+const BUTTONS: Record<number, PadAction> = {
+  12: 'ArrowUp',
+  13: 'ArrowDown',
+  14: 'ArrowLeft',
+  15: 'ArrowRight',
+  0: 'Enter',
+  1: 'Escape',
+  3: 'Details',
+  4: 'PageUp',
+  5: 'PageDown',
+  9: 'Search',
+  16: 'Home',
+};
 const REPEATABLE = new Set<PadAction>(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 export const REPEAT_DELAY_MS = 350;
 export const REPEAT_EVERY_MS = 110;
@@ -57,12 +69,38 @@ export function padActions(pad: PadLike, state: PadState, now: number): PadActio
   return out;
 }
 
+export interface PadExtraHandlers {
+  onHome?: () => void;
+  onDetails?: () => void;
+}
+
 /** Joue une action comme une touche : Entrée clique un bouton ou un lien (une touche simulée ne le ferait pas). */
-export function dispatchPadAction(a: PadAction, openSearch: () => void, doc: Document = document): void {
+export function dispatchPadAction(
+  a: PadAction,
+  openSearch: () => void,
+  doc: Document = document,
+  extras?: PadExtraHandlers,
+): void {
   setKeyNavMode(true);
   if (a === 'Search') return openSearch();
+  if (a === 'Home') {
+    if (extras?.onHome) extras.onHome();
+    else if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('steammm:salon-menu'));
+    return;
+  }
+  if (a === 'Details') {
+    if (extras?.onDetails) extras.onDetails();
+    else if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('steammm:salon-details'));
+    return;
+  }
   const target = (doc.activeElement instanceof HTMLElement ? doc.activeElement : null) ?? doc.body;
-  if (a === 'Enter' && target !== doc.body && target.matches('button, a[href], [role="button"], [role^="menuitem"], [role="option"], [role="switch"], [role="radio"], input[type="checkbox"], summary')) {
+  if (
+    a === 'Enter' &&
+    target !== doc.body &&
+    target.matches(
+      'button, a[href], [role="button"], [role="tab"], [role^="menuitem"], [role="option"], [role="switch"], [role="radio"], input[type="checkbox"], summary',
+    )
+  ) {
     target.click();
     return;
   }
@@ -83,12 +121,21 @@ export function isGamepadNavSuspended(): boolean {
 }
 
 /** Monté une fois (Shell) : lit les manettes quand la fenêtre a le focus. */
-export function useGamepadNavigation({ openSearch }: { openSearch: () => void }): void {
+export function useGamepadNavigation({
+  openSearch,
+  onHome,
+  onDetails,
+}: {
+  openSearch: () => void;
+  onHome?: () => void;
+  onDetails?: () => void;
+}): void {
   useEffect(() => {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
     const states = new Map<number, PadState>();
     let frame = 0;
     const anyPad = () => [...navigator.getGamepads()].some((p) => p?.connected && p.mapping === 'standard');
+    const extras: PadExtraHandlers = { onHome, onDetails };
     const loop = () => {
       frame = 0;
       // Pas de manette ou fenêtre en arrière-plan : la boucle s'arrête (relancée au branchement / au retour).
@@ -103,7 +150,7 @@ export function useGamepadNavigation({ openSearch }: { openSearch: () => void })
         if (!pad || !pad.connected) continue;
         let st = states.get(pad.index);
         if (!st) states.set(pad.index, (st = new Map()));
-        for (const a of padActions(pad, st, now)) dispatchPadAction(a, openSearch);
+        for (const a of padActions(pad, st, now)) dispatchPadAction(a, openSearch, document, extras);
       }
     };
     const start = () => {
@@ -127,5 +174,5 @@ export function useGamepadNavigation({ openSearch }: { openSearch: () => void })
       cancelAnimationFrame(frame);
       frame = 0;
     };
-  }, [openSearch]);
+  }, [openSearch, onHome, onDetails]);
 }

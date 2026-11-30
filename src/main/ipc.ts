@@ -6,7 +6,7 @@ import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
-import { detectSalonInfo } from './salon';
+import { detectSalonInfo, readGameBarGuideStatus, writeGameBarGuideDisabled } from './salon';
 import { launchUrl, storeUrl, STEAM_DOWNLOADS_URL, STEAM_MAIN_URL, type LaunchAction } from './launcher';
 import type { FriendProfileService } from './friend-profile-service';
 import type { SyncService } from './sync-service';
@@ -255,6 +255,8 @@ export function registerIpc(
       return win.isFullScreen();
     },
     getSalonInfo: async () => detectSalonInfo(process.execPath),
+    getGameBarStatus: async () => readGameBarGuideStatus(),
+    setGameBarDisabled: async (disabled) => writeGameBarGuideDisabled(disabled === true),
     chooseBackupFolder: async () => {
       if (!system) return null;
       const win = getWindow();
@@ -348,6 +350,7 @@ export function registerIpc(
       if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
       if (typeof p.discordRpc === 'boolean') clean.discordRpc = p.discordRpc;
       if (typeof p.autoPauseUpdates === 'boolean') clean.autoPauseUpdates = p.autoPauseUpdates;
+      if (typeof p.autoSalonOnMoonlight === 'boolean') clean.autoSalonOnMoonlight = p.autoSalonOnMoonlight;
       if (p.backupFolder === null) clean.backupFolder = null;
       const next = await system.update(clean);
       if (clean.showFriends !== undefined) void friends?.refresh(true);

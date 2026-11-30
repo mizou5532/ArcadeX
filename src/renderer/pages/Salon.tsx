@@ -8,21 +8,24 @@ import {
   CheckCircle2,
   Copy,
   Download,
-  ExternalLink,
   Gamepad2,
+  Heart,
   Info,
+  Layers,
   LogOut,
+  Menu as MenuIcon,
   Play,
   RefreshCw,
+  ShieldCheck,
   Tv,
   X,
 } from 'lucide-react';
 import { formatPlaytime } from '@shared/format';
 import { groupDuplicateGames } from '@shared/game-groups';
 import { isLocalMultiplayer, sortGames } from '@shared/library';
-import type { DiagnosticRecordingState, Game, TelemetrySnapshot } from '@shared/types';
+import type { DiagnosticRecordingState, Game, GameBarGuideStatus, TelemetrySnapshot } from '@shared/types';
 import { useReducedMotionPref } from '../appearance';
-import { useGameGrouping } from '../game-grouping';
+import { setGroupPrimaryOverride, useGameGrouping } from '../game-grouping';
 import { api } from '../bridge';
 import { ArtImage, CoverArt } from '../components/ArtImage';
 import { DiagnosticModal } from '../components/DiagnosticModal';
@@ -30,8 +33,7 @@ import { GamepadTesterModal } from '../components/GamepadTesterModal';
 import { primaryGameAction } from '../components/GameCover';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { SalonHud, collectClientMetricsSample, useFpsMonitor } from '../components/SalonHud';
-import { gamePath, useAction, useLibrary, useToast } from '../hooks';
-import { actionErrorMessage, emitToast } from '../toast';
+import { useAction, useLibrary, useToast } from '../hooks';
 
 type SalonTab = 'recent' | 'installed' | 'favorites' | 'party' | 'all';
 
@@ -39,7 +41,7 @@ const TABS: { id: SalonTab; label: string }[] = [
   { id: 'recent', label: 'Récents' },
   { id: 'installed', label: 'Installés' },
   { id: 'favorites', label: 'Favoris' },
-  { id: 'party', label: 'Soirée entre amis' },
+  { id: 'party', label: 'Soirée' },
   { id: 'all', label: 'Tous' },
 ];
 
@@ -47,7 +49,7 @@ function formatClock(d: Date): string {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 }
 
-/** N° 77 : Mode salon plein écran pensé pour la télé (Sunshine + Moonlight) et la manette. */
+/** N° 77 : Mode salon plein écran 100 % pilotable à la manette pour la télé (Sunshine + Moonlight). */
 export default function Salon() {
   const navigate = useNavigate();
   const reduced = useReducedMotionPref();
@@ -63,9 +65,19 @@ export default function Salon() {
 
   const [tab, setTab] = useState<SalonTab>('recent');
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  // Overlays internes (tous 100 % manette, jamais de fenêtre externe ni de sortie vers le bureau)
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsVersionId, setDetailsVersionId] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [testerOpen, setTesterOpen] = useState(false);
   const [diagOpen, setDiagOpen] = useState(false);
+
+  const [gameBarStatus, setGameBarStatus] = useState<GameBarGuideStatus | null>(null);
+  const [gameBarBusy, setGameBarBusy] = useState(false);
+
   const [hudOpen, setHudOpen] = useState<boolean>(() => {
     try {
       return localStorage.getItem('steammm.salon.hud') === '1';
@@ -82,10 +94,18 @@ export default function Salon() {
   });
   const [copied, setCopied] = useState(false);
   const [clock, setClock] = useState(() => formatClock(new Date()));
+
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const playBtnRef = useRef<HTMLButtonElement>(null);
+  const detailsBtnRef = useRef<HTMLButtonElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<Map<SalonTab, HTMLButtonElement>>(new Map());
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const detailsPanelRef = useRef<HTMLDivElement>(null);
+  const guidePanelRef = useRef<HTMLDivElement>(null);
   const initialFocusedRef = useRef(false);
+  const anyOverlayOpen = menuOpen || detailsOpen || guideOpen || testerOpen || diagOpen;
+  const prevOverlayOpenRef = useRef(false);
 
   const toggleHud = useCallback(() => {
     setHudOpen((prev) => {
@@ -104,10 +124,11 @@ export default function Salon() {
   const fpsRef = useRef(fpsStats);
   fpsRef.current = fpsStats;
 
-  // Synchronise l'état d'enregistrement d'incident au montage
+  // Synchronise l'état d'enregistrement + statut Xbox Game Bar au montage
   useEffect(() => {
     let alive = true;
     void api.getDiagnosticState().then((s) => alive && setRecordingState(s)).catch(() => undefined);
+    void api.getGameBarStatus().then((st) => alive && setGameBarStatus(st)).catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -140,7 +161,7 @@ export default function Salon() {
     return () => window.clearInterval(id);
   }, [recordingState.recording]);
 
-  // Horloge en direct (mise à jour toutes les 15 s)
+  // Horloge en direct
   useEffect(() => {
     const id = window.setInterval(() => setClock(formatClock(new Date())), 15_000);
     return () => window.clearInterval(id);
@@ -157,10 +178,11 @@ export default function Salon() {
   }, [navigate]);
 
   const grouping = useGameGrouping();
-  const visibleGames = useMemo(
-    () => groupDuplicateGames((library?.games ?? []).filter((g) => !g.hidden), grouping).games,
+  const grouped = useMemo(
+    () => groupDuplicateGames((library?.games ?? []).filter((g) => !g.hidden), grouping),
     [library?.games, grouping],
   );
+  const visibleGames = grouped.games;
 
   const list = useMemo(() => {
     const byRecent = sortGames(visibleGames, 'recent');
@@ -182,8 +204,30 @@ export default function Salon() {
 
   const safeIndex = list.length > 0 ? Math.min(selectedIndex, list.length - 1) : 0;
   const current: Game | null = list[safeIndex] ?? null;
+  const currentGroup = current ? grouped.byPrimaryId.get(current.id) ?? null : null;
 
-  // Focus initial sur la première jaquette pour pouvoir jouer immédiatement avec A ou flèches
+  // Jeu affiché dans la modale « Détails du jeu » (supporte le changement de version sur place)
+  const detailGame: Game | null = useMemo(() => {
+    if (!current) return null;
+    if (detailsVersionId && currentGroup) {
+      const found = currentGroup.versions.find((v) => v.id === detailsVersionId);
+      if (found) return found;
+    }
+    return current;
+  }, [current, currentGroup, detailsVersionId]);
+
+  const focusActiveCarouselCard = useCallback(() => {
+    if (current) {
+      const card = cardRefs.current.get(current.id);
+      if (card) {
+        card.focus({ preventScroll: true });
+        return;
+      }
+    }
+    tabRefs.current.get(tab)?.focus({ preventScroll: true });
+  }, [current, tab]);
+
+  // Focus initial sur la première jaquette pour pouvoir jouer immédiatement avec ✕ / A ou flèches
   useEffect(() => {
     if (initialFocusedRef.current || !current) return;
     const el = cardRefs.current.get(current.id);
@@ -192,6 +236,36 @@ export default function Salon() {
       el.focus({ preventScroll: true });
     }
   }, [current]);
+
+  // Restaure toujours le focus sur le carrousel quand un overlay se ferme
+  useEffect(() => {
+    if (prevOverlayOpenRef.current && !anyOverlayOpen) {
+      window.setTimeout(() => focusActiveCarouselCard(), 0);
+    }
+    prevOverlayOpenRef.current = anyOverlayOpen;
+  }, [anyOverlayOpen, focusActiveCarouselCard]);
+
+  // Auto-focus dans Menu rapide Salon / Détails du jeu / Guide TV à l'ouverture
+  useEffect(() => {
+    if (menuOpen) {
+      const first = menuPanelRef.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      first?.focus({ preventScroll: true });
+    }
+  }, [menuOpen, confirmExit]);
+
+  useEffect(() => {
+    if (detailsOpen) {
+      const first = detailsPanelRef.current?.querySelector<HTMLButtonElement>('[data-nav-default], button:not([disabled])');
+      first?.focus({ preventScroll: true });
+    }
+  }, [detailsOpen]);
+
+  useEffect(() => {
+    if (guideOpen) {
+      const first = guidePanelRef.current?.querySelector<HTMLButtonElement>('[data-nav-default], button:not([disabled])');
+      first?.focus({ preventScroll: true });
+    }
+  }, [guideOpen]);
 
   // Centre la jaquette sélectionnée dans le carrousel
   useEffect(() => {
@@ -202,14 +276,84 @@ export default function Salon() {
     }
   }, [current, reduced]);
 
-  const launchCurrent = useCallback(() => {
-    if (!current) return;
-    const { action } = primaryGameAction(current);
-    void actions[action](current.id);
-  }, [current, actions]);
+  const launchGame = useCallback(
+    (game: Game | null) => {
+      if (!game) return;
+      const { action } = primaryGameAction(game);
+      void actions[action](game.id);
+    },
+    [actions],
+  );
 
-  // Navigation dédiée manette + clavier (← → carrousel, ↑ ↓ entre zones, LB/RB onglets, F3 stats TV, Échap/B quitter)
+  const openDetails = useCallback(() => {
+    if (!current) return;
+    setMenuOpen(false);
+    setConfirmExit(false);
+    setGuideOpen(false);
+    setDetailsVersionId(current.id);
+    setDetailsOpen(true);
+  }, [current]);
+
+  const openQuickMenu = useCallback(() => {
+    setDetailsOpen(false);
+    setGuideOpen(false);
+    setConfirmExit(false);
+    setMenuOpen(true);
+  }, []);
+
+  const toggleGameBar = async () => {
+    if (!gameBarStatus?.supported || gameBarBusy) return;
+    setGameBarBusy(true);
+    try {
+      const next = await api.setGameBarDisabled(!gameBarStatus.disabled);
+      setGameBarStatus(next);
+      toast(
+        next.disabled
+          ? 'Xbox Game Bar désactivée sur le bouton PS / Xbox'
+          : 'Xbox Game Bar réactivée sur le bouton PS / Xbox',
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGameBarBusy(false);
+    }
+  };
+
+  // Événements manette globaux : bouton PS (#16) / Options (#9) → Menu rapide Salon, bouton △ (#3) → Détails
   useEffect(() => {
+    const onSalonMenu = () => {
+      if (testerOpen || diagOpen) return;
+      if (menuOpen) {
+        setMenuOpen(false);
+        setConfirmExit(false);
+      } else {
+        openQuickMenu();
+      }
+    };
+    const onSalonDetails = () => {
+      if (testerOpen || diagOpen || menuOpen || guideOpen) return;
+      if (detailsOpen) setDetailsOpen(false);
+      else openDetails();
+    };
+    window.addEventListener('steammm:salon-menu', onSalonMenu);
+    window.addEventListener('steammm:salon-details', onSalonDetails);
+    return () => {
+      window.removeEventListener('steammm:salon-menu', onSalonMenu);
+      window.removeEventListener('steammm:salon-details', onSalonDetails);
+    };
+  }, [testerOpen, diagOpen, menuOpen, guideOpen, detailsOpen, openQuickMenu, openDetails]);
+
+  // Navigation dédiée manette + clavier (0 impasse, 0 sortie accidentelle)
+  useEffect(() => {
+    const moveInsideContainer = (container: HTMLElement | null, dir: 1 | -1) => {
+      if (!container) return;
+      const buttons = [...container.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+      if (buttons.length === 0) return;
+      const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const nextIdx = idx === -1 ? 0 : (idx + dir + buttons.length) % buttons.length;
+      buttons[nextIdx]?.focus({ preventScroll: true });
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       if (e.key === 'F3') {
@@ -217,15 +361,49 @@ export default function Salon() {
         toggleHud();
         return;
       }
+      // Les modales enfants gèrent leurs propres touches
       if (testerOpen || diagOpen) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        if (guideOpen) setGuideOpen(false);
-        else exitSalon();
+
+      // Navigation interne aux overlays de Salon (Menu rapide / Détails / Guide TV)
+      if (menuOpen || detailsOpen || guideOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (menuOpen) {
+            if (confirmExit) setConfirmExit(false);
+            else setMenuOpen(false);
+          } else if (detailsOpen) {
+            setDetailsOpen(false);
+          } else if (guideOpen) {
+            setGuideOpen(false);
+          }
+          return;
+        }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          const panel = menuOpen ? menuPanelRef.current : detailsOpen ? detailsPanelRef.current : guidePanelRef.current;
+          const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+          moveInsideContainer(panel, dir);
+        }
         return;
       }
-      if (guideOpen) return;
 
+      // Touche ○ / B / Échap sur l'écran principal du Salon :
+      // depuis le bandeau ou les actions → retour au carrousel ; depuis le carrousel → ouvre le Menu rapide (jamais quitter par accident)
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        const active = document.activeElement;
+        const inCarousel = Boolean(active && active.closest('[data-salon-carousel]'));
+        if (!inCarousel && list.length > 0) {
+          focusActiveCarouselCard();
+        } else {
+          openQuickMenu();
+        }
+        return;
+      }
+
+      // L1 / R1 : changer d'onglet catégorie
       if (e.key === 'PageUp' || e.key === 'PageDown') {
         e.preventDefault();
         const dir = e.key === 'PageDown' ? 1 : -1;
@@ -242,10 +420,18 @@ export default function Salon() {
       const inActions = Boolean(active && active.closest('[data-salon-actions]'));
       const inCarousel = Boolean(active && active.closest('[data-salon-carousel]'));
 
+      // Garde-fou : si le focus s'est perdu sur body, la première flèche le remet sur le carrousel
+      if (!inHeader && !inActions && !inCarousel && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        focusActiveCarouselCard();
+        return;
+      }
+
       if (e.key === 'ArrowUp') {
-        if (inCarousel && playBtnRef.current) {
+        if (inCarousel) {
           e.preventDefault();
-          playBtnRef.current.focus({ preventScroll: true });
+          if (playBtnRef.current) playBtnRef.current.focus({ preventScroll: true });
+          else tabRefs.current.get(tab)?.focus({ preventScroll: true });
           return;
         }
         if (inActions) {
@@ -259,21 +445,32 @@ export default function Salon() {
         if (inHeader) {
           e.preventDefault();
           if (playBtnRef.current) playBtnRef.current.focus({ preventScroll: true });
-          else if (current) cardRefs.current.get(current.id)?.focus({ preventScroll: true });
+          else focusActiveCarouselCard();
           return;
         }
-        if (inActions && current) {
+        if (inActions) {
           e.preventDefault();
-          cardRefs.current.get(current.id)?.focus({ preventScroll: true });
+          focusActiveCarouselCard();
           return;
         }
       }
 
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        if (list.length === 0) return;
-        if (inHeader || inActions) return;
-        e.preventDefault();
         const dir = e.key === 'ArrowRight' ? 1 : -1;
+        if (inHeader) {
+          e.preventDefault();
+          const headerEl = active?.closest('[data-salon-header]') as HTMLElement | null;
+          moveInsideContainer(headerEl, dir);
+          return;
+        }
+        if (inActions) {
+          e.preventDefault();
+          const actionsEl = active?.closest('[data-salon-actions]') as HTMLElement | null;
+          moveInsideContainer(actionsEl, dir);
+          return;
+        }
+        if (list.length === 0) return;
+        e.preventDefault();
         const nextIdx = Math.max(0, Math.min(list.length - 1, safeIndex + dir));
         setSelectedIndex(nextIdx);
         const target = list[nextIdx];
@@ -282,7 +479,20 @@ export default function Salon() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [guideOpen, testerOpen, diagOpen, toggleHud, exitSalon, list, safeIndex, tab, current]);
+  }, [
+    menuOpen,
+    confirmExit,
+    detailsOpen,
+    guideOpen,
+    testerOpen,
+    diagOpen,
+    toggleHud,
+    list,
+    safeIndex,
+    tab,
+    focusActiveCarouselCard,
+    openQuickMenu,
+  ]);
 
   const copyLaunchCommand = async () => {
     const cmd = salonInfo?.launchCommand;
@@ -293,17 +503,16 @@ export default function Salon() {
       toast('Commande copiée pour Sunshine');
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      toast('Impossible de copier automatiquement : sélectionne le texte.');
+      toast('Impossible de copier automatiquement.');
     }
-  };
-
-  const openUrl = (url: string) => {
-    void api.openExternalUrl(url).catch((e) => emitToast(actionErrorMessage(e)));
   };
 
   const primary = current ? primaryGameAction(current) : null;
   const PrimaryIcon = primary?.action === 'play' ? Play : primary?.action === 'update' ? RefreshCw : Download;
   const platformColor = current?.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+
+  const detailPrimary = detailGame ? primaryGameAction(detailGame) : null;
+  const DetailPrimaryIcon = detailPrimary?.action === 'play' ? Play : detailPrimary?.action === 'update' ? RefreshCw : Download;
 
   return (
     <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-bg text-text select-none">
@@ -322,12 +531,12 @@ export default function Salon() {
         </div>
       )}
 
-      {/* Bandeau supérieur épuré (10-foot UI) */}
+      {/* Bandeau supérieur console épuré (10-foot UI) */}
       <header
         data-salon-header
         className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-10 pt-7 pb-4"
       >
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent text-on-accent">
               <Tv size={22} aria-hidden />
@@ -338,7 +547,7 @@ export default function Salon() {
             </div>
           </div>
 
-          <nav aria-label="Catégories du mode salon" className="flex items-center gap-2">
+          <nav aria-label="Catégories du mode salon" className="flex flex-wrap items-center gap-2">
             {TABS.map((t) => {
               const active = tab === t.id;
               return (
@@ -354,7 +563,7 @@ export default function Salon() {
                     setTab(t.id);
                     setSelectedIndex(0);
                   }}
-                  className={`cursor-pointer rounded-full px-5 py-2.5 text-base font-bold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-accent ${
+                  className={`cursor-pointer rounded-full px-5 py-2.5 text-base font-bold outline-none transition-colors focus:ring-4 focus:ring-accent ${
                     active
                       ? 'bg-accent text-on-accent shadow-lg'
                       : 'bg-surface/75 text-soft hover:bg-surface hover:text-text'
@@ -367,63 +576,29 @@ export default function Salon() {
           </nav>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-3">
+          {recordingState.recording && (
+            <button
+              type="button"
+              onClick={() => setDiagOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-400/60 bg-red-500/20 px-4 py-2.5 text-sm font-extrabold text-red-400 outline-none focus:ring-4 focus:ring-accent"
+            >
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-400" aria-hidden />
+              REC · Arrêter
+            </button>
+          )}
           <span className="rounded-full bg-surface/75 px-4 py-2 font-display text-lg font-bold tabular-nums text-text">
             {clock}
           </span>
           <button
+            ref={menuBtnRef}
             type="button"
-            aria-pressed={hudOpen}
-            title="Afficher ou masquer les stats en direct (F3)"
-            onClick={toggleHud}
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-accent ${
-              hudOpen
-                ? 'border-accent bg-accent text-on-accent'
-                : 'border-fg/15 bg-surface/80 text-text hover:border-accent/50'
-            }`}
+            aria-label="Ouvrir le menu salon"
+            onClick={openQuickMenu}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/85 px-5 py-2.5 text-base font-extrabold text-text outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
           >
-            <Activity size={16} aria-hidden />
-            Stats TV
-          </button>
-          <button
-            type="button"
-            onClick={() => setTesterOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
-          >
-            <Gamepad2 size={16} aria-hidden />
-            Test manette
-          </button>
-          <button
-            type="button"
-            onClick={() => setDiagOpen(true)}
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-accent ${
-              recordingState.recording
-                ? 'border-red-400/60 bg-red-500/20 text-red-400'
-                : 'border-fg/15 bg-surface/80 text-text hover:border-accent/50'
-            }`}
-          >
-            {recordingState.recording ? (
-              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-400" aria-hidden />
-            ) : (
-              <AlertTriangle size={16} aria-hidden />
-            )}
-            {recordingState.recording ? 'REC · Problème' : 'Problème'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setGuideOpen(true)}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
-          >
-            <Tv size={16} aria-hidden />
-            Guide TV
-          </button>
-          <button
-            type="button"
-            onClick={exitSalon}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-soft outline-none hover:text-text focus-visible:ring-4 focus-visible:ring-accent"
-          >
-            <LogOut size={16} aria-hidden />
-            Quitter
+            <MenuIcon size={18} aria-hidden />
+            Menu
           </button>
         </div>
       </header>
@@ -443,6 +618,12 @@ export default function Salon() {
               {current.installed && (
                 <span className="rounded-full bg-recent/20 px-3.5 py-1.5 text-sm font-bold text-recent">
                   Installé
+                </span>
+              )}
+              {currentGroup && currentGroup.versions.length > 1 && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3.5 py-1.5 text-sm font-bold text-accent">
+                  <Layers size={14} aria-hidden />
+                  {currentGroup.versions.length} versions
                 </span>
               )}
               {(current.playtimeMinutes ?? 0) > 0 && (
@@ -473,23 +654,21 @@ export default function Salon() {
                   ref={playBtnRef}
                   type="button"
                   data-nav-default
-                  onClick={launchCurrent}
-                  className="inline-flex h-14 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] outline-none transition-transform hover:scale-[1.03] focus-visible:ring-4 focus-visible:ring-fg"
+                  onClick={() => launchGame(current)}
+                  className="inline-flex h-14 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] outline-none transition-transform hover:scale-[1.03] focus:ring-4 focus:ring-fg"
                 >
                   <PrimaryIcon size={22} aria-hidden />
                   {primary.label}
                 </button>
               )}
               <button
+                ref={detailsBtnRef}
                 type="button"
-                onClick={() => {
-                  void api.setFullScreen(false).catch(() => undefined);
-                  navigate(gamePath(current.id));
-                }}
-                className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
+                onClick={openDetails}
+                className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent"
               >
                 <Info size={19} aria-hidden />
-                Fiche du jeu
+                Détails (△)
               </button>
             </div>
           </div>
@@ -497,7 +676,7 @@ export default function Salon() {
           <div className="flex max-w-xl flex-col gap-3">
             <h1 className="m-0 font-display text-4xl font-extrabold">Aucun jeu dans cette catégorie</h1>
             <p className="m-0 text-lg text-subtle">
-              Change de catégorie avec LB / RB ou sélectionne « Tous » en haut de l’écran.
+              Change de catégorie avec L1 / R1 ou sélectionne « Tous » en haut de l’écran.
             </p>
           </div>
         )}
@@ -522,7 +701,7 @@ export default function Salon() {
                   onFocus={() => setSelectedIndex(i)}
                   onMouseEnter={() => setSelectedIndex(i)}
                   onClick={() => {
-                    if (selected) launchCurrent();
+                    if (selected) launchGame(current);
                     else setSelectedIndex(i);
                   }}
                   className={`group relative flex w-[182px] shrink-0 cursor-pointer flex-col gap-3 rounded-[20px] text-left outline-none transition-all duration-200 sm:w-[204px] ${
@@ -562,44 +741,396 @@ export default function Salon() {
             <Gamepad2 size={16} className="text-accent" aria-hidden />
             Manette prête
           </span>
-          <span><strong className="text-text">A / Entrée</strong> Jouer</span>
+          <span><strong className="text-text">✕ / A</strong> Jouer</span>
+          <span><strong className="text-text">△ / Y</strong> Détails</span>
           <span><strong className="text-text">← →</strong> Choisir un jeu</span>
-          <span><strong className="text-text">LB / RB</strong> Changer de catégorie</span>
-          <span><strong className="text-text">Menu</strong> Rechercher</span>
-          <span><strong className="text-text">B / Échap</strong> Quitter le salon</span>
+          <span><strong className="text-text">L1 / R1</strong> Catégories</span>
+          <span><strong className="text-text">PS / Options / ○</strong> Menu salon</span>
         </div>
         <span className="text-xs text-muted">
           {list.length} jeu{list.length > 1 ? 'x' : ''}
         </span>
       </footer>
 
-      {/* Modale Guide TV (Sunshine + Moonlight) */}
-      {guideOpen && (
+      {/* Menu rapide Salon (tiroir console 100 % manette) */}
+      {menuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm"
-          onMouseDown={(e) => e.target === e.currentTarget && setGuideOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-end bg-bg/80 p-6 backdrop-blur-md"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setMenuOpen(false);
+              setConfirmExit(false);
+            }
+          }}
         >
           <div
+            ref={menuPanelRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Configurer le mode salon (Sunshine + Moonlight)"
-            className="flex max-h-[85vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-[24px] border border-fg/15 bg-popover p-7 shadow-[0_30px_90px_rgba(0,0,0,.75)]"
+            aria-label="Menu rapide Salon"
+            className="flex max-h-[92vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
-                  <Tv size={20} aria-hidden />
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+                  <Tv size={22} aria-hidden />
                 </span>
                 <div>
-                  <h2 className="m-0 font-display text-2xl font-extrabold">Jouer sur la télé (Sunshine + Moonlight)</h2>
-                  <p className="m-0 text-sm text-subtle">Streaming local 1080p/4K à 60 images/s depuis ton PC</p>
+                  <h2 className="m-0 font-display text-2xl font-extrabold">Menu salon</h2>
+                  <p className="m-0 text-xs text-subtle">↑ ↓ Naviguer · ✕ Choisir · ○ Fermer</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer le menu salon"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setConfirmExit(false);
+                }}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {confirmExit ? (
+              <div className="flex flex-col gap-4 rounded-2xl border border-fg/12 bg-surface p-5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-lg font-extrabold text-text">Quitter le Mode salon ?</span>
+                  <span className="text-sm text-subtle">
+                    ArcadeX repassera en mode bureau PC fenêtré.
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={exitSalon}
+                    className="inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-red-500 px-5 text-base font-extrabold text-on-danger outline-none focus:ring-4 focus:ring-fg"
+                  >
+                    <LogOut size={18} aria-hidden />
+                    Confirmer (retour au bureau PC)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmExit(false)}
+                    className="inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-fg/15 bg-surface-2 px-5 text-base font-bold text-text outline-none focus:ring-4 focus:ring-accent"
+                  >
+                    Rester en Mode salon
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  aria-pressed={hudOpen}
+                  onClick={toggleHud}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
+                >
+                  <span className="flex items-center gap-3">
+                    <Activity size={20} className="text-accent" aria-hidden />
+                    <span className="flex flex-col">
+                      <span className="text-base font-extrabold text-text">Stats TV en direct</span>
+                      <span className="text-xs text-subtle">FPS, latence, résolution, CPU/GPU</span>
+                    </span>
+                  </span>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                      hudOpen ? 'bg-accent text-on-accent' : 'bg-fg/10 text-subtle'
+                    }`}
+                  >
+                    {hudOpen ? 'Activé' : 'Désactivé'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setTesterOpen(true);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
+                >
+                  <span className="flex items-center gap-3">
+                    <Gamepad2 size={20} className="text-accent" aria-hidden />
+                    <span className="flex flex-col">
+                      <span className="text-base font-extrabold text-text">Test manette &amp; latence</span>
+                      <span className="text-xs text-subtle">Sticks, gâchettes, vibrations et réactivité</span>
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDiagOpen(true);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-5 py-4 text-left outline-none focus:ring-4 focus:ring-accent ${
+                    recordingState.recording
+                      ? 'border-red-400/60 bg-red-500/15'
+                      : 'border-fg/12 bg-surface hover:border-accent/60'
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {recordingState.recording ? (
+                      <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-red-400" aria-hidden />
+                    ) : (
+                      <AlertTriangle size={20} className="text-accent" aria-hidden />
+                    )}
+                    <span className="flex flex-col">
+                      <span className="text-base font-extrabold text-text">
+                        {recordingState.recording ? 'Arrêter l’enregistrement ● REC' : 'Signaler un problème'}
+                      </span>
+                      <span className="text-xs text-subtle">Enregistrer un rapport détaillé pour déboguer</span>
+                    </span>
+                  </span>
+                </button>
+
+                {gameBarStatus?.supported && (
+                  <button
+                    type="button"
+                    disabled={gameBarBusy}
+                    onClick={() => void toggleGameBar()}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent disabled:opacity-60"
+                  >
+                    <span className="flex items-center gap-3">
+                      <ShieldCheck size={20} className="text-accent" aria-hidden />
+                      <span className="flex flex-col">
+                        <span className="text-base font-extrabold text-text">Bouton PS : bloquer Game Bar</span>
+                        <span className="text-xs text-subtle">Empêche Xbox Game Bar d’apparaître en jeu</span>
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${
+                        gameBarStatus.disabled ? 'bg-recent/20 text-recent' : 'bg-fg/10 text-subtle'
+                      }`}
+                    >
+                      {gameBarStatus.disabled ? 'Bloqué ✓' : 'Actif'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setGuideOpen(true);
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
+                >
+                  <span className="flex items-center gap-3">
+                    <Tv size={20} className="text-accent" aria-hidden />
+                    <span className="flex flex-col">
+                      <span className="text-base font-extrabold text-text">Guide TV &amp; raccourcis</span>
+                      <span className="text-xs text-subtle">Sunshine, Moonlight et réglages manette</span>
+                    </span>
+                  </span>
+                </button>
+
+                <div className="my-1 h-px bg-fg/10" />
+
+                <button
+                  type="button"
+                  onClick={() => setConfirmExit(true)}
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left text-soft outline-none hover:border-red-400/50 hover:text-text focus:ring-4 focus:ring-accent"
+                >
+                  <LogOut size={20} aria-hidden />
+                  <span className="flex flex-col">
+                    <span className="text-base font-extrabold">Quitter le Mode salon</span>
+                    <span className="text-xs text-subtle">Revenir à l’interface bureau PC</span>
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {gameBarStatus?.supported && !confirmExit && (
+              <p className="m-0 rounded-xl border border-fg/10 bg-surface-2/60 px-3.5 py-2.5 text-xs leading-relaxed text-subtle">
+                <strong className="text-text">Astuce bouton PS dans un jeu Steam :</strong> si le menu Steam s’ouvre encore, désactive « Le bouton Guide active Steam » dans Steam › Paramètres › Contrôleur.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Détails du jeu en overlay interne (sans jamais quitter le Mode salon !) */}
+      {detailsOpen && detailGame && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6 backdrop-blur-md"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setDetailsOpen(false);
+          }}
+        >
+          <div
+            ref={detailsPanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Détails de ${detailGame.title}`}
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col gap-6 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
+          >
+            <div className="flex flex-col gap-6 sm:flex-row">
+              <div className="aspect-[2/3] w-40 shrink-0 overflow-hidden rounded-2xl bg-surface ring-1 ring-fg/15">
+                <CoverArt game={detailGame} />
+              </div>
+
+              <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-bold"
+                      style={{ color: detailGame.platform === 'steam' ? 'var(--steam)' : 'var(--epic)' }}
+                    >
+                      <PlatformIcon platform={detailGame.platform} size={14} />
+                      {PLATFORM_NAME[detailGame.platform]}
+                    </span>
+                    {detailGame.installed && (
+                      <span className="rounded-full bg-recent/20 px-3 py-1 text-xs font-bold text-recent">Installé</span>
+                    )}
+                    {(detailGame.playtimeMinutes ?? 0) > 0 && (
+                      <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-soft tabular-nums">
+                        {formatPlaytime(detailGame.playtimeMinutes)}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Fermer les détails du jeu"
+                    onClick={() => setDetailsOpen(false)}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <h2 className="m-0 font-display text-3xl font-extrabold leading-tight text-text">{detailGame.title}</h2>
+
+                {detailGame.meta?.genres && detailGame.meta.genres.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailGame.meta.genres.slice(0, 5).map((genre) => (
+                      <span key={genre} className="rounded-full bg-surface px-3 py-1 text-xs text-subtle">
+                        {genre}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {detailGame.meta?.description && (
+                  <p className="m-0 text-sm leading-relaxed text-soft">{detailGame.meta.description}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Sélecteur de version / plateforme si le jeu est regroupé */}
+            {currentGroup && currentGroup.versions.length > 1 && (
+              <div className="flex flex-col gap-2 rounded-2xl border border-fg/10 bg-surface p-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-subtle">
+                  Versions disponibles ({currentGroup.versions.length})
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {currentGroup.versions.map((ver) => {
+                    const active = ver.id === detailGame.id;
+                    return (
+                      <button
+                        key={ver.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setDetailsVersionId(ver.id);
+                          setGroupPrimaryOverride(currentGroup.key, ver.id);
+                        }}
+                        className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold outline-none focus:ring-4 focus:ring-accent ${
+                          active
+                            ? 'border-accent bg-accent text-on-accent'
+                            : 'border-fg/15 bg-surface-2 text-text hover:border-accent/50'
+                        }`}
+                      >
+                        <PlatformIcon platform={ver.platform} size={14} />
+                        <span>{ver.title}</span>
+                        {(ver.playtimeMinutes ?? 0) > 0 && (
+                          <span className="text-xs opacity-80">({formatPlaytime(ver.playtimeMinutes)})</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Actions 100 % manette */}
+            <div className="flex flex-wrap items-center gap-3">
+              {detailPrimary && (
+                <button
+                  type="button"
+                  data-nav-default
+                  onClick={() => {
+                    setDetailsOpen(false);
+                    launchGame(detailGame);
+                  }}
+                  className="inline-flex h-13 cursor-pointer items-center gap-2.5 rounded-full bg-accent px-7 text-base font-extrabold text-on-accent outline-none focus:ring-4 focus:ring-fg"
+                >
+                  <DetailPrimaryIcon size={20} aria-hidden />
+                  {detailPrimary.label}
+                </button>
+              )}
+              <button
+                type="button"
+                aria-pressed={detailGame.favorite}
+                onClick={() => {
+                  const nextFav = !detailGame.favorite;
+                  void api
+                    .setFavorite(detailGame.id, nextFav)
+                    .then(() => toast(nextFav ? 'Ajouté aux favoris' : 'Retiré des favoris'))
+                    .catch((e) => toast(e instanceof Error ? e.message : String(e)));
+                }}
+                className={`inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border px-6 text-base font-bold outline-none focus:ring-4 focus:ring-accent ${
+                  detailGame.favorite
+                    ? 'border-accent bg-accent/20 text-accent'
+                    : 'border-fg/15 bg-surface text-text hover:border-accent/50'
+                }`}
+              >
+                <Heart size={18} fill={detailGame.favorite ? 'currentColor' : 'none'} aria-hidden />
+                {detailGame.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(false)}
+                className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface px-6 text-base font-bold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
+              >
+                Fermer (○)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modale Guide TV (100 % interne au Mode salon : aucun lien navigateur externe ne vole le focus !) */}
+      {guideOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6 backdrop-blur-md"
+          onMouseDown={(e) => e.target === e.currentTarget && setGuideOpen(false)}
+        >
+          <div
+            ref={guidePanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Guide TV et raccourcis (Sunshine + Moonlight)"
+            className="flex max-h-[88vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+                  <Tv size={22} aria-hidden />
+                </span>
+                <div>
+                  <h2 className="m-0 font-display text-2xl font-extrabold">Guide TV (Sunshine + Moonlight)</h2>
+                  <p className="m-0 text-sm text-subtle">Tout piloter depuis le canapé à la manette</p>
                 </div>
               </div>
               <button
                 type="button"
                 aria-label="Fermer le guide TV"
                 onClick={() => setGuideOpen(false)}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border text-text hover:bg-surface"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
               >
                 <X size={18} />
               </button>
@@ -614,44 +1145,15 @@ export default function Salon() {
                 />
                 <span className="text-sm font-semibold text-text">
                   {salonInfo?.sunshineInstalled
-                    ? 'Sunshine détecté sur cet ordinateur'
-                    : 'Sunshine n’est pas détecté sur cet ordinateur'}
+                    ? 'Sunshine détecté — bascule automatique en Mode salon activée'
+                    : 'Sunshine non détecté sur cet ordinateur'}
                 </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {salonInfo?.sunshineInstalled ? (
-                  <button
-                    type="button"
-                    onClick={() => openUrl('https://localhost:47990')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-on-accent"
-                  >
-                    Ouvrir Sunshine
-                    <ExternalLink size={12} aria-hidden />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openUrl('https://github.com/LizardByte/Sunshine/releases')}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 py-1.5 text-xs font-bold text-on-accent"
-                  >
-                    Télécharger Sunshine
-                    <ExternalLink size={12} aria-hidden />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => openUrl('https://moonlight-stream.org/')}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/15 bg-bg px-4 py-1.5 text-xs font-semibold text-text hover:border-accent/50"
-                >
-                  Moonlight (télé)
-                  <ExternalLink size={12} aria-hidden />
-                </button>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                Commande à coller dans Sunshine (Applications › Ajouter)
+                Commande directe pour Sunshine (Applications › Ajouter)
               </span>
               <div className="flex items-center gap-2 rounded-xl border border-fg/12 bg-bg px-3.5 py-2.5">
                 <code className="min-w-0 flex-1 truncate font-mono text-xs text-text">
@@ -660,26 +1162,35 @@ export default function Salon() {
                 <button
                   type="button"
                   onClick={() => void copyLaunchCommand()}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-bold text-text hover:bg-accent hover:text-on-accent"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface px-4 py-2 text-xs font-bold text-text outline-none hover:bg-accent hover:text-on-accent focus:ring-4 focus:ring-accent"
                 >
                   {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
                   {copied ? 'Copié' : 'Copier'}
                 </button>
               </div>
-              <p className="m-0 text-xs text-subtle">
-                En lançant cette commande depuis Moonlight sur la télé, ArcadeX s’ouvre directement en plein écran dans le Mode salon.
-              </p>
             </div>
 
-            <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed text-soft">
-              <li><strong className="text-text">Réseau fluide</strong> : branche le PC en Ethernet ; la télé en Ethernet ou Wi-Fi 5/6 GHz proche du routeur.</li>
-              <li><strong className="text-text">Encodage matériel</strong> : laisse NVENC (NVIDIA) ou l’encodeur GPU activé dans Sunshine pour 60 images/s sans latence.</li>
-              <li><strong className="text-text">Manette au canapé</strong> : appaire ta manette Bluetooth directement à la télé (ou Apple TV / Shield / box) — Moonlight renvoie les commandes au PC.</li>
-              <li><strong className="text-text">Lancement 1 clic</strong> : ouvre « ArcadeX » dans Moonlight, choisis ton jeu Steam ou Epic à la manette et appuie sur A.</li>
+            <ol className="m-0 flex list-decimal flex-col gap-2.5 pl-5 text-sm leading-relaxed text-soft">
+              <li><strong className="text-text">Ouverture automatique</strong> : dès que Moonlight se connecte, ArcadeX bascule automatiquement en plein écran Mode salon.</li>
+              <li><strong className="text-text">Bouton PS / Xbox en jeu</strong> : active « Bloquer Game Bar » dans le Menu salon pour éviter qu’un menu Windows bloque ta manette.</li>
+              <li><strong className="text-text">Stats Moonlight en jeu</strong> : maintiens <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> pour voir les FPS et la latence réseau en jeu.</li>
+              <li><strong className="text-text">Retour fluide</strong> : quand tu fermes un jeu, ArcadeX reprend automatiquement le premier plan plein écran.</li>
             </ol>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                data-nav-default
+                onClick={() => setGuideOpen(false)}
+                className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-accent px-6 text-sm font-extrabold text-on-accent outline-none focus:ring-4 focus:ring-fg"
+              >
+                Fermer (○)
+              </button>
+            </div>
           </div>
         </div>
       )}
+
       {(hudOpen || recordingState.recording) && (
         <SalonHud telemetry={telemetry} fps={fpsStats} recording={recordingState} />
       )}
@@ -688,6 +1199,7 @@ export default function Salon() {
 
       {diagOpen && (
         <DiagnosticModal
+          tvMode
           onClose={() => setDiagOpen(false)}
           recordingState={recordingState}
           onRecordingStateChange={setRecordingState}

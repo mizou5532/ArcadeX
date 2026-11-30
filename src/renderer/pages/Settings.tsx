@@ -3,7 +3,7 @@ import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2 } from 'lucide-react';
-import type { AppUpdateState, DiagnosticRecordingState, SettingsView, SystemPrefs } from '@shared/types';
+import type { AppUpdateState, DiagnosticRecordingState, GameBarGuideStatus, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { DiagnosticModal } from '../components/DiagnosticModal';
@@ -103,9 +103,11 @@ export default function Settings() {
     category: 'lag',
     sampleCount: 0,
   });
+  const [gameBarStatus, setGameBarStatus] = useState<GameBarGuideStatus | null>(null);
   useEffect(() => {
     let alive = true;
     void api.getDiagnosticState().then((s) => alive && setDiagRecording(s)).catch(() => undefined);
+    void api.getGameBarStatus().then((st) => alive && setGameBarStatus(st)).catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -1219,11 +1221,11 @@ export default function Settings() {
       {!isWelcome && (
         <section
           aria-label="Diagnostic et manette"
-          className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7"
+          className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
-              <h2 className="m-0 font-display text-xl font-extrabold">Diagnostic &amp; manette</h2>
+              <h2 className="m-0 font-display text-xl font-extrabold">Mode salon, diagnostic &amp; manette</h2>
               <span className="text-xs text-subtle">
                 Teste ta manette PS5 / Xbox (boutons, sticks, vibrations, latence) ou consulte et copie tes rapports de diagnostic enregistrés au salon.
               </span>
@@ -1247,6 +1249,36 @@ export default function Settings() {
               </button>
             </div>
           </div>
+
+          {systemPrefs?.supported && (
+            <AppearanceSwitch
+              label="Basculer automatiquement en Mode salon à la connexion Moonlight"
+              hint="Dès qu’une session Sunshine / Moonlight démarre depuis la télé, ArcadeX passe automatiquement en plein écran Mode salon."
+              on={systemPrefs.autoSalonOnMoonlight !== false}
+              onChange={(on) => changeSystem({ autoSalonOnMoonlight: on })}
+            />
+          )}
+
+          {gameBarStatus?.supported && (
+            <AppearanceSwitch
+              label="Empêcher le bouton PS / Xbox d’ouvrir la Xbox Game Bar"
+              hint="Évite qu’un menu Windows bloque ta manette quand tu appuies sur le bouton central en jeu. (Dans Steam › Paramètres › Contrôleur, désactive aussi « Le bouton Guide active Steam ».)"
+              on={gameBarStatus.disabled}
+              onChange={(disabled) => {
+                void api
+                  .setGameBarDisabled(disabled)
+                  .then((next) => {
+                    setGameBarStatus(next);
+                    toast(
+                      next.disabled
+                        ? 'Xbox Game Bar désactivée sur le bouton PS / Xbox'
+                        : 'Xbox Game Bar réactivée sur le bouton PS / Xbox',
+                    );
+                  })
+                  .catch((err) => toast(errMsg(err)));
+              }}
+            />
+          )}
         </section>
       )}
 

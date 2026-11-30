@@ -147,7 +147,7 @@ describe('manette', () => {
     expect(padActions(pad([0]), st, 1100)).toEqual(['Enter']);
     expect(padActions(pad([0]), st, 5000)).toEqual([]);
     expect(padActions(pad([], [0.9, 0]), new Map(), 0)).toEqual(['ArrowRight']);
-    expect(padActions(pad([1, 4, 5, 9]), new Map(), 0)).toEqual(['Escape', 'PageUp', 'PageDown', 'Search']);
+    expect(padActions(pad([1, 3, 4, 5, 9, 16]), new Map(), 0)).toEqual(['Escape', 'Details', 'PageUp', 'PageDown', 'Search', 'Home']);
   });
 
   it('A clicks the selected button, other actions become keys', () => {

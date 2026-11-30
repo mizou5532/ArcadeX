@@ -79,7 +79,8 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true };
+  let demoGameBarDisabled = false;
   // N° 75 : sauvegardes simulées en mémoire pour l'aperçu démo.
   const customSavePaths = new Map<string, string>();
   const demoBackups = new Map<string, SaveBackupEntry[]>([
@@ -480,6 +481,12 @@ export function createDemoApi(): SteammmApi {
       launchCommand: '"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon',
       platform: 'win32',
     }),
+    getGameBarStatus: async () => ({ supported: true, disabled: demoGameBarDisabled }),
+    setGameBarDisabled: async (disabled) => {
+      demoGameBarDisabled = disabled === true;
+      return { supported: true, disabled: demoGameBarDisabled };
+    },
+    onEnterSalon: () => () => undefined,
     getTelemetry: async (): Promise<TelemetrySnapshot> => {
       const w = typeof window !== 'undefined' ? Math.round((window.screen?.width || window.innerWidth || 1920) * (window.devicePixelRatio || 1)) : 1920;
       const h = typeof window !== 'undefined' ? Math.round((window.screen?.height || window.innerHeight || 1080) * (window.devicePixelRatio || 1)) : 1080;

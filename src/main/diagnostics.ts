@@ -421,6 +421,16 @@ export class DiagnosticsService {
     return snap;
   }
 
+  /** Vérification légère de session Moonlight active (sans sonde GPU ni métriques CPU). */
+  async isSunshineSessionActive(): Promise<boolean> {
+    const platform = this.deps.platform ?? process.platform;
+    const env = this.deps.env ?? process.env;
+    const probe = await (this.deps.probeSunshine ?? defaultProbeSunshine)().catch(() => ({ running: false, latencyMs: null }));
+    if (!probe.running) return false;
+    const logTail = await (this.deps.readSunshineLogTail ?? (() => defaultReadSunshineLogTail(platform, env)))().catch(() => []);
+    return isSunshineSessionActiveFromLog(logTail);
+  }
+
   getState(): DiagnosticRecordingState {
     if (!this.activeRecording) {
       return { recording: false, startedAt: null, category: 'lag', sampleCount: 0 };

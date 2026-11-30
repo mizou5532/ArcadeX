@@ -58,6 +58,15 @@ const api: SteammmApi = {
   deleteSmartCollection: invoke('deleteSmartCollection'),
   setFullScreen: invoke('setFullScreen'),
   getSalonInfo: invoke('getSalonInfo'),
+  getGameBarStatus: invoke('getGameBarStatus'),
+  setGameBarDisabled: invoke('setGameBarDisabled'),
+  onEnterSalon(cb) {
+    const listener = () => cb();
+    ipcRenderer.on('steammm:enterSalon', listener);
+    return () => {
+      ipcRenderer.removeListener('steammm:enterSalon', listener);
+    };
+  },
   getTelemetry: invoke('getTelemetry'),
   getDiagnosticState: invoke('getDiagnosticState'),
   startDiagnosticRecording: invoke('startDiagnosticRecording'),

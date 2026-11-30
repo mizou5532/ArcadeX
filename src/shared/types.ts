@@ -169,6 +169,12 @@ export interface SystemPrefs {
   syncFolder?: string | null;
   /** N° 75 : dossier racine de sauvegarde des parties (disque local, cloud ou partage réseau). */
   backupFolder?: string | null;
+  /** Bascule automatiquement en Mode salon plein écran lorsqu'une session Moonlight (Sunshine) démarre. */
+  autoSalonOnMoonlight?: boolean;
+}
+export interface GameBarGuideStatus {
+  supported: boolean;
+  disabled: boolean;
 }
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
 /** N° 85 : DLC en rabais d'un jeu Steam possédé par l'utilisateur. */
@@ -293,6 +299,10 @@ export interface SteammmApi {
   /** N° 77 : mode salon (plein écran + infos Sunshine / Moonlight). */
   setFullScreen(on: boolean): Promise<boolean>;
   getSalonInfo(): Promise<SalonInfo>;
+  onEnterSalon(cb: () => void): () => void;
+  /** Empêche le bouton PS / Xbox d'ouvrir la Xbox Game Bar de Windows (registre utilisateur HKCU). */
+  getGameBarStatus(): Promise<GameBarGuideStatus>;
+  setGameBarDisabled(disabled: boolean): Promise<GameBarGuideStatus>;
   /** Télémétrie live (FPS/résolution/CPU/GPU/latence/Sunshine) et rapports de diagnostic d'incident. */
   getTelemetry(): Promise<TelemetrySnapshot>;
   getDiagnosticState(): Promise<DiagnosticRecordingState>;
