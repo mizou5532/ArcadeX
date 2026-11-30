@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, GameSaveInfo, SyncState, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
+import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { EPIC_LOGIN_URL } from './epic/constants';
@@ -17,6 +17,7 @@ import type { AppUpdateService } from './updater';
 import type { WishlistService } from './wishlist-service';
 import type { ItadLowService } from './itad';
 import type { SaveBackupService } from './saves';
+import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
@@ -94,6 +95,7 @@ export function registerIpc(
   wishlist?: WishlistService,
   itad?: ItadLowService,
   saves?: SaveBackupService,
+  diagnostics?: DiagnosticsService,
 ): void {
   const launch = async (id: string, action: LaunchAction): Promise<void> => {
     const game = await service.game(id);
@@ -383,6 +385,51 @@ export function registerIpc(
         : { genres: {}, achievements: {} },
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
+    getTelemetry: async (): Promise<TelemetrySnapshot> => {
+      if (diagnostics) return diagnostics.getTelemetry();
+      return {
+        ts: new Date().toISOString(),
+        display: { width: 1920, height: 1080, scaleFactor: 1, refreshRateHz: null, fullScreen: false },
+        system: { cpuPercent: null, ramUsedBytes: 0, ramTotalBytes: 0, ramPercent: 0 },
+        streaming: { sunshineInstalled: false, sunshineRunning: false, sunshineSessionActive: false, localLatencyMs: null },
+      };
+    },
+    getDiagnosticState: async (): Promise<DiagnosticRecordingState> =>
+      diagnostics ? diagnostics.getState() : { recording: false, startedAt: null, category: 'lag', sampleCount: 0 },
+    startDiagnosticRecording: async (category: unknown, clientSample?: unknown): Promise<DiagnosticRecordingState> => {
+      const cat = typeof category === 'string' ? (category as DiagnosticCategory) : 'other';
+      return diagnostics
+        ? diagnostics.startRecording(cat, clientSample && typeof clientSample === 'object' ? (clientSample as ClientMetricsSample) : undefined)
+        : { recording: false, startedAt: null, category: cat, sampleCount: 0 };
+    },
+    pushDiagnosticSample: async (sample: unknown): Promise<void> => {
+      if (diagnostics && sample && typeof sample === 'object') {
+        diagnostics.pushClientSample(sample as ClientMetricsSample);
+      }
+    },
+    stopDiagnosticRecording: async (note?: unknown): Promise<DiagnosticReportSummary> => {
+      if (!diagnostics) throw new Error('Service diagnostic indisponible');
+      return diagnostics.stopRecording(typeof note === 'string' ? note : undefined);
+    },
+    captureDiagnosticReport: async (input: unknown): Promise<DiagnosticReportSummary> => {
+      if (!diagnostics) throw new Error('Service diagnostic indisponible');
+      const raw = (input && typeof input === 'object' ? input : {}) as Partial<DiagnosticReportInput>;
+      return diagnostics.captureInstantReport({
+        category: typeof raw.category === 'string' ? raw.category : 'other',
+        note: typeof raw.note === 'string' ? raw.note : undefined,
+        clientSample: raw.clientSample,
+        samples: Array.isArray(raw.samples) ? raw.samples : undefined,
+      });
+    },
+    listDiagnosticReports: async (): Promise<DiagnosticReportSummary[]> =>
+      diagnostics ? diagnostics.listReports() : [],
+    deleteDiagnosticReport: async (id: unknown): Promise<DiagnosticReportSummary[]> =>
+      diagnostics ? diagnostics.deleteReport(str(id)) : [],
+    openDiagnosticsFolder: async (): Promise<void> => {
+      if (!diagnostics) return;
+      const dir = await diagnostics.diagnosticsDir();
+      await shell.openPath(dir);
+    },
   };
 
   for (const [name, fn] of Object.entries(handlers) as [string, (...args: unknown[]) => Promise<unknown>][]) {

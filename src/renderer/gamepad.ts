@@ -71,6 +71,17 @@ export function dispatchPadAction(a: PadAction, openSearch: () => void, doc: Doc
   target.dispatchEvent(ev);
 }
 
+let suspendCount = 0;
+
+/** Suspend temporairement la navigation par manette (ex. pendant le Test manette). */
+export function suspendGamepadNav(paused: boolean): void {
+  suspendCount = Math.max(0, suspendCount + (paused ? 1 : -1));
+}
+
+export function isGamepadNavSuspended(): boolean {
+  return suspendCount > 0;
+}
+
 /** Monté une fois (Shell) : lit les manettes quand la fenêtre a le focus. */
 export function useGamepadNavigation({ openSearch }: { openSearch: () => void }): void {
   useEffect(() => {
@@ -83,6 +94,10 @@ export function useGamepadNavigation({ openSearch }: { openSearch: () => void })
       // Pas de manette ou fenêtre en arrière-plan : la boucle s'arrête (relancée au branchement / au retour).
       if (!document.hasFocus() || !anyPad()) return;
       frame = requestAnimationFrame(loop);
+      if (suspendCount > 0) {
+        states.clear();
+        return;
+      }
       const now = performance.now();
       for (const pad of navigator.getGamepads()) {
         if (!pad || !pad.connected) continue;

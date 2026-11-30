@@ -17,6 +17,7 @@ import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
 import { ItadLowService } from './itad';
 import { SaveBackupService } from './saves';
+import { DiagnosticsService } from './diagnostics';
 import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
@@ -409,6 +410,31 @@ else app.whenReady().then(async () => {
     steamPath,
     steamId: async () => (await storage.readSecrets()).steam?.steamId,
   });
+  const diagnostics = new DiagnosticsService({
+    userDataDir: app.getPath('userData'),
+    appVersion: app.getVersion(),
+    execPath: process.execPath,
+    getDisplayInfo: () => {
+      const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+      const disp = win ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+      const scaleFactor = disp.scaleFactor || 1;
+      const width = Math.round(disp.bounds.width * scaleFactor);
+      const height = Math.round(disp.bounds.height * scaleFactor);
+      const hz = typeof disp.displayFrequency === 'number' && disp.displayFrequency > 0 ? disp.displayFrequency : null;
+      return {
+        width,
+        height,
+        scaleFactor,
+        refreshRateHz: hz,
+        fullScreen: win ? win.isFullScreen() : false,
+      };
+    },
+    getActiveGameTitle: async () => {
+      const snap = await service.snapshot();
+      if (!snap.activeSession) return undefined;
+      return snap.games.find((g) => g.id === snap.activeSession!.gameId)?.title;
+    },
+  });
   registerIpc(
     service,
     settings,
@@ -424,6 +450,7 @@ else app.whenReady().then(async () => {
     wishlist,
     itad,
     saves,
+    diagnostics,
   );
   const startHidden = process.argv.includes(HIDDEN_ARG) && prefs.closeToTray;
   createWindow(windowStore, savedWindow, startHidden);
@@ -545,6 +572,7 @@ else app.whenReady().then(async () => {
     service.stopWatching();
     stopUpdateChecks();
     discordRpc.disconnect();
+    diagnostics.dispose();
   });
 
   app.on('activate', () => {

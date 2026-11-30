@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
+  AlertTriangle,
   Check,
   CheckCircle2,
   Copy,
@@ -18,13 +20,16 @@ import {
 import { formatPlaytime } from '@shared/format';
 import { groupDuplicateGames } from '@shared/game-groups';
 import { isLocalMultiplayer, sortGames } from '@shared/library';
-import type { Game } from '@shared/types';
+import type { DiagnosticRecordingState, Game, TelemetrySnapshot } from '@shared/types';
 import { useReducedMotionPref } from '../appearance';
 import { useGameGrouping } from '../game-grouping';
 import { api } from '../bridge';
 import { ArtImage, CoverArt } from '../components/ArtImage';
+import { DiagnosticModal } from '../components/DiagnosticModal';
+import { GamepadTesterModal } from '../components/GamepadTesterModal';
 import { primaryGameAction } from '../components/GameCover';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
+import { SalonHud, collectClientMetricsSample, useFpsMonitor } from '../components/SalonHud';
 import { gamePath, useAction, useLibrary, useToast } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 
@@ -59,12 +64,81 @@ export default function Salon() {
   const [tab, setTab] = useState<SalonTab>('recent');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [testerOpen, setTesterOpen] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [hudOpen, setHudOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('steammm.salon.hud') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot | null>(null);
+  const [recordingState, setRecordingState] = useState<DiagnosticRecordingState>({
+    recording: false,
+    startedAt: null,
+    category: 'lag',
+    sampleCount: 0,
+  });
   const [copied, setCopied] = useState(false);
   const [clock, setClock] = useState(() => formatClock(new Date()));
   const cardRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const playBtnRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef<Map<SalonTab, HTMLButtonElement>>(new Map());
   const initialFocusedRef = useRef(false);
+
+  const toggleHud = useCallback(() => {
+    setHudOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('steammm.salon.hud', next ? '1' : '0');
+      } catch {
+        // ignoré
+      }
+      return next;
+    });
+  }, []);
+
+  const metricsActive = hudOpen || recordingState.recording || diagOpen;
+  const fpsStats = useFpsMonitor(metricsActive);
+  const fpsRef = useRef(fpsStats);
+  fpsRef.current = fpsStats;
+
+  // Synchronise l'état d'enregistrement d'incident au montage
+  useEffect(() => {
+    let alive = true;
+    void api.getDiagnosticState().then((s) => alive && setRecordingState(s)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Sonde la télémétrie backend toutes les 2 s seulement quand le HUD ou un enregistrement est actif
+  useEffect(() => {
+    if (!hudOpen && !recordingState.recording) return;
+    let alive = true;
+    const poll = () => {
+      void api.getTelemetry().then((t) => alive && setTelemetry(t)).catch(() => undefined);
+      if (recordingState.recording) {
+        void api.getDiagnosticState().then((s) => alive && setRecordingState(s)).catch(() => undefined);
+      }
+    };
+    poll();
+    const id = window.setInterval(poll, 2_000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [hudOpen, recordingState.recording]);
+
+  // Envoie les métriques FPS/manettes au backend pendant un enregistrement d'incident
+  useEffect(() => {
+    if (!recordingState.recording) return;
+    const id = window.setInterval(() => {
+      void api.pushDiagnosticSample(collectClientMetricsSample('/salon', fpsRef.current)).catch(() => undefined);
+    }, 1_500);
+    return () => window.clearInterval(id);
+  }, [recordingState.recording]);
 
   // Horloge en direct (mise à jour toutes les 15 s)
   useEffect(() => {
@@ -134,10 +208,16 @@ export default function Salon() {
     void actions[action](current.id);
   }, [current, actions]);
 
-  // Navigation dédiée manette + clavier (← → carrousel, ↑ ↓ entre zones, LB/RB onglets, Échap/B quitter)
+  // Navigation dédiée manette + clavier (← → carrousel, ↑ ↓ entre zones, LB/RB onglets, F3 stats TV, Échap/B quitter)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      if (e.key === 'F3') {
+        e.preventDefault();
+        toggleHud();
+        return;
+      }
+      if (testerOpen || diagOpen) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         if (guideOpen) setGuideOpen(false);
@@ -202,7 +282,7 @@ export default function Salon() {
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [guideOpen, exitSalon, list, safeIndex, tab, current]);
+  }, [guideOpen, testerOpen, diagOpen, toggleHud, exitSalon, list, safeIndex, tab, current]);
 
   const copyLaunchCommand = async () => {
     const cmd = salonInfo?.launchCommand;
@@ -287,17 +367,55 @@ export default function Salon() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="rounded-full bg-surface/75 px-4 py-2 font-display text-lg font-bold tabular-nums text-text">
             {clock}
           </span>
+          <button
+            type="button"
+            aria-pressed={hudOpen}
+            title="Afficher ou masquer les stats en direct (F3)"
+            onClick={toggleHud}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-accent ${
+              hudOpen
+                ? 'border-accent bg-accent text-on-accent'
+                : 'border-fg/15 bg-surface/80 text-text hover:border-accent/50'
+            }`}
+          >
+            <Activity size={16} aria-hidden />
+            Stats TV
+          </button>
+          <button
+            type="button"
+            onClick={() => setTesterOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
+          >
+            <Gamepad2 size={16} aria-hidden />
+            Test manette
+          </button>
+          <button
+            type="button"
+            onClick={() => setDiagOpen(true)}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold outline-none focus-visible:ring-4 focus-visible:ring-accent ${
+              recordingState.recording
+                ? 'border-red-400/60 bg-red-500/20 text-red-400'
+                : 'border-fg/15 bg-surface/80 text-text hover:border-accent/50'
+            }`}
+          >
+            {recordingState.recording ? (
+              <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-400" aria-hidden />
+            ) : (
+              <AlertTriangle size={16} aria-hidden />
+            )}
+            {recordingState.recording ? 'REC · Problème' : 'Problème'}
+          </button>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
             className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/80 px-4 py-2.5 text-sm font-bold text-text outline-none hover:border-accent/50 focus-visible:ring-4 focus-visible:ring-accent"
           >
             <Tv size={16} aria-hidden />
-            Guide TV (Sunshine)
+            Guide TV
           </button>
           <button
             type="button"
@@ -561,6 +679,20 @@ export default function Salon() {
             </ol>
           </div>
         </div>
+      )}
+      {(hudOpen || recordingState.recording) && (
+        <SalonHud telemetry={telemetry} fps={fpsStats} recording={recordingState} />
+      )}
+
+      {testerOpen && <GamepadTesterModal onClose={() => setTesterOpen(false)} />}
+
+      {diagOpen && (
+        <DiagnosticModal
+          onClose={() => setDiagOpen(false)}
+          recordingState={recordingState}
+          onRecordingStateChange={setRecordingState}
+          getCurrentSample={() => collectClientMetricsSample('/salon', fpsRef.current)}
+        />
       )}
     </div>
   );

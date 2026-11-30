@@ -9,7 +9,7 @@ import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
-import type { AppUpdateState, ArtCandidate, ArtKind, CollectionStyles, CustomArt, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -125,6 +125,9 @@ export function createDemoApi(): SteammmApi {
   };
   let wishlistItems: WishlistItem[] = demoWishlistItems();
   let wishlistSettings: WishlistSettings = { ...DEFAULT_WISHLIST_SETTINGS };
+  let demoDiagState: DiagnosticRecordingState = { recording: false, startedAt: null, category: 'lag', sampleCount: 0 };
+  let demoDiagSamples: ClientMetricsSample[] = [];
+  let demoDiagReports: DiagnosticReportSummary[] = [];
   const wishlistSnapshot = (): WishlistSnapshot => ({
     items: [...wishlistItems],
     settings: { ...wishlistSettings },
@@ -477,6 +480,100 @@ export function createDemoApi(): SteammmApi {
       launchCommand: '"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon',
       platform: 'win32',
     }),
+    getTelemetry: async (): Promise<TelemetrySnapshot> => {
+      const w = typeof window !== 'undefined' ? Math.round((window.screen?.width || window.innerWidth || 1920) * (window.devicePixelRatio || 1)) : 1920;
+      const h = typeof window !== 'undefined' ? Math.round((window.screen?.height || window.innerHeight || 1080) * (window.devicePixelRatio || 1)) : 1080;
+      return {
+        ts: new Date().toISOString(),
+        display: {
+          width: w,
+          height: h,
+          scaleFactor: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+          refreshRateHz: 60,
+          fullScreen: typeof document !== 'undefined' && Boolean(document.fullscreenElement),
+        },
+        system: {
+          cpuPercent: 18,
+          ramUsedBytes: 11.4 * 1024 ** 3,
+          ramTotalBytes: 32 * 1024 ** 3,
+          ramPercent: 36,
+          gpu: {
+            name: 'NVIDIA GeForce RTX (démo)',
+            utilizationPercent: 24,
+            temperatureC: 54,
+            vramUsedMb: 2840,
+            vramTotalMb: 12288,
+          },
+        },
+        streaming: {
+          sunshineInstalled: true,
+          sunshineRunning: true,
+          sunshineSessionActive: false,
+          localLatencyMs: 0.6,
+          networkType: 'ethernet',
+        },
+      };
+    },
+    getDiagnosticState: async () => ({ ...demoDiagState }),
+    startDiagnosticRecording: async (category, clientSample) => {
+      demoDiagState = {
+        recording: true,
+        startedAt: new Date().toISOString(),
+        category,
+        sampleCount: clientSample ? 1 : 0,
+      };
+      demoDiagSamples = clientSample ? [clientSample] : [];
+      return { ...demoDiagState };
+    },
+    pushDiagnosticSample: async (sample) => {
+      if (demoDiagState.recording) {
+        demoDiagSamples.push(sample);
+        demoDiagState = { ...demoDiagState, sampleCount: demoDiagSamples.length };
+      }
+    },
+    stopDiagnosticRecording: async (note) => {
+      const started = demoDiagState.startedAt ? Date.parse(demoDiagState.startedAt) : Date.now();
+      const durationSec = Math.max(1, Math.round((Date.now() - started) / 1000));
+      const cat = demoDiagState.category;
+      const count = Math.max(1, demoDiagSamples.length);
+      demoDiagState = { recording: false, startedAt: null, category: 'lag', sampleCount: 0 };
+      const now = new Date().toISOString();
+      const id = `diag-demo-${Date.now()}`;
+      const summary: DiagnosticReportSummary = {
+        id,
+        fileName: `${id}.md`,
+        createdAt: now,
+        category: cat,
+        ...(note?.trim() ? { note: note.trim() } : {}),
+        durationSec,
+        sampleCount: count,
+        summaryText: `# Rapport de diagnostic ArcadeX — ${id}\n- Catégorie : ${cat}\n- Durée : ${durationSec} s (${count} relevés)${note?.trim() ? `\n- Note : ${note.trim()}` : ''}`,
+      };
+      demoDiagReports = [summary, ...demoDiagReports];
+      return summary;
+    },
+    captureDiagnosticReport: async (input) => {
+      const now = new Date().toISOString();
+      const id = `diag-demo-${Date.now()}`;
+      const summary: DiagnosticReportSummary = {
+        id,
+        fileName: `${id}.md`,
+        createdAt: now,
+        category: input.category,
+        ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+        durationSec: 0,
+        sampleCount: 1,
+        summaryText: `# Rapport de diagnostic ArcadeX — ${id}\n- Catégorie : ${input.category}\n- Capture instantanée${input.note?.trim() ? `\n- Note : ${input.note.trim()}` : ''}`,
+      };
+      demoDiagReports = [summary, ...demoDiagReports];
+      return summary;
+    },
+    listDiagnosticReports: async () => [...demoDiagReports],
+    deleteDiagnosticReport: async (id) => {
+      demoDiagReports = demoDiagReports.filter((r) => r.id !== id);
+      return [...demoDiagReports];
+    },
+    openDiagnosticsFolder: () => simulated('openDiagnosticsFolder'),
     chooseBackupFolder: async () => {
       systemPrefs = { ...systemPrefs, backupFolder: '\\\\ServeurMaison\\Backups\\ArcadeX' };
       return { ...systemPrefs };

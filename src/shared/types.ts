@@ -293,6 +293,16 @@ export interface SteammmApi {
   /** N° 77 : mode salon (plein écran + infos Sunshine / Moonlight). */
   setFullScreen(on: boolean): Promise<boolean>;
   getSalonInfo(): Promise<SalonInfo>;
+  /** Télémétrie live (FPS/résolution/CPU/GPU/latence/Sunshine) et rapports de diagnostic d'incident. */
+  getTelemetry(): Promise<TelemetrySnapshot>;
+  getDiagnosticState(): Promise<DiagnosticRecordingState>;
+  startDiagnosticRecording(category: DiagnosticCategory, clientSample?: ClientMetricsSample): Promise<DiagnosticRecordingState>;
+  pushDiagnosticSample(sample: ClientMetricsSample): Promise<void>;
+  stopDiagnosticRecording(note?: string): Promise<DiagnosticReportSummary>;
+  captureDiagnosticReport(input: DiagnosticReportInput): Promise<DiagnosticReportSummary>;
+  listDiagnosticReports(): Promise<DiagnosticReportSummary[]>;
+  deleteDiagnosticReport(id: string): Promise<DiagnosticReportSummary[]>;
+  openDiagnosticsFolder(): Promise<void>;
   /** N° 75 : sauvegarde et restauration des parties (backups horodatés). */
   chooseBackupFolder(): Promise<SystemPrefs | null>;
   getGameSaves(id: string): Promise<GameSaveInfo>;
@@ -427,4 +437,83 @@ export interface SyncState {
   /** Nom de l'autre ordinateur vu dans le fichier de synchro. */
   otherDevice?: string;
   error?: string;
+}
+
+/** Télémétrie temps réel (Mode salon / HUD TV) et rapports de diagnostic d'incident. */
+export type DiagnosticCategory = 'lag' | 'controller' | 'display_audio' | 'launch' | 'network' | 'other';
+
+export interface TelemetrySnapshot {
+  ts: string;
+  display: {
+    width: number;
+    height: number;
+    scaleFactor: number;
+    refreshRateHz: number | null;
+    fullScreen: boolean;
+  };
+  system: {
+    cpuPercent: number | null;
+    ramUsedBytes: number;
+    ramTotalBytes: number;
+    ramPercent: number;
+    gpu?: {
+      name: string;
+      utilizationPercent: number | null;
+      temperatureC: number | null;
+      vramUsedMb: number | null;
+      vramTotalMb: number | null;
+    };
+  };
+  streaming: {
+    sunshineInstalled: boolean;
+    sunshineRunning: boolean;
+    sunshineSessionActive: boolean;
+    localLatencyMs: number | null;
+    networkType?: 'ethernet' | 'wifi' | 'other';
+  };
+  activeGameTitle?: string;
+}
+
+export interface ClientGamepadSample {
+  id: string;
+  mapping: string;
+  buttons: number;
+  axes: number;
+  maxDrift?: number;
+  pollHz?: number;
+  lastInputLatencyMs?: number;
+}
+
+export interface ClientMetricsSample {
+  ts: string;
+  fps: number | null;
+  frameTimeMs: number | null;
+  worstFrameTimeMs?: number | null;
+  route: string;
+  gamepads: ClientGamepadSample[];
+}
+
+export interface DiagnosticRecordingState {
+  recording: boolean;
+  startedAt: string | null;
+  category: DiagnosticCategory;
+  sampleCount: number;
+}
+
+export interface DiagnosticReportSummary {
+  id: string;
+  fileName: string;
+  createdAt: string;
+  category: DiagnosticCategory;
+  note?: string;
+  durationSec: number;
+  sampleCount: number;
+  summaryText: string;
+}
+
+export interface DiagnosticReportInput {
+  category: DiagnosticCategory;
+  note?: string;
+  clientSample?: ClientMetricsSample;
+  samples?: ClientMetricsSample[];
 }

@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ExternalLink, FolderOpen, HardDriveDownload, Layers, LogOut, Sparkles, Trash2 } from 'lucide-react';
-import type { AppUpdateState, SettingsView, SystemPrefs } from '@shared/types';
+import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2 } from 'lucide-react';
+import type { AppUpdateState, DiagnosticRecordingState, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
+import { DiagnosticModal } from '../components/DiagnosticModal';
 import { FriendAvatar } from '../components/FriendsButton';
+import { GamepadTesterModal } from '../components/GamepadTesterModal';
 import { useAppUpdate, useSettings, useToast } from '../hooks';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
@@ -93,6 +95,21 @@ export default function Settings() {
   const [igdbBusy, setIgdbBusy] = useState(false);
   const [igdbErr, setIgdbErr] = useState<string | null>(null);
   const [detailEditorOpen, setDetailEditorOpen] = useState(false);
+  const [testerOpen, setTesterOpen] = useState(false);
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagRecording, setDiagRecording] = useState<DiagnosticRecordingState>({
+    recording: false,
+    startedAt: null,
+    category: 'lag',
+    sampleCount: 0,
+  });
+  useEffect(() => {
+    let alive = true;
+    void api.getDiagnosticState().then((s) => alive && setDiagRecording(s)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   // N° 38 : intégration Windows
   const [systemPrefs, setSystemPrefs] = useState<SystemPrefs | null>(null);
   const isMac = api.platform() === 'darwin';
@@ -1199,6 +1216,40 @@ export default function Settings() {
         </div>
       </section>
 
+      {!isWelcome && (
+        <section
+          aria-label="Diagnostic et manette"
+          className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="m-0 font-display text-xl font-extrabold">Diagnostic &amp; manette</h2>
+              <span className="text-xs text-subtle">
+                Teste ta manette PS5 / Xbox (boutons, sticks, vibrations, latence) ou consulte et copie tes rapports de diagnostic enregistrés au salon.
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTesterOpen(true)}
+                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
+              >
+                <Gamepad2 size={15} aria-hidden />
+                Tester la manette
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiagOpen(true)}
+                className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
+              >
+                <AlertTriangle size={15} aria-hidden />
+                {diagRecording.recording ? 'Enregistrement en cours…' : 'Rapports de diagnostic'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       <section className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
@@ -1237,6 +1288,14 @@ export default function Settings() {
         )}
       </section>
       {detailEditorOpen && <DetailLayoutEditor onClose={() => setDetailEditorOpen(false)} />}
+      {testerOpen && <GamepadTesterModal onClose={() => setTesterOpen(false)} />}
+      {diagOpen && (
+        <DiagnosticModal
+          onClose={() => setDiagOpen(false)}
+          recordingState={diagRecording}
+          onRecordingStateChange={setDiagRecording}
+        />
+      )}
     </div>
   );
 }
