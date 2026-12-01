@@ -9,10 +9,16 @@ import { resetDetailLayoutStore } from '../../src/renderer/detail-layout';
 import { api } from '../../src/renderer/bridge';
 import GameDetail from '../../src/renderer/pages/GameDetail';
 import { useLibrarySync } from '../../src/renderer/hooks';
+import { InstallDialogHost } from '../../src/renderer/components/InstallDialog';
 
 function SyncedDetail() {
   useLibrarySync();
-  return <GameDetail />;
+  return (
+    <>
+      <GameDetail />
+      <InstallDialogHost />
+    </>
+  );
 }
 
 function setup(gameId: string) {
@@ -70,14 +76,27 @@ describe('page Fiche de jeu', () => {
     expect(folderSpy).toHaveBeenCalledWith('epic:Calluna');
   });
 
-  it('affiche le bouton Installer pour un jeu non installé et appelle api.install', async () => {
+  it('Installer ouvre la fenêtre de l’appli : espace nécessaire, dossier, licence, puis installation sans Steam', async () => {
     const user = userEvent.setup();
-    const installSpy = vi.spyOn(api, 'install').mockResolvedValue();
+    const inApp = vi.spyOn(api, 'installInApp').mockResolvedValue();
+    const viaSteam = vi.spyOn(api, 'install').mockResolvedValue();
     setup('steam:753640'); // Outer Wilds (non installé dans DEMO_GAMES)
 
-    const btn = await screen.findByRole('button', { name: 'Installer' });
-    await user.click(btn);
-    expect(installSpy).toHaveBeenCalledWith('steam:753640');
+    // La fiche montre l'espace nécessaire avant l'installation.
+    expect(await screen.findByText('Espace nécessaire')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Installer' }));
+    const dialog = await screen.findByRole('dialog', { name: /Installer Outer Wilds/ });
+    expect(within(dialog).getByText(/Espace nécessaire/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/E:\\Jeux/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/pas assez de place/)).toBeInTheDocument();
+    const go = within(dialog).getByRole('button', { name: 'Installer' });
+    expect(go).toBeDisabled(); // licence pas encore acceptée
+    await user.click(within(dialog).getByRole('radio', { name: /D:\\SteamLibrary/ }));
+    await user.click(within(dialog).getByRole('checkbox'));
+    await user.click(go);
+    expect(inApp).toHaveBeenCalledWith('steam:753640', 'D:\\SteamLibrary');
+    expect(viaSteam).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: /Installer Outer Wilds/ })).not.toBeInTheDocument();
   });
 
   it('affiche le bandeau Steam non lancé quand steamRunning est faux', async () => {

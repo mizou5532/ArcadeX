@@ -4,6 +4,8 @@ import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
+  InstallLibrary,
+  InstallOptions,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
@@ -19,12 +21,13 @@ import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt, 
 import path from 'node:path';
 import { borrowTwinArt, epicGamesNeedingArt, findSteamMatch, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { ContentLogTail } from './steam/content-log';
-import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
+import { readAppProgress, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { readGameWorkshopMods } from './steam/workshop';
-import { openEpicQuietly, openSteamQuietly } from './steam/quiet';
+import { minimizeSteamMainWindow, openEpicQuietly, openSteamOnMac, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
-import { epicGameFromPaths, isEpicLauncherRunning, launchUrl, steamReadBytes } from './launcher';
-import { SteamUpdateQueue } from './steam/update-queue';
+import { epicGameFromPaths, isEpicLauncherRunning, launchUrl, steamIo } from './launcher';
+import { SteamUpdateQueue, type AcfProgress, type SteamIo } from './steam/update-queue';
+import { restartSteamQuietly, steamLibraryChoices, writeInstallManifest } from './steam/install';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
 import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
@@ -74,9 +77,15 @@ export interface LibraryDeps {
   /** Nouvelles lignes du journal de téléchargement de Steam (remplaçable dans les tests). */
   steamLog?: (steamPath: string) => Promise<string[]>;
   /** Octets déjà téléchargés pour un jeu (dossier steamapps/downloading). */
-  steamDownloadedBytes?: (dir: string) => Promise<number>;
+  /** Progression notée par Steam dans le manifeste d'un jeu (recalage de l'estimation). */
+  steamAppProgress?: (steamPath: string, appId: string) => Promise<AcfProgress | null>;
   /** Octets lus par Steam depuis son lancement (progression de la vérification des fichiers). */
-  steamReadBytes?: () => Promise<number | null>;
+  steamIo?: () => Promise<SteamIo | null>;
+  /** Installation dans l'appli (remplaçables dans les tests). */
+  libraryChoices?: (steamPath: string) => Promise<InstallLibrary[]>;
+  writeInstallManifest?: (libraries: readonly string[], library: string, appId: string, name: string) => Promise<string>;
+  restartSteam?: (steamPath: string) => Promise<void>;
+  minimizeSteam?: () => Promise<void>;
   /** Recherche de la boutique Steam (jaquettes Epic de secours). */
   steamStoreSearch?: StoreSearch;
   /** N° 89 : mettre automatiquement les mises à jour en pause pendant le jeu (vrai par défaut). */
@@ -200,6 +209,10 @@ export class LibraryService extends EventEmitter {
   private steamLogTail: { path: string; tail: ContentLogTail } | null = null;
   private lastSteamEmit = 0;
   private steamQueueTriedAt = Number.NEGATIVE_INFINITY;
+  /** Jeux dont l'espace disque demandé a déjà été cherché dans la boutique (une fois par session). */
+  private readonly diskTried = new Set<string>();
+  /** Installations par la fenêtre de Steam : réduire Steam quand le téléchargement commence. */
+  private readonly minimizeOnStart = new Set<string>();
   private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
 
@@ -1096,7 +1109,7 @@ export class LibraryService extends EventEmitter {
       // Steam met ce jeu à jour d'après le manifeste : on suit aussi la progression dans son journal.
       if (a && a.update.status === 'downloading' && !this.steamLive.has(g.id)) this.steamQueue?.adopt(a.appId, a.update.phase);
       const u = a
-        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.steamLive.get(g.id) ?? this.withFinished(g.id, this.withRate(g.id, a.update)), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
+        ? { ...g, installed: a.fullyInstalled !== false, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.steamLive.get(g.id) ?? this.withFinished(g.id, this.withRate(g.id, a.update)), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
         : g.installed ? notInstalled(g) : g;
       if (installKey(u) !== installKey(g)) changed = true;
       return u;
@@ -1105,7 +1118,7 @@ export class LibraryService extends EventEmitter {
       if (isSteamTool(a.appId, a.name)) continue;
       changed = true;
       next.push({
-        id: `steam:${a.appId}`, platform: 'steam', platformId: a.appId, title: a.name, installed: true,
+        id: `steam:${a.appId}`, platform: 'steam', platformId: a.appId, title: a.name, installed: a.fullyInstalled !== false,
         installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, playtimeMinutes: null, lastPlayed: null,
         achievements: null, art: steamArt(a.appId), meta: null, collections: [], favorite: false, update: a.update,
       });
@@ -1158,6 +1171,70 @@ export class LibraryService extends EventEmitter {
     return true;
   }
 
+  /**
+   * Fenêtre « Installer » : espace demandé par la boutique (lu dans les configurations requises,
+   * chargé une fois si la fiche en cache ne l'a pas) et bibliothèques Steam avec leur espace libre.
+   */
+  async installOptions(id: string): Promise<InstallOptions> {
+    await this.init();
+    const g = this.rawGame(id);
+    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    const sys: 'windows' | 'mac' = process.platform === 'darwin' ? 'mac' : 'windows';
+    let required = g.meta?.diskRequirement?.[sys] ?? null;
+    if (required === null && g.platform === 'steam' && !this.isDemo && !this.diskTried.has(g.id)) {
+      this.diskTried.add(g.id);
+      const fresh = await (this.deps.steamDetails ?? getAppDetails)(g.platformId).catch(() => null);
+      if (fresh?.diskRequirement) {
+        required = fresh.diskRequirement[sys] ?? null;
+        this.patch(g.id, (x) => ({ ...x, meta: x.meta ? { ...x.meta, diskRequirement: fresh.diskRequirement, ...(fresh.platforms ? { platforms: fresh.platforms } : {}) } : fresh }));
+        await this.persistCache();
+        this.emitChanged();
+      }
+    }
+    if (g.platform !== 'steam' || this.isDemo) {
+      return { requiredBytes: required, libraries: [], canInstallInApp: false, steamRunning: false, gameRunning: false };
+    }
+    const steamPath = await this.steamPath();
+    if (!steamPath) return { requiredBytes: required, libraries: [], canInstallInApp: false, steamRunning: false, gameRunning: false };
+    const [libraries, steamRunning, runningApp] = await Promise.all([
+      (this.deps.libraryChoices ?? steamLibraryChoices)(steamPath).catch(() => []),
+      this.deps.isSteamRunning().catch(() => false),
+      this.deps.runningSteamAppId?.().catch(() => null) ?? Promise.resolve(null),
+    ]);
+    return { requiredBytes: required, libraries, canInstallInApp: libraries.length > 0, steamRunning, gameRunning: !!runningApp };
+  }
+
+  /**
+   * Installe un jeu Steam dans la bibliothèque choisie sans la fenêtre de Steam : manifeste
+   * « téléchargement demandé » puis redémarrage discret de Steam (voir steam/install.ts). La
+   * progression s'affiche ensuite dans le panneau des mises à jour.
+   */
+  async installSteamInApp(id: string, libraryPath: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error('Jeu Steam introuvable');
+    if (g.installed) throw new Error('already-installed');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    if (await this.deps.runningSteamAppId?.().catch(() => null)) throw new Error('steam-game-running');
+    const folders = await (this.deps.libraryFolders ?? readLibraryFolders)(steamPath);
+    const lib = folders.find((f) => path.resolve(f).toLowerCase() === path.resolve(libraryPath).toLowerCase());
+    if (!lib) throw new Error('Bibliothèque Steam inconnue');
+    await (this.deps.writeInstallManifest ?? writeInstallManifest)(folders, lib, g.platformId, g.title);
+    // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; repli
+    // `validate` seulement s'il ne s'est rien passé au bout de 2 minutes.
+    await this.ensureSteamQueue(steamPath).enqueue([g.platformId], { noTrigger: true, graceMs: 120_000 });
+    const restart = this.deps.restartSteam ?? ((p: string) => restartSteamQuietly(p, { isRunning: () => this.deps.isSteamRunning() }));
+    void restart(steamPath).catch(() => undefined);
+  }
+
+  /** Installation par la boîte de dialogue de Steam : on réduit Steam dès que le téléchargement commence. */
+  noteSteamDialogInstall(id: string): void {
+    const g = this.rawGame(id);
+    if (g?.platform === 'steam') this.minimizeOnStart.add(g.platformId);
+  }
+
   /** Jeux Steam en cours de mise à jour par Steammm (pour la boucle de suivi). */
   get steamUpdatesPending(): boolean {
     return (this.steamQueue?.pending.length ?? 0) > 0;
@@ -1207,23 +1284,25 @@ export class LibraryService extends EventEmitter {
     this.steamQueue = new SteamUpdateQueue({
       trigger: async (appId, how) => {
         const running = await this.deps.isSteamRunning().catch(() => true);
-        await (this.deps.steamQuiet ?? openSteamQuietly)(`steam://${how}/${appId}`, steamPath, running);
+        const url = `steam://${how}/${appId}`;
+        if (this.deps.steamQuiet) await this.deps.steamQuiet(url, steamPath, running);
+        else if (process.platform === 'darwin') await openSteamOnMac(url);
+        else await openSteamQuietly(url, steamPath, running);
       },
       readLog,
-      downloadedBytes: async (appId) => {
-        const g = byAppId(appId);
-        if (!g?.installPath) return 0;
-        // <bibliothèque>/steamapps/common/<jeu> → <bibliothèque>/steamapps/downloading/<appid>
-        const dir = path.join(g.installPath, '..', '..', 'downloading', appId);
-        return (this.deps.steamDownloadedBytes ?? directorySize)(dir);
-      },
+      appProgress: (appId) => (this.deps.steamAppProgress ?? readAppProgress)(steamPath, appId),
       isUpToDate: async (appId) => {
         const apps = await (this.deps.readSteamApps ?? readInstalledSteamApps)(steamPath);
         const a = apps.find((x) => x.appId === appId);
         return !a || a.update.status === 'up-to-date';
       },
-      steamReadBytes: this.deps.steamReadBytes ?? (() => steamReadBytes()),
+      steamIo: this.deps.steamIo ?? (() => steamIo()),
       installedSize: async (appId) => byAppId(appId)?.sizeOnDisk ?? 0,
+      onStarted: (appId) => {
+        if (!this.minimizeOnStart.delete(appId)) return;
+        const minimize = this.deps.minimizeSteam ?? (process.platform === 'win32' ? () => minimizeSteamMainWindow() : null);
+        void minimize?.().catch(() => undefined);
+      },
       onFinished: (appId) => {
         const g = byAppId(appId);
         if (g) this.steamFinished.set(g.id, this.now().getTime());

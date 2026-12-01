@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { openInstallDialog } from './install-dialog';
 import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
@@ -139,7 +140,8 @@ export function useAction() {
     fn(id).catch((e: unknown) => emitToast(actionErrorMessage(e)));
   return {
     play: run((id) => api.play(id)),
-    install: run((id) => api.install(id)),
+    // Fenêtre « Installer » de l'appli (taille, dossier, licence) au lieu de celle du lanceur.
+    install: (id: string) => openInstallDialog(id),
     update: run((id) => api.update(id)),
   };
 }

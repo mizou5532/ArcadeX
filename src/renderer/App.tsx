@@ -15,6 +15,7 @@ import { useGlobalShortcuts } from './shortcuts';
 import { useSpatialNavigation } from './spatial-nav';
 import { useGamepadNavigation } from './gamepad';
 import { ShortcutsHelp } from './components/ShortcutsHelp';
+import { InstallDialogHost } from './components/InstallDialog';
 import { ThemeBackdrop } from './components/ThemeBackdrop';
 import { BrumeSidebar } from './components/BrumeSidebar';
 import Home from './pages/Home';
@@ -170,6 +171,7 @@ export function Shell() {
         {searchOpen && <SearchPalette onClose={() => setSearchOpen(false)} onOpenHelp={openHelp} />}
         {helpOpen && <ShortcutsHelp onClose={() => setHelpOpen(false)} />}
         <CustomArtHost games={library?.games} />
+        <InstallDialogHost />
         <Toasts />
       </div>
     </MotionConfig>

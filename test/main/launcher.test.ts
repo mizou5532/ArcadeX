@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '@shared/types';
-import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, steamReadBytes, storeUrl } from '../../src/main/launcher';
+import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, parseSteamIo, steamIo, storeUrl } from '../../src/main/launcher';
 
 const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
   installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
@@ -81,14 +81,16 @@ describe('epicGameFromPaths (A2)', () => {
   });
 });
 
-describe('steamReadBytes', () => {
-  it('lit les octets lus par steam.exe (Windows), null ailleurs ou en cas d\'échec', async () => {
-    const run = vi.fn(async () => '123456789\r\n');
-    expect(await steamReadBytes('win32', run)).toBe(123456789);
-    expect((run.mock.calls[0] as unknown as [string, string[]])[0]).toBe('powershell.exe');
-    expect(await steamReadBytes('win32', async () => '\r\n')).toBeNull(); // Steam fermé
-    expect(await steamReadBytes('win32', async () => { throw new Error('x'); })).toBeNull();
-    expect(await steamReadBytes('darwin', run)).toBeNull();
+describe('steamIo', () => {
+  it('lit les compteurs de Steam et du réseau (Windows), null ailleurs ou en cas d\'échec', async () => {
+    expect(parseSteamIo('123 456 789\r\n')).toEqual({ read: 123, write: 456, net: 789 });
+    expect(parseSteamIo('123 456 0')).toEqual({ read: 123, write: 456 });
+    expect(parseSteamIo('')).toBeNull();
+    const run = vi.fn(async () => '10 20 30\r\n');
+    expect(await steamIo('win32', run)).toEqual({ read: 10, write: 20, net: 30 });
+    expect((run.mock.calls[0] as unknown as [string, string[]])[1]).toContain('-EncodedCommand');
+    expect(await steamIo('win32', async () => { throw new Error('x'); })).toBeNull();
+    expect(await steamIo('darwin', run)).toBeNull();
     expect(run).toHaveBeenCalledTimes(1);
   });
 });

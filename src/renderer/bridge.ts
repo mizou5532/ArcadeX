@@ -308,6 +308,24 @@ export function createDemoApi(): SteammmApi {
     openExternalUrl: (url) => simulated('openExternalUrl', url),
     play: (id) => simulated('play', id),
     install: (id) => simulated('install', id),
+    getInstallOptions: async (id) => {
+      const g = snapshot().games.find((x) => x.id === id);
+      const isSteam = g?.platform === 'steam';
+      return {
+        requiredBytes: g?.meta?.diskRequirement?.windows ?? 25e9,
+        libraries: isSteam
+          ? [
+              { path: 'C:\\Program Files (x86)\\Steam', freeBytes: 48e9, totalBytes: 500e9, isSteamFolder: true },
+              { path: 'D:\\SteamLibrary', freeBytes: 812e9, totalBytes: 2000e9, isSteamFolder: false },
+              { path: 'E:\\Jeux', freeBytes: 9e9, totalBytes: 250e9, isSteamFolder: false },
+            ]
+          : [],
+        canInstallInApp: isSteam,
+        steamRunning: true,
+        gameRunning: false,
+      };
+    },
+    installInApp: (id) => simulated('installInApp', id),
     update: (id) => simulated('update', id),
     uninstall: (id) => simulated('uninstall', id),
     startSteam: () => simulated('startSteam'),

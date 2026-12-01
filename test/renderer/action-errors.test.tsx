@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../../src/renderer/bridge';
 import { TopBar } from '../../src/renderer/components/TopBar';
 import GameDetail from '../../src/renderer/pages/GameDetail';
+import { InstallDialogHost } from '../../src/renderer/components/InstallDialog';
 import { actionErrorMessage, DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
 
 const GENERIC = "L'action a échoué. Réessaie.";
@@ -51,13 +52,22 @@ describe('actionErrorMessage', () => {
 describe('erreurs des actions', () => {
   it('Installer (fiche) : démo → toast démo, autre erreur → toast court en français', async () => {
     const user = userEvent.setup();
-    const install = vi.spyOn(api, 'install').mockRejectedValueOnce(new Error('demo')).mockRejectedValueOnce(new Error('ENOENT'));
-    renderAt('/game/steam%3A753640', <GameDetail />); // Outer Wilds, non installé
+    const install = vi.spyOn(api, 'installInApp').mockRejectedValueOnce(new Error('demo')).mockRejectedValueOnce(new Error('ENOENT'));
+    renderAt(
+      '/game/steam%3A753640',
+      <>
+        <GameDetail />
+        <InstallDialogHost />
+      </>,
+    ); // Outer Wilds, non installé
     const btn = await screen.findByRole('button', { name: /Installer/ });
-    await user.click(btn);
-    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
-    await user.click(btn);
-    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC]));
+    for (const expected of [[DEMO_MESSAGE], [DEMO_MESSAGE, GENERIC]]) {
+      await user.click(btn);
+      const dialog = await screen.findByRole('dialog', { name: /Installer Outer Wilds/ });
+      await user.click(await within(dialog).findByRole('checkbox'));
+      await user.click(within(dialog).getByRole('button', { name: 'Installer' }));
+      await vi.waitFor(() => expect(toasts).toEqual(expected));
+    }
     expect(install).toHaveBeenCalledTimes(2);
   });
 

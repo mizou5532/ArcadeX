@@ -6,7 +6,16 @@ import path from 'node:path';
 import type { InstallInfo, UpdatePhase, UpdateState } from '@shared/types';
 import { parseVdf } from './vdf';
 
-export interface InstalledSteamApp { appId: string; name: string; installPath: string; sizeOnDisk: number; update: UpdateState; install?: InstallInfo }
+export interface InstalledSteamApp {
+  appId: string; name: string; installPath: string; sizeOnDisk: number; update: UpdateState; install?: InstallInfo;
+  /** false : première installation en cours (manifeste présent, jeu pas encore jouable). */
+  fullyInstalled?: boolean;
+}
+
+/** Jeu jouable : drapeau « FullyInstalled » (4), ou aucun téléchargement demandé (manifeste atypique). */
+export function isFullyInstalled(flags: number): boolean {
+  return (flags & 4) !== 0 || (flags & (2 | 1024)) === 0;
+}
 
 const unixIso = (v: unknown): string | undefined => {
   const n = Number(v);
@@ -124,8 +133,10 @@ export async function readInstalledSteamApps(steamPath: string): Promise<Install
       if (s.buildid && String(s.buildid) !== '0') install.buildId = String(s.buildid);
       const beta = (s.userconfig as Record<string, unknown> | undefined)?.betakey ?? (s.mountedconfig as Record<string, unknown> | undefined)?.betakey;
       if (typeof beta === 'string' && beta) install.branch = beta;
+      const flags = Number(s.stateflags) || 0;
       apps.push({
         install,
+        ...(isFullyInstalled(flags) ? {} : { fullyInstalled: false }),
         appId: String(s.appid),
         name: String(s.name),
         installPath: path.join(dir, 'common', String(s.installdir ?? '')),
@@ -170,6 +181,28 @@ export function watchSteamApps(steamPath: string, onChange: () => void, debounce
     if (timer) clearTimeout(timer);
     watchers.forEach((w) => w.close());
   };
+}
+
+/**
+ * Progression notée par Steam dans le manifeste d'un jeu (`BytesDownloaded`, `BytesStaged`…).
+ * Steam ne le réécrit pas en continu : sert à recaler l'estimation quand il le fait. null : pas de manifeste.
+ */
+export async function readAppProgress(
+  steamPath: string,
+  appId: string,
+): Promise<{ bytesDownloaded: number; bytesToDownload: number; bytesStaged: number; bytesToStage: number } | null> {
+  if (!/^\d+$/.test(appId)) return null;
+  for (const lib of await readLibraryFolders(steamPath)) {
+    const s = (await readVdfFile(path.join(lib, 'steamapps', `appmanifest_${appId}.acf`)))?.appstate;
+    if (!s) continue;
+    return {
+      bytesDownloaded: Number(s.bytesdownloaded) || 0,
+      bytesToDownload: Number(s.bytestodownload) || 0,
+      bytesStaged: Number(s.bytesstaged) || 0,
+      bytesToStage: Number(s.bytestostage) || 0,
+    };
+  }
+  return null;
 }
 
 /** Taille totale (octets) des fichiers d'un dossier et de ses sous-dossiers ; 0 s'il n'existe pas. */

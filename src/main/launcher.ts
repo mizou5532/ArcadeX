@@ -96,22 +96,36 @@ export async function runningProcessPaths(platform: NodeJS.Platform = process.pl
   }
 }
 
+/** Compteurs de Steam (`steam.exe`) et du réseau, en un seul PowerShell caché. */
+const STEAM_IO_SCRIPT = [
+  "$p = Get-CimInstance Win32_Process -Filter \"Name='steam.exe'\"",
+  'if (-not $p) { exit }',
+  '$r = ($p | Measure-Object -Property ReadTransferCount -Sum).Sum',
+  '$w = ($p | Measure-Object -Property WriteTransferCount -Sum).Sum',
+  '$n = [int64]0',
+  'foreach ($i in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {',
+  "  if ($i.NetworkInterfaceType -ne 'Loopback' -and $i.OperationalStatus -eq 'Up') { $n += $i.GetIPStatistics().BytesReceived }",
+  '}',
+  'Write-Output "$r $w $n"',
+].join('\n');
+
+/** Lit « lus écrits reçus » ; null si Steam ne tourne pas ou si la sortie est illisible. */
+export function parseSteamIo(out: string): { read: number; write: number; net?: number } | null {
+  const [r, w, n] = out.trim().split(/\s+/).map(Number);
+  if (!Number.isFinite(r) || !Number.isFinite(w) || r <= 0) return null;
+  return Number.isFinite(n) && n > 0 ? { read: r, write: w, net: n } : { read: r, write: w };
+}
+
 /**
- * Octets lus depuis le disque par Steam (`steam.exe`) depuis son lancement, pour estimer la
- * progression de la vérification des fichiers d'un jeu (Steam relit tout le jeu). Windows seulement ;
- * null si Steam ne tourne pas ou si la mesure échoue.
+ * Octets lus et écrits sur le disque par Steam depuis son lancement, et octets reçus par le réseau :
+ * estimation de la vérification, de l'installation et du téléchargement (Steam n'expose aucune
+ * progression en direct). Windows seulement ; null si Steam ne tourne pas ou si la mesure échoue.
  */
-export async function steamReadBytes(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<number | null> {
+export async function steamIo(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<{ read: number; write: number; net?: number } | null> {
   if (platform !== 'win32') return null;
   try {
-    const out = await run('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      "(Get-CimInstance Win32_Process -Filter 'Name=''steam.exe''' | Measure-Object -Property ReadTransferCount -Sum).Sum",
-    ]);
-    const n = Number(out.trim());
-    return out.trim() && Number.isFinite(n) && n > 0 ? n : null;
+    const encoded = Buffer.from(STEAM_IO_SCRIPT, 'utf16le').toString('base64');
+    return parseSteamIo(await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded]));
   } catch {
     return null;
   }

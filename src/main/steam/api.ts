@@ -184,6 +184,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     is_free?: boolean; price_overview?: PriceOverview;
     dlc?: number[];
     platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
+    pc_requirements?: Requirements | unknown[]; mac_requirements?: Requirements | unknown[];
   } };
   const [r, reviews] = await Promise.all([
     limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: STORE_COUNTRY })}`)),
@@ -212,7 +213,37 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
   meta.price = price;
   if (Array.isArray(d.dlc) && d.dlc.length > 0) meta.dlcIds = d.dlc.filter((n) => typeof n === 'number').map(String);
   if (d.platforms) meta.platforms = { windows: d.platforms.windows === true, mac: d.platforms.mac === true, linux: d.platforms.linux === true };
+  const disk: NonNullable<GameMeta['diskRequirement']> = {};
+  const win = diskRequirementBytes(d.pc_requirements);
+  if (win) disk.windows = win;
+  const mac = diskRequirementBytes(d.mac_requirements);
+  if (mac) disk.mac = mac;
+  if (disk.windows || disk.mac) meta.diskRequirement = disk;
   return meta;
+}
+
+type Requirements = { minimum?: string; recommended?: string };
+// Unités binaires, comme l'affichage d'ArcadeX et de l'Explorateur Windows : « 32 Go » s'affiche « 32 Go ».
+const UNIT: Record<string, number> = { k: 1024, m: 1024 ** 2, g: 1024 ** 3, t: 1024 ** 4 };
+
+/**
+ * Espace disque des « configurations requises » de la boutique (HTML), en octets :
+ * « <strong>Disque dur :</strong> 32 Go d'espace disque disponible », « Storage: 85 GB available space »…
+ * La valeur recommandée (souvent plus grande) l'emporte sur la minimale.
+ */
+export function diskRequirementBytes(req: Requirements | unknown[] | undefined): number | undefined {
+  if (!req || Array.isArray(req)) return undefined;
+  let best: number | undefined;
+  for (const html of [req.minimum, req.recommended]) {
+    if (typeof html !== 'string') continue;
+    const m = /<strong>\s*(?:Espace disque|Disque dur|Stockage|Espace de stockage|Storage|Hard Drive|Hard Disk(?: Space)?|Disk Space)[^<]*<\/strong>\s*([\d\s.,\u00a0]+)\s*([kKmMgGtT])(?:o|B|b)/i.exec(html);
+    if (!m) continue;
+    const n = Number(m[1].replace(/[\s\u00a0]/g, '').replace(',', '.'));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const bytes = Math.round(n * UNIT[m[2].toLowerCase()]);
+    if (best === undefined || bytes > best) best = bytes;
+  }
+  return best;
 }
 
 // ---- n° 66 : prix et DLC ------------------------------------------------------------------------
