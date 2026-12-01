@@ -14,6 +14,8 @@ export interface UpdateState {
   phase?: UpdatePhase;
   /** N° 68 : vitesse lissée (octets/s) pendant le téléchargement. */
   bytesPerSecond?: number;
+  /** Mise à jour terminée récemment (ISO), affichée « Terminée » un moment dans le panneau. */
+  finishedAt?: string;
 }
 export interface SteamReviews { score: number; label: string; total: number }
 /** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit. */

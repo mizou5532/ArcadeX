@@ -41,4 +41,37 @@ describe('mises à jour (n° 67, 68)', () => {
     await user.click(screen.getByRole('button', { name: 'Tout mettre à jour (2)' }));
     expect(update.mock.calls.map((c) => c[0])).toEqual(['steam:2', 'steam:3']);
   });
+
+  it('montre la vérification estimée, une barre animée sans taille connue et les mises à jour terminées', () => {
+    const justNow = new Date(Date.now() - 2 * 60_000).toISOString();
+    const old = new Date(Date.now() - 60 * 60_000).toISOString();
+    render(
+      <UpdatesPanel
+        onClose={() => undefined}
+        games={[
+          g('steam:730', { status: 'downloading', phase: 'verifying', bytesDone: 15, bytesTotal: 100 }),
+          g('steam:440', { status: 'downloading', phase: 'preallocating' }),
+          g('steam:570', { status: 'downloading', phase: 'downloading', bytesDone: 5_000_000 }),
+          g('steam:10', { status: 'up-to-date', finishedAt: justNow }),
+          g('steam:20', { status: 'up-to-date', finishedAt: old }),
+        ]}
+      />,
+    );
+    expect(screen.getByText('Vérification · 15 %')).toBeInTheDocument();
+    expect(screen.getByText(/^≈ /)).toBeInTheDocument();
+    expect(screen.getByText('Préparation')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Progression de Jeu steam:440' })).not.toHaveAttribute('aria-valuenow');
+    expect(screen.getByText(/téléchargés$/)).toBeInTheDocument();
+    expect(screen.getByText('TERMINÉES')).toBeInTheDocument();
+    expect(screen.getAllByText('Jeu steam:10').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Terminée · il y a 2 min/)).toBeInTheDocument();
+    expect(screen.queryAllByText('Jeu steam:20')).toHaveLength(0);
+  });
+
+  it('garde les mises à jour terminées visibles quand tout est à jour', () => {
+    render(<UpdatesPanel onClose={() => undefined} games={[g('steam:10', { status: 'up-to-date', finishedAt: new Date().toISOString() })]} />);
+    expect(screen.getByText('Tous tes jeux sont à jour ✓')).toBeInTheDocument();
+    expect(screen.getAllByText('Jeu steam:10').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Terminée · à l'instant/)).toBeInTheDocument();
+  });
 });

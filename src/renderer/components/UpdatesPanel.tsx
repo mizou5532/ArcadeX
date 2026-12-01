@@ -28,6 +28,15 @@ export function speedAndEta(u: UpdateState | null | undefined): string | null {
   return `${speed} · ${eta}`;
 }
 
+/** Une mise à jour terminée reste affichée « Terminée » pendant ce délai. */
+const FINISHED_VISIBLE_MS = 15 * 60_000;
+
+/** « à l'instant » / « il y a 3 min ». */
+function finishedAgo(iso: string, now: number): string {
+  const min = Math.floor((now - Date.parse(iso)) / 60_000);
+  return min < 1 ? "à l'instant" : `il y a ${min} min`;
+}
+
 function progressPercent(g: Game): number {
   const u = g.update;
   if (!u || !u.bytesTotal || u.bytesTotal <= 0) return 0;
@@ -51,6 +60,13 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
     (g) => g.update?.status === 'downloading' || g.update?.status === 'paused' || g.update?.status === 'queued',
   );
   const available = updatable.filter((g) => g.update?.status === 'available');
+  const now = Date.now();
+  const finished = games
+    .filter((g) => {
+      const at = g.update?.status === 'up-to-date' ? g.update.finishedAt : undefined;
+      return !!at && now - Date.parse(at) <= FINISHED_VISIBLE_MS;
+    })
+    .sort((a, b) => Date.parse(b.update!.finishedAt!) - Date.parse(a.update!.finishedAt!));
 
   const run = (p: Promise<void>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
 
@@ -95,11 +111,12 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
     >
       <div className="font-display text-lg font-extrabold text-text">Mises à jour</div>
 
-      {updatable.length === 0 ? (
+      {updatable.length === 0 && (
         <div className="rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-4 py-6 text-center text-sm font-medium text-soft">
           Tous tes jeux sont à jour ✓
         </div>
-      ) : (
+      )}
+      {(updatable.length > 0 || finished.length > 0) && (
         <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
           {inProgress.length > 0 && (
             <div className="flex flex-col gap-3">
@@ -109,6 +126,13 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                 const pct = progressPercent(g);
                 const hasBytes = (g.update?.bytesTotal ?? 0) > 0;
                 const phase = g.update?.phase;
+                // Steam travaille mais la taille n'est pas encore connue : barre animée.
+                const indeterminate = status === 'downloading' && !hasBytes;
+                const bytesText = hasBytes
+                  ? `${phase === 'verifying' ? '≈ ' : ''}${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`
+                  : (g.update?.bytesDone ?? 0) > 0
+                    ? `${formatBytes(g.update!.bytesDone!)} téléchargés`
+                    : '';
                 const statusText =
                   status === 'downloading'
                     ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes ? `${pct} %` : ''}`.replace(/ · $/, '') || 'En cours'
@@ -132,19 +156,28 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                         aria-label={`Progression de ${g.title}`}
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        aria-valuenow={pct}
+                        aria-valuenow={indeterminate ? undefined : pct}
                         className="h-1.5 overflow-hidden rounded-full bg-fg/10"
                       >
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${
-                            status === 'paused' ? 'bg-subtle' : 'bg-accent'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
+                        {indeterminate ? (
+                          <div
+                            className="h-full w-[30%] rounded-full bg-accent/70"
+                            style={reduced ? undefined : { animation: 'progress-indeterminate 1.4s ease-in-out infinite' }}
+                          />
+                        ) : (
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              status === 'paused' ? 'bg-subtle' : 'bg-accent'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
                         <PlatformBadge platform={g.platform} size={11} />
-                        {hasBytes && `${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`}
+                        {bytesText && (
+                          <span title={phase === 'verifying' && hasBytes ? 'Estimation : Steam relit tous les fichiers du jeu' : undefined}>{bytesText}</span>
+                        )}
                         {speedAndEta(g.update) && <span className="ml-auto tabular-nums text-soft" title="Vitesse · temps restant">{speedAndEta(g.update)}</span>}
                         {g.platform === 'epic' && epicBySteammm && (
                           <button type="button" onClick={() => void run(api.cancelUpdate(g.id))} className={`${speedAndEta(g.update) ? '' : 'ml-auto'} cursor-pointer font-semibold text-subtle hover:text-text`}>
@@ -198,6 +231,32 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {finished.length > 0 && (
+            <div className="flex flex-col gap-3">
+              <div className="text-xs font-bold tracking-[0.1em] text-subtle">TERMINÉES</div>
+              {finished.map((g) => (
+                <div key={g.id} className="flex items-center gap-3">
+                  <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
+                    <CoverArt game={g} compact />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                      <span className="truncate text-text">{g.title}</span>
+                      <span className="shrink-0 font-medium text-recent">✓</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-fg/10">
+                      <div className="h-full w-full rounded-full bg-recent" />
+                    </div>
+                    <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
+                      <PlatformBadge platform={g.platform} size={11} />
+                      Terminée · {finishedAgo(g.update!.finishedAt!, now)}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

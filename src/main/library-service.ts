@@ -23,7 +23,7 @@ import { directorySize, readInstalledSteamApps, readLibraryFolders, readLocalSte
 import { readGameWorkshopMods } from './steam/workshop';
 import { openEpicQuietly, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
-import { epicGameFromPaths, isEpicLauncherRunning, launchUrl } from './launcher';
+import { epicGameFromPaths, isEpicLauncherRunning, launchUrl, steamReadBytes } from './launcher';
 import { SteamUpdateQueue } from './steam/update-queue';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
@@ -75,6 +75,8 @@ export interface LibraryDeps {
   steamLog?: (steamPath: string) => Promise<string[]>;
   /** Octets déjà téléchargés pour un jeu (dossier steamapps/downloading). */
   steamDownloadedBytes?: (dir: string) => Promise<number>;
+  /** Octets lus par Steam depuis son lancement (progression de la vérification des fichiers). */
+  steamReadBytes?: () => Promise<number | null>;
   /** Recherche de la boutique Steam (jaquettes Epic de secours). */
   steamStoreSearch?: StoreSearch;
   /** N° 89 : mettre automatiquement les mises à jour en pause pendant le jeu (vrai par défaut). */
@@ -159,6 +161,8 @@ function summarize(list: Achievement[]): AchievementSummary {
   return { unlocked: unlocked.length, total: list.length, recent };
 }
 
+/** Durée d'affichage d'une mise à jour terminée dans le panneau des mises à jour. */
+const FINISHED_VISIBLE_MS = 15 * 60_000;
 const installKey = (g: Game) => JSON.stringify([g.installed, g.installPath, g.sizeOnDisk, g.update]);
 
 /**
@@ -188,11 +192,14 @@ export class LibraryService extends EventEmitter {
   private pricesTried = false; // n° 66 : prix chargés cette session
   private dlcDealsCache: { at: number; items: DiscountedDlc[] } | null = null; // n° 85 : DLC en promo (rafraîchi au lancement)
   private readonly rateSamples = new Map<string, { bytes: number; t: number; rate?: number }>();
-  /** État en direct des mises à jour Steam lancées par Steammm (prime sur les manifestes ACF). */
+  /** État en direct des mises à jour Steam suivies dans le journal de Steam (prime sur les manifestes ACF). */
   private readonly steamLive = new Map<string, UpdateState>();
+  /** Fin des dernières mises à jour Steam (id du jeu → ms), affichées « Terminée » un moment. */
+  private readonly steamFinished = new Map<string, number>();
   private steamQueue: SteamUpdateQueue | null = null;
   private steamLogTail: { path: string; tail: ContentLogTail } | null = null;
   private lastSteamEmit = 0;
+  private steamQueueTriedAt = Number.NEGATIVE_INFINITY;
   private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
 
@@ -1086,8 +1093,10 @@ export class LibraryService extends EventEmitter {
       if (g.platform !== 'steam') return g;
       const a = byId.get(g.platformId);
       byId.delete(g.platformId);
+      // Steam met ce jeu à jour d'après le manifeste : on suit aussi la progression dans son journal.
+      if (a && a.update.status === 'downloading' && !this.steamLive.has(g.id)) this.steamQueue?.adopt(a.appId, a.update.phase);
       const u = a
-        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.steamLive.get(g.id) ?? this.withRate(g.id, a.update), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
+        ? { ...g, installed: true, installPath: a.installPath, sizeOnDisk: a.sizeOnDisk, update: this.steamLive.get(g.id) ?? this.withFinished(g.id, this.withRate(g.id, a.update)), ...(a.install && Object.keys(a.install).length ? { install: a.install } : {}) }
         : g.installed ? notInstalled(g) : g;
       if (installKey(u) !== installKey(g)) changed = true;
       return u;
@@ -1154,9 +1163,34 @@ export class LibraryService extends EventEmitter {
     return (this.steamQueue?.pending.length ?? 0) > 0;
   }
 
-  /** À appeler toutes les ~1,5 s : avance la file et rafraîchit la progression affichée. */
+  /**
+   * À appeler toutes les ~1,5 s : avance la file et rafraîchit la progression affichée. Le journal de
+   * Steam est lu en permanence (simple lecture de la taille du fichier quand rien ne change) pour suivre
+   * aussi les mises à jour que Steam fait de lui-même.
+   */
   async tickSteamUpdates(): Promise<void> {
-    if (this.steamQueue && this.steamQueue.pending.length > 0) await this.steamQueue.tick();
+    if (!this.steamQueue) {
+      // Steam introuvable : on ne recherche pas son dossier plus d'une fois toutes les 30 s.
+      const t = this.now().getTime();
+      if (t - this.steamQueueTriedAt < 30_000) return;
+      this.steamQueueTriedAt = t;
+      await this.init();
+      if (this.isDemo) return;
+      const steamPath = await this.steamPath().catch(() => null);
+      if (!steamPath || this.steamQueue) return;
+      this.ensureSteamQueue(steamPath);
+    }
+    await this.steamQueue!.tick();
+  }
+
+  /** Une mise à jour Steam finie depuis moins de 15 min : « Terminée » dans le panneau des mises à jour. */
+  private withFinished(id: string, u: UpdateState | null): UpdateState | null {
+    const at = this.steamFinished.get(id);
+    if (at === undefined) return u;
+    const expired = this.now().getTime() - at > FINISHED_VISIBLE_MS;
+    if (expired) this.steamFinished.delete(id);
+    if (expired || !u || u.status !== 'up-to-date') return u;
+    return { ...u, finishedAt: new Date(at).toISOString() };
   }
 
   private ensureSteamQueue(steamPath: string): SteamUpdateQueue {
@@ -1165,11 +1199,10 @@ export class LibraryService extends EventEmitter {
     const readLog = this.deps.steamLog
       ? () => this.deps.steamLog!(steamPath)
       : () => {
-          if (this.steamLogTail?.path !== logFile) this.steamLogTail = { path: logFile, tail: new ContentLogTail(logFile) };
+          // Premier passage : les 256 derniers Ko donnent la taille d'une mise à jour déjà commencée.
+          if (this.steamLogTail?.path !== logFile) this.steamLogTail = { path: logFile, tail: new ContentLogTail(logFile, 256 * 1024) };
           return this.steamLogTail.tail.read();
         };
-    // Se place à la fin du journal avant la première commande (l'historique ne compte pas).
-    void readLog();
     const byAppId = (appId: string) => this.games.find((g) => g.platform === 'steam' && g.platformId === appId);
     this.steamQueue = new SteamUpdateQueue({
       trigger: async (appId, how) => {
@@ -1189,6 +1222,13 @@ export class LibraryService extends EventEmitter {
         const a = apps.find((x) => x.appId === appId);
         return !a || a.update.status === 'up-to-date';
       },
+      steamReadBytes: this.deps.steamReadBytes ?? (() => steamReadBytes()),
+      installedSize: async (appId) => byAppId(appId)?.sizeOnDisk ?? 0,
+      onFinished: (appId) => {
+        const g = byAppId(appId);
+        if (g) this.steamFinished.set(g.id, this.now().getTime());
+      },
+      now: () => this.now().getTime(),
       onState: (appId, state) => {
         const g = byAppId(appId);
         if (!g) return;

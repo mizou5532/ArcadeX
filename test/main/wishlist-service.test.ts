@@ -65,4 +65,57 @@ describe('WishlistService (n° 72)', () => {
     const snap5 = await svc.removeItem('epic:alan-wake-2');
     expect(snap5.items).toHaveLength(1);
   });
+
+  it('remplace les images Steam introuvables par les vraies adresses « hachées » de la boutique', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    dirs.push(dir);
+    const HASHED = 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/5185750/cba1/header.jpg?t=1';
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.includes('IWishlistService')) return { response: { items: [{ appid: 5185750 }, { appid: 730 }] } };
+      if (url.includes('IStoreBrowseService')) {
+        return { response: { store_items: [{ appid: 5185750, name: 'Trafficity' }, { appid: 730, name: 'Counter-Strike 2' }] } };
+      }
+      return {};
+    });
+    const storeAssets = vi.fn(async (ids: readonly string[]) => new Map<string, { header: string }>(ids.filter((id) => id === '5185750').map((id) => [id, { header: HASHED }])));
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => '76561198000000000',
+      isDemo: async () => false,
+      fetch: fetchFn as never,
+      steamPrices: async () => new Map(),
+      storeAssets,
+      now: () => new Date('2026-11-29T12:00:00Z'),
+    });
+
+    const snap = await svc.get();
+    const byId = new Map(snap.items.map((i) => [i.id, i]));
+    expect(byId.get('steam:5185750')?.image).toBe(HASHED);
+    // Sans réponse de la boutique, l'ancienne adresse reste (repli).
+    expect(byId.get('steam:730')?.image).toContain('/730/header.jpg');
+    expect(storeAssets).toHaveBeenCalledTimes(1);
+    expect([...storeAssets.mock.calls[0][0]].sort()).toEqual(['5185750', '730']);
+
+    // Même session : on ne redemande pas les jeux déjà essayés.
+    await svc.get();
+    expect(storeAssets).toHaveBeenCalledTimes(1);
+
+    // Ajout manuel d'un jeu Steam : image résolue aussi.
+    storeAssets.mockImplementation(async (ids: readonly string[]) => new Map(ids.map((id) => [id, { header: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/h/header.jpg` }])));
+    const added = await svc.addItem({ title: 'Norland', platform: 'steam', platformId: '1857090' });
+    expect(added.items.find((i) => i.id === 'steam:1857090')?.image).toContain('/store_item_assets/steam/apps/1857090/h/header.jpg');
+
+    // Un cache déjà enregistré avec d'anciennes adresses est corrigé au lancement suivant (même dans les 6 h).
+    const svc2 = new WishlistService({
+      dir,
+      getSteamId: async () => '76561198000000000',
+      isDemo: async () => false,
+      fetch: fetchFn as never,
+      steamPrices: async () => new Map(),
+      storeAssets: async (ids) => new Map(ids.map((id) => [id, { header: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/z/header.jpg` }])),
+      now: () => new Date('2026-11-29T13:00:00Z'),
+    });
+    const snap2 = await svc2.get();
+    expect(snap2.items.find((i) => i.id === 'steam:730')?.image).toContain('/730/z/header.jpg');
+  });
 });

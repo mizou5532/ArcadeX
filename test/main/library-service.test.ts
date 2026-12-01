@@ -1018,7 +1018,56 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     await service.idle();
     expect(quiet).toHaveBeenLastCalledWith('steam://install/2', '/steam', expect.any(Boolean));
     s = await service.snapshot();
-    expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date' });
+    // Terminée : reste visible un moment dans le panneau (« Terminée »).
+    expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date', finishedAt: expect.any(String) });
+  });
+
+  it('suit aussi une mise à jour que Steam fait de lui-même (vérification estimée, puis téléchargement)', async () => {
+    const log: string[] = [];
+    let acfStatus: 'available' | 'up-to-date' = 'available';
+    let read = 1_000;
+    let clock = Date.parse('2026-12-01T12:00:00Z');
+    const { storage, service } = setup({
+      now: () => new Date(clock),
+      steamPath: async () => '/steam',
+      readSteamApps: async () => [
+        { appId: '730', name: 'CS2', installPath: '/lib/steamapps/common/cs2', sizeOnDisk: 10_000, update: { status: acfStatus } },
+      ],
+      libraryFolders: async () => ['/steam'],
+      watch: () => () => undefined,
+      steamQuiet: vi.fn(async () => undefined),
+      steamLog: async () => log.splice(0),
+      steamDownloadedBytes: async () => 20,
+      steamReadBytes: async () => read,
+    });
+    await storage.writeCache({
+      games: [game('steam:730', { installed: true, installPath: '/lib/steamapps/common/cs2', sizeOnDisk: 10_000 })],
+      refreshedAt: null,
+    });
+    await service.tickSteamUpdates(); // lecture de l'historique
+    log.push('[x] AppID 730 App update changed : Running Update,Validating,');
+    await service.tickSteamUpdates();
+    let s = await service.snapshot();
+    expect(s.games[0].update).toMatchObject({ status: 'downloading', phase: 'verifying', bytesDone: 0, bytesTotal: 10_000 });
+
+    read = 2_500; // Steam a relu 1 500 octets sur 10 000
+    clock += 3_100;
+    await service.tickSteamUpdates();
+    s = await service.snapshot();
+    expect(s.games[0].update).toMatchObject({ phase: 'verifying', bytesDone: 1_500, bytesTotal: 10_000 });
+
+    log.push('[x] AppID 730 update started : download 0/40, store 0/0, reuse 0/0, delta 0/0, stage 0/0');
+    log.push('[x] AppID 730 App update changed : Running Update,Downloading,');
+    await service.tickSteamUpdates();
+    s = await service.snapshot();
+    expect(s.games[0].update).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 20, bytesTotal: 40 });
+
+    acfStatus = 'up-to-date';
+    log.push('[x] AppID 730 finished update, 1 mounted depots');
+    await service.tickSteamUpdates();
+    await service.idle();
+    s = await service.snapshot();
+    expect(s.games[0].update).toEqual({ status: 'up-to-date', finishedAt: '2026-12-01T12:00:03.100Z' });
   });
 });
 
