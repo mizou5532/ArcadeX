@@ -96,6 +96,27 @@ export async function runningProcessPaths(platform: NodeJS.Platform = process.pl
   }
 }
 
+/**
+ * Octets lus depuis le disque par Steam (`steam.exe`) depuis son lancement, pour estimer la
+ * progression de la vérification des fichiers d'un jeu (Steam relit tout le jeu). Windows seulement ;
+ * null si Steam ne tourne pas ou si la mesure échoue.
+ */
+export async function steamReadBytes(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<number | null> {
+  if (platform !== 'win32') return null;
+  try {
+    const out = await run('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "(Get-CimInstance Win32_Process -Filter 'Name=''steam.exe''' | Measure-Object -Property ReadTransferCount -Sum).Sum",
+    ]);
+    const n = Number(out.trim());
+    return out.trim() && Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A2 : le jeu Epic installé dont le dossier contient un programme en cours (le plus long dossier gagne). */
 export function epicGameFromPaths(paths: string[], games: { id: string; installPath?: string }[]): string | null {
   // Séparateurs unifiés (« \\ » Windows, « / » Mac) et casse ignorée (systèmes de fichiers insensibles à la casse).

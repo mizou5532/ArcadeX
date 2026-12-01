@@ -61,10 +61,18 @@ export function parseContentLogLine(line: string): ContentLogEvent | null {
 export class ContentLogTail {
   private offset: number | null = null;
   private rest = '';
+  private skipPartial = false;
 
-  constructor(private readonly file: string) {}
+  /**
+   * @param backlogBytes au premier appel, rend aussi les dernières lignes de l'historique (au plus
+   * ce nombre d'octets) : utile pour connaître une mise à jour commencée avant le lancement de Steammm.
+   */
+  constructor(
+    private readonly file: string,
+    private readonly backlogBytes = 0,
+  ) {}
 
-  /** Première lecture : se place à la fin (l'historique ne compte pas). */
+  /** Première lecture : se place à la fin (l'historique ne compte pas, sauf `backlogBytes`). */
   async read(): Promise<string[]> {
     let size: number;
     try {
@@ -74,7 +82,10 @@ export class ContentLogTail {
     }
     if (this.offset === null || size < this.offset) {
       // Premier appel, ou journal recréé par Steam (taille plus petite) : on repart de la fin / du début.
-      this.offset = this.offset === null ? size : 0;
+      const first = this.offset === null;
+      this.offset = first ? Math.max(0, size - this.backlogBytes) : 0;
+      // Lecture au milieu du fichier : la première ligne est coupée, on l'ignore.
+      this.skipPartial = first && this.backlogBytes > 0 && this.offset > 0;
       this.rest = '';
       if (this.offset === size) return [];
     }
@@ -88,6 +99,10 @@ export class ContentLogTail {
       const text = this.rest + buf.toString('utf8');
       const lines = text.split(/\r?\n/);
       this.rest = lines.pop() ?? '';
+      if (this.skipPartial) {
+        this.skipPartial = false;
+        lines.shift();
+      }
       return lines.filter((l) => l.trim());
     } finally {
       await fh.close();

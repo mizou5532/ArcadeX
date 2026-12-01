@@ -4,7 +4,7 @@ import { demoWishlistSnapshot } from '@shared/demo-wishlist';
 import type { Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
-import { getPrices, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
+import { getPrices, getStoreAssets, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
 
 /**
  * N° 72 : service de wishlist unifiée Steam + Epic.
@@ -31,12 +31,21 @@ export interface WishlistServiceDeps {
   isDemo: () => Promise<boolean>;
   fetch?: <T>(url: string) => Promise<T>;
   steamPrices?: (appIds: string[]) => Promise<Map<string, Price | null>>;
+  /** Vraies adresses des images de la boutique (remplaçable dans les tests). */
+  storeAssets?: (appIds: readonly string[]) => Promise<Map<string, { header?: string; cover?: string }>>;
   now?: () => Date;
 }
 
 const CACHE_TTL_MS = 6 * 60 * 60_000;
 const STORE_ITEMS_URL = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/';
 const STEAM_WISHLIST_URL = 'https://api.steampowered.com/IWishlistService/GetWishlist/v1/';
+
+/**
+ * Les jeux récents rangent leurs images sous une adresse « hachée »
+ * (`store_item_assets/steam/apps/<id>/<hash>/header.jpg`) : l'adresse fixe de `steamArt` renvoie 404.
+ * Une image venue de la boutique contient toujours `/store_item_assets/` : elle est déjà résolue.
+ */
+const isResolvedImage = (url: string | undefined): boolean => !!url && url.includes('/store_item_assets/');
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -68,7 +77,10 @@ export class WishlistService {
   private readonly cacheFile: string;
   private readonly fetchFn: <T>(url: string) => Promise<T>;
   private readonly pricesFn: (appIds: string[]) => Promise<Map<string, Price | null>>;
+  private readonly assetsFn: (appIds: readonly string[]) => Promise<Map<string, { header?: string; cover?: string }>>;
   private readonly now: () => Date;
+  /** Jeux dont l'image a déjà été demandée à la boutique pendant cette session (une seule fois). */
+  private readonly imageTried = new Set<string>();
 
   private user: PersistedUserWishlist | null = null;
   private cache: PersistedWishlistCache | null = null;
@@ -80,6 +92,7 @@ export class WishlistService {
     this.cacheFile = path.join(deps.dir, 'cache', 'wishlist.json');
     this.fetchFn = deps.fetch ?? ((url) => fetchJson(url));
     this.pricesFn = deps.steamPrices ?? getPrices;
+    this.assetsFn = deps.storeAssets ?? ((ids) => getStoreAssets(ids, this.fetchFn));
     this.now = deps.now ?? (() => new Date());
   }
 
@@ -169,8 +182,12 @@ export class WishlistService {
     await this.ensureLoaded();
     const nowMs = this.now().getTime();
     const fresh = this.cache && nowMs - Date.parse(this.cache.updatedAt) < CACHE_TTL_MS;
-    if (fresh) return this.buildSnapshot();
-    return this.refresh();
+    if (!fresh) return this.refresh();
+    if (await this.resolveImages()) {
+      await this.saveCache().catch(() => undefined);
+      await this.saveUser().catch(() => undefined);
+    }
+    return this.buildSnapshot();
   }
 
   async refresh(): Promise<WishlistSnapshot> {
@@ -274,8 +291,40 @@ export class WishlistService {
       if (changed) await this.saveUser().catch(() => undefined);
     }
 
+    if ((await this.resolveImages()) && this.user) await this.saveUser().catch(() => undefined);
     await this.saveCache().catch(() => undefined);
     return this.buildSnapshot();
+  }
+
+  /**
+   * Remplace les images Steam encore à l'adresse fixe par la vraie adresse donnée par la boutique
+   * (une requête groupée pour tous les jeux concernés). Rend true si une image a changé.
+   */
+  private async resolveImages(): Promise<boolean> {
+    const lists = [this.cache?.steamItems ?? [], this.user?.manualItems ?? []];
+    const ids = new Set<string>();
+    for (const list of lists) {
+      for (const it of list) {
+        if (it.platform !== 'steam' || !/^\d+$/.test(it.platformId)) continue;
+        if (isResolvedImage(it.image) || this.imageTried.has(it.platformId)) continue;
+        ids.add(it.platformId);
+      }
+    }
+    if (ids.size === 0) return false;
+    for (const id of ids) this.imageTried.add(id);
+    const assets = await this.assetsFn([...ids]).catch(() => new Map<string, { header?: string; cover?: string }>());
+    let changed = false;
+    const fix = (it: WishlistItem): WishlistItem => {
+      if (it.platform !== 'steam' || isResolvedImage(it.image)) return it;
+      const a = assets.get(it.platformId);
+      const image = a?.header ?? a?.cover;
+      if (!image || image === it.image) return it;
+      changed = true;
+      return { ...it, image };
+    };
+    if (this.cache) this.cache = { ...this.cache, steamItems: this.cache.steamItems.map(fix) };
+    if (this.user) this.user.manualItems = this.user.manualItems.map(fix);
+    return changed;
   }
 
   async addItem(input: WishlistAddInput): Promise<WishlistSnapshot> {
@@ -308,6 +357,8 @@ export class WishlistService {
 
     this.user!.hiddenIds = this.user!.hiddenIds.filter((x) => x !== id);
     this.user!.manualItems = [...this.user!.manualItems.filter((x) => x.id !== id), item];
+    this.imageTried.delete(cleanPlatformId);
+    if (await this.resolveImages()) await this.saveCache().catch(() => undefined);
     await this.saveUser();
     return this.buildSnapshot();
   }

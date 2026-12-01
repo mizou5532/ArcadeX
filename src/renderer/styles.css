@@ -340,6 +340,8 @@
 .theme-backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
 .theme-overlay { position: fixed; inset: 0; z-index: 70; pointer-events: none; }
 
+/* Panneau des mises à jour : Steam travaille, taille encore inconnue. */
+@keyframes progress-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 @keyframes arcade-grid { from { background-position: 0 0; } to { background-position: 0 48px; } }
 @keyframes arcade-sweep { from { transform: translateY(-30vh); } to { transform: translateY(110vh); } }
 @keyframes arcade-pulse {

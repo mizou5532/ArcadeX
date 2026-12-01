@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '@shared/types';
-import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, storeUrl } from '../../src/main/launcher';
+import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, steamReadBytes, storeUrl } from '../../src/main/launcher';
 
 const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
   installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
@@ -78,5 +78,17 @@ describe('epicGameFromPaths (A2)', () => {
     expect(epicGameFromPaths(['d:/epic games/jeu deux/bin/x.exe'], games)).toBe('epic:b');
     expect(epicGameFromPaths(['D:\\Epic Games\\Jeu\\Jeu.exe'], games)).toBe('epic:a');
     expect(epicGameFromPaths(['D:\\Autre\\x.exe', 'C:\\Windows\\explorer.exe'], games)).toBeNull();
+  });
+});
+
+describe('steamReadBytes', () => {
+  it('lit les octets lus par steam.exe (Windows), null ailleurs ou en cas d\'échec', async () => {
+    const run = vi.fn(async () => '123456789\r\n');
+    expect(await steamReadBytes('win32', run)).toBe(123456789);
+    expect((run.mock.calls[0] as unknown as [string, string[]])[0]).toBe('powershell.exe');
+    expect(await steamReadBytes('win32', async () => '\r\n')).toBeNull(); // Steam fermé
+    expect(await steamReadBytes('win32', async () => { throw new Error('x'); })).toBeNull();
+    expect(await steamReadBytes('darwin', run)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });

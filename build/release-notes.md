@@ -1,10 +1,10 @@
-## Nouveautés de la version 0.3.58
+## Nouveautés de la version 0.3.59
 
-### Refonte complète du Mode salon (télé + manette PS5 / Xbox)
-- **Ouverture automatique en plein écran Mode salon** : dès qu’une session **Moonlight / Sunshine** se connecte depuis la télé (ou avec `--salon`), ArcadeX passe automatiquement en plein écran Mode salon et reprend le premier plan quand tu quittes un jeu.
-- **Navigation 100 % manette sans aucune impasse** :
-  - Nouveau **Menu rapide Salon** (bouton **PS**, **Options**, **Menu** ou **○**) regroupant Stats TV, Test manette, Signaler un problème, Guide TV et Quitter (avec confirmation explicite : fini les retours accidentels au bureau PC).
-  - **Test manette & latence** entièrement pilotable à la manette sans jamais te bloquer (le **Mode libre boutons** est sur demande avec maintien `L1 + R1` 1 s + retour automatique après 15 s).
-  - **Détails du jeu (`△`)** directement dans le Mode salon, avec sélecteur de version / plateforme et favori, sans jamais revenir à l’interface PC ni ouvrir de fenêtre externe.
-  - **Signaler un problème** adapté à la télé (plus de champ clavier PC ni d’Explorateur Windows qui volent le focus).
-- **Bouton PS / Xbox en jeu** : nouvel interrupteur 1 clic dans le **Menu salon** et dans **Réglages** pour empêcher la **Xbox Game Bar** de s’ouvrir par-dessus tes jeux et de bloquer la manette.
+### Mises à jour des jeux : progression visible du début à la fin
+- **Toutes les mises à jour Steam sont suivies en direct**, même celles que Steam lance tout seul (mise à jour automatique, clic dans Steam) : étape, pourcentage, taille, vitesse et temps restant.
+- **Vérification des fichiers** : le pourcentage s'affiche aussi pendant « Vérification » (estimation d'après ce que Steam relit sur le disque).
+- Quand la taille n'est pas encore connue, une **barre animée** montre que Steam travaille.
+- Nouvelle section **« Terminées »** : un jeu mis à jour reste affiché ✓ pendant 15 minutes au lieu de disparaître d'un coup.
+
+### Liste de souhaits
+- Les **images manquantes** des jeux récents (ex. Trafficity, Scam With Your Friends) s'affichent : ArcadeX utilise maintenant les vraies adresses d'images de la boutique Steam.
