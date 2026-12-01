@@ -1,10 +1,14 @@
-## Nouveautés de la version 0.3.59
+## Nouveautés de la version 0.3.60
 
-### Mises à jour des jeux : progression visible du début à la fin
-- **Toutes les mises à jour Steam sont suivies en direct**, même celles que Steam lance tout seul (mise à jour automatique, clic dans Steam) : étape, pourcentage, taille, vitesse et temps restant.
-- **Vérification des fichiers** : le pourcentage s'affiche aussi pendant « Vérification » (estimation d'après ce que Steam relit sur le disque).
-- Quand la taille n'est pas encore connue, une **barre animée** montre que Steam travaille.
-- Nouvelle section **« Terminées »** : un jeu mis à jour reste affiché ✓ pendant 15 minutes au lieu de disparaître d'un coup.
+### Installer un jeu Steam sans quitter ArcadeX
+- Le bouton **Installer** ouvre maintenant une fenêtre d'ArcadeX : **espace nécessaire**, choix du **disque / dossier Steam** avec l'espace libre de chacun (alerte « pas assez de place »), acceptation de la licence, puis **Installer**.
+- Steam n'apparaît plus : il redémarre discrètement en arrière-plan et le téléchargement démarre tout seul. La progression s'affiche dans **Mises à jour**.
+- Toujours possible de passer par la fenêtre de Steam (« Utiliser plutôt la fenêtre de Steam ») : Steam se réduit alors dès que le téléchargement commence.
+- La fiche d'un jeu non installé affiche **l'espace nécessaire** avant de télécharger.
 
-### Liste de souhaits
-- Les **images manquantes** des jeux récents (ex. Trafficity, Scam With Your Friends) s'affichent : ArcadeX utilise maintenant les vraies adresses d'images de la boutique Steam.
+### Progression des téléchargements fiable
+- Fini la barre à 100 % dès le début d'une installation : ArcadeX compte les données vraiment reçues et les compare à la taille à télécharger (comme Steam), puis suit l'installation des fichiers.
+- Un jeu en cours d'installation affiche « Installation… » au lieu de « Jouer ».
+
+### Mac
+- Les mises à jour Steam lancées depuis ArcadeX fonctionnent aussi sur Mac (elles passaient par un outil Windows).

@@ -156,7 +156,19 @@ export function registerIpc(
       await launch(gid, 'play');
       await service.markLaunched?.(gid);
     },
-    install: (id) => launch(str(id), 'install'),
+    install: async (id) => {
+      const gid = str(id);
+      await launch(gid, 'install');
+      // Boîte de dialogue de Steam : Steam est réduit dès que le téléchargement commence.
+      service.noteSteamDialogInstall?.(gid);
+    },
+    getInstallOptions: (id) => service.installOptions(str(id)),
+    installInApp: async (id, libraryPath) => {
+      const gid = str(id);
+      const game = await service.game(gid);
+      if (process.platform === 'darwin' && isMacCompatible(game) === false) throw new Error('windows-only');
+      await service.installSteamInApp(gid, str(libraryPath));
+    },
     update: async (id) => {
       const gid = str(id);
       const game = await service.game(gid);

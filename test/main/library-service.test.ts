@@ -995,7 +995,8 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
       watch: () => () => undefined,
       steamQuiet: quiet,
       steamLog: async () => log.splice(0),
-      steamDownloadedBytes: async () => 400,
+      steamIo: async () => null,
+      steamAppProgress: async () => ({ bytesDownloaded: 400, bytesToDownload: 800, bytesStaged: 0, bytesToStage: 1000 }),
     });
     await storage.writeCache({
       games: [game('steam:1', { installed: true, installPath: '/lib/steamapps/common/j1' }), game('steam:2', { installed: true, installPath: '/lib/steamapps/common/j2' })],
@@ -1010,7 +1011,7 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     log.push('[x] AppID 1 update started : download 0/800, store 0/0, reuse 0/0, delta 0/0, stage 0/1000');
     await service.tickSteamUpdates();
     s = await service.snapshot();
-    expect(s.games.find((g) => g.id === 'steam:1')!.update).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 400, bytesTotal: 1000 });
+    expect(s.games.find((g) => g.id === 'steam:1')!.update).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 400, bytesTotal: 800 });
 
     acfStatus = 'up-to-date';
     log.push('[x] AppID 1 finished update, 1 mounted depots');
@@ -1026,6 +1027,7 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     const log: string[] = [];
     let acfStatus: 'available' | 'up-to-date' = 'available';
     let read = 1_000;
+    let net = 5_000;
     let clock = Date.parse('2026-12-01T12:00:00Z');
     const { storage, service } = setup({
       now: () => new Date(clock),
@@ -1037,8 +1039,8 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
       watch: () => () => undefined,
       steamQuiet: vi.fn(async () => undefined),
       steamLog: async () => log.splice(0),
-      steamDownloadedBytes: async () => 20,
-      steamReadBytes: async () => read,
+      steamIo: async () => ({ read, write: 0, net }),
+      steamAppProgress: async () => null,
     });
     await storage.writeCache({
       games: [game('steam:730', { installed: true, installPath: '/lib/steamapps/common/cs2', sizeOnDisk: 10_000 })],
@@ -1059,6 +1061,9 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     log.push('[x] AppID 730 update started : download 0/40, store 0/0, reuse 0/0, delta 0/0, stage 0/0');
     log.push('[x] AppID 730 App update changed : Running Update,Downloading,');
     await service.tickSteamUpdates();
+    net += 20; // 20 octets reçus
+    clock += 3_100;
+    await service.tickSteamUpdates();
     s = await service.snapshot();
     expect(s.games[0].update).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 20, bytesTotal: 40 });
 
@@ -1067,7 +1072,54 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     await service.tickSteamUpdates();
     await service.idle();
     s = await service.snapshot();
-    expect(s.games[0].update).toEqual({ status: 'up-to-date', finishedAt: '2026-12-01T12:00:03.100Z' });
+    expect(s.games[0].update).toEqual({ status: 'up-to-date', finishedAt: '2026-12-01T12:00:06.200Z' });
+  });
+});
+
+describe('LibraryService — installation Steam depuis ArcadeX', () => {
+  it('donne l’espace demandé (cherché une fois dans la boutique) et les bibliothèques', async () => {
+    const details = vi.fn(async () => ({ genres: [], tags: [], screenshots: [], fetchedAt: '2026-12-01T00:00:00Z', diskRequirement: { windows: 32e9, mac: 22e9 } }));
+    const { storage, service } = setup({
+      steamPath: async () => '/steam',
+      steamDetails: details,
+      libraryChoices: async () => [{ path: '/steam', freeBytes: 50e9, totalBytes: 500e9, isSteamFolder: true }],
+      isSteamRunning: async () => true,
+      runningSteamAppId: async () => null,
+    });
+    await storage.writeCache({ games: [game('steam:201270', { installed: false, meta: { genres: [], tags: [], screenshots: [], fetchedAt: '2026-12-01T00:00:00Z' } })], refreshedAt: null });
+    const sys = process.platform === 'darwin' ? 22e9 : 32e9;
+    const o = await service.installOptions('steam:201270');
+    expect(o).toEqual({ requiredBytes: sys, libraries: [{ path: '/steam', freeBytes: 50e9, totalBytes: 500e9, isSteamFolder: true }], canInstallInApp: true, steamRunning: true, gameRunning: false });
+    await service.installOptions('steam:201270');
+    expect(details).toHaveBeenCalledTimes(1); // gardé dans la fiche du jeu
+    expect((await service.snapshot()).games[0].meta?.diskRequirement).toEqual({ windows: 32e9, mac: 22e9 });
+  });
+
+  it('écrit le manifeste, suit le jeu sans commande Steam et redémarre Steam en arrière-plan', async () => {
+    const write = vi.fn(async () => '/lib/steamapps/appmanifest_201270.acf');
+    const restart = vi.fn(async () => undefined);
+    const quiet = vi.fn(async () => undefined);
+    let running: string | null = '730';
+    const { storage, service } = setup({
+      steamPath: async () => '/steam',
+      libraryFolders: async () => ['/steam', '/lib'],
+      writeInstallManifest: write,
+      restartSteam: restart,
+      steamQuiet: quiet,
+      steamLog: async () => [],
+      steamIo: async () => null,
+      steamAppProgress: async () => null,
+      runningSteamAppId: async () => running,
+    });
+    await storage.writeCache({ games: [game('steam:201270', { installed: false, title: 'Total War: SHOGUN 2' })], refreshedAt: null });
+    await expect(service.installSteamInApp('steam:201270', '/lib')).rejects.toThrow('steam-game-running');
+    running = null;
+    await expect(service.installSteamInApp('steam:201270', '/ailleurs')).rejects.toThrow('Bibliothèque Steam inconnue');
+    await service.installSteamInApp('steam:201270', '/lib');
+    expect(write).toHaveBeenCalledWith(['/steam', '/lib'], '/lib', '201270', 'Total War: SHOGUN 2');
+    expect(restart).toHaveBeenCalledWith('/steam');
+    expect(quiet).not.toHaveBeenCalled(); // Steam lit le manifeste au redémarrage
+    expect((await service.snapshot()).games[0].update).toMatchObject({ status: 'downloading', phase: 'preallocating' });
   });
 });
 

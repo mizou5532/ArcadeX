@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RateLimiter } from '../../../src/main/http';
-import { getAchievements, getAppDetails, getNews, getOwnedGames, getSteamReviews, resolveSteamId, steamArt, translateReviewDesc } from '../../../src/main/steam/api';
+import { diskRequirementBytes, getAchievements, getAppDetails, getNews, getOwnedGames, getSteamReviews, resolveSteamId, steamArt, translateReviewDesc } from '../../../src/main/steam/api';
 
 const fx = (n: string) => readFileSync(path.join(__dirname, '../../fixtures/steam/api', n), 'utf8');
 function stub(routes: Record<string, string | number>) {
@@ -257,5 +257,18 @@ describe('prix et DLC (n° 66)', () => {
     expect(await getDlcs('367520', fetch as never)).toEqual([
       { id: '598190', name: 'OST & Art', image: 'https://shared.akamai.steamstatic.com/x.jpg', price: { currency: 'EUR', initial: 999, final: 499, discount: 50 } },
     ]);
+  });
+});
+
+describe('diskRequirementBytes', () => {
+  it("lit l'espace disque des configurations requises (français et anglais)", () => {
+    expect(diskRequirementBytes({ minimum: '<ul><li><strong>Disque dur :</strong> 32 Go d’espace disque disponible<br></li></ul>' })).toBe(32 * 1024 ** 3);
+    expect(diskRequirementBytes({ minimum: "<li><strong>Espace disque :</strong> 2\u00a0GB d'espace disque disponible</li>" })).toBe(2 * 1024 ** 3);
+    expect(diskRequirementBytes({ minimum: '<strong>Storage:</strong> 85 GB available space', recommended: '<strong>Storage:</strong> 90 GB available space' })).toBe(90 * 1024 ** 3);
+    expect(diskRequirementBytes({ minimum: '<strong>Stockage :</strong> 500 Mo' })).toBe(500 * 1024 ** 2);
+    expect(diskRequirementBytes({ minimum: '<strong>Disque dur :</strong> 1,5 Go' })).toBe(1.5 * 1024 ** 3);
+    expect(diskRequirementBytes({ minimum: '<strong>Mémoire vive :</strong> 8 Go de RAM' })).toBeUndefined();
+    expect(diskRequirementBytes([])).toBeUndefined();
+    expect(diskRequirementBytes(undefined)).toBeUndefined();
   });
 });

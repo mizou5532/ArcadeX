@@ -34,6 +34,8 @@ export interface GameCoverProps {
 export function primaryGameAction(game: Game): { action: GameAction; label: string } {
   // Sur Mac, un jeu Windows seulement ne s'installe pas (l'action affiche un message à la place).
   if (!game.installed && api.platform() === 'darwin' && isMacCompatible(game) === false) return { action: 'install', label: 'Windows seulement' };
+  // Première installation en cours (Steam télécharge) : la fenêtre « Installer » renvoie au suivi.
+  if (!game.installed && game.update && ['downloading', 'queued', 'paused'].includes(game.update.status)) return { action: 'install', label: 'Installation…' };
   if (!game.installed) return { action: 'install', label: 'Installer' };
   if (hasUpdate(game)) {
     return { action: 'update', label: game.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour' };

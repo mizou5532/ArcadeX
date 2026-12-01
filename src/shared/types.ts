@@ -36,6 +36,8 @@ export interface GameMeta {
   dlcIds?: string[];
   /** Systèmes pris en charge (boutique Steam) : compatibilité Mac. */
   platforms?: { windows: boolean; mac: boolean; linux: boolean };
+  /** Espace disque demandé par la boutique Steam (« configurations requises »), en octets, par système. */
+  diskRequirement?: { windows?: number; mac?: number };
   fetchedAt: string;
 }
 /** N° 51 : informations d'installation lues dans les manifestes locaux (dates ISO). */
@@ -257,6 +259,22 @@ export interface GameSaveInfo {
   sourceExists: boolean;
   backups: SaveBackupEntry[];
 }
+/** Une bibliothèque Steam où installer un jeu, avec l'espace libre de son disque. */
+export interface InstallLibrary { path: string; freeBytes: number | null; totalBytes: number | null; isSteamFolder: boolean }
+/** Ce qu'il faut pour installer un jeu depuis ArcadeX (fenêtre « Installer »). */
+export interface InstallOptions {
+  /** Espace disque demandé par la boutique pour ce système (octets), si connu. */
+  requiredBytes: number | null;
+  /** Steam : bibliothèques possibles (vide : installation par le lanceur seulement). */
+  libraries: InstallLibrary[];
+  /** ArcadeX sait installer ce jeu lui-même (sans la fenêtre du lanceur). */
+  canInstallInApp: boolean;
+  /** Steam est ouvert : il sera redémarré discrètement. */
+  steamRunning: boolean;
+  /** Un jeu Steam est en cours : Steam ne peut pas être redémarré maintenant. */
+  gameRunning: boolean;
+}
+
 export interface SteammmApi {
   getLibrary(): Promise<LibrarySnapshot>; refresh(): Promise<LibrarySnapshot>;
   getGameDetails(id: string): Promise<GameDetails>;
@@ -271,7 +289,12 @@ export interface SteammmApi {
   updateWishlistTarget(id: string, targetPrice: number | null, targetDiscount?: number | null): Promise<WishlistSnapshot>;
   setWishlistSettings(patch: Partial<WishlistSettings>): Promise<WishlistSnapshot>;
   openExternalUrl(url: string): Promise<void>;
-  play(id: string): Promise<void>; install(id: string): Promise<void>; update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
+  play(id: string): Promise<void>; install(id: string): Promise<void>;
+  /** Fenêtre « Installer » : bibliothèques, espace libre, espace demandé. */
+  getInstallOptions(id: string): Promise<InstallOptions>;
+  /** Installe un jeu Steam dans la bibliothèque choisie, sans la fenêtre de Steam. */
+  installInApp(id: string, libraryPath: string): Promise<void>;
+  update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;

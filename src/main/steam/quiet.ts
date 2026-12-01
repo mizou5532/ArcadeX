@@ -45,8 +45,12 @@ function Get-SteamPids {
   return ,$s
 }
 $before = New-Object 'System.Collections.Generic.HashSet[long]'
-foreach ($h in [SteammmWin]::Visible((Get-SteamPids))) { [void]$before.Add($h) }
-if ($env:STEAMMM_LAUNCH_EXE) {
+if ($env:STEAMMM_EXISTING -ne '1') {
+  foreach ($h in [SteammmWin]::Visible((Get-SteamPids))) { [void]$before.Add($h) }
+}
+if ($env:STEAMMM_EXISTING -eq '1') {
+  # Rien à lancer : réduire les fenêtres déjà ouvertes.
+} elseif ($env:STEAMMM_LAUNCH_EXE) {
   if ($env:STEAMMM_SILENT -eq '1') { $argList = @('-silent', $env:STEAMMM_URL) } else { $argList = @($env:STEAMMM_URL) }
   Start-Process -FilePath $env:STEAMMM_LAUNCH_EXE -ArgumentList $argList
 } else {
@@ -115,6 +119,34 @@ export async function openSteamQuietly(url: string, steamPath: string, steamRunn
       STEAMMM_PROCS: 'steam,steamwebhelper',
       STEAMMM_SECONDS: steamRunning ? '12' : '40',
       STEAMMM_TITLE: opts.mainWindowOnly ? '^(Steam|Amis|Friends List|Liste d.amis)$' : '',
+    },
+    deps,
+  );
+}
+
+/**
+ * Mac : envoie la commande à Steam sans le mettre au premier plan (`open -g`). Le PowerShell de
+ * Windows n'existe pas sur Mac.
+ */
+export async function openSteamOnMac(url: string, deps: QuietDeps = {}): Promise<void> {
+  if (!isAllowedSteamUrl(url)) throw new Error('Commande Steam non autorisée');
+  await (deps.run ?? runHidden)('open', ['-g', url], {});
+}
+
+/**
+ * Réduit la fenêtre principale de Steam déjà ouverte (ex. après sa boîte de dialogue d'installation,
+ * quand le téléchargement a commencé). Les fenêtres qui posent une question restent visibles.
+ */
+export async function minimizeSteamMainWindow(deps: QuietDeps = {}): Promise<void> {
+  await runQuiet(
+    {
+      STEAMMM_URL: '',
+      STEAMMM_LAUNCH_EXE: '',
+      STEAMMM_EXISTING: '1',
+      STEAMMM_SILENT: '0',
+      STEAMMM_PROCS: 'steam,steamwebhelper',
+      STEAMMM_SECONDS: '3',
+      STEAMMM_TITLE: '^(Steam|Amis|Friends List|Liste d.amis)$',
     },
     deps,
   );

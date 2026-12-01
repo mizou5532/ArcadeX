@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { UpdateState } from '@shared/types';
 import { ContentLogTail, parseContentLogLine } from '../../../src/main/steam/content-log';
-import { SteamUpdateQueue } from '../../../src/main/steam/update-queue';
+import { SteamUpdateQueue, type AcfProgress, type SteamIo } from '../../../src/main/steam/update-queue';
 
 describe('parseContentLogLine', () => {
   it('lit les lignes réelles du journal de Steam', () => {
@@ -55,22 +55,27 @@ describe('ContentLogTail', () => {
   });
 });
 
-function setup(opts: { upToDate?: boolean } = {}) {
+function setup(opts: { upToDate?: boolean; io?: boolean } = {}) {
   let t = 0;
   const log: string[] = [];
-  const bytes = new Map<string, number>();
+  const io: Required<SteamIo> = { read: 1_000, write: 1_000, net: 1_000 };
+  const acf = new Map<string, AcfProgress>();
   const triggered: string[] = [];
+  const finished: string[] = [];
   const states: Array<[string, UpdateState | null]> = [];
   const q = new SteamUpdateQueue({
-    trigger: async (id) => void triggered.push(id),
+    trigger: async (id, how) => void triggered.push(how === 'install' ? id : `${how}:${id}`),
     readLog: async () => log.splice(0),
-    downloadedBytes: async (id) => bytes.get(id) ?? 0,
     isUpToDate: async () => opts.upToDate ?? false,
-    onState: (id, s) => void states.push([id, s]),
+    onState: (id, st) => void states.push([id, st]),
+    onFinished: (id) => void finished.push(id),
+    ...(opts.io === false ? {} : { steamIo: async () => ({ ...io }) }),
+    appProgress: async (id) => acf.get(id) ?? null,
+    installedSize: async () => 1_000_000,
     now: () => t,
   });
   const last = (id: string) => [...states].reverse().find(([i]) => i === id)?.[1];
-  return { q, log, bytes, triggered, states, last, advance: (ms: number) => (t += ms) };
+  return { q, log, io, acf, triggered, finished, states, last, advance: (ms: number) => (t += ms) };
 }
 
 describe('SteamUpdateQueue', () => {
@@ -82,48 +87,87 @@ describe('SteamUpdateQueue', () => {
     expect(s.q.pending).toEqual(['440', '730']);
   });
 
-  it('suit étape, octets et débit, puis passe au jeu suivant à la fin', async () => {
+  it('compte le téléchargement avec le réseau, sur le total « download » (pas la place réservée), puis passe au suivant', async () => {
     const s = setup();
     await s.q.enqueue(['440', '730']);
-    s.log.push('[x] AppID 440 update started : download 0/1000, store 0/0, reuse 0/0, delta 0/0, stage 0/2000');
+    s.log.push('[x] AppID 440 update started : download 0/15000, store 0/0, reuse 0/0, delta 0/0, stage 0/23000');
     s.log.push('[x] AppID 440 App update changed : Running Update,Downloading,Staging,');
-    s.bytes.set('440', 500);
-    s.advance(1000);
     await s.q.tick();
-    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 500, bytesTotal: 2000 });
-    s.bytes.set('440', 1500);
-    s.advance(1000);
+    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 0, bytesTotal: 15000 });
+    s.io.net += 1800;
+    s.advance(3000);
     await s.q.tick();
-    expect(s.last('440')).toMatchObject({ bytesDone: 1500, bytesPerSecond: 1000 });
+    expect(s.last('440')).toMatchObject({ phase: 'downloading', bytesDone: 1800, bytesTotal: 15000, bytesPerSecond: 600 });
+    // Une estimation ne dépasse jamais 99 %.
+    s.io.net += 50_000;
+    s.advance(3000);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ bytesDone: 14850 });
+    // Installation : octets écrits par Steam, sur le total « stage ».
+    s.log.push('[x] AppID 440 App update changed : Running Update,Staging,');
+    await s.q.tick();
+    s.io.write += 2300;
+    s.advance(3000);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ phase: 'installing', bytesDone: 2300, bytesTotal: 23000 });
     s.log.push('[x] AppID 440 finished update, 1 mounted depots');
     await s.q.tick();
     expect(s.last('440')).toBeNull();
+    expect(s.finished).toEqual(['440']);
     expect(s.triggered).toEqual(['440', '730']);
   });
 
+  it('recale sur le manifeste quand Steam le réécrit', async () => {
+    const s = setup();
+    s.log.push('[x] AppID 440 update started : download 0/1000, store 0/0, reuse 0/0, delta 0/0, stage 0/2000');
+    await s.q.tick();
+    s.acf.set('440', { bytesDownloaded: 100, bytesToDownload: 1000, bytesStaged: 0, bytesToStage: 2000 });
+    s.advance(6000);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ bytesDone: 100, bytesTotal: 1000 });
+    s.acf.set('440', { bytesDownloaded: 600, bytesToDownload: 1000, bytesStaged: 0, bytesToStage: 2000 });
+    s.advance(6000);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ bytesDone: 600 });
+  });
+
+  it('sans compteur réseau (Mac), estime avec le débit noté dans le journal', async () => {
+    const s = setup({ io: false });
+    s.log.push('[x] AppID 440 update started : download 0/100000000, store 0/0, reuse 0/0, delta 0/0, stage 0/0');
+    s.log.push('[x] AppID 440 App update changed : Running Update,Downloading,');
+    s.log.push('[x] Current download rate: 8.000 Mbps');
+    await s.q.tick();
+    s.advance(2000);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ bytesDone: 2_000_000, bytesTotal: 100_000_000, bytesPerSecond: 1_000_000 });
+  });
+
   it("essaie install, puis validate si Steam ne réagit pas en 20 s (A4)", async () => {
-    const calls: string[] = [];
-    let t = 0;
-    const log: string[] = [];
-    const q = new SteamUpdateQueue({
-      trigger: async (id, how) => void calls.push(`${how}:${id}`),
-      readLog: async () => log.splice(0),
-      downloadedBytes: async () => 0,
-      isUpToDate: async () => false,
-      onState: () => undefined,
-      now: () => t,
-    });
-    await q.enqueue(['440', '730']);
-    t = 21_000;
-    await q.tick();
-    expect(calls).toEqual(['install:440', 'validate:440']);
+    const s = setup();
+    await s.q.enqueue(['440', '730']);
+    s.advance(21_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['440', 'validate:440']);
     // 730 : Steam réagit à install, pas de repli.
-    log.push('[x] AppID 440 finished update, 1 mounted depots');
-    await q.tick();
-    log.push('[x] AppID 730 state changed : Update Required,Fully Installed,Update Queued,Update Running,');
-    t = 50_000;
-    await q.tick();
-    expect(calls).toEqual(['install:440', 'validate:440', 'install:730']);
+    s.log.push('[x] AppID 440 finished update, 1 mounted depots');
+    await s.q.tick();
+    s.log.push('[x] AppID 730 state changed : Update Required,Fully Installed,Update Queued,Update Running,');
+    s.advance(29_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['440', 'validate:440', '730']);
+  });
+
+  it("installation préparée par ArcadeX : aucune commande, repli validate seulement après le délai de grâce", async () => {
+    const s = setup();
+    await s.q.enqueue(['201270'], { noTrigger: true, graceMs: 90_000 });
+    expect(s.triggered).toEqual([]);
+    expect(s.last('201270')).toMatchObject({ status: 'downloading', phase: 'preallocating' });
+    s.advance(60_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual([]);
+    s.advance(31_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:201270']);
   });
 
   it("n'est pas trompé par les lignes d'un autre jeu", async () => {
@@ -154,7 +198,6 @@ describe('SteamUpdateQueue', () => {
         s.triggered.push(id);
       },
       readLog: async () => [],
-      downloadedBytes: async () => 0,
       isUpToDate: async () => false,
       onState: (id, st) => void s.states.push([id, st]),
     });
@@ -180,88 +223,67 @@ describe('SteamUpdateQueue', () => {
     expect(s.last('20')?.status).toBe('queued');
   });
 
-  it('suit une mise à jour lancée par Steam lui-même, puis la signale terminée', async () => {
+  it('suit ce que Steam fait de lui-même (pause comprise), puis le signale terminé', async () => {
     const s = setup();
-    const finished: string[] = [];
-    const q = new SteamUpdateQueue({
-      trigger: async () => undefined,
-      readLog: async () => s.log.splice(0),
-      downloadedBytes: async (id) => s.bytes.get(id) ?? 0,
-      isUpToDate: async () => false,
-      onState: (id, st) => void s.states.push([id, st]),
-      onFinished: (id) => void finished.push(id),
-    });
     // Une ligne de file d'attente seule ne suffit pas (Steam retarde souvent les mises à jour).
     s.log.push('[x] AppID 730 state changed : Update Required,Update Queued,');
-    await q.tick();
-    expect(q.tracked).toEqual([]);
+    await s.q.tick();
+    expect(s.q.tracked).toEqual([]);
     s.log.push('[x] AppID 730 update started : download 0/100, store 0/0, reuse 0/0, delta 0/0, stage 0/0');
     s.log.push('[x] AppID 730 App update changed : Running Update,Downloading,');
-    s.bytes.set('730', 25);
-    await q.tick();
-    expect(q.tracked).toEqual(['730']);
-    expect(q.pending).toEqual([]);
+    await s.q.tick();
+    s.io.net += 25;
+    s.advance(3000);
+    await s.q.tick();
+    expect(s.q.tracked).toEqual(['730']);
+    expect(s.q.pending).toEqual([]);
     expect(s.last('730')).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 25, bytesTotal: 100 });
     s.log.push('[x] AppID 730 scheduler finished : staying in schedule (result Suspended, state 0xe)');
-    await q.tick();
+    await s.q.tick();
     expect(s.last('730')).toMatchObject({ status: 'paused', bytesDone: 25, bytesTotal: 100 });
     s.log.push('[x] AppID 730 App update changed : Running Update,Downloading,');
     s.log.push('[x] AppID 730 finished update, 1 mounted depots');
-    await q.tick();
-    expect(finished).toEqual(['730']);
+    await s.q.tick();
+    expect(s.finished).toEqual(['730']);
     expect(s.last('730')).toBeNull();
-    expect(q.tracked).toEqual([]);
+    expect(s.q.tracked).toEqual([]);
   });
 
   it("garde la taille annoncée dans l'historique pour une mise à jour déjà commencée (adopt)", async () => {
-    const states: Array<[string, UpdateState | null]> = [];
-    const log = [
+    const s = setup();
+    s.log.push(
       '[x] AppID 440 update started : download 0/5000, store 0/0, reuse 0/0, delta 0/0, stage 0/0',
       '[x] AppID 570 update started : download 0/999, store 0/0, reuse 0/0, delta 0/0, stage 0/0',
       '[x] AppID 570 finished update, 1 mounted depots',
-    ];
+    );
     const q = new SteamUpdateQueue({
       trigger: async () => undefined,
-      readLog: async () => log.splice(0),
-      downloadedBytes: async () => 1000,
+      readLog: async () => s.log.splice(0),
       isUpToDate: async () => false,
-      onState: (id, st) => void states.push([id, st]),
+      onState: (id, st) => void s.states.push([id, st]),
     });
     await q.tick(); // l'historique ne crée aucune entrée
     expect(q.tracked).toEqual([]);
     q.adopt('440', 'downloading');
     await q.tick();
-    expect(states.at(-1)).toEqual(['440', expect.objectContaining({ bytesDone: 1000, bytesTotal: 5000 })]);
+    expect(s.last('440')).toMatchObject({ bytesDone: 0, bytesTotal: 5000 });
   });
 
   it('estime la vérification des fichiers avec les octets lus par Steam', async () => {
-    let t = 0;
-    let read = 10_000;
-    const log: string[] = [];
-    const states: Array<[string, UpdateState | null]> = [];
-    const q = new SteamUpdateQueue({
-      trigger: async () => undefined,
-      readLog: async () => log.splice(0),
-      downloadedBytes: async () => 0,
-      isUpToDate: async () => false,
-      onState: (id, st) => void states.push([id, st]),
-      steamReadBytes: async () => read,
-      installedSize: async () => 1_000_000,
-      now: () => t,
-    });
-    log.push('[x] AppID 730 App update changed : Running Update,Validating,');
-    await q.tick();
-    expect(states.at(-1)?.[1]).toMatchObject({ phase: 'verifying', bytesDone: 0, bytesTotal: 1_000_000 });
-    t += 1_000;
-    read = 500_000; // trop tôt : pas de nouvelle mesure
-    await q.tick();
-    expect(states.at(-1)?.[1]).toMatchObject({ bytesDone: 0 });
-    t += 3_000;
-    await q.tick();
-    expect(states.at(-1)?.[1]).toMatchObject({ phase: 'verifying', bytesDone: 490_000, bytesPerSecond: expect.any(Number) });
-    t += 3_000;
-    read = 5_000_000; // jamais 100 % avant la fin
-    await q.tick();
-    expect(states.at(-1)?.[1]).toMatchObject({ bytesDone: 990_000 });
+    const s = setup();
+    s.log.push('[x] AppID 730 App update changed : Running Update,Validating,');
+    await s.q.tick();
+    expect(s.last('730')).toMatchObject({ phase: 'verifying', bytesDone: 0, bytesTotal: 1_000_000 });
+    s.advance(1_000);
+    s.io.read += 490_000; // trop tôt : pas de nouvelle mesure
+    await s.q.tick();
+    expect(s.last('730')).toMatchObject({ bytesDone: 0 });
+    s.advance(3_000);
+    await s.q.tick();
+    expect(s.last('730')).toMatchObject({ phase: 'verifying', bytesDone: 490_000, bytesPerSecond: expect.any(Number) });
+    s.advance(3_000);
+    s.io.read += 5_000_000; // jamais 100 % avant la fin
+    await s.q.tick();
+    expect(s.last('730')).toMatchObject({ bytesDone: 990_000 });
   });
 });

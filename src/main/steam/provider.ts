@@ -53,7 +53,7 @@ export async function loadSteamGames(
     const game: Game = {
       id: `steam:${appId}`, platform: 'steam', platformId: appId,
       title: o?.name ?? i!.name,
-      installed: !!i,
+      installed: !!i && i.fullyInstalled !== false,
       playtimeMinutes: o ? o.playtimeMinutes : null,
       lastPlayed: o?.lastPlayed ?? null,
       achievements: null, art: { ...steamArt(appId), ...assets.get(appId) }, meta: null, collections: [], favorite: false,

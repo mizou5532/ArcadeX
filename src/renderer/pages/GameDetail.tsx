@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ExternalLink, FolderOpen, Layers, LayoutList, Puzzle, Star } from 'lucide-react';
 import { formatBytes, formatLastPlayed, formatPlaytime } from '@shared/format';
 import { combinedPlaytime, editionLabel, findGameGroup } from '@shared/game-groups';
@@ -306,6 +307,7 @@ export default function GameDetail() {
                   <dd className="m-0 text-right font-semibold tabular-nums text-text">{game.meta.releaseYear}</dd>
                 </div>
               )}
+              {!game.installed && <RequiredSpaceRow game={game} />}
               {game.sizeOnDisk != null && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
                   <dt className="shrink-0 text-subtle">Taille sur le disque</dt>
@@ -880,6 +882,27 @@ export default function GameDetail() {
           hideOpenDetail
         />
       )}
+    </div>
+  );
+}
+
+/** Jeu pas installé : espace disque demandé par la boutique (configurations requises). */
+function RequiredSpaceRow({ game }: { game: Game }) {
+  const sys = api.platform() === 'darwin' ? 'mac' : 'windows';
+  const known = game.meta?.diskRequirement?.[sys];
+  const { data } = useQuery({
+    queryKey: ['installOptions', game.id],
+    queryFn: () => api.getInstallOptions(game.id),
+    enabled: known === undefined,
+    staleTime: 15_000,
+    retry: false,
+  });
+  const bytes = known ?? data?.requiredBytes ?? null;
+  if (bytes === null) return null;
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5">
+      <dt className="shrink-0 text-subtle">Espace nécessaire</dt>
+      <dd className="m-0 text-right font-semibold tabular-nums text-text">{formatBytes(bytes)}</dd>
     </div>
   );
 }
