@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
+  ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
   InstallLibrary,
   InstallOptions,
@@ -20,6 +20,7 @@ import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt, STORE_CURRENCY } from './steam/api';
 import path from 'node:path';
 import { borrowTwinArt, epicGamesNeedingArt, findSteamMatch, searchSteamArt, type StoreSearch } from './epic/art-fallback';
+import { hasCefMarker, setCefMarker, SteamCefBridge, type SteamCefBridgeLike } from './steam/cef-bridge';
 import { ContentLogTail } from './steam/content-log';
 import { readAppProgress, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { readGameWorkshopMods } from './steam/workshop';
@@ -84,8 +85,12 @@ export interface LibraryDeps {
   /** Installation dans l'appli (remplaçables dans les tests). */
   libraryChoices?: (steamPath: string) => Promise<InstallLibrary[]>;
   writeInstallManifest?: (libraries: readonly string[], library: string, appId: string, name: string) => Promise<string>;
-  restartSteam?: (steamPath: string) => Promise<void>;
+  restartSteam?: (steamPath: string, extraArgs?: string[]) => Promise<void>;
   minimizeSteam?: () => Promise<void>;
+  /** Pont CEF Steam optionnel (contrôle direct, remplaçable dans les tests). */
+  steamCef?: SteamCefBridgeLike | null;
+  hasCefMarker?: (steamPath: string) => Promise<boolean>;
+  setCefMarker?: (steamPath: string, enabled: boolean) => Promise<void>;
   /** Recherche de la boutique Steam (jaquettes Epic de secours). */
   steamStoreSearch?: StoreSearch;
   /** N° 89 : mettre automatiquement les mises à jour en pause pendant le jeu (vrai par défaut). */
@@ -206,8 +211,10 @@ export class LibraryService extends EventEmitter {
   /** Fin des dernières mises à jour Steam (id du jeu → ms), affichées « Terminée » un moment. */
   private readonly steamFinished = new Map<string, number>();
   private steamQueue: SteamUpdateQueue | null = null;
+  private steamCef: SteamCefBridgeLike | null = null;
   private steamLogTail: { path: string; tail: ContentLogTail } | null = null;
   private lastSteamEmit = 0;
+  private lastMonitorKey = '';
   private steamQueueTriedAt = Number.NEGATIVE_INFINITY;
   /** Jeux dont l'espace disque demandé a déjà été cherché dans la boutique (une fois par session). */
   private readonly diskTried = new Set<string>();
@@ -322,6 +329,33 @@ export class LibraryService extends EventEmitter {
       .sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  private downloadsState(): DownloadMonitorState | undefined {
+    const base = this.steamQueue?.getMonitorState();
+    const epicActive = this.games.find((g) => g.platform === 'epic' && g.update?.status === 'downloading');
+    if (!base && !epicActive) return undefined;
+    const state: DownloadMonitorState = base ?? {
+      mode: 'fallback',
+      cefMarkerPresent: false,
+      allPaused: this.pausedEpicUpdates.size > 0 && this.activeEpicUpdates.size === 0,
+      throttlingSuspended: false,
+      networkBytesPerSecond: 0,
+      peakNetworkBytesPerSecond: 0,
+      diskBytesPerSecond: 0,
+      sessionDownloadedBytes: 0,
+      history: [],
+    };
+    if (!state.activeGameId && epicActive?.update) {
+      const rate = epicActive.update.bytesPerSecond ?? 0;
+      return {
+        ...state,
+        activeGameId: epicActive.id,
+        networkBytesPerSecond: rate,
+        peakNetworkBytesPerSecond: Math.max(state.peakNetworkBytesPerSecond, epicActive.update.peakBytesPerSecond ?? rate),
+      };
+    }
+    return state;
+  }
+
   private view(): LibrarySnapshot {
     const smart = this.userData.smartCollections ?? [];
     if (this.isDemo) {
@@ -336,6 +370,7 @@ export class LibraryService extends EventEmitter {
     const sessions = this.sessionList();
     const tracked = this.withTrackedEpic(this.games);
     const games = smart.length > 0 ? applySmartCollections(tracked, smart) : tracked;
+    const downloads = this.downloadsState();
     return {
       games: this.presentAll(games), refreshedAt: this.refreshedAt, refreshing: this.inflight !== null,
       errors: this.errors, steamRunning: this.steamRunning, demo: false, enrichment: this.enrichProgress,
@@ -344,6 +379,7 @@ export class LibraryService extends EventEmitter {
       ...(activity.length > 0 ? { activity } : {}),
       ...(this.activeSession ? { activeSession: this.activeSession } : {}),
       ...(sessions.length > 0 ? { sessions } : {}),
+      ...(downloads ? { downloads } : {}),
     };
   }
 
@@ -1258,9 +1294,20 @@ export class LibraryService extends EventEmitter {
       this.ensureSteamQueue(steamPath);
     }
     await this.steamQueue!.tick();
+    // Si la télémétrie (mode CEF, débit, graphique, pause globale) a évolué, rafraîchit le panneau.
+    const mon = this.steamQueue!.getMonitorState();
+    const key = `${mon.mode}|${mon.cefMarkerPresent}|${mon.allPaused}|${mon.throttlingSuspended}|${mon.activeGameId ?? ''}|${mon.networkBytesPerSecond}|${mon.diskBytesPerSecond}|${mon.history.length}`;
+    if (key !== this.lastMonitorKey) {
+      this.lastMonitorKey = key;
+      const now = Date.now();
+      if (now - this.lastSteamEmit > 700) {
+        this.lastSteamEmit = now;
+        this.emitChanged();
+      }
+    }
   }
 
-  /** Une mise à jour Steam finie depuis moins de 15 min : « Terminée » dans le panneau des mises à jour. */
+  /** Une mise à jour finie depuis moins de 15 min : « Terminée » dans le panneau des mises à jour. */
   private withFinished(id: string, u: UpdateState | null): UpdateState | null {
     const at = this.steamFinished.get(id);
     if (at === undefined) return u;
@@ -1280,6 +1327,10 @@ export class LibraryService extends EventEmitter {
           if (this.steamLogTail?.path !== logFile) this.steamLogTail = { path: logFile, tail: new ContentLogTail(logFile, 256 * 1024) };
           return this.steamLogTail.tail.read();
         };
+    if (!this.steamCef) {
+      if (this.deps.steamCef !== undefined) this.steamCef = this.deps.steamCef;
+      else if (!this.deps.steamLog) this.steamCef = new SteamCefBridge({ now: () => this.now().getTime() });
+    }
     const byAppId = (appId: string) => this.games.find((g) => g.platform === 'steam' && g.platformId === appId);
     this.steamQueue = new SteamUpdateQueue({
       trigger: async (appId, how) => {
@@ -1298,6 +1349,8 @@ export class LibraryService extends EventEmitter {
       },
       steamIo: this.deps.steamIo ?? (() => steamIo()),
       installedSize: async (appId) => byAppId(appId)?.sizeOnDisk ?? 0,
+      ...(this.steamCef ? { cef: this.steamCef } : {}),
+      cefMarkerPresent: () => (this.deps.hasCefMarker ?? hasCefMarker)(steamPath),
       onStarted: (appId) => {
         if (!this.minimizeOnStart.delete(appId)) return;
         const minimize = this.deps.minimizeSteam ?? (process.platform === 'win32' ? () => minimizeSteamMainWindow() : null);
@@ -1329,6 +1382,192 @@ export class LibraryService extends EventEmitter {
     return this.steamQueue;
   }
 
+  /** Met en pause la mise à jour d'un jeu (Steam ou Epic). */
+  async pauseUpdate(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g) return;
+    if (g.platform === 'steam') {
+      const steamPath = await this.steamPath();
+      if (!steamPath) throw new Error('steam-missing');
+      await this.ensureSteamQueue(steamPath).pauseGame(g.platformId);
+      this.emitChanged();
+      return;
+    }
+    if (this.activeEpicUpdates.has(id) && g.epic) {
+      this.pausedEpicUpdates.add(id);
+      this.deps.epicUpdater?.cancel(g.epic.appName);
+      this.patch(id, (x) => ({ ...x, update: { ...(x.update ?? { status: 'paused' }), status: 'paused', source: 'epic' } }));
+      this.emitChanged();
+    }
+  }
+
+  /** Reprend une mise à jour en pause (ou la relance après une erreur). */
+  async resumeUpdate(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g) return;
+    if (g.platform === 'steam') {
+      const steamPath = await this.steamPath();
+      if (!steamPath) throw new Error('steam-missing');
+      await this.ensureSteamQueue(steamPath).resumeGame(g.platformId);
+      this.emitChanged();
+      return;
+    }
+    if (g.platform === 'epic' && this.canUpdateEpic) {
+      this.pausedEpicUpdates.delete(id);
+      void this.updateEpic(id).catch(() => undefined);
+    }
+  }
+
+  /** Passe un jeu en tête de file et démarre sa mise à jour immédiatement. */
+  async prioritizeUpdate(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g) return;
+    if (g.platform === 'steam') {
+      const steamPath = await this.steamPath();
+      if (!steamPath) throw new Error('steam-missing');
+      await this.ensureSteamQueue(steamPath).prioritize(g.platformId);
+      this.emitChanged();
+      return;
+    }
+    if (g.platform === 'epic' && this.canUpdateEpic && !this.activeEpicUpdates.has(id)) {
+      this.pausedEpicUpdates.delete(id);
+      void this.updateEpic(id).catch(() => undefined);
+    }
+  }
+
+  /** Déplace un jeu vers le haut ou le bas dans la file d'attente. */
+  async moveUpdateInQueue(id: string, direction: 'up' | 'down'): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g || g.platform !== 'steam') return;
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    await this.ensureSteamQueue(steamPath).move(g.platformId, direction);
+    this.emitChanged();
+  }
+
+  /** Retire un jeu de la file d'attente (Steam ou Epic). */
+  async removeUpdateFromQueue(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g) return;
+    if (g.platform === 'steam') {
+      await this.steamQueue?.remove(g.platformId);
+      this.emitChanged();
+      return;
+    }
+    this.cancelEpicUpdate(id);
+    if (g.update?.status === 'paused' || g.update?.status === 'queued') {
+      this.patch(id, (x) => ({ ...x, update: { status: 'available' } }));
+    }
+    this.emitChanged();
+  }
+
+  /** Met en pause toutes les mises à jour actives et en file. */
+  async pauseAllUpdates(): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    if (this.steamQueue) await this.steamQueue.pauseAll();
+    for (const id of [...this.activeEpicUpdates]) {
+      this.pausedEpicUpdates.add(id);
+      const g = this.rawGame(id);
+      if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
+      this.patch(id, (x) => ({ ...x, update: { ...(x.update ?? { status: 'paused' }), status: 'paused', source: 'epic' } }));
+    }
+    this.emitChanged();
+  }
+
+  /** Reprend toutes les mises à jour en pause. */
+  async resumeAllUpdates(): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    if (this.steamQueue) await this.steamQueue.resumeAll();
+    const toResume = [...this.pausedEpicUpdates];
+    this.pausedEpicUpdates.clear();
+    for (const id of toResume) {
+      void this.updateEpic(id).catch(() => undefined);
+    }
+    this.emitChanged();
+  }
+
+  /** Suspend ou rétablit la limitation de bande passante Steam (mode contrôle direct). */
+  async setDownloadThrottling(suspended: boolean): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    await this.ensureSteamQueue(steamPath).setThrottling(suspended);
+    this.emitChanged();
+  }
+
+  /** Active ou bascule le lancement automatique du jeu à la fin de sa mise à jour (mode direct). */
+  async setLaunchOnUpdateComplete(id: string): Promise<void> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const g = this.rawGame(id);
+    if (!g || g.platform !== 'steam') return;
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    await this.ensureSteamQueue(steamPath).setLaunchOnComplete(g.platformId);
+    this.emitChanged();
+  }
+
+  /** Efface la liste des mises à jour récemment terminées. */
+  async clearFinishedUpdates(): Promise<void> {
+    await this.init();
+    if (this.isDemo) return;
+    this.steamFinished.clear();
+    let changed = false;
+    this.games = this.games.map((g) => {
+      if (!g.update?.finishedAt) return g;
+      changed = true;
+      const { finishedAt: _f, ...rest } = g.update;
+      return { ...g, update: rest };
+    });
+    if (changed) this.emitChanged();
+  }
+
+  /**
+   * Active ou désactive le contrôle direct de Steam (fichier `.cef-enable-remote-debugging`) et
+   * redémarre Steam discrètement si demandé (refuse si un jeu Steam est actuellement lancé).
+   */
+  async setSteamDirectControl(enabled: boolean, restartSteam: boolean): Promise<{ cefMarkerPresent: boolean; connected: boolean }> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    if (restartSteam && (await this.deps.runningSteamAppId?.().catch(() => null))) {
+      throw new Error('steam-game-running');
+    }
+    await (this.deps.setCefMarker ?? setCefMarker)(steamPath, enabled);
+    if (restartSteam) {
+      const extraArgs = enabled ? ['-cef-enable-debugging'] : [];
+      const restart =
+        this.deps.restartSteam ??
+        ((p: string, args?: string[]) => restartSteamQuietly(p, { isRunning: () => this.deps.isSteamRunning(), extraArgs: args }));
+      await restart(steamPath, extraArgs);
+      if (this.steamCef instanceof SteamCefBridge) this.steamCef.resetBackoff();
+    }
+    const status = await this.ensureSteamQueue(steamPath).refreshCefStatus();
+    this.emitChanged();
+    return status;
+  }
+
+  /** Libère proprement les observateurs et la connexion CEF à la fermeture de l'appli. */
+  dispose(): void {
+    this.stopWatching();
+    this.steamCef?.dispose();
+    this.steamCef = null;
+  }
+
   /** N° 69 : Steammm peut mettre à jour les jeux Epic lui-même (Legendary présent). */
   get canUpdateEpic(): boolean {
     return !!this.deps.epicUpdater?.available && !this.isDemo;
@@ -1349,6 +1588,8 @@ export class LibraryService extends EventEmitter {
     if (!updater?.available || !g || g.platform !== 'epic' || !g.installed || !g.epic) throw new Error('epic-update-unavailable');
     const before = g.update;
     let lastEmit = 0;
+    let peakRate = 0;
+    const startedAt = this.now().toISOString();
     const setState = (u: UpdateState, force = false) => {
       this.patch(id, (x) => ({ ...x, update: u }));
       const t = Date.now();
@@ -1359,24 +1600,33 @@ export class LibraryService extends EventEmitter {
     };
     this.pausedEpicUpdates.delete(id);
     this.activeEpicUpdates.add(id);
-    setState({ status: 'downloading', phase: 'preallocating' }, true);
+    setState({ status: 'downloading', phase: 'preallocating', source: 'epic', startedAt }, true);
     try {
       await updater.update(g.epic.appName, (p) => {
         const total = p.bytesTotal ?? (p.bytesDone && p.percent ? Math.round(p.bytesDone / (p.percent / 100)) : undefined);
-        const u: UpdateState = { status: 'downloading', phase: p.phase };
+        const u: UpdateState = { status: 'downloading', phase: p.phase, source: 'epic', startedAt };
         if (total && total > 0) {
           u.bytesTotal = total;
           u.bytesDone = Math.min(total, p.bytesDone ?? Math.round((total * (p.percent ?? 0)) / 100));
         }
-        if (p.bytesPerSecond) u.bytesPerSecond = p.bytesPerSecond;
+        if (p.bytesPerSecond) {
+          u.bytesPerSecond = p.bytesPerSecond;
+          if (p.bytesPerSecond > peakRate) peakRate = p.bytesPerSecond;
+          if (peakRate > 0) u.peakBytesPerSecond = peakRate;
+          if (u.bytesTotal && u.bytesDone !== undefined && u.bytesTotal > u.bytesDone) {
+            u.etaSeconds = Math.round((u.bytesTotal - u.bytesDone) / p.bytesPerSecond);
+          }
+        }
         setState(u);
       });
-      setState({ status: 'up-to-date' }, true);
+      const finishedMs = this.now().getTime();
+      this.steamFinished.set(id, finishedMs);
+      setState({ status: 'up-to-date', finishedAt: new Date(finishedMs).toISOString(), source: 'epic' }, true);
       await this.persistCache();
       this.refreshSoon();
     } catch (e) {
       if (this.pausedEpicUpdates.has(id)) {
-        setState({ status: 'paused' }, true);
+        setState({ status: 'paused', source: 'epic' }, true);
         return;
       }
       setState(before ?? { status: 'available' }, true);

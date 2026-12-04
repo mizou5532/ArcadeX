@@ -118,6 +118,17 @@ const api: SteammmApi = {
     };
   },
   cancelUpdate: invoke('cancelUpdate'),
+  pauseUpdate: invoke('pauseUpdate'),
+  resumeUpdate: invoke('resumeUpdate'),
+  prioritizeUpdate: invoke('prioritizeUpdate'),
+  moveUpdateInQueue: invoke('moveUpdateInQueue'),
+  removeUpdateFromQueue: invoke('removeUpdateFromQueue'),
+  pauseAllUpdates: invoke('pauseAllUpdates'),
+  resumeAllUpdates: invoke('resumeAllUpdates'),
+  setDownloadThrottling: invoke('setDownloadThrottling'),
+  setLaunchOnUpdateComplete: invoke('setLaunchOnUpdateComplete'),
+  clearFinishedUpdates: invoke('clearFinishedUpdates'),
+  setSteamDirectControl: invoke('setSteamDirectControl'),
   onLibraryChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: LibrarySnapshot) => cb(s);
     ipcRenderer.on('steammm:libraryChanged', listener);

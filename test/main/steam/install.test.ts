@@ -59,8 +59,12 @@ describe('installation Steam depuis ArcadeX', () => {
 
     const run2 = vi.fn(async () => undefined);
     const start2 = vi.fn();
-    await restartSteamQuietly('/Steam', { platform: 'darwin', isRunning: async () => false, run: run2, start: start2, wait: async () => undefined });
+    await restartSteamQuietly('/Steam', { platform: 'darwin', isRunning: async () => false, run: run2, start: start2, wait: async () => undefined, extraArgs: ['-cef-enable-debugging'] });
     expect(run2).not.toHaveBeenCalled(); // Steam fermé : simple lancement
-    expect(start2).toHaveBeenCalledWith('open', ['-g', '-a', 'Steam', '--args', '-silent']);
+    expect(start2).toHaveBeenCalledWith('open', ['-g', '-a', 'Steam', '--args', '-silent', '-cef-enable-debugging']);
+
+    const start3 = vi.fn();
+    await restartSteamQuietly('C:\\Steam', { platform: 'win32', isRunning: async () => false, run: vi.fn(async () => undefined), start: start3, wait: async () => undefined, extraArgs: ['-cef-enable-debugging'] });
+    expect(start3).toHaveBeenCalledWith(path.join('C:\\Steam', 'steam.exe'), ['-silent', '-cef-enable-debugging']);
   });
 });

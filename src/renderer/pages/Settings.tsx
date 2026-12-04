@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { AppUpdateState, DiagnosticRecordingState, GameBarGuideStatus, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { DiagnosticModal } from '../components/DiagnosticModal';
 import { FriendAvatar } from '../components/FriendsButton';
 import { GamepadTesterModal } from '../components/GamepadTesterModal';
-import { useAppUpdate, useSettings, useToast } from '../hooks';
+import { useAppUpdate, useLibrary, useSettings, useToast } from '../hooks';
+import { actionErrorMessage } from '../toast';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
 
@@ -72,7 +73,9 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data: settings } = useSettings();
+  const { data: library } = useLibrary();
   const { data: appUpdate } = useAppUpdate();
+  const [cefBusy, setCefBusy] = useState(false);
 
   // Steam state
   const [steamProfile, setSteamProfile] = useState('');
@@ -1065,6 +1068,95 @@ export default function Settings() {
                   </button>
                 );
               })}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-fg/[.08] bg-fg/[.03] px-4 py-3">
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-center gap-2">
+                <Zap size={15} className="text-accent" aria-hidden />
+                <span className="text-sm font-semibold text-text">Contrôle direct de Steam</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    library?.downloads?.mode === 'cef'
+                      ? 'bg-recent/15 text-recent'
+                      : library?.downloads?.cefMarkerPresent
+                        ? 'bg-accent/15 text-accent'
+                        : 'bg-fg/[.08] text-subtle'
+                  }`}
+                >
+                  {library?.downloads?.mode === 'cef'
+                    ? 'Connecté'
+                    : library?.downloads?.cefMarkerPresent
+                      ? 'Prêt (redémarrer Steam)'
+                      : 'Désactivé'}
+                </span>
+              </div>
+              <span className="text-xs text-subtle">
+                Crée le marqueur local <code>.cef-enable-remote-debugging</code> pour piloter la file Steam instantanément (pause par jeu, priorité, réorganisation, débits réseau & disque exacts).
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {library?.downloads?.mode === 'cef' || library?.downloads?.cefMarkerPresent ? (
+                <>
+                  {library?.downloads?.mode !== 'cef' && (
+                    <button
+                      type="button"
+                      disabled={cefBusy}
+                      onClick={async () => {
+                        setCefBusy(true);
+                        try {
+                          await api.setSteamDirectControl(true, true);
+                          toast('Steam redémarre discrètement en mode direct…');
+                        } catch (e) {
+                          toast(actionErrorMessage(e));
+                        } finally {
+                          setCefBusy(false);
+                        }
+                      }}
+                      className="h-9 cursor-pointer rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-60"
+                    >
+                      {cefBusy ? 'Redémarrage…' : 'Connecter'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={cefBusy}
+                    onClick={async () => {
+                      setCefBusy(true);
+                      try {
+                        await api.setSteamDirectControl(false, false);
+                        toast('Contrôle direct désactivé (effectif au prochain redémarrage de Steam)');
+                      } catch (e) {
+                        toast(actionErrorMessage(e));
+                      } finally {
+                        setCefBusy(false);
+                      }
+                    }}
+                    className={PILL(false)}
+                  >
+                    Désactiver
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={cefBusy}
+                  onClick={async () => {
+                    setCefBusy(true);
+                    try {
+                      const res = await api.setSteamDirectControl(true, true);
+                      toast(res.connected ? 'Contrôle direct de Steam activé' : 'Contrôle direct activé : Steam redémarre discrètement…');
+                    } catch (e) {
+                      toast(actionErrorMessage(e));
+                    } finally {
+                      setCefBusy(false);
+                    }
+                  }}
+                  className="h-9 cursor-pointer rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-60"
+                >
+                  {cefBusy ? 'Activation…' : 'Activer et redémarrer Steam'}
+                </button>
+              )}
             </div>
           </div>
           {!isMac && (

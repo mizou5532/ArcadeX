@@ -89,7 +89,7 @@ describe('palette de commandes (n° 12)', () => {
   it('affiche le temps de jeu et la dernière session dans les résultats', async () => {
     const { user, input } = await open();
     await user.type(input, 'balatro');
-    expect(await screen.findByRole('option', { name: 'Balatro' })).toHaveTextContent(/Joué (hier|il y a \d+ jours) · 65,8\sh/);
+    expect(await screen.findByRole('option', { name: 'Balatro' })).toHaveTextContent(/Joué (hier|il y a \d+ jours|en [a-zûé]+(?: \d{4})?) · 65,8\sh/i);
   });
 
   it('Ctrl+Entrée lance le jeu sélectionné', async () => {

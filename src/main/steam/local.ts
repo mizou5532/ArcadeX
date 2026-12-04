@@ -61,7 +61,7 @@ export function updatePhase(flags: number): UpdatePhase | undefined {
   return undefined;
 }
 
-export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?: number, bytesStaged?: number, bytesToStage?: number): UpdateState {
+export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?: number, bytesStaged?: number, bytesToStage?: number, scheduledAutoUpdate?: number): UpdateState {
   let status: UpdateState['status'];
   if (flags & 512) status = 'paused';
   else if (flags & 256 || flags & 1048576) status = 'downloading';
@@ -78,6 +78,9 @@ export function decodeStateFlags(flags: number, bytesDone?: number, bytesTotal?:
   } else if (bytesTotal !== undefined && bytesTotal > 0) {
     state.bytesDone = bytesDone ?? 0;
     state.bytesTotal = bytesTotal;
+  }
+  if (status !== 'up-to-date' && scheduledAutoUpdate && Number.isFinite(scheduledAutoUpdate) && scheduledAutoUpdate > 0) {
+    state.scheduledAt = new Date(scheduledAutoUpdate * 1000).toISOString();
   }
   return state;
 }
@@ -141,7 +144,14 @@ export async function readInstalledSteamApps(steamPath: string): Promise<Install
         name: String(s.name),
         installPath: path.join(dir, 'common', String(s.installdir ?? '')),
         sizeOnDisk: Number(s.sizeondisk) || 0,
-        update: decodeStateFlags(Number(s.stateflags) || 0, Number(s.bytesdownloaded) || 0, Number(s.bytestodownload) || 0, Number(s.bytesstaged) || 0, Number(s.bytestostage) || 0),
+        update: decodeStateFlags(
+          Number(s.stateflags) || 0,
+          Number(s.bytesdownloaded) || 0,
+          Number(s.bytestodownload) || 0,
+          Number(s.bytesstaged) || 0,
+          Number(s.bytestostage) || 0,
+          Number(s.scheduledautoupdate) || 0,
+        ),
       });
     }
   }

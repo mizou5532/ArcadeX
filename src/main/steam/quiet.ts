@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import path from 'node:path';
 
 /**
@@ -10,6 +10,9 @@ import path from 'node:path';
  * fenêtres Steam qui viennent d'apparaître** : une fenêtre Steam déjà ouverte avant reste telle quelle.
  * Tout se fait dans un PowerShell caché ; les valeurs passent par des variables d'environnement
  * (jamais insérées dans le script).
+ *
+ * Fiabilité : le script confirme le lancement (`STEAMMM_LAUNCHED`) ; si PowerShell tarde (> 4 s) ou
+ * échoue, on lance directement `steam.exe` en détaché pour garantir que Steam reçoive toujours l'ordre.
  */
 const SCRIPT = String.raw`
 $ErrorActionPreference = 'SilentlyContinue'
@@ -56,6 +59,7 @@ if ($env:STEAMMM_EXISTING -eq '1') {
 } else {
   Start-Process $env:STEAMMM_URL
 }
+Write-Output 'STEAMMM_LAUNCHED'
 $end = (Get-Date).AddSeconds([int]$env:STEAMMM_SECONDS)
 while ((Get-Date) -lt $end) {
   Start-Sleep -Milliseconds 200
@@ -76,12 +80,21 @@ export function steamExePath(steamPath: string): string {
 
 export interface QuietDeps {
   run?: (cmd: string, args: string[], env: Record<string, string>) => Promise<void>;
+  spawn?: typeof spawn;
+  spawnDirect?: (exe: string, args: string[]) => void;
+  launchTimeoutMs?: number;
 }
 
 const runHidden = (cmd: string, args: string[], env: Record<string, string>): Promise<void> =>
   new Promise((resolve) => {
     execFile(cmd, args, { windowsHide: true, env: { ...process.env, ...env }, timeout: 60_000 }, () => resolve());
   });
+
+const spawnDetached = (exe: string, args: string[]): void => {
+  const child = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  child.on('error', () => undefined);
+  child.unref();
+};
 
 /** Accepte seulement les commandes Steam attendues (aucun texte libre). */
 export function isAllowedSteamUrl(url: string): boolean {
@@ -93,11 +106,52 @@ export function isAllowedEpicUrl(url: string): boolean {
   return /^com\.epicgames\.launcher:\/\/apps\/[\w.%-]+\?action=launch&silent=true$/.test(url);
 }
 
-async function runQuiet(env: Record<string, string>, deps: QuietDeps): Promise<void> {
+async function runQuiet(env: Record<string, string>, deps: QuietDeps, fallback?: () => void): Promise<void> {
   const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', encodedQuietScript()];
-  void (deps.run ?? runHidden)('powershell.exe', args, env);
-  // Laisse le temps à PowerShell de compiler l'aide et d'envoyer la commande.
-  await new Promise((r) => setTimeout(r, deps.run ? 0 : 2500));
+  if (deps.run) {
+    void deps.run('powershell.exe', args, env);
+    return;
+  }
+  const spawner = deps.spawn ?? spawn;
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    let launched = false;
+    const finish = (useFallback: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (useFallback && !launched && fallback) fallback();
+      resolve();
+    };
+    const timer = setTimeout(() => finish(true), deps.launchTimeoutMs ?? 4_000);
+    try {
+      const child = spawner('powershell.exe', args, {
+        windowsHide: true,
+        env: { ...process.env, ...env },
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      let out = '';
+      child.stdout?.on('data', (chunk: Buffer) => {
+        out += chunk.toString('utf8');
+        if (out.includes('STEAMMM_LAUNCHED')) {
+          launched = true;
+          finish(false);
+        }
+      });
+      child.on('error', () => finish(true));
+      child.on('close', () => finish(!launched));
+      // Garde-fou : tue le watcher s'il traîne au-delà de 65 s.
+      setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          /* déjà terminé */
+        }
+      }, 65_000).unref?.();
+    } catch {
+      finish(true);
+    }
+  });
 }
 
 export interface QuietOptions {
@@ -106,21 +160,24 @@ export interface QuietOptions {
 }
 
 /**
- * Lance la commande discrètement. La promesse se résout dès que la commande est partie ; la
- * surveillance des fenêtres continue en arrière-plan quelques secondes.
+ * Lance la commande discrètement. La promesse se résout dès que la commande est effectivement partie ;
+ * la surveillance des fenêtres continue en arrière-plan quelques secondes.
  */
 export async function openSteamQuietly(url: string, steamPath: string, steamRunning: boolean, deps: QuietDeps = {}, opts: QuietOptions = {}): Promise<void> {
   if (!isAllowedSteamUrl(url)) throw new Error('Commande Steam non autorisée');
+  const exe = steamExePath(steamPath);
+  const directArgs = steamRunning ? [url] : ['-silent', url];
   await runQuiet(
     {
       STEAMMM_URL: url,
-      STEAMMM_LAUNCH_EXE: steamExePath(steamPath),
+      STEAMMM_LAUNCH_EXE: exe,
       STEAMMM_SILENT: steamRunning ? '0' : '1',
       STEAMMM_PROCS: 'steam,steamwebhelper',
       STEAMMM_SECONDS: steamRunning ? '12' : '40',
       STEAMMM_TITLE: opts.mainWindowOnly ? '^(Steam|Amis|Friends List|Liste d.amis)$' : '',
     },
     deps,
+    () => (deps.spawnDirect ?? spawnDetached)(exe, directArgs),
   );
 }
 

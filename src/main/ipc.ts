@@ -191,6 +191,20 @@ export function registerIpc(
       await launch(gid, 'update');
     },
     cancelUpdate: async (id) => service.cancelEpicUpdate(str(id)),
+    pauseUpdate: (id) => service.pauseUpdate(str(id)),
+    resumeUpdate: (id) => service.resumeUpdate(str(id)),
+    prioritizeUpdate: (id) => service.prioritizeUpdate(str(id)),
+    moveUpdateInQueue: (id, direction) => {
+      if (direction !== 'up' && direction !== 'down') throw new Error('Argument invalide');
+      return service.moveUpdateInQueue(str(id), direction);
+    },
+    removeUpdateFromQueue: (id) => service.removeUpdateFromQueue(str(id)),
+    pauseAllUpdates: () => service.pauseAllUpdates(),
+    resumeAllUpdates: () => service.resumeAllUpdates(),
+    setDownloadThrottling: (suspended) => service.setDownloadThrottling(suspended === true),
+    setLaunchOnUpdateComplete: (id) => service.setLaunchOnUpdateComplete(str(id)),
+    clearFinishedUpdates: () => service.clearFinishedUpdates(),
+    setSteamDirectControl: (enabled, restartSteam) => service.setSteamDirectControl(enabled === true, restartSteam === true),
     uninstall: (id) => launch(str(id), 'uninstall'),
     startSteam: () => shell.openExternal(STEAM_MAIN_URL),
     openSteamDownloads: () => shell.openExternal(STEAM_DOWNLOADS_URL),

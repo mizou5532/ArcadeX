@@ -1,8 +1,21 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Gauge,
+  Pause,
+  Play,
+  RefreshCw,
+  Rocket,
+  Trash2,
+  X,
+  Zap,
+} from 'lucide-react';
 import { formatBytes } from '@shared/format';
 import { hasUpdate } from '@shared/library';
-import type { Game, UpdatePhase, UpdateState } from '@shared/types';
+import type { DownloadMonitorState, DownloadSpeedSample, Game, UpdatePhase, UpdateState } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
@@ -11,6 +24,7 @@ import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
 
 const PHASE_LABEL: Record<UpdatePhase, string> = {
+  starting: 'Démarrage',
   verifying: 'Vérification',
   preallocating: 'Préparation',
   downloading: 'Téléchargement',
@@ -18,14 +32,26 @@ const PHASE_LABEL: Record<UpdatePhase, string> = {
   finishing: 'Finalisation',
 };
 
+function formatEta(seconds: number): string {
+  const sec = Math.max(0, seconds);
+  if (sec < 60) return '< 1 min';
+  if (sec < 3600) return `${Math.round(sec / 60)} min`;
+  return `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
+}
+
+function formatRate(bytesPerSecond: number): string {
+  if (!bytesPerSecond || bytesPerSecond <= 0) return '0 o/s';
+  return `${formatBytes(bytesPerSecond)}/s`;
+}
+
 /** N° 68 : « 12,3 Mo/s · 4 min » (vitesse et temps restant). */
 export function speedAndEta(u: UpdateState | null | undefined): string | null {
   if (!u?.bytesPerSecond || u.bytesPerSecond <= 0) return null;
   const speed = `${formatBytes(u.bytesPerSecond)}/s`;
+  if (u.etaSeconds !== undefined && u.etaSeconds > 0) return `${speed} · ${formatEta(u.etaSeconds)}`;
   if (!u.bytesTotal || u.bytesDone === undefined) return speed;
   const sec = Math.max(0, (u.bytesTotal - u.bytesDone) / u.bytesPerSecond);
-  const eta = sec < 60 ? '< 1 min' : sec < 3600 ? `${Math.round(sec / 60)} min` : `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
-  return `${speed} · ${eta}`;
+  return `${speed} · ${formatEta(sec)}`;
 }
 
 /** Une mise à jour terminée reste affichée « Terminée » pendant ce délai. */
@@ -37,13 +63,74 @@ function finishedAgo(iso: string, now: number): string {
   return min < 1 ? "à l'instant" : `il y a ${min} min`;
 }
 
+/** Formate la date de planification Steam (« Planifiée : 12 déc. 03:26 »). */
+function formatScheduled(iso: string): string | null {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  const d = new Date(ms);
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === d.toDateString();
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (sameDay) return `aujourd'hui ${time}`;
+  if (tomorrow) return `demain ${time}`;
+  const day = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return `${day} ${time}`;
+}
+
 function progressPercent(g: Game): number {
   const u = g.update;
   if (!u || !u.bytesTotal || u.bytesTotal <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round(((u.bytesDone ?? 0) / u.bytesTotal) * 100)));
 }
 
-export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () => void }) {
+/** Graphique temps réel réseau + disque (SVG léger, 0 dépendance). */
+function SpeedSparkline({ history }: { history: DownloadSpeedSample[] }) {
+  const pts = history.length >= 2 ? history : [{ t: 0, net: 0, disk: 0 }, { t: 1, net: 0, disk: 0 }];
+  const maxVal = Math.max(1_000_000, ...pts.map((p) => Math.max(p.net, p.disk)));
+  const w = 380;
+  const h = 44;
+  const padY = 4;
+  const xAt = (i: number) => (pts.length === 1 ? w : (i / (pts.length - 1)) * w);
+  const yAt = (v: number) => h - padY - (Math.max(0, v) / maxVal) * (h - padY * 2);
+
+  const netLine = pts.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.net).toFixed(1)}`).join(' ');
+  const netArea = `0,${h} ${netLine} ${w},${h}`;
+  const diskLine = pts.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.disk).toFixed(1)}`).join(' ');
+
+  return (
+    <svg
+      role="img"
+      aria-label="Graphique des débits réseau et disque"
+      viewBox={`0 0 ${w} ${h}`}
+      preserveAspectRatio="none"
+      className="h-11 w-full overflow-visible"
+    >
+      <defs>
+        <linearGradient id="arcadex-dl-net" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+        </linearGradient>
+      </defs>
+      <polygon points={netArea} fill="url(#arcadex-dl-net)" />
+      <polyline points={diskLine} fill="none" stroke="var(--recent)" strokeWidth="1.5" strokeDasharray="3 2" opacity="0.85" />
+      <polyline points={netLine} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const ACTION_BTN =
+  'flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-fg/10 bg-fg/[.04] text-soft transition-colors hover:border-fg/20 hover:bg-fg/10 hover:text-text disabled:opacity-40';
+
+export function UpdatesPanel({
+  games,
+  downloads,
+  onClose,
+}: {
+  games: Game[];
+  downloads?: DownloadMonitorState;
+  onClose: () => void;
+}) {
   const reduced = useReducedMotionPref();
   const toast = useToast();
 
@@ -56,9 +143,16 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
   }, [onClose]);
 
   const updatable = games.filter(hasUpdate);
-  const inProgress = updatable.filter(
-    (g) => g.update?.status === 'downloading' || g.update?.status === 'paused' || g.update?.status === 'queued',
-  );
+  const rank = (g: Game) => {
+    const st = g.update?.status;
+    if (st === 'downloading') return 0;
+    if (st === 'queued') return 1;
+    if (st === 'paused') return 2;
+    return 3;
+  };
+  const inProgress = updatable
+    .filter((g) => g.update?.status === 'downloading' || g.update?.status === 'paused' || g.update?.status === 'queued')
+    .sort((a, b) => rank(a) - rank(b) || (a.update?.queuePosition ?? 999) - (b.update?.queuePosition ?? 999));
   const available = updatable.filter((g) => g.update?.status === 'available');
   const now = Date.now();
   const finished = games
@@ -68,7 +162,7 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
     })
     .sort((a, b) => Date.parse(b.update!.finishedAt!) - Date.parse(a.update!.finishedAt!));
 
-  const run = (p: Promise<void>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
+  const run = (p: Promise<unknown>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
 
   // N° 67 : lance les mises à jour Steam une par une (Steam les met en file d'attente). Les jeux Epic
   // gardent leur bouton : leur mise à jour passe encore par le lanceur Epic, qui lance aussi le jeu.
@@ -86,10 +180,11 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
   }, []);
   const steamAvailable = available.filter((g) => g.platform === 'steam' || epicBySteammm);
   const [updatingAll, setUpdatingAll] = useState(false);
+  const [enablingCef, setEnablingCef] = useState(false);
+
   const updateAll = async () => {
     setUpdatingAll(true);
     try {
-      // Steammm met les jeux Steam en file (un à la fois) et suit leur progression ici même.
       for (const g of steamAvailable) await api.update(g.id);
       toast(`${steamAvailable.length} mises à jour lancées : la progression s'affiche ici`);
     } catch (e) {
@@ -99,6 +194,32 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
     }
   };
 
+  const enableDirectControl = async () => {
+    setEnablingCef(true);
+    try {
+      const res = await api.setSteamDirectControl(true, true);
+      if (res.connected) toast('Contrôle direct de Steam activé');
+      else toast('Contrôle direct activé : Steam redémarre discrètement…');
+    } catch (e) {
+      toast(actionErrorMessage(e));
+    } finally {
+      setEnablingCef(false);
+    }
+  };
+
+  const isCef = downloads?.mode === 'cef';
+  const hasActiveDownload = inProgress.some((g) => g.update?.status === 'downloading');
+  const hasPaused = inProgress.some((g) => g.update?.status === 'paused');
+  const queuedGames = inProgress.filter((g) => g.update?.status === 'queued');
+  const showTelemetry =
+    !!downloads &&
+    (hasActiveDownload ||
+      downloads.networkBytesPerSecond > 0 ||
+      downloads.diskBytesPerSecond > 0 ||
+      (downloads.history.length >= 2 && inProgress.length > 0));
+  const showCefBanner =
+    !!downloads && !isCef && (updatable.some((g) => g.platform === 'steam') || downloads.cefMarkerPresent);
+
   return (
     <motion.div
       role="dialog"
@@ -107,84 +228,415 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.16 }}
-      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[400px] max-w-[90vw] flex-col gap-4 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
+      className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[460px] max-w-[92vw] flex-col gap-3.5 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
-      <div className="font-display text-lg font-extrabold text-text">Mises à jour</div>
+      {/* En-tête + mode + commandes globales */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="font-display text-lg font-extrabold text-text">Mises à jour</div>
+          {downloads && (
+            <span
+              title={
+                isCef
+                  ? 'Contrôle direct Steam connecté : démarrage instantané, pause/priorité et débits exacts'
+                  : 'Mode standard : suivi par le journal Steam'
+              }
+              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+                isCef
+                  ? 'border border-recent/35 bg-recent/15 text-recent'
+                  : 'border border-fg/10 bg-fg/[.05] text-subtle'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${isCef ? 'bg-recent' : 'bg-subtle'}`} aria-hidden />
+              {isCef ? 'Contrôle direct' : 'Standard'}
+            </span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isCef && inProgress.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={downloads.throttlingSuspended}
+              title={
+                downloads.throttlingSuspended
+                  ? 'Limite de bande passante Steam suspendue (cliquer pour rétablir)'
+                  : 'Lever temporairement la limite de bande passante Steam'
+              }
+              onClick={() => void run(api.setDownloadThrottling(!downloads.throttlingSuspended))}
+              className={`flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
+                downloads.throttlingSuspended
+                  ? 'border-accent/50 bg-accent/15 text-accent'
+                  : 'border-fg/10 bg-fg/[.04] text-soft hover:bg-fg/10 hover:text-text'
+              }`}
+            >
+              <Gauge size={12} aria-hidden />
+              Débrider
+            </button>
+          )}
+          {inProgress.length > 0 && (hasActiveDownload || (!hasPaused && !downloads?.allPaused)) && (
+            <button
+              type="button"
+              onClick={() => void run(api.pauseAllUpdates())}
+              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-fg/10 bg-fg/[.04] px-2.5 text-[11px] font-bold text-soft transition-colors hover:bg-fg/10 hover:text-text"
+            >
+              <Pause size={11} aria-hidden />
+              Pause tout
+            </button>
+          )}
+          {inProgress.length > 0 && (hasPaused || downloads?.allPaused) && (
+            <button
+              type="button"
+              onClick={() => void run(api.resumeAllUpdates())}
+              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+            >
+              <Play size={11} aria-hidden />
+              Reprendre tout
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Carte télémétrie en direct + graphique réseau & disque */}
+      {showTelemetry && downloads && (
+        <div className="flex flex-col gap-2 rounded-[14px] border border-fg/[.08] bg-fg/[.03] px-3.5 py-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">RÉSEAU</span>
+              <span className="tabular-nums text-xs font-extrabold text-accent">{formatRate(downloads.networkBytesPerSecond)}</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">PIC</span>
+              <span className="tabular-nums text-xs font-bold text-text">{formatRate(downloads.peakNetworkBytesPerSecond)}</span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">DISQUE</span>
+              <span className="tabular-nums text-xs font-bold text-recent">{formatRate(downloads.diskBytesPerSecond)}</span>
+            </div>
+          </div>
+          <SpeedSparkline history={downloads.history} />
+          {downloads.sessionDownloadedBytes > 0 && (
+            <div className="flex items-center justify-between text-[11px] text-subtle">
+              <span>Session : {formatBytes(downloads.sessionDownloadedBytes)}</span>
+              <span className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Réseau
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-recent" aria-hidden /> Disque
+                </span>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Invitation 1-clic pour le contrôle direct Steam */}
+      {showCefBanner && downloads && (
+        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-accent/25 bg-accent/[.07] px-3.5 py-2.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex items-center gap-1.5 text-xs font-bold text-text">
+              <Zap size={12} className="shrink-0 text-accent" aria-hidden />
+              {downloads.cefMarkerPresent ? 'Contrôle direct prêt' : 'Contrôle direct Steam'}
+            </span>
+            <span className="text-[11px] leading-snug text-soft">
+              {downloads.cefMarkerPresent
+                ? 'Redémarre Steam discrètement pour activer le pilotage direct.'
+                : 'Démarrage instantané, pause/priorité par jeu et débits exacts.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={enablingCef}
+            onClick={() => void enableDirectControl()}
+            className="h-8 shrink-0 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:opacity-60"
+          >
+            {enablingCef ? 'Redémarrage…' : downloads.cefMarkerPresent ? 'Connecter' : 'Activer'}
+          </button>
+        </div>
+      )}
 
       {updatable.length === 0 && (
         <div className="rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-4 py-6 text-center text-sm font-medium text-soft">
           Tous tes jeux sont à jour ✓
         </div>
       )}
+
       {(updatable.length > 0 || finished.length > 0) && (
-        <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto pr-1">
+        <div className="flex max-h-[58vh] flex-col gap-4 overflow-y-auto pr-1">
           {inProgress.length > 0 && (
             <div className="flex flex-col gap-3">
               <div className="text-xs font-bold tracking-[0.1em] text-subtle">EN COURS</div>
               {inProgress.map((g) => {
-                const status = g.update!.status;
+                const u = g.update!;
+                const status = u.status;
                 const pct = progressPercent(g);
-                const hasBytes = (g.update?.bytesTotal ?? 0) > 0;
-                const phase = g.update?.phase;
-                // Steam travaille mais la taille n'est pas encore connue : barre animée.
-                const indeterminate = status === 'downloading' && !hasBytes;
+                const hasBytes = (u.bytesTotal ?? 0) > 0;
+                const phase = u.phase;
+                const indeterminate = status === 'downloading' && (!hasBytes || phase === 'starting');
                 const bytesText = hasBytes
-                  ? `${phase === 'verifying' ? '≈ ' : ''}${formatBytes(g.update?.bytesDone ?? 0)} / ${formatBytes(g.update!.bytesTotal!)}`
-                  : (g.update?.bytesDone ?? 0) > 0
-                    ? `${formatBytes(g.update!.bytesDone!)} téléchargés`
+                  ? `${phase === 'verifying' ? '≈ ' : ''}${formatBytes(u.bytesDone ?? 0)} / ${formatBytes(u.bytesTotal!)}`
+                  : (u.bytesDone ?? 0) > 0
+                    ? `${formatBytes(u.bytesDone!)} téléchargés`
                     : '';
+                const queueIdx = queuedGames.findIndex((x) => x.id === g.id);
                 const statusText =
                   status === 'downloading'
-                    ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes ? `${pct} %` : ''}`.replace(/ · $/, '') || 'En cours'
+                    ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes && phase !== 'starting' ? `${pct} %` : ''}`.replace(/ · $/, '') || 'En cours'
                     : status === 'paused'
                       ? hasBytes
                         ? `En pause · ${pct} %`
                         : 'En pause'
-                      : "En file d'attente";
+                      : u.queuePosition !== undefined && u.queuePosition > 0
+                        ? `En file · #${u.queuePosition}`
+                        : "En file d'attente";
+                const stagePct =
+                  u.stageTotal && u.stageTotal > 0 && u.stagedBytes !== undefined
+                    ? Math.max(0, Math.min(100, Math.round((u.stagedBytes / u.stageTotal) * 100)))
+                    : null;
+                const speedLabel = speedAndEta(u);
+
                 return (
-                  <div key={g.id} className="flex items-center gap-3">
-                    <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
-                      <CoverArt game={g} compact />
+                  <div
+                    key={g.id}
+                    className="flex flex-col gap-2 rounded-[14px] border border-fg/[.07] bg-fg/[.025] p-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
+                        <CoverArt game={g} compact />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                          <span className="truncate text-text">{g.title}</span>
+                          <span className="shrink-0 text-xs font-medium text-subtle">{statusText}</span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={`Progression de ${g.title}`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={indeterminate ? undefined : pct}
+                          className="h-1.5 overflow-hidden rounded-full bg-fg/10"
+                        >
+                          {indeterminate ? (
+                            <div
+                              className="h-full w-[30%] rounded-full bg-accent/70"
+                              style={reduced ? undefined : { animation: 'progress-indeterminate 1.4s ease-in-out infinite' }}
+                            />
+                          ) : (
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                status === 'paused' ? 'bg-subtle' : 'bg-accent'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          )}
+                        </div>
+                        {/* Barre secondaire d'écriture disque (staging) pendant le téléchargement */}
+                        {stagePct !== null && phase === 'downloading' && (
+                          <div className="flex items-center gap-2 text-[11px] text-subtle">
+                            <div className="h-1 flex-1 overflow-hidden rounded-full bg-fg/[.08]">
+                              <div className="h-full rounded-full bg-recent/80 transition-all duration-300" style={{ width: `${stagePct}%` }} />
+                            </div>
+                            <span className="shrink-0 tabular-nums">Disque {stagePct} %</span>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
+                          <PlatformBadge platform={g.platform} size={11} />
+                          {bytesText && (
+                            <span
+                              className="tabular-nums"
+                              title={phase === 'verifying' && hasBytes ? 'Estimation : Steam relit tous les fichiers du jeu' : undefined}
+                            >
+                              {bytesText}
+                            </span>
+                          )}
+                          {speedLabel && (
+                            <span className="ml-auto tabular-nums font-medium text-soft" title="Vitesse · temps restant">
+                              {speedLabel}
+                            </span>
+                          )}
+                        </div>
+                        {/* Statistiques détaillées (disque, pic, LAN, shaders, Workshop) */}
+                        {(u.diskBytesPerSecond || u.peakBytesPerSecond || u.lanPeer || u.isShader || u.isWorkshop) && (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
+                            {u.diskBytesPerSecond && u.diskBytesPerSecond > 0 ? (
+                              <span className="tabular-nums">Disque : {formatRate(u.diskBytesPerSecond)}</span>
+                            ) : null}
+                            {u.peakBytesPerSecond && u.peakBytesPerSecond > 0 ? (
+                              <span className="tabular-nums">· Pic : {formatRate(u.peakBytesPerSecond)}</span>
+                            ) : null}
+                            {u.lanPeer && (
+                              <span className="rounded bg-recent/15 px-1.5 py-0.5 text-[10px] font-bold text-recent">
+                                LAN · {u.lanPeer}
+                              </span>
+                            )}
+                            {u.isShader && (
+                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">Shaders</span>
+                            )}
+                            {u.isWorkshop && (
+                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">Workshop</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-2 text-sm font-semibold">
-                        <span className="truncate text-text">{g.title}</span>
-                        <span className="shrink-0 font-medium text-subtle">{statusText}</span>
+
+                    {/* Alerte d'erreur explicite + bouton Réessayer */}
+                    {u.error && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300">
+                        <span className="flex min-w-0 items-center gap-1.5 truncate">
+                          <AlertTriangle size={13} className="shrink-0" aria-hidden />
+                          <span className="truncate">{u.error}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void run(api.resumeUpdate(g.id))}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30"
+                        >
+                          <RefreshCw size={11} aria-hidden />
+                          Réessayer
+                        </button>
                       </div>
-                      <div
-                        role="progressbar"
-                        aria-label={`Progression de ${g.title}`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={indeterminate ? undefined : pct}
-                        className="h-1.5 overflow-hidden rounded-full bg-fg/10"
-                      >
-                        {indeterminate ? (
-                          <div
-                            className="h-full w-[30%] rounded-full bg-accent/70"
-                            style={reduced ? undefined : { animation: 'progress-indeterminate 1.4s ease-in-out infinite' }}
-                          />
-                        ) : (
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              status === 'paused' ? 'bg-subtle' : 'bg-accent'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
-                        <PlatformBadge platform={g.platform} size={11} />
-                        {bytesText && (
-                          <span title={phase === 'verifying' && hasBytes ? 'Estimation : Steam relit tous les fichiers du jeu' : undefined}>{bytesText}</span>
-                        )}
-                        {speedAndEta(g.update) && <span className="ml-auto tabular-nums text-soft" title="Vitesse · temps restant">{speedAndEta(g.update)}</span>}
-                        {g.platform === 'epic' && epicBySteammm && (
-                          <button type="button" onClick={() => void run(api.cancelUpdate(g.id))} className={`${speedAndEta(g.update) ? '' : 'ml-auto'} cursor-pointer font-semibold text-subtle hover:text-text`}>
-                            Annuler
+                    )}
+
+                    {/* Barre de contrôles par jeu */}
+                    <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                      {status === 'downloading' && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Mettre en pause ${g.title}`}
+                            title="Mettre en pause"
+                            onClick={() => void run(api.pauseUpdate(g.id))}
+                            className={ACTION_BTN}
+                          >
+                            <Pause size={13} />
                           </button>
-                        )}
-                      </div>
+                          {isCef && g.platform === 'steam' && (
+                            <button
+                              type="button"
+                              aria-label={`Lancer ${g.title} à la fin`}
+                              aria-pressed={Boolean(u.launchOnComplete)}
+                              title={u.launchOnComplete ? 'Lancement automatique activé à la fin' : 'Lancer automatiquement à la fin'}
+                              onClick={() => void run(api.setLaunchOnUpdateComplete(g.id))}
+                              className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent' : ''}`}
+                            >
+                              <Rocket size={13} />
+                            </button>
+                          )}
+                          {g.platform === 'epic' && epicBySteammm ? (
+                            <button
+                              type="button"
+                              onClick={() => void run(api.cancelUpdate(g.id))}
+                              className="cursor-pointer rounded-lg border border-fg/10 bg-fg/[.04] px-2.5 py-1 text-[11px] font-semibold text-subtle hover:bg-fg/10 hover:text-text"
+                            >
+                              Annuler
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label={`Retirer ${g.title} de la file`}
+                              title="Retirer de la file"
+                              onClick={() => void run(api.removeUpdateFromQueue(g.id))}
+                              className={ACTION_BTN}
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                        </>
+                      )}
+
+                      {status === 'paused' && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Reprendre ${g.title}`}
+                            title="Reprendre"
+                            onClick={() => void run(api.resumeUpdate(g.id))}
+                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 text-[11px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
+                          >
+                            <Play size={11} aria-hidden />
+                            Reprendre
+                          </button>
+                          {hasActiveDownload && g.platform === 'steam' && (
+                            <button
+                              type="button"
+                              aria-label={`Prioriser ${g.title}`}
+                              title="Passer en tête et lancer maintenant"
+                              onClick={() => void run(api.prioritizeUpdate(g.id))}
+                              className={ACTION_BTN}
+                            >
+                              <Zap size={13} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={`Retirer ${g.title} de la file`}
+                            title="Retirer de la file"
+                            onClick={() => void run(api.removeUpdateFromQueue(g.id))}
+                            className={ACTION_BTN}
+                          >
+                            <X size={13} />
+                          </button>
+                        </>
+                      )}
+
+                      {status === 'queued' && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label={`Prioriser ${g.title}`}
+                            title="Passer en tête et lancer maintenant"
+                            onClick={() => void run(api.prioritizeUpdate(g.id))}
+                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+                          >
+                            <Zap size={11} aria-hidden />
+                            Lancer maintenant
+                          </button>
+                          {g.platform === 'steam' && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={`Monter ${g.title} dans la file`}
+                                title="Monter dans la file"
+                                onClick={() => void run(api.moveUpdateInQueue(g.id, 'up'))}
+                                className={ACTION_BTN}
+                              >
+                                <ArrowUp size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Descendre ${g.title} dans la file`}
+                                title="Descendre dans la file"
+                                disabled={queueIdx >= queuedGames.length - 1}
+                                onClick={() => void run(api.moveUpdateInQueue(g.id, 'down'))}
+                                className={ACTION_BTN}
+                              >
+                                <ArrowDown size={13} />
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={`Mettre en pause ${g.title}`}
+                            title="Mettre en pause"
+                            onClick={() => void run(api.pauseUpdate(g.id))}
+                            className={ACTION_BTN}
+                          >
+                            <Pause size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Retirer ${g.title} de la file`}
+                            title="Retirer de la file"
+                            onClick={() => void run(api.removeUpdateFromQueue(g.id))}
+                            className={ACTION_BTN}
+                          >
+                            <X size={13} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 );
@@ -209,6 +661,8 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
               </div>
               {available.map((g) => {
                 const btnLabel = g.platform === 'epic' && !epicBySteammm ? 'Mettre à jour et jouer' : 'Mettre à jour';
+                const sched = g.update?.scheduledAt ? formatScheduled(g.update.scheduledAt) : null;
+                const dlSize = g.update?.bytesTotal && g.update.bytesTotal > 0 ? g.update.bytesTotal : undefined;
                 return (
                   <div key={g.id} className="flex items-center gap-3">
                     <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
@@ -216,18 +670,32 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                     </div>
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="truncate text-sm font-semibold text-text">{g.title}</span>
-                      <span className="flex items-center gap-1.5 text-xs text-subtle">
+                      <span className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
                         <PlatformBadge platform={g.platform} size={11} />
-                        {g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
+                        {dlSize ? `${formatBytes(dlSize)} à télécharger` : g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
                       </span>
+                      {sched && <span className="text-[11px] text-subtle">Planifiée : {sched}</span>}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => void run(api.update(g.id))}
-                      className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
-                    >
-                      {btnLabel}
-                    </button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {hasActiveDownload && g.platform === 'steam' && (
+                        <button
+                          type="button"
+                          aria-label={`Prioriser ${g.title}`}
+                          title="Passer en tête et lancer immédiatement"
+                          onClick={() => void run(api.prioritizeUpdate(g.id))}
+                          className={ACTION_BTN}
+                        >
+                          <Zap size={13} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void run(api.update(g.id))}
+                        className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
+                      >
+                        {btnLabel}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -236,7 +704,17 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
 
           {finished.length > 0 && (
             <div className="flex flex-col gap-3">
-              <div className="text-xs font-bold tracking-[0.1em] text-subtle">TERMINÉES</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold tracking-[0.1em] text-subtle">TERMINÉES</div>
+                <button
+                  type="button"
+                  onClick={() => void run(api.clearFinishedUpdates())}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-subtle hover:text-text"
+                >
+                  <Trash2 size={11} aria-hidden />
+                  Effacer
+                </button>
+              </div>
               {finished.map((g) => (
                 <div key={g.id} className="flex items-center gap-3">
                   <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
@@ -250,9 +728,23 @@ export function UpdatesPanel({ games, onClose }: { games: Game[]; onClose: () =>
                     <div className="h-1.5 overflow-hidden rounded-full bg-fg/10">
                       <div className="h-full w-full rounded-full bg-recent" />
                     </div>
-                    <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-subtle">
-                      <PlatformBadge platform={g.platform} size={11} />
-                      Terminée · {finishedAgo(g.update!.finishedAt!, now)}
+                    <div className="flex items-center justify-between gap-2 whitespace-nowrap text-xs text-subtle">
+                      <span className="flex items-center gap-1.5">
+                        <PlatformBadge platform={g.platform} size={11} />
+                        Terminée · {finishedAgo(g.update!.finishedAt!, now)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Jouer à ${g.title}`}
+                        onClick={() => {
+                          void run(api.play(g.id));
+                          onClose();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-recent/15 px-2.5 py-0.5 text-[11px] font-bold text-recent hover:bg-recent/25"
+                      >
+                        <Play size={10} aria-hidden />
+                        Jouer
+                      </button>
                     </div>
                   </div>
                 </div>

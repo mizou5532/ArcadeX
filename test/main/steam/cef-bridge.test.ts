@@ -1,0 +1,215 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cefMarkerPath,
+  hasCefMarker,
+  setCefMarker,
+  SteamCefBridge,
+  type CefSocket,
+} from '../../../src/main/steam/cef-bridge';
+
+const tmps: string[] = [];
+afterEach(async () => {
+  while (tmps.length) await rm(tmps.pop()!, { recursive: true, force: true });
+});
+
+class FakeSocket implements CefSocket {
+  readyState = 0;
+  readonly sent: string[] = [];
+  closed = false;
+  private readonly listeners = new Map<string, Set<(ev: { data?: unknown }) => void>>();
+
+  constructor(private readonly onEval?: (expression: string) => unknown) {}
+
+  addEventListener(type: string, listener: (ev: { data?: unknown }) => void): void {
+    let set = this.listeners.get(type);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(type, set);
+    }
+    set.add(listener);
+  }
+
+  removeEventListener(type: string, listener: (ev: { data?: unknown }) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  emit(type: string, ev: { data?: unknown } = {}): void {
+    for (const fn of [...(this.listeners.get(type) ?? [])]) fn(ev);
+  }
+
+  open(): void {
+    this.readyState = 1;
+    this.emit('open');
+  }
+
+  send(data: string): void {
+    this.sent.push(data);
+    const parsed = JSON.parse(data) as { id: number; params?: { expression?: string } };
+    if (this.onEval && parsed.params?.expression) {
+      const val = this.onEval(parsed.params.expression);
+      queueMicrotask(() => {
+        this.emit('message', {
+          data: JSON.stringify({ id: parsed.id, result: { result: { value: val } } }),
+        });
+      });
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.readyState = 3;
+    this.emit('close');
+  }
+}
+
+describe('marqueur CEF (.cef-enable-remote-debugging)', () => {
+  it('crée, détecte et supprime le marqueur dans le dossier Steam', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-cef-'));
+    tmps.push(dir);
+    expect(cefMarkerPath(dir)).toBe(path.join(dir, '.cef-enable-remote-debugging'));
+    expect(await hasCefMarker(dir)).toBe(false);
+    await setCefMarker(dir, true);
+    expect(await hasCefMarker(dir)).toBe(true);
+    await setCefMarker(dir, false);
+    expect(await hasCefMarker(dir)).toBe(false);
+  });
+});
+
+describe('SteamCefBridge', () => {
+  it('découvre SharedJSContext, lit overview + items et exécute toutes les commandes', async () => {
+    const expressions: string[] = [];
+    let sock!: FakeSocket;
+    const bridge = new SteamCefBridge({
+      fetchJson: async (url) => {
+        expect(url).toBe('http://127.0.0.1:8080/json/list');
+        return [
+          { title: 'Steam', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/1' },
+          { title: 'SP Shared JS Context', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/shared' },
+        ];
+      },
+      createWebSocket: (url) => {
+        expect(url).toBe('ws://127.0.0.1:8080/devtools/page/shared');
+        sock = new FakeSocket((expr) => {
+          expressions.push(expr);
+          if (expr.includes('__arcadexDl') && expr.includes('RegisterForDownloadOverview')) {
+            return {
+              ready: true,
+              overview: {
+                update_appid: 960090,
+                update_bytes_downloaded: 500_000_000,
+                update_bytes_to_download: 1_300_000_000,
+                update_network_bytes_per_second: 52_000_000,
+                update_peak_network_bytes_per_second: 65_000_000,
+                update_disc_bytes_per_second: 80_000_000,
+                update_seconds_remaining: 15,
+                update_state: 'Downloading',
+                paused: false,
+                throttling_suspended: false,
+              },
+              items: [
+                { appid: 960090, active: true, downloaded_bytes: 500_000_000, total_bytes: 1_300_000_000, queue_index: 0 },
+                { appid: 2767030, active: false, downloaded_bytes: 0, total_bytes: 2_800_000_000, queue_index: 1 },
+              ],
+              methods: ['QueueAppUpdate', 'SetQueueIndex', 'EnableAllDownloads'],
+            };
+          }
+          return true;
+        });
+        queueMicrotask(() => sock.open());
+        return sock;
+      },
+    });
+
+    const snap = await bridge.poll();
+    expect(bridge.isConnected).toBe(true);
+    expect(snap?.overview?.update_appid).toBe(960090);
+    expect(snap?.items).toHaveLength(2);
+    expect(snap?.methods).toContain('SetQueueIndex');
+
+    expect(await bridge.startUpdate('960090')).toBe(true);
+    expect(await bridge.queueUpdate('2767030')).toBe(true);
+    expect(await bridge.pauseApp('960090', true)).toBe(true);
+    expect(await bridge.pauseApp('960090', false)).toBe(true);
+    expect(await bridge.resumeApp('960090')).toBe(true);
+    expect(await bridge.prioritizeApp('2767030')).toBe(true);
+    expect(await bridge.moveUp('2767030')).toBe(true);
+    expect(await bridge.moveDown('2767030')).toBe(true);
+    expect(await bridge.removeFromQueue('2767030')).toBe(true);
+    expect(await bridge.setAllPaused(true)).toBe(true);
+    expect(await bridge.setAllPaused(false)).toBe(true);
+    expect(await bridge.setThrottlingSuspended(true)).toBe(true);
+    expect(await bridge.setLaunchOnComplete('960090')).toBe(true);
+
+    expect(expressions.some((e) => e.includes('QueueAppUpdate(960090)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('SetQueueIndex(2767030, 0)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('MoveAppUpdateUp(2767030)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('MoveAppUpdateDown(2767030)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('RemoveFromDownloadList(2767030)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('EnableAllDownloads(false)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('SuspendDownloadThrottling(true)'))).toBe(true);
+    expect(expressions.some((e) => e.includes('SetLaunchOnUpdateComplete(960090)'))).toBe(true);
+
+    bridge.dispose();
+    expect(bridge.isConnected).toBe(false);
+    expect(sock.closed).toBe(true);
+  });
+
+  it('refuse toute URL WebSocket non locale et tout appId invalide (sécurité)', async () => {
+    const createWs = vi.fn();
+    const bridge = new SteamCefBridge({
+      fetchJson: async () => [
+        { title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://evil.example:8080/devtools/page/1' },
+      ],
+      createWebSocket: createWs,
+    });
+    expect(await bridge.poll()).toBeNull();
+    expect(createWs).not.toHaveBeenCalled();
+
+    await expect(bridge.startUpdate('123; alert(1)')).rejects.toThrow('invalid-app-id');
+    await expect(bridge.prioritizeApp('')).rejects.toThrow('invalid-app-id');
+    await expect(bridge.pauseApp('0')).rejects.toThrow('invalid-app-id');
+  });
+
+  it('applique un délai entre les échecs de connexion et se reconnecte après resetBackoff ou fermeture', async () => {
+    let clock = 0;
+    let available = false;
+    const fetchJson = vi.fn(async () => {
+      if (!available) throw new Error('ECONNREFUSED');
+      return [{ title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/1' }];
+    });
+    let activeSock: FakeSocket | null = null;
+    const bridge = new SteamCefBridge({
+      fetchJson,
+      now: () => clock,
+      retryBackoffMs: 5_000,
+      createWebSocket: () => {
+        const s = new FakeSocket(() => ({ ready: true, overview: null, items: [], methods: [] }));
+        activeSock = s;
+        queueMicrotask(() => s.open());
+        return s;
+      },
+    });
+
+    expect(await bridge.poll()).toBeNull();
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+
+    // Encore dans le backoff : pas d'appel réseau supplémentaire.
+    clock += 2_000;
+    expect(await bridge.poll()).toBeNull();
+    expect(fetchJson).toHaveBeenCalledTimes(1);
+
+    // resetBackoff force un nouvel essai immédiat.
+    available = true;
+    bridge.resetBackoff();
+    expect(await bridge.poll()).toEqual({ overview: null, items: [], methods: [] });
+    expect(bridge.isConnected).toBe(true);
+
+    // Si Steam redémarre et ferme le socket, isConnected retombe proprement à false.
+    activeSock!.close();
+    expect(bridge.isConnected).toBe(false);
+  });
+});

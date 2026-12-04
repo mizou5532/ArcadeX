@@ -985,7 +985,9 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     const log: string[] = [];
     const quiet = vi.fn(async () => undefined);
     let acfStatus: 'available' | 'up-to-date' = 'available';
+    let clock = Date.parse('2026-12-01T12:00:00Z');
     const { storage, service } = setup({
+      now: () => new Date(clock),
       steamPath: async () => '/steam',
       readSteamApps: async () => [
         { appId: '1', name: 'Jeu 1', installPath: '/lib/steamapps/common/j1', sizeOnDisk: 1, update: { status: acfStatus } },
@@ -1004,9 +1006,9 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     });
     await service.updateSteam(['steam:1', 'steam:2']);
     expect(quiet).toHaveBeenCalledTimes(1);
-    expect(quiet).toHaveBeenCalledWith('steam://install/1', '/steam', expect.any(Boolean));
+    expect(quiet).toHaveBeenCalledWith('steam://validate/1', '/steam', expect.any(Boolean));
     let s = await service.snapshot();
-    expect(s.games.find((g) => g.id === 'steam:2')!.update).toEqual({ status: 'queued' });
+    expect(s.games.find((g) => g.id === 'steam:2')!.update).toMatchObject({ status: 'queued', queuePosition: 1 });
 
     log.push('[x] AppID 1 update started : download 0/800, store 0/0, reuse 0/0, delta 0/0, stage 0/1000');
     await service.tickSteamUpdates();
@@ -1017,10 +1019,18 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     log.push('[x] AppID 1 finished update, 1 mounted depots');
     await service.tickSteamUpdates();
     await service.idle();
-    expect(quiet).toHaveBeenLastCalledWith('steam://install/2', '/steam', expect.any(Boolean));
+    // Délai de stabilisation (1,5 s) avant d'envoyer la commande suivante à Steam.
+    clock += 1_600;
+    await service.tickSteamUpdates();
+    await service.idle();
+    expect(quiet).toHaveBeenLastCalledWith('steam://validate/2', '/steam', expect.any(Boolean));
     s = await service.snapshot();
     // Terminée : reste visible un moment dans le panneau (« Terminée »).
     expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date', finishedAt: expect.any(String) });
+    // Effacer la liste des terminées nettoie finishedAt.
+    await service.clearFinishedUpdates();
+    s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date' });
   });
 
   it('suit aussi une mise à jour que Steam fait de lui-même (vérification estimée, puis téléchargement)', async () => {
@@ -1142,7 +1152,7 @@ describe('LibraryService — mises à jour Epic par Legendary (n° 69)', () => {
     await service.updateEpic('epic:Fort');
     expect(epicUpdater.update).toHaveBeenCalledWith('Fort', expect.any(Function));
     expect(seen).toContain('downloading');
-    expect((await service.snapshot()).games[0].update).toEqual({ status: 'up-to-date' });
+    expect((await service.snapshot()).games[0].update).toMatchObject({ status: 'up-to-date', finishedAt: expect.any(String), source: 'epic' });
   });
 
   it('remet l’état d’avant si la mise à jour échoue', async () => {
@@ -1153,5 +1163,114 @@ describe('LibraryService — mises à jour Epic par Legendary (n° 69)', () => {
     expect((await service.snapshot()).games[0].update).toEqual({ status: 'available' });
     service.cancelEpicUpdate('epic:Fort');
     expect(epicUpdater.cancel).toHaveBeenCalledWith('Fort');
+  });
+});
+
+describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', () => {
+  it('active le marqueur CEF, redémarre Steam avec -cef-enable-debugging et refuse si un jeu Steam tourne', async () => {
+    let runningApp: string | null = '960090';
+    let marker = false;
+    const restartSteam = vi.fn(async () => undefined);
+    const { service } = setup({
+      steamPath: async () => '/steam',
+      runningSteamAppId: async () => runningApp,
+      hasCefMarker: async () => marker,
+      setCefMarker: async (_p, enabled) => {
+        marker = enabled;
+      },
+      restartSteam,
+      steamLog: async () => [],
+      steamCef: {
+        isConnected: false,
+        poll: async () => (marker ? { overview: null, items: [], methods: [] } : null),
+        startUpdate: async () => true,
+        queueUpdate: async () => true,
+        pauseApp: async () => true,
+        resumeApp: async () => true,
+        prioritizeApp: async () => true,
+        moveUp: async () => true,
+        moveDown: async () => true,
+        removeFromQueue: async () => true,
+        setAllPaused: async () => true,
+        setThrottlingSuspended: async () => true,
+        setLaunchOnComplete: async () => true,
+        dispose: () => undefined,
+      },
+    });
+
+    // Un jeu Steam tourne : impossible de redémarrer Steam.
+    await expect(service.setSteamDirectControl(true, true)).rejects.toThrow('steam-game-running');
+    expect(restartSteam).not.toHaveBeenCalled();
+
+    // Jeu fermé : écrit le marqueur, redémarre avec -cef-enable-debugging et se connecte.
+    runningApp = null;
+    const res = await service.setSteamDirectControl(true, true);
+    expect(marker).toBe(true);
+    expect(restartSteam).toHaveBeenCalledWith('/steam', ['-cef-enable-debugging']);
+    expect(res).toEqual({ cefMarkerPresent: true, connected: true });
+    expect((await service.snapshot()).downloads).toMatchObject({ mode: 'cef', cefMarkerPresent: true });
+
+    // Désactivation sans redémarrage : supprime le marqueur.
+    await service.setSteamDirectControl(false, false);
+    expect(marker).toBe(false);
+  });
+
+  it('relaie pause/reprise/priorité/déplacement/débridage/lancement auto vers la file Steam', async () => {
+    const cef = {
+      isConnected: true,
+      poll: vi.fn(async () => ({
+        overview: { update_appid: 1, update_state: 'Downloading', update_network_bytes_per_second: 10_000_000 },
+        items: [
+          { appid: 1, active: true, downloaded_bytes: 100, total_bytes: 1000, queue_index: 0 },
+          { appid: 2, active: false, downloaded_bytes: 0, total_bytes: 2000, queue_index: 1 },
+        ],
+        methods: ['QueueAppUpdate', 'SetQueueIndex'],
+      })),
+      startUpdate: vi.fn(async () => true),
+      queueUpdate: vi.fn(async () => true),
+      pauseApp: vi.fn(async () => true),
+      resumeApp: vi.fn(async () => true),
+      prioritizeApp: vi.fn(async () => true),
+      moveUp: vi.fn(async () => true),
+      moveDown: vi.fn(async () => true),
+      removeFromQueue: vi.fn(async () => true),
+      setAllPaused: vi.fn(async () => true),
+      setThrottlingSuspended: vi.fn(async () => true),
+      setLaunchOnComplete: vi.fn(async () => true),
+      dispose: vi.fn(),
+    };
+    const { storage, service } = setup({
+      steamPath: async () => '/steam',
+      steamLog: async () => [],
+      steamCef: cef,
+      hasCefMarker: async () => true,
+    });
+    await storage.writeCache({
+      games: [game('steam:1', { installed: true }), game('steam:2', { installed: true })],
+      refreshedAt: null,
+    });
+    await service.tickSteamUpdates();
+
+    await service.pauseUpdate('steam:1');
+    expect(cef.pauseApp).toHaveBeenCalledWith('1', false);
+    await service.resumeUpdate('steam:1');
+    expect(cef.resumeApp).toHaveBeenCalledWith('1');
+    await service.prioritizeUpdate('steam:2');
+    expect(cef.prioritizeApp).toHaveBeenCalledWith('2');
+    await service.moveUpdateInQueue('steam:2', 'up');
+    expect(cef.moveUp).toHaveBeenCalledWith('2');
+    await service.setDownloadThrottling(true);
+    expect(cef.setThrottlingSuspended).toHaveBeenCalledWith(true);
+    await service.setLaunchOnUpdateComplete('steam:1');
+    expect(cef.setLaunchOnComplete).toHaveBeenCalledWith('1');
+    await service.pauseAllUpdates();
+    expect(cef.setAllPaused).toHaveBeenCalledWith(true);
+    await service.resumeAllUpdates();
+    expect(cef.setAllPaused).toHaveBeenCalledWith(false);
+    await service.removeUpdateFromQueue('steam:2');
+    expect(cef.removeFromQueue).toHaveBeenCalledWith('2');
+
+    service.dispose();
+    expect(cef.dispose).toHaveBeenCalled();
   });
 });

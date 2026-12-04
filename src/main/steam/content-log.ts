@@ -14,15 +14,20 @@ import type { UpdatePhase } from '@shared/types';
  *   [2026-11-28 20:01:12] AppID 440 scheduler finished : staying in schedule (result Suspended, state 0xe)
  */
 export type ContentLogEvent =
-  | { kind: 'started'; appId: string; download: number; stage: number }
+  | { kind: 'started'; appId: string; download: number; stage: number; downloadDone?: number; stageDone?: number }
   | { kind: 'phase'; appId: string; phase: UpdatePhase }
   | { kind: 'rate'; bytesPerSecond: number }
   | { kind: 'finished'; appId: string }
-  | { kind: 'suspended'; appId: string }
-  /** Steam s'occupe du jeu (file, mise à jour lancée) sans étape précise. */
-  | { kind: 'activity'; appId: string };
+  | { kind: 'suspended'; appId: string; reason?: 'disabled' | 'priority' }
+  | { kind: 'error'; appId: string; reason: string }
+  /** Steam a reporté ou simplement mis en file planifiée (ne signifie PAS que le téléchargement a démarré). */
+  | { kind: 'delayed'; appId: string }
+  /** Steam s'occupe réellement du jeu (Update Running) sans étape plus précise. */
+  | { kind: 'activity'; appId: string }
+  /** Steam vient de redémarrer ou de changer de compte. */
+  | { kind: 'client_restart' };
 
-const total = (s: string): number => Number(s.split('/')[1] ?? 0) || 0;
+const part = (s: string, idx: 0 | 1): number => Number(s.split('/')[idx] ?? 0) || 0;
 
 /** Étape Steam d'après la liste « Running Update,Downloading,Staging, » (la plus avancée gagne). */
 function phaseOf(flags: string): UpdatePhase | null {
@@ -36,7 +41,18 @@ function phaseOf(flags: string): UpdatePhase | null {
 
 export function parseContentLogLine(line: string): ContentLogEvent | null {
   let m = /AppID (\d+) update started : download (\d+\/\d+),.*?stage (\d+\/\d+)/.exec(line);
-  if (m) return { kind: 'started', appId: m[1], download: total(m[2]), stage: total(m[3]) };
+  if (m) {
+    const downloadDone = part(m[2], 0);
+    const stageDone = part(m[3], 0);
+    return {
+      kind: 'started',
+      appId: m[1],
+      download: part(m[2], 1),
+      stage: part(m[3], 1),
+      ...(downloadDone > 0 ? { downloadDone } : {}),
+      ...(stageDone > 0 ? { stageDone } : {}),
+    };
+  }
   m = /AppID (\d+) App update changed : (.*)$/.exec(line);
   if (m) {
     const phase = phaseOf(m[2]);
@@ -48,12 +64,37 @@ export function parseContentLogLine(line: string): ContentLogEvent | null {
   if (m) return { kind: 'rate', bytesPerSecond: Math.round((Number(m[1]) * 1_000_000) / 8) };
   m = /AppID (\d+) finished update/.exec(line);
   if (m) return { kind: 'finished', appId: m[1] };
-  m = /AppID (\d+) scheduler finished : removed from schedule \(result No Error/.exec(line);
-  if (m) return { kind: 'finished', appId: m[1] };
-  m = /AppID (\d+) scheduler finished : staying in schedule \(result Suspended/.exec(line);
-  if (m) return { kind: 'suspended', appId: m[1] };
-  m = /AppID (\d+) (?:state changed : .*Update (?:Queued|Running|Started)|scheduler update|update prefetch)/.exec(line);
-  if (m) return { kind: 'activity', appId: m[1] };
+  m = /AppID (\d+) scheduler finished : removed from schedule \(result ([^,)]+)/.exec(line);
+  if (m) {
+    const res = m[2].trim();
+    if (res === 'No Error') return { kind: 'finished', appId: m[1] };
+    if (res === 'Suspended') return { kind: 'suspended', appId: m[1] };
+    return { kind: 'error', appId: m[1], reason: res };
+  }
+  m = /AppID (\d+) update canceled : (.+)$/.exec(line);
+  if (m) {
+    const raw = m[2].trim();
+    if (/Disabled\s*\(Suspended\)/i.test(raw)) return { kind: 'suspended', appId: m[1], reason: 'disabled' };
+    if (/Priority\s*\(Suspended\)/i.test(raw)) return { kind: 'suspended', appId: m[1], reason: 'priority' };
+    if (/Suspended/i.test(raw)) return { kind: 'suspended', appId: m[1] };
+    return { kind: 'error', appId: m[1], reason: raw };
+  }
+  m = /AppID (\d+) scheduler finished : staying in schedule \(result ([^,)]+)/.exec(line);
+  if (m) {
+    const res = m[2].trim();
+    if (res === 'Suspended') return { kind: 'suspended', appId: m[1] };
+    if (res !== 'No Error') return { kind: 'error', appId: m[1], reason: res };
+  }
+  // Steam reporte souvent les MAJ des jeux peu joués : ne JAMAIS confondre avec un démarrage réel.
+  m = /AppID (\d+) .*Update delayed for/i.exec(line);
+  if (m) return { kind: 'delayed', appId: m[1] };
+  m = /AppID (\d+) state changed : (.*)$/.exec(line);
+  if (m) {
+    if (/Update Running/.test(m[2])) return { kind: 'activity', appId: m[1] };
+    if (/Update Queued/.test(m[2])) return { kind: 'delayed', appId: m[1] };
+    return null;
+  }
+  if (/Client version:\s*\d+/i.test(line)) return { kind: 'client_restart' };
   return null;
 }
 

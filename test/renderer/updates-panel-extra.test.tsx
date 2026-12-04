@@ -74,4 +74,125 @@ describe('mises à jour (n° 67, 68)', () => {
     expect(screen.getAllByText('Jeu steam:10').length).toBeGreaterThan(0);
     expect(screen.getByText(/Terminée · à l'instant/)).toBeInTheDocument();
   });
+
+  it('affiche les KPI réseau/pic/disque, le graphique en direct et toutes les commandes de contrôle', async () => {
+    const user = userEvent.setup();
+    const pauseSpy = vi.spyOn(api, 'pauseUpdate').mockResolvedValue();
+    const resumeSpy = vi.spyOn(api, 'resumeUpdate').mockResolvedValue();
+    const prioSpy = vi.spyOn(api, 'prioritizeUpdate').mockResolvedValue();
+    const moveSpy = vi.spyOn(api, 'moveUpdateInQueue').mockResolvedValue();
+    const removeSpy = vi.spyOn(api, 'removeUpdateFromQueue').mockResolvedValue();
+    const pauseAllSpy = vi.spyOn(api, 'pauseAllUpdates').mockResolvedValue();
+    const resumeAllSpy = vi.spyOn(api, 'resumeAllUpdates').mockResolvedValue();
+    const throttleSpy = vi.spyOn(api, 'setDownloadThrottling').mockResolvedValue();
+    const launchSpy = vi.spyOn(api, 'setLaunchOnUpdateComplete').mockResolvedValue();
+    const clearSpy = vi.spyOn(api, 'clearFinishedUpdates').mockResolvedValue();
+    const playSpy = vi.spyOn(api, 'play').mockResolvedValue();
+
+    render(
+      <UpdatesPanel
+        onClose={() => undefined}
+        downloads={{
+          mode: 'cef',
+          cefMarkerPresent: true,
+          allPaused: false,
+          throttlingSuspended: false,
+          activeGameId: 'steam:960090',
+          networkBytesPerSecond: 42_000_000,
+          peakNetworkBytesPerSecond: 58_000_000,
+          diskBytesPerSecond: 75_000_000,
+          sessionDownloadedBytes: 2_500_000_000,
+          history: [
+            { t: 1000, net: 20_000_000, disk: 30_000_000 },
+            { t: 2500, net: 42_000_000, disk: 75_000_000 },
+          ],
+        }}
+        games={[
+          g('steam:960090', {
+            status: 'downloading',
+            phase: 'downloading',
+            bytesDone: 650_000_000,
+            bytesTotal: 1_300_000_000,
+            stagedBytes: 300_000_000,
+            stageTotal: 1_500_000_000,
+            bytesPerSecond: 42_000_000,
+            peakBytesPerSecond: 58_000_000,
+            diskBytesPerSecond: 75_000_000,
+            etaSeconds: 15,
+            lanPeer: 'SALON-PC',
+            queuePosition: 0,
+            source: 'cef',
+          }),
+          g('steam:2767030', { status: 'queued', queuePosition: 1, bytesTotal: 2_800_000_000, source: 'cef' }),
+          g('steam:440', { status: 'paused', bytesDone: 100_000_000, bytesTotal: 500_000_000, error: "Steam n'a pas démarré la mise à jour" }),
+          g('steam:570', { status: 'available', bytesTotal: 1_100_000_000, scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }),
+          g('steam:10', { status: 'up-to-date', finishedAt: new Date().toISOString() }),
+        ]}
+      />,
+    );
+
+    // Badge mode direct + KPIs + graphique SVG
+    expect(screen.getByText('Contrôle direct')).toBeInTheDocument();
+    expect(screen.getByText('RÉSEAU')).toBeInTheDocument();
+    expect(screen.getByText('PIC')).toBeInTheDocument();
+    expect(screen.getByText('DISQUE')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Graphique des débits réseau et disque' })).toBeInTheDocument();
+    expect(screen.getByText(/LAN · SALON-PC/)).toBeInTheDocument();
+    expect(screen.getByText(/Disque 20 %/)).toBeInTheDocument();
+    expect(screen.getByText(/Planifiée :/)).toBeInTheDocument();
+    expect(screen.getByText(/à télécharger/)).toBeInTheDocument();
+
+    // Commandes globales
+    await user.click(screen.getByRole('button', { name: /Débrider/ }));
+    expect(throttleSpy).toHaveBeenCalledWith(true);
+    await user.click(screen.getByRole('button', { name: /Pause tout/ }));
+    expect(pauseAllSpy).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /Reprendre tout/ }));
+    expect(resumeAllSpy).toHaveBeenCalled();
+
+    // Commandes par jeu
+    await user.click(screen.getByRole('button', { name: 'Mettre en pause Jeu steam:960090' }));
+    expect(pauseSpy).toHaveBeenCalledWith('steam:960090');
+    await user.click(screen.getByRole('button', { name: 'Lancer Jeu steam:960090 à la fin' }));
+    expect(launchSpy).toHaveBeenCalledWith('steam:960090');
+    await user.click(screen.getByRole('button', { name: 'Prioriser Jeu steam:2767030' }));
+    expect(prioSpy).toHaveBeenCalledWith('steam:2767030');
+    await user.click(screen.getByRole('button', { name: 'Monter Jeu steam:2767030 dans la file' }));
+    expect(moveSpy).toHaveBeenCalledWith('steam:2767030', 'up');
+    await user.click(screen.getByRole('button', { name: 'Retirer Jeu steam:2767030 de la file' }));
+    expect(removeSpy).toHaveBeenCalledWith('steam:2767030');
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(resumeSpy).toHaveBeenCalledWith('steam:440');
+
+    // Terminées : Effacer + Jouer
+    await user.click(screen.getByRole('button', { name: /Effacer/ }));
+    expect(clearSpy).toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Jouer à Jeu steam:10' }));
+    expect(playSpy).toHaveBeenCalledWith('steam:10');
+  });
+
+  it('propose le bouton 1-clic pour activer le contrôle direct Steam en mode standard', async () => {
+    const user = userEvent.setup();
+    const directSpy = vi.spyOn(api, 'setSteamDirectControl').mockResolvedValue({ cefMarkerPresent: true, connected: true });
+    render(
+      <UpdatesPanel
+        onClose={() => undefined}
+        downloads={{
+          mode: 'fallback',
+          cefMarkerPresent: false,
+          allPaused: false,
+          throttlingSuspended: false,
+          networkBytesPerSecond: 0,
+          peakNetworkBytesPerSecond: 0,
+          diskBytesPerSecond: 0,
+          sessionDownloadedBytes: 0,
+          history: [],
+        }}
+        games={[g('steam:960090', { status: 'available' })]}
+      />,
+    );
+    expect(screen.getByText('Standard')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Activer' }));
+    expect(directSpy).toHaveBeenCalledWith(true, true);
+  });
 });

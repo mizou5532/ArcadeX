@@ -1,27 +1,24 @@
-import type { UpdatePhase, UpdateState } from '@shared/types';
+import type { DownloadMonitorState, DownloadSpeedSample, UpdatePhase, UpdateState } from '@shared/types';
+import type { CefDownloadItem, CefDownloadOverview, CefDownloadsSnapshot, SteamCefBridgeLike } from './cef-bridge';
 import { parseContentLogLine } from './content-log';
 
 /**
- * Suivi des mises à jour et installations Steam.
+ * Suivi et contrôle des mises à jour et installations Steam (double moteur).
  *
- * 1. File des mises à jour lancées depuis ArcadeX. Steam ne gère bien qu'une mise à jour demandée à
- *    la fois : chaque `steam://validate` envoyé suspend la précédente (constaté dans content_log.txt).
- *    ArcadeX envoie donc la suivante seulement quand Steam a fini la précédente.
- * 2. Suivi passif de tout ce que Steam fait de lui-même (mise à jour automatique, installation ou
- *    clic dans Steam) : dès que le journal en parle, la progression s'affiche aussi.
- *
- * Mesures (Steam n'expose aucune progression en direct ; on recoupe plusieurs sources) :
- *  - étape, tailles et fin : journal de Steam (`content_log.txt`) — « download » = données à
- *    télécharger (ce que Steam affiche en « Downloading data »), « stage » = fichiers à installer ;
- *  - téléchargement : octets reçus par le réseau depuis le début (Windows), sinon débit noté dans le
- *    journal × temps écoulé ;
- *  - installation : octets écrits par Steam depuis le début de l'étape (Windows) ;
- *  - vérification : octets lus par Steam rapportés à la taille du jeu ;
- *  - recalage : dès que Steam réécrit son manifeste (`BytesDownloaded`, `BytesStaged`), ses chiffres
- *    remplacent l'estimation.
- * La taille du dossier de téléchargement n'est PAS utilisée : Steam réserve d'avance la place de tous
- * les fichiers d'une installation, le dossier fait donc presque sa taille finale dès le début.
- * Une estimation ne dépasse jamais 99 % : seule la fin annoncée par Steam vaut 100 %.
+ * 1. Mode direct Steam (CEF `SharedJSContext` sur `127.0.0.1:8080`, activé par le fichier
+ *    `.cef-enable-remote-debugging`) :
+ *    - télémétrie exacte en direct (octets réseau, staging disque, débit, pic, ETA, erreurs, LAN) ;
+ *    - contrôle instantané de la file Steam : démarrer, mettre en pause individuellement ou tout,
+ *      prioriser un jeu, réordonner, retirer, débrider la bande passante, lancer à la fin.
+ * 2. Mode standard (sans configuration, repli automatique si CEF est indisponible ou déconnecté) :
+ *    - envoie directement `steam://validate/<appId>` pour les mises à jour de jeux déjà installés
+ *      (`steam://install` est ignoré par Steam pour une mise à jour planifiée) ;
+ *    - ne confond jamais `Update Queued` / `Update delayed` avec un démarrage réel ;
+ *    - laisse un délai de stabilisation (1,5 s) entre deux jeux consécutifs ;
+ *    - réessaie automatiquement jusqu'à 2 fois si Steam reste silencieux, puis affiche une erreur
+ *      claire avec bouton « Réessayer » au lieu de rester bloqué à 0 % ;
+ *    - recoupe `content_log.txt`, compteurs I/O réseau+disque et manifestes ACF pour afficher
+ *      débits, pic, activité disque, ETA et historique graphique.
  */
 export interface SteamIo {
   /** Octets lus depuis le disque par Steam depuis son lancement. */
@@ -42,8 +39,8 @@ export interface AcfProgress {
 
 export interface SteamQueueDeps {
   /**
-   * Demande la mise à jour à Steam (discrètement). `install` d'abord (pas de vérification de tous les
-   * fichiers) ; `validate` en repli si Steam ne réagit pas (vérifie tout le jeu puis met à jour).
+   * Demande la mise à jour à Steam (discrètement). En mode standard, `validate` est envoyé
+   * directement pour les mises à jour de jeux installés afin que Steam démarre immédiatement.
    */
   trigger(appId: string, how: 'install' | 'validate'): Promise<void>;
   /**
@@ -65,12 +62,17 @@ export interface SteamQueueDeps {
   appProgress?(appId: string): Promise<AcfProgress | null>;
   /** Taille du jeu sur le disque (référence de la vérification des fichiers). */
   installedSize?(appId: string): Promise<number>;
+  /** Pont CEF optionnel pour le contrôle direct de Steam. */
+  cef?: SteamCefBridgeLike;
+  /** Vérifie la présence du marqueur `.cef-enable-remote-debugging` dans le dossier Steam. */
+  cefMarkerPresent?: () => Promise<boolean>;
   now?: () => number;
 }
 
 interface Tracked {
   appId: string;
   lastActivity: number;
+  startedAt: string;
   phase: UpdatePhase;
   /** Données à télécharger / fichiers à installer annoncés par Steam. */
   downloadTotal?: number;
@@ -78,19 +80,25 @@ interface Tracked {
   /** Estimations en cours. */
   downloaded: number;
   staged: number;
-  /** Débit lissé (octets/s) de l'étape en cours. */
+  /** Débit lissé (octets/s) de l'étape en cours, pic et activité disque. */
   rate?: number;
+  peakRate?: number;
+  diskRate?: number;
   /** Dernière mesure appliquée à ce jeu. */
   lastT?: number;
   acf?: AcfProgress;
   acfAt?: number;
-  /** Lancée par ArcadeX : commande envoyée ; `seen` : Steam a parlé du jeu dans son journal depuis. */
-  how?: 'install' | 'validate';
+  /** Commande envoyée par ArcadeX ; `seen` : Steam a réellement commencé le travail. */
+  how?: 'none' | 'install' | 'validate';
   seen: boolean;
-  /** Délai sans nouvelles avant le repli `validate` (plus long après un redémarrage de Steam). */
+  /** Nombre de tentatives automatiques déjà effectuées quand Steam reste silencieux. */
+  retries: number;
+  /** Délai sans nouvelles avant réessai (plus long après un redémarrage Steam / `installInApp`). */
   grace: number;
-  /** Steam a suspendu cette mise à jour (il la reprendra plus tard). */
+  /** Steam a suspendu cette mise à jour (ou l'utilisateur l'a mise en pause). */
   suspended?: boolean;
+  /** Erreur signalée par Steam. */
+  error?: string;
   /** Vérification des fichiers : lecture de Steam au début, taille du jeu, octets relus. */
   verify?: { base: number; total: number; done: number };
   lastUpToDateCheck?: number;
@@ -98,6 +106,12 @@ interface Tracked {
 
 /** Sans nouvelle du jeu pendant ce délai, on vérifie le manifeste (rien à faire / déjà fini). */
 const QUIET_CHECK_MS = 20_000;
+/** Délai avant un réessai automatique `validate` si Steam ne réagit pas au démarrage. */
+const RETRY_MS = 12_000;
+/** Nombre maximal de réessais automatiques si Steam reste silencieux. */
+const MAX_RETRIES = 2;
+/** Pause de stabilisation après la fin d'un jeu avant de lancer le suivant dans Steam. */
+const NEXT_SETTLE_MS = 1_500;
 /** Lecture des manifestes au plus une fois par ce délai et par jeu. */
 const UP_TO_DATE_EVERY_MS = 10_000;
 /** Au-delà, on abandonne ce jeu (Steam l'a peut-être mis en pause) et on passe au suivant. */
@@ -106,15 +120,49 @@ const STALL_MS = 15 * 60_000;
 const IO_SAMPLE_MS = 3_000;
 /** Lecture du manifeste du jeu suivi au plus une fois par ce délai. */
 const ACF_SAMPLE_MS = 5_000;
+/** Vérification de la présence du marqueur CEF au plus toutes les 10 s. */
+const MARKER_CHECK_MS = 10_000;
+/** Taille maximale de l'historique glissant de débits pour le graphique. */
+const MAX_HISTORY = 60;
 /** Une estimation ne dépasse pas cette part du total. */
 const MAX_ESTIMATE = 0.99;
 
 const ACTIVE: ReadonlySet<UpdatePhase> = new Set<UpdatePhase>(['verifying', 'preallocating', 'downloading', 'installing']);
 
+function formatSteamError(raw: string): string {
+  const s = raw.trim();
+  if (/disk\s*full|not enough disk/i.test(s)) return 'Espace disque insuffisant';
+  if (/no connection|network|connection/i.test(s)) return 'Connexion à Steam interrompue';
+  if (/disk\s*write|write\s*error|missing file privileges/i.test(s)) return 'Erreur d’écriture sur le disque';
+  if (/corrupt/i.test(s)) return 'Fichiers corrompus détectés';
+  if (/content servers unreachable/i.test(s)) return 'Serveurs de contenu Steam injoignables';
+  return s || 'Erreur Steam';
+}
+
+function mapCefStateToPhase(state?: string): UpdatePhase {
+  if (!state) return 'downloading';
+  if (/commit|stopping|finish/i.test(state)) return 'finishing';
+  if (/download/i.test(state)) return 'downloading';
+  if (/stag|patch|install|unpack/i.test(state)) return 'installing';
+  if (/verif|validat/i.test(state)) return 'verifying';
+  if (/prealloc|alloc|config/i.test(state)) return 'preallocating';
+  return 'downloading';
+}
+
+function validEta(seconds?: number): number | undefined {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return undefined;
+  if (seconds <= 0 || seconds > 86_400 * 30) return undefined;
+  return Math.round(seconds);
+}
+
 export class SteamUpdateQueue {
   private readonly waiting: string[] = [];
   /** Jeux mis en file dont Steam s'occupe déjà (installation préparée par ArcadeX) : pas de commande. */
   private readonly noTrigger = new Map<string, number>();
+  /** Jeux mis en pause individuellement dans la file de repli. */
+  private readonly pausedApps = new Set<string>();
+  /** Jeux en échec explicite (Steam n'a pas démarré après les réessais). */
+  private readonly failed = new Map<string, { error: string; at: number }>();
   private current: Tracked | null = null;
   /** Ce que Steam fait de lui-même (pas lancé par ArcadeX). */
   private readonly external = new Map<string, Tracked>();
@@ -128,6 +176,28 @@ export class SteamUpdateQueue {
   private ioOk = false;
   private busy = false;
   private paused = false;
+  private nextStartAt = 0;
+
+  // État CEF (moteur direct)
+  private cefConnected = false;
+  private cefMarker = false;
+  private cefMarkerCheckedAt = Number.NEGATIVE_INFINITY;
+  private cefOwnedApps = new Set<string>();
+  private cefActiveOrQueued = new Set<string>();
+  private cefPausedByUser = new Set<string>();
+  private cefThrottlingSuspended = false;
+  private cefAllPaused = false;
+  private lastCefSnap: CefDownloadsSnapshot | null = null;
+
+  // Télémétrie globale (session + sparkline)
+  private readonly history: DownloadSpeedSample[] = [];
+  private readonly lastBytesByApp = new Map<string, number>();
+  private sessionDownloadedBytes = 0;
+  private peakNetworkBytesPerSecond = 0;
+  private currentNetworkBytesPerSecond = 0;
+  private currentDiskBytesPerSecond = 0;
+  private activeAppId: string | undefined;
+
   private readonly ready: Promise<void>;
 
   constructor(private readonly deps: SteamQueueDeps) {
@@ -145,7 +215,7 @@ export class SteamUpdateQueue {
   private replay(lines: string[]): void {
     for (const line of lines) {
       const e = parseContentLogLine(line);
-      if (!e || e.kind === 'rate') continue;
+      if (!e || e.kind === 'rate' || e.kind === 'client_restart') continue;
       if (e.kind === 'started') this.rememberTotals(e.appId, e.download, e.stage);
       else if (e.kind === 'finished') this.knownTotals.delete(e.appId);
     }
@@ -156,36 +226,269 @@ export class SteamUpdateQueue {
   }
 
   get isPaused(): boolean {
-    return this.paused;
+    return this.cefConnected ? this.cefAllPaused : this.paused;
+  }
+
+  get isCefConnected(): boolean {
+    return this.cefConnected;
   }
 
   /** Jeux lancés par ArcadeX, en cours ou en attente (dans l'ordre). */
   get pending(): string[] {
+    if (this.cefConnected) return [...this.cefActiveOrQueued];
     return [...(this.current ? [this.current.appId] : []), ...this.waiting];
   }
 
   /** Jeux suivis en ce moment (file d'ArcadeX et ce que Steam fait de lui-même). */
   get tracked(): string[] {
+    if (this.cefConnected) return [...this.cefActiveOrQueued];
     return [...this.pending, ...this.external.keys()];
   }
 
   has(appId: string): boolean {
+    if (this.cefConnected && this.cefActiveOrQueued.has(appId)) return true;
     return this.current?.appId === appId || this.waiting.includes(appId);
+  }
+
+  /** État global temps réel exposé au panneau des mises à jour (graphique, KPI, mode direct). */
+  getMonitorState(): DownloadMonitorState {
+    return {
+      mode: this.cefConnected ? 'cef' : 'fallback',
+      cefMarkerPresent: this.cefMarker,
+      allPaused: this.isPaused,
+      throttlingSuspended: this.cefConnected ? this.cefThrottlingSuspended : false,
+      ...(this.activeAppId ? { activeGameId: `steam:${this.activeAppId}` } : {}),
+      networkBytesPerSecond: Math.round(this.currentNetworkBytesPerSecond),
+      peakNetworkBytesPerSecond: Math.round(this.peakNetworkBytesPerSecond),
+      diskBytesPerSecond: Math.round(this.currentDiskBytesPerSecond),
+      sessionDownloadedBytes: Math.round(this.sessionDownloadedBytes),
+      history: this.history.map((s) => ({ ...s })),
+    };
+  }
+
+  /** Force la vérification du marqueur `.cef-enable-remote-debugging` (ex. après bascule dans Réglages). */
+  async refreshCefStatus(): Promise<{ cefMarkerPresent: boolean; connected: boolean }> {
+    if (this.deps.cefMarkerPresent) {
+      this.cefMarker = await this.deps.cefMarkerPresent().catch(() => false);
+      this.cefMarkerCheckedAt = this.now();
+    }
+    if (this.deps.cef) {
+      const snap = await this.deps.cef.poll().catch(() => null);
+      if (snap) {
+        this.applyCefSnapshot(snap, this.now());
+      } else {
+        this.cefConnected = false;
+      }
+    }
+    return { cefMarkerPresent: this.cefMarker, connected: this.cefConnected };
   }
 
   /** N° 89 : suspend le démarrage des mises à jour en attente pendant qu'un jeu tourne. */
   pause(): void {
     if (this.paused) return;
     this.paused = true;
-    for (const id of this.waiting) this.deps.onState(id, { status: 'paused' });
+    this.emitWaitingPositions();
   }
 
   /** N° 89 : reprend la file des mises à jour en attente en fin de partie. */
   async resume(): Promise<void> {
     if (!this.paused) return;
     this.paused = false;
-    for (const id of this.waiting) this.deps.onState(id, { status: 'queued' });
-    if (!this.current) await this.startNext();
+    this.emitWaitingPositions();
+    if (!this.current && this.now() >= this.nextStartAt) await this.startNext();
+  }
+
+  /** Met en pause toutes les mises à jour (CEF : pause Steam réelle ; repli : pause la file). */
+  async pauseAll(): Promise<void> {
+    this.pause();
+    if (this.cefConnected && this.deps.cef) {
+      const ok = await this.deps.cef.setAllPaused(true).catch(() => false);
+      if (ok) {
+        this.cefAllPaused = true;
+        await this.syncCefNow();
+      }
+    }
+  }
+
+  /** Reprend toutes les mises à jour en pause. */
+  async resumeAll(): Promise<void> {
+    this.pausedApps.clear();
+    this.cefPausedByUser.clear();
+    this.failed.clear();
+    if (this.cefConnected && this.deps.cef) {
+      this.paused = false;
+      const ok = await this.deps.cef.setAllPaused(false).catch(() => false);
+      if (ok) {
+        this.cefAllPaused = false;
+        await this.syncCefNow();
+      }
+      return;
+    }
+    this.paused = false;
+    this.emitWaitingPositions();
+    if (this.current?.suspended) {
+      await this.resumeGame(this.current.appId);
+    } else if (!this.current) {
+      await this.startNext();
+    }
+  }
+
+  /** Met en pause un seul jeu. */
+  async pauseGame(appId: string): Promise<void> {
+    if (!/^\d+$/.test(appId)) return;
+    if (this.cefConnected && this.deps.cef) {
+      const items = this.lastCefSnap?.items ?? [];
+      const activeId = this.lastCefSnap?.overview?.update_appid ? String(this.lastCefSnap.overview.update_appid) : undefined;
+      const queuedOthers = items.filter(
+        (it) => !it.completed && String(it.appid) !== appId && !it.paused && ((it.queue_index ?? -1) >= 0 || it.active),
+      );
+      const onlyActive = activeId === appId && queuedOthers.length === 0;
+      const ok = await this.deps.cef.pauseApp(appId, onlyActive).catch(() => false);
+      if (ok) {
+        if (!onlyActive) this.cefPausedByUser.add(appId);
+        await this.syncCefNow();
+        return;
+      }
+    }
+    // Mode standard (repli)
+    if (this.waiting.includes(appId)) {
+      this.pausedApps.add(appId);
+      this.deps.onState(appId, { status: 'paused', source: 'log' });
+      this.emitWaitingPositions();
+      return;
+    }
+    if (this.current?.appId === appId) {
+      this.current.suspended = true;
+      this.current.rate = undefined;
+      this.current.diskRate = undefined;
+      this.emitTracked(this.current);
+      return;
+    }
+    const ext = this.external.get(appId);
+    if (ext) {
+      ext.suspended = true;
+      ext.rate = undefined;
+      ext.diskRate = undefined;
+      this.emitTracked(ext);
+    }
+  }
+
+  /** Reprend (ou relance après erreur) un jeu précis. */
+  async resumeGame(appId: string): Promise<void> {
+    if (!/^\d+$/.test(appId)) return;
+    this.failed.delete(appId);
+    this.pausedApps.delete(appId);
+    this.cefPausedByUser.delete(appId);
+    this.gaveUp.delete(appId);
+
+    if (this.cefConnected && this.deps.cef) {
+      const ok = await this.deps.cef.resumeApp(appId).catch(() => false);
+      if (ok) {
+        await this.syncCefNow();
+        return;
+      }
+    }
+
+    if (this.current?.appId === appId) {
+      this.current.suspended = false;
+      this.current.error = undefined;
+      this.current.seen = false;
+      this.current.retries = 0;
+      this.current.grace = RETRY_MS;
+      this.current.lastActivity = this.now();
+      this.current.phase = 'starting';
+      this.emitTracked(this.current);
+      await this.deps.trigger(appId, 'validate').catch(() => undefined);
+      return;
+    }
+
+    if (this.waiting.includes(appId)) {
+      this.emitWaitingPositions();
+      if (!this.current && !this.paused) await this.startNext();
+      return;
+    }
+
+    await this.enqueue([appId]);
+  }
+
+  /** Passe un jeu en tête de file et le démarre immédiatement (met en attente celui en cours). */
+  async prioritize(appId: string): Promise<void> {
+    if (!/^\d+$/.test(appId)) return;
+    this.failed.delete(appId);
+    this.pausedApps.delete(appId);
+    this.cefPausedByUser.delete(appId);
+    this.gaveUp.delete(appId);
+
+    if (this.cefConnected && this.deps.cef) {
+      const ok = await this.deps.cef.prioritizeApp(appId).catch(() => false);
+      if (ok) {
+        this.cefAllPaused = false;
+        this.paused = false;
+        await this.syncCefNow();
+        return;
+      }
+    }
+
+    // Mode standard : on replace le jeu en cours au début de la file et on lance immédiatement `appId`.
+    if (this.current?.appId === appId) {
+      if (this.current.suspended) await this.resumeGame(appId);
+      return;
+    }
+    const existingIdx = this.waiting.indexOf(appId);
+    if (existingIdx >= 0) this.waiting.splice(existingIdx, 1);
+
+    if (this.current) {
+      const prev = this.current;
+      this.current = null;
+      this.waiting.unshift(prev.appId);
+    }
+    this.waiting.unshift(appId);
+    this.paused = false;
+    this.nextStartAt = 0;
+    this.emitWaitingPositions();
+    await this.startNext();
+  }
+
+  /** Déplace un jeu d'un cran vers le haut ou vers le bas dans la file d'attente. */
+  async move(appId: string, direction: 'up' | 'down'): Promise<void> {
+    if (!/^\d+$/.test(appId)) return;
+    if (this.cefConnected && this.deps.cef) {
+      const ok = await (direction === 'up' ? this.deps.cef.moveUp(appId) : this.deps.cef.moveDown(appId)).catch(() => false);
+      if (ok) {
+        await this.syncCefNow();
+        return;
+      }
+    }
+    const idx = this.waiting.indexOf(appId);
+    if (idx < 0) return;
+    if (direction === 'up') {
+      if (idx === 0) {
+        if (this.current) await this.prioritize(appId);
+        return;
+      }
+      [this.waiting[idx - 1], this.waiting[idx]] = [this.waiting[idx], this.waiting[idx - 1]];
+    } else {
+      if (idx >= this.waiting.length - 1) return;
+      [this.waiting[idx + 1], this.waiting[idx]] = [this.waiting[idx], this.waiting[idx + 1]];
+    }
+    this.emitWaitingPositions();
+  }
+
+  /** Suspend ou rétablit la limite de bande passante Steam (mode CEF). */
+  async setThrottling(suspended: boolean): Promise<void> {
+    if (!this.cefConnected || !this.deps.cef) return;
+    const ok = await this.deps.cef.setThrottlingSuspended(suspended).catch(() => false);
+    if (ok) {
+      this.cefThrottlingSuspended = suspended;
+      await this.syncCefNow();
+    }
+  }
+
+  /** Bascule le lancement automatique du jeu à la fin de sa mise à jour (mode CEF). */
+  async setLaunchOnComplete(appId: string): Promise<void> {
+    if (!/^\d+$/.test(appId) || !this.cefConnected || !this.deps.cef) return;
+    const ok = await this.deps.cef.setLaunchOnComplete(appId).catch(() => false);
+    if (ok) await this.syncCefNow();
   }
 
   /**
@@ -194,13 +497,45 @@ export class SteamUpdateQueue {
    */
   async enqueue(appIds: string[], opts: { noTrigger?: boolean; graceMs?: number } = {}): Promise<void> {
     await this.ready;
-    for (const id of appIds) {
-      if (!/^\d+$/.test(id) || this.has(id)) continue;
+    const cleanIds = appIds.filter((id) => /^\d+$/.test(id));
+    if (!cleanIds.length) return;
+
+    // Mode CEF : on pilote directement la file Steam sans vérification complète inutile.
+    if (this.cefConnected && this.deps.cef && !opts.noTrigger) {
+      let anySent = false;
+      for (const id of cleanIds) {
+        this.failed.delete(id);
+        this.cefPausedByUser.delete(id);
+        this.gaveUp.delete(id);
+        const isFirst = !this.activeAppId && !anySent && !this.cefAllPaused;
+        const ok = await (isFirst ? this.deps.cef.startUpdate(id) : this.deps.cef.queueUpdate(id)).catch(() => false);
+        if (ok) {
+          anySent = true;
+          this.cefActiveOrQueued.add(id);
+          this.cefOwnedApps.add(id);
+          this.deps.onState(id, isFirst ? { status: 'downloading', phase: 'starting', source: 'cef', queuePosition: 0 } : { status: 'queued', source: 'cef' });
+        }
+      }
+      if (anySent) {
+        await this.syncCefNow();
+        return;
+      }
+    }
+
+    // Mode standard (repli)
+    for (const id of cleanIds) {
+      this.failed.delete(id);
+      this.pausedApps.delete(id);
+      this.gaveUp.delete(id);
+      if (this.has(id)) continue;
       if (opts.noTrigger) this.noTrigger.set(id, opts.graceMs ?? QUIET_CHECK_MS);
       this.waiting.push(id);
-      this.deps.onState(id, { status: this.paused ? 'paused' : 'queued' });
     }
-    if (!this.current && !this.paused) await this.startNext();
+    this.emitWaitingPositions();
+    if (!this.current && !this.paused) {
+      this.nextStartAt = 0;
+      await this.startNext();
+    }
   }
 
   /**
@@ -208,28 +543,72 @@ export class SteamUpdateQueue {
    * ligne de journal lue) : on le suit comme les autres.
    */
   adopt(appId: string, phase?: UpdatePhase): void {
-    if (!/^\d+$/.test(appId) || this.has(appId) || this.external.has(appId) || this.gaveUp.has(appId)) return;
+    if (this.cefConnected) return;
+    if (!/^\d+$/.test(appId) || this.has(appId) || this.external.has(appId) || this.gaveUp.has(appId) || this.failed.has(appId)) return;
     const t = this.track(appId, phase ?? 'downloading');
     this.emitTracked(t);
   }
 
-  /** Retire un jeu en attente (celui en cours se gère dans Steam). */
-  remove(appId: string): void {
-    const i = this.waiting.indexOf(appId);
-    if (i < 0) return;
-    this.waiting.splice(i, 1);
+  /**
+   * Retire un jeu de la file d'attente (ou annule son suivi).
+   * Effectue le nettoyage local de manière synchrone avant tout appel CEF asynchrone.
+   */
+  remove(appId: string): Promise<void> {
+    this.failed.delete(appId);
+    this.pausedApps.delete(appId);
+    this.cefPausedByUser.delete(appId);
     this.noTrigger.delete(appId);
-    this.deps.onState(appId, null);
+
+    const i = this.waiting.indexOf(appId);
+    if (i >= 0) {
+      this.waiting.splice(i, 1);
+      this.deps.onState(appId, null);
+      this.emitWaitingPositions();
+    } else if (this.current?.appId === appId && !this.cefConnected) {
+      this.current = null;
+      this.deps.onState(appId, null);
+      this.nextStartAt = this.now() + NEXT_SETTLE_MS;
+    } else if (this.external.has(appId) && !this.cefConnected) {
+      this.external.delete(appId);
+      this.gaveUp.add(appId);
+      this.deps.onState(appId, null);
+    }
+
+    if (this.cefConnected && this.deps.cef) {
+      return this.deps.cef
+        .removeFromQueue(appId)
+        .then(async (ok) => {
+          if (ok) {
+            this.cefActiveOrQueued.delete(appId);
+            this.deps.onState(appId, null);
+            await this.syncCefNow();
+          }
+        })
+        .catch(() => undefined);
+    }
+    return Promise.resolve();
+  }
+
+  private emitWaitingPositions(): void {
+    const basePos = this.current ? 1 : 0;
+    let activePos = basePos;
+    for (const id of this.waiting) {
+      const isPaused = this.paused || this.pausedApps.has(id);
+      this.deps.onState(id, isPaused ? { status: 'paused', source: 'log' } : { status: 'queued', queuePosition: activePos++, source: 'log' });
+    }
   }
 
   private fresh(appId: string, phase: UpdatePhase, seen: boolean): Tracked {
     const known = this.knownTotals.get(appId);
+    const t = this.now();
     return {
       appId,
-      lastActivity: this.now(),
+      lastActivity: t,
+      startedAt: new Date(t).toISOString(),
       phase,
       seen,
-      grace: QUIET_CHECK_MS,
+      retries: 0,
+      grace: RETRY_MS,
       downloaded: 0,
       staged: 0,
       ...(known?.download ? { downloadTotal: known.download } : {}),
@@ -245,22 +624,40 @@ export class SteamUpdateQueue {
 
   private async startNext(): Promise<void> {
     if (this.paused) return;
-    const appId = this.waiting.shift();
-    if (!appId) {
+    // Cherche le premier jeu en attente qui n'est pas mis en pause individuellement.
+    const idx = this.waiting.findIndex((id) => !this.pausedApps.has(id));
+    if (idx < 0) {
       this.current = null;
       return;
     }
+    const [appId] = this.waiting.splice(idx, 1);
     const grace = this.noTrigger.get(appId);
     this.noTrigger.delete(appId);
     // Déjà suivi parce que Steam s'en occupait de lui-même : on garde ce qu'on sait.
     const prev = this.external.get(appId);
     this.external.delete(appId);
-    this.current = prev ? { ...prev, how: 'install', lastActivity: this.now() } : { ...this.fresh(appId, 'preallocating', false), how: 'install' };
-    if (grace !== undefined) this.current.grace = grace;
+
+    if (prev) {
+      this.current = { ...prev, how: 'validate', lastActivity: this.now() };
+      this.emitTracked(this.current);
+      this.emitWaitingPositions();
+      return;
+    }
+
+    if (grace !== undefined) {
+      // Installation préparée par ArcadeX (`installInApp`) : Steam la détecte tout seul au redémarrage.
+      this.current = { ...this.fresh(appId, 'preallocating', false), how: 'none', grace };
+      this.emitTracked(this.current);
+      this.emitWaitingPositions();
+      return;
+    }
+
+    // Mise à jour d'un jeu déjà installé : on envoie directement `validate` (fiable même si planifiée).
+    this.current = { ...this.fresh(appId, 'starting', false), how: 'validate', grace: RETRY_MS };
     this.emitTracked(this.current);
-    if (grace !== undefined || prev) return; // Steam s'en occupe déjà
+    this.emitWaitingPositions();
     try {
-      await this.deps.trigger(appId, 'install');
+      await this.deps.trigger(appId, 'validate');
     } catch {
       this.deps.onState(appId, null);
       this.current = null;
@@ -268,11 +665,28 @@ export class SteamUpdateQueue {
     }
   }
 
+  private computeEta(done: number, total: number, rate?: number): number | undefined {
+    if (!rate || rate <= 0 || total <= 0 || done >= total) return undefined;
+    return validEta((total - done) / rate);
+  }
+
   private emitTracked(c: Tracked): void {
-    const u: UpdateState = { status: c.suspended ? 'paused' : 'downloading', phase: c.phase };
+    const u: UpdateState = {
+      status: c.suspended ? 'paused' : 'downloading',
+      phase: c.phase,
+      source: 'log',
+      startedAt: c.startedAt,
+      ...(c === this.current ? { queuePosition: 0 } : {}),
+    };
+    if (c.error) u.error = c.error;
+
     let total: number | undefined;
     let done: number | undefined;
-    if (c.phase === 'verifying') {
+    if (c.phase === 'starting' && !c.seen) {
+      // Tant que Steam n'a pas confirmé le démarrage, on évite d'afficher un faux « 0 % ».
+      total = undefined;
+      done = undefined;
+    } else if (c.phase === 'verifying') {
       if (c.verify && c.verify.total > 0) {
         total = c.verify.total;
         done = c.verify.done;
@@ -284,41 +698,306 @@ export class SteamUpdateQueue {
       total = c.downloadTotal ?? c.stageTotal;
       done = c.downloaded;
     }
+
     if (total && total > 0 && done !== undefined) {
       u.bytesTotal = total;
       u.bytesDone = c.phase === 'finishing' ? total : Math.max(0, Math.min(Math.round(total * MAX_ESTIMATE), Math.round(done)));
     } else if (done && done > 0) {
-      u.bytesDone = Math.round(done); // taille totale inconnue : octets seulement
+      u.bytesDone = Math.round(done);
     }
+
+    if (c.stageTotal && c.stageTotal > 0 && c.seen) {
+      u.stageTotal = c.stageTotal;
+      u.stagedBytes = Math.max(0, Math.min(Math.round(c.stageTotal * MAX_ESTIMATE), Math.round(c.staged)));
+    }
+
     const rate = c.rate ?? (c.phase === 'downloading' ? this.logRate : undefined);
-    if (!c.suspended && rate && rate > 0 && c.phase !== 'preallocating' && c.phase !== 'finishing') u.bytesPerSecond = Math.round(rate);
+    if (!c.suspended && rate && rate > 0 && c.phase !== 'starting' && c.phase !== 'preallocating' && c.phase !== 'finishing') {
+      u.bytesPerSecond = Math.round(rate);
+      if (total && done !== undefined) {
+        const eta = this.computeEta(done, total, rate);
+        if (eta !== undefined) u.etaSeconds = eta;
+      }
+    }
+    if (c.peakRate && c.peakRate > 0) u.peakBytesPerSecond = Math.round(c.peakRate);
+    if (!c.suspended && c.diskRate && c.diskRate > 0) u.diskBytesPerSecond = Math.round(c.diskRate);
+
     this.deps.onState(c.appId, u);
   }
 
-  /** Fin d'un jeu suivi. `done` : Steam l'a terminé (sinon : abandon, sans nouvelles). */
-  private async end(c: Tracked, done: boolean): Promise<void> {
+  /** Fin d'un jeu suivi. `done` : Steam l'a terminé (sinon : abandon ou échec). */
+  private async end(c: Tracked, done: boolean, error?: string): Promise<void> {
     if (done) {
       this.knownTotals.delete(c.appId);
+      this.failed.delete(c.appId);
       this.deps.onFinished?.(c.appId);
+      this.deps.onState(c.appId, null);
+    } else if (error) {
+      this.failed.set(c.appId, { error, at: this.now() });
+      this.deps.onState(c.appId, { status: 'paused', phase: 'starting', error, source: 'log' });
     } else {
       this.gaveUp.add(c.appId);
+      this.deps.onState(c.appId, null);
     }
-    this.deps.onState(c.appId, null);
+
     if (this.current === c) {
       this.current = null;
-      await this.startNext();
+      if (this.waiting.some((id) => !this.pausedApps.has(id)) && !this.paused) {
+        // Laisse Steam achever le nettoyage du planificateur avant de lancer le jeu suivant.
+        this.nextStartAt = this.now() + NEXT_SETTLE_MS;
+      }
     } else {
       this.external.delete(c.appId);
     }
+    this.emitWaitingPositions();
+  }
+
+  private recordTelemetry(t: number, activeAppId: string | undefined, netRate: number, diskRate: number, appBytes?: [string, number]): void {
+    this.activeAppId = activeAppId;
+    this.currentNetworkBytesPerSecond = Math.max(0, netRate);
+    this.currentDiskBytesPerSecond = Math.max(0, diskRate);
+    if (this.currentNetworkBytesPerSecond > this.peakNetworkBytesPerSecond) {
+      this.peakNetworkBytesPerSecond = this.currentNetworkBytesPerSecond;
+    }
+    if (appBytes) {
+      const [id, bytes] = appBytes;
+      const prev = this.lastBytesByApp.get(id);
+      if (prev !== undefined && bytes > prev) {
+        this.sessionDownloadedBytes += bytes - prev;
+      }
+      this.lastBytesByApp.set(id, bytes);
+    }
+    if (activeAppId || netRate > 0 || diskRate > 0) {
+      const last = this.history[this.history.length - 1];
+      if (!last || t - last.t >= 900) {
+        this.history.push({ t, net: Math.round(Math.max(0, netRate)), disk: Math.round(Math.max(0, diskRate)) });
+        if (this.history.length > MAX_HISTORY) this.history.shift();
+      }
+    }
+  }
+
+  private async syncCefNow(): Promise<void> {
+    if (!this.deps.cef) return;
+    const snap = await this.deps.cef.poll().catch(() => null);
+    if (snap) this.applyCefSnapshot(snap, this.now());
+  }
+
+  private applyCefSnapshot(snap: CefDownloadsSnapshot, t: number): void {
+    this.cefConnected = true;
+    this.lastCefSnap = snap;
+    const ov: CefDownloadOverview | null = snap.overview;
+    const items: CefDownloadItem[] = snap.items;
+    const globalPaused = Boolean(ov?.paused);
+    this.cefAllPaused = globalPaused;
+    this.cefThrottlingSuspended = Boolean(ov?.throttling_suspended);
+
+    const activeAppId = ov?.update_appid && ov.update_appid > 0 ? String(ov.update_appid) : undefined;
+    const prevActiveOrQueued = new Set(this.cefActiveOrQueued);
+    const nextOwned = new Set<string>();
+    const nextActiveOrQueued = new Set<string>();
+
+    // Trie les éléments en file par `queue_index` pour des positions 1, 2, 3… propres.
+    const queuedItems = items
+      .filter((it) => !it.completed && String(it.appid) !== activeAppId && !it.active && typeof it.queue_index === 'number' && it.queue_index >= 0)
+      .sort((a, b) => (a.queue_index ?? 0) - (b.queue_index ?? 0));
+    const queuePosMap = new Map<string, number>();
+    queuedItems.forEach((it, idx) => queuePosMap.set(String(it.appid), idx + (activeAppId ? 1 : 0)));
+
+    let activeBytesPair: [string, number] | undefined;
+
+    for (const it of items) {
+      if (!it || typeof it.appid !== 'number' || it.appid <= 0) continue;
+      const appId = String(it.appid);
+
+      if (it.completed) {
+        if (prevActiveOrQueued.has(appId)) {
+          this.cefPausedByUser.delete(appId);
+          this.failed.delete(appId);
+          this.deps.onFinished?.(appId);
+          this.deps.onState(appId, null);
+        }
+        continue;
+      }
+
+      const isActive = Boolean(it.active) || appId === activeAppId;
+      const isQueued = queuePosMap.has(appId);
+      const isUserPaused = Boolean(it.paused) || this.cefPausedByUser.has(appId);
+
+      if (isActive) {
+        nextOwned.add(appId);
+        nextActiveOrQueued.add(appId);
+        this.cefPausedByUser.delete(appId);
+        this.failed.delete(appId);
+
+        const phase = mapCefStateToPhase(ov?.update_state);
+        const itemPaused = globalPaused || Boolean(it.paused);
+        const dlDone = ov?.update_bytes_downloaded ?? it.downloaded_bytes ?? 0;
+        const dlTotal = ov?.update_bytes_to_download ?? it.total_bytes ?? 0;
+        const stageDone = ov?.update_bytes_staged ?? 0;
+        const stageTotal = ov?.update_bytes_to_stage ?? 0;
+        const procDone = ov?.update_bytes_processed ?? 0;
+        const procTotal = ov?.update_bytes_to_process ?? 0;
+
+        let bytesDone = dlDone;
+        let bytesTotal = dlTotal;
+        if (dlTotal <= 0 && phase === 'verifying' && procTotal > 0) {
+          bytesDone = procDone;
+          bytesTotal = procTotal;
+        } else if (dlTotal <= 0 && stageTotal > 0) {
+          bytesDone = stageDone;
+          bytesTotal = stageTotal;
+        }
+
+        const netRate = itemPaused ? 0 : Math.max(0, ov?.update_network_bytes_per_second ?? 0);
+        const diskRate = itemPaused ? 0 : Math.max(0, ov?.update_disc_bytes_per_second ?? 0);
+        const peakRate = Math.max(0, ov?.update_peak_network_bytes_per_second ?? 0);
+        const eta = itemPaused ? undefined : validEta(ov?.update_seconds_remaining);
+
+        const state: UpdateState = {
+          status: itemPaused ? 'paused' : 'downloading',
+          phase,
+          source: 'cef',
+          queuePosition: 0,
+          ...(bytesTotal > 0 ? { bytesTotal, bytesDone: Math.min(bytesTotal, Math.max(0, bytesDone)) } : bytesDone > 0 ? { bytesDone } : {}),
+          ...(stageTotal > 0 ? { stageTotal, stagedBytes: Math.min(stageTotal, Math.max(0, stageDone)) } : {}),
+          ...(netRate > 0 ? { bytesPerSecond: Math.round(netRate) } : {}),
+          ...(peakRate > 0 ? { peakBytesPerSecond: Math.round(peakRate) } : {}),
+          ...(diskRate > 0 ? { diskBytesPerSecond: Math.round(diskRate) } : {}),
+          ...(eta !== undefined ? { etaSeconds: eta } : {}),
+          ...(ov?.update_start_time && ov.update_start_time > 0 ? { startedAt: new Date(ov.update_start_time * 1000).toISOString() } : {}),
+          ...(it.launch_on_completion ? { launchOnComplete: true } : {}),
+          ...(it.update_error ? { error: formatSteamError(it.update_error) } : {}),
+          ...(ov?.update_is_shader ? { isShader: true } : {}),
+          ...(ov?.update_is_workshop ? { isWorkshop: true } : {}),
+          ...(ov?.lan_peer_hostname ? { lanPeer: ov.lan_peer_hostname } : {}),
+        };
+        this.deps.onState(appId, state);
+        activeBytesPair = [appId, dlDone];
+      } else if (isQueued) {
+        nextOwned.add(appId);
+        nextActiveOrQueued.add(appId);
+        const state: UpdateState = {
+          status: globalPaused || it.paused ? 'paused' : 'queued',
+          source: 'cef',
+          queuePosition: queuePosMap.get(appId),
+          ...(it.total_bytes && it.total_bytes > 0 ? { bytesTotal: it.total_bytes, bytesDone: it.downloaded_bytes ?? 0 } : {}),
+          ...(it.launch_on_completion ? { launchOnComplete: true } : {}),
+          ...(it.update_error ? { error: formatSteamError(it.update_error) } : {}),
+        };
+        this.deps.onState(appId, state);
+      } else if (isUserPaused || ((it.downloaded_bytes ?? 0) > 0 && !it.deferred_time)) {
+        nextOwned.add(appId);
+        nextActiveOrQueued.add(appId);
+        const state: UpdateState = {
+          status: 'paused',
+          source: 'cef',
+          ...(it.total_bytes && it.total_bytes > 0 ? { bytesTotal: it.total_bytes, bytesDone: it.downloaded_bytes ?? 0 } : {}),
+          ...(it.deferred_time && it.deferred_time > 0 ? { scheduledAt: new Date(it.deferred_time * 1000).toISOString() } : {}),
+          ...(it.launch_on_completion ? { launchOnComplete: true } : {}),
+          ...(it.update_error ? { error: formatSteamError(it.update_error) } : {}),
+        };
+        this.deps.onState(appId, state);
+      } else if (it.deferred_time && it.deferred_time > 0) {
+        // Mise à jour planifiée dans Steam : on enrichit `available` avec la taille et l'heure exactes.
+        nextOwned.add(appId);
+        const state: UpdateState = {
+          status: 'available',
+          source: 'cef',
+          scheduledAt: new Date(it.deferred_time * 1000).toISOString(),
+          ...(it.total_bytes && it.total_bytes > 0 ? { bytesTotal: it.total_bytes, bytesDone: it.downloaded_bytes ?? 0 } : {}),
+          ...(it.update_error ? { error: formatSteamError(it.update_error) } : {}),
+        };
+        this.deps.onState(appId, state);
+      }
+    }
+
+    // Si `overview.update_appid` est actif mais absent de `items` (cas transitoire au tout début) :
+    if (activeAppId && !nextOwned.has(activeAppId)) {
+      nextOwned.add(activeAppId);
+      nextActiveOrQueued.add(activeAppId);
+      const phase = mapCefStateToPhase(ov?.update_state);
+      const netRate = globalPaused ? 0 : Math.max(0, ov?.update_network_bytes_per_second ?? 0);
+      const diskRate = globalPaused ? 0 : Math.max(0, ov?.update_disc_bytes_per_second ?? 0);
+      const dlDone = ov?.update_bytes_downloaded ?? 0;
+      const dlTotal = ov?.update_bytes_to_download ?? 0;
+      this.deps.onState(activeAppId, {
+        status: globalPaused ? 'paused' : 'downloading',
+        phase,
+        source: 'cef',
+        queuePosition: 0,
+        ...(dlTotal > 0 ? { bytesTotal: dlTotal, bytesDone: Math.min(dlTotal, Math.max(0, dlDone)) } : {}),
+        ...(netRate > 0 ? { bytesPerSecond: Math.round(netRate) } : {}),
+        ...(diskRate > 0 ? { diskBytesPerSecond: Math.round(diskRate) } : {}),
+      });
+      activeBytesPair = [activeAppId, dlDone];
+    }
+
+    // Nettoie les jeux qui ne sont plus dans le snapshot CEF.
+    for (const oldId of this.cefOwnedApps) {
+      if (!nextOwned.has(oldId)) {
+        this.deps.onState(oldId, null);
+      }
+    }
+
+    // Détecte une fin de mise à jour si un jeu actif/en file a disparu complètement de `items`.
+    for (const oldId of prevActiveOrQueued) {
+      if (!nextActiveOrQueued.has(oldId) && !items.some((it) => String(it.appid) === oldId)) {
+        void this.deps
+          .isUpToDate(oldId)
+          .then((ok) => {
+            if (ok) this.deps.onFinished?.(oldId);
+          })
+          .catch(() => undefined);
+      }
+    }
+
+    this.cefOwnedApps = nextOwned;
+    this.cefActiveOrQueued = nextActiveOrQueued;
+
+    const netRate = globalPaused ? 0 : Math.max(0, ov?.update_network_bytes_per_second ?? 0);
+    const diskRate = globalPaused ? 0 : Math.max(0, ov?.update_disc_bytes_per_second ?? 0);
+    const ovPeak = Math.max(0, ov?.update_peak_network_bytes_per_second ?? 0);
+    if (ovPeak > this.peakNetworkBytesPerSecond) this.peakNetworkBytesPerSecond = ovPeak;
+    this.recordTelemetry(t, activeAppId && !globalPaused ? activeAppId : undefined, netRate, diskRate, activeBytesPair);
   }
 
   /** À appeler régulièrement (≈ 1,5 s) : avance la file et rafraîchit la progression affichée. */
   async tick(): Promise<void> {
-    if (this.busy || this.paused) return;
+    if (this.busy) return;
     this.busy = true;
     try {
       await this.ready;
-      await this.step();
+      const t = this.now();
+
+      if (this.deps.cefMarkerPresent && t - this.cefMarkerCheckedAt >= MARKER_CHECK_MS) {
+        this.cefMarkerCheckedAt = t;
+        this.cefMarker = await this.deps.cefMarkerPresent().catch(() => false);
+      }
+
+      // 1) Essaye d'abord le moteur direct Steam (CEF) s'il est disponible.
+      if (this.deps.cef) {
+        const snap = await this.deps.cef.poll().catch(() => null);
+        if (snap) {
+          // On continue de drainer `content_log.txt` silencieusement pour garder l'offset à jour en cas de bascule.
+          const lines = await this.deps.readLog().catch(() => [] as string[]);
+          this.replay(lines);
+          this.applyCefSnapshot(snap, t);
+          return;
+        }
+        if (this.cefConnected) {
+          // CEF vient de se déconnecter (ex. Steam fermé ou redémarré) : on rend la main au repli.
+          this.cefConnected = false;
+          this.lastCefSnap = null;
+          for (const oldId of this.cefOwnedApps) {
+            if (!this.has(oldId) && !this.external.has(oldId)) this.deps.onState(oldId, null);
+          }
+          this.cefOwnedApps.clear();
+          this.cefActiveOrQueued.clear();
+        }
+      }
+
+      // 2) Moteur standard (journal + I/O + manifestes ACF).
+      await this.step(t);
     } finally {
       this.busy = false;
     }
@@ -335,9 +1014,13 @@ export class SteamUpdateQueue {
     c.phase = phase;
   }
 
-  private async step(): Promise<void> {
+  private async step(t: number): Promise<void> {
+    // Si un jeu vient de finir et que le délai de stabilisation est écoulé, on lance le suivant.
+    if (!this.current && !this.paused && this.waiting.some((id) => !this.pausedApps.has(id)) && t >= this.nextStartAt) {
+      await this.startNext();
+    }
+
     const lines = await this.deps.readLog().catch(() => [] as string[]);
-    const t = this.now();
     const ended = new Set<Tracked>();
     for (const line of lines) {
       const e = parseContentLogLine(line);
@@ -346,11 +1029,20 @@ export class SteamUpdateQueue {
         this.logRate = e.bytesPerSecond;
         continue;
       }
+      if (e.kind === 'client_restart') {
+        this.io = null;
+        continue;
+      }
+      if (e.kind === 'delayed') {
+        // NE JAMAIS marquer `seen = true` ni réinitialiser `lastActivity` : Steam a reporté le jeu !
+        continue;
+      }
       if (e.kind === 'started') this.rememberTotals(e.appId, e.download, e.stage);
       let c = this.find(e.appId);
       // Steam travaille sur un jeu de lui-même : on le suit aussi (seulement quand le travail commence).
       if (!c && (e.kind === 'started' || e.kind === 'phase')) {
         this.gaveUp.delete(e.appId);
+        this.failed.delete(e.appId);
         c = this.track(e.appId, e.kind === 'phase' ? e.phase : 'downloading');
       }
       if (!c || ended.has(c)) continue;
@@ -359,21 +1051,30 @@ export class SteamUpdateQueue {
       if (e.kind === 'started') {
         if (e.download > 0) c.downloadTotal = e.download;
         if (e.stage > 0) c.stageTotal = e.stage;
-        c.downloaded = 0;
-        c.staged = 0;
+        c.downloaded = e.downloadDone ?? 0;
+        c.staged = e.stageDone ?? 0;
         c.acf = undefined;
         c.suspended = false;
+        c.error = undefined;
         if (c.phase !== 'verifying') this.setPhase(c, 'downloading');
         this.deps.onStarted?.(c.appId);
       } else if (e.kind === 'phase') {
         this.setPhase(c, e.phase);
         c.suspended = false;
+        c.error = undefined;
       } else if (e.kind === 'activity') {
         c.suspended = false;
+        c.error = undefined;
+        if (c.phase === 'starting') this.setPhase(c, 'preallocating');
       } else if (e.kind === 'suspended') {
-        // Steam reprendra le jeu plus tard ; on attend (délai STALL_MS).
         c.suspended = true;
         c.rate = undefined;
+        c.diskRate = undefined;
+      } else if (e.kind === 'error') {
+        c.suspended = true;
+        c.rate = undefined;
+        c.diskRate = undefined;
+        c.error = formatSteamError(e.reason);
       } else if (e.kind === 'finished') {
         ended.add(c);
         await this.end(c, true);
@@ -386,9 +1087,18 @@ export class SteamUpdateQueue {
     if (active) await this.measure(active, t);
     for (const c of all) {
       if (ended.has(c)) continue;
-      if (c !== active) await this.readAcf(c, t);
+      if (c !== active && (c.seen || c.phase !== 'starting')) await this.readAcf(c, t);
       if (await this.checkEnd(c, t)) continue;
       if (c === this.current || this.external.has(c.appId)) this.emitTracked(c);
+    }
+
+    // Met à jour la télémétrie globale du panneau.
+    if (active && !ended.has(active)) {
+      const netRate = active.phase === 'downloading' ? (active.rate ?? this.logRate ?? 0) : 0;
+      const diskRate = active.diskRate ?? (active.phase === 'installing' || active.phase === 'verifying' ? (active.rate ?? 0) : 0);
+      this.recordTelemetry(t, active.appId, netRate, diskRate, [active.appId, active.downloaded]);
+    } else {
+      this.recordTelemetry(t, undefined, 0, 0);
     }
   }
 
@@ -409,7 +1119,20 @@ export class SteamUpdateQueue {
       this.ioOk = !!io;
       if (io) this.io = { ...io, t };
     }
-    const delta = io && prev && prev.t < t ? { read: io.read - prev.read, write: io.write - prev.write, net: io.net !== undefined && prev.net !== undefined ? io.net - prev.net : undefined } : null;
+    const delta =
+      io && prev && prev.t < t
+        ? {
+            read: Math.max(0, io.read - prev.read),
+            write: Math.max(0, io.write - prev.write),
+            net: io.net !== undefined && prev.net !== undefined ? Math.max(0, io.net - prev.net) : undefined,
+          }
+        : null;
+
+    if (delta && prev && t > prev.t) {
+      const span = t - prev.t;
+      const diskInstant = ((delta.read + delta.write) * 1000) / span;
+      c.diskRate = c.diskRate === undefined ? diskInstant : c.diskRate * 0.6 + diskInstant * 0.4;
+    }
 
     if (c.phase === 'verifying') {
       if (io) {
@@ -430,19 +1153,21 @@ export class SteamUpdateQueue {
         // Pas de compteur réseau (Mac, ou mesure impossible) : débit noté par Steam × temps.
         c.downloaded += (this.logRate * dt) / 1000;
       }
+      if (delta && delta.write > 0) c.staged += delta.write;
     } else if (c.phase === 'installing') {
       if (delta && delta.write > 0) c.staged += delta.write;
     }
     await this.readAcf(c, t);
 
     if (c.phase !== phaseBefore) return;
-    const now = value();
-    if (now > was) {
+    const nowVal = value();
+    if (nowVal > was) {
       c.lastActivity = t;
       const span = delta && prev ? t - prev.t : dt;
       if (span > 0) {
-        const instant = ((now - was) * 1000) / span;
+        const instant = ((nowVal - was) * 1000) / span;
         c.rate = c.rate === undefined ? instant : c.rate * 0.6 + instant * 0.4;
+        if (c.phase === 'downloading' && c.rate > (c.peakRate ?? 0)) c.peakRate = c.rate;
       }
     }
   }
@@ -465,7 +1190,7 @@ export class SteamUpdateQueue {
     if (prev && (p.bytesDownloaded !== prev.bytesDownloaded || p.bytesStaged !== prev.bytesStaged)) c.lastActivity = t;
   }
 
-  /** Fin éventuelle (manifeste à jour, repli `validate`, abandon). true si le jeu n'est plus suivi ici. */
+  /** Fin éventuelle (manifeste à jour, réessai `validate`, erreur ou abandon). true si le jeu n'est plus suivi ici. */
   private async checkEnd(c: Tracked, t: number): Promise<boolean> {
     const quiet = t - c.lastActivity;
     if (quiet >= QUIET_CHECK_MS && (c.lastUpToDateCheck === undefined || t - c.lastUpToDateCheck >= UP_TO_DATE_EVERY_MS)) {
@@ -475,15 +1200,27 @@ export class SteamUpdateQueue {
         return true;
       }
     }
-    // Steam n'a rien fait : repli sur `validate` (vérifie le jeu, puis télécharge ce qui manque).
-    if (c === this.current && quiet >= c.grace && c.how === 'install' && !c.seen) {
-      c.how = 'validate';
-      c.lastActivity = t;
-      this.setPhase(c, 'verifying');
-      this.emitTracked(c);
-      await this.deps.trigger(c.appId, 'validate').catch(() => undefined);
+
+    // Steam n'a toujours pas réagi au démarrage : vérifie d'abord s'il est déjà à jour, sinon réessaie `validate`.
+    if (c === this.current && !c.seen && !c.suspended && quiet >= c.grace) {
+      if (await this.deps.isUpToDate(c.appId).catch(() => false)) {
+        await this.end(c, true);
+        return true;
+      }
+      if (c.retries < MAX_RETRIES) {
+        c.retries += 1;
+        c.how = 'validate';
+        c.grace = RETRY_MS;
+        c.lastActivity = t;
+        this.setPhase(c, 'verifying');
+        this.emitTracked(c);
+        await this.deps.trigger(c.appId, 'validate').catch(() => undefined);
+        return true;
+      }
+      await this.end(c, false, "Steam n'a pas démarré la mise à jour");
       return true;
     }
+
     // La vérification d'un gros jeu peut durer longtemps sans écrire dans le journal.
     if (quiet >= (c.phase === 'verifying' ? 4 * STALL_MS : STALL_MS)) {
       await this.end(c, false);

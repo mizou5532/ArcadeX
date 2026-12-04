@@ -7,15 +7,72 @@ export interface Achievement {
   hidden?: boolean;
 }
 export interface AchievementSummary { unlocked: number; total: number; recent: Achievement[] }
-/** N° 68 : étape d'une mise à jour Steam (d'après les StateFlags de l'ACF). */
-export type UpdatePhase = 'verifying' | 'preallocating' | 'downloading' | 'installing' | 'finishing';
+/** N° 68 : étape d'une mise à jour Steam (d'après les StateFlags / journal / CEF). */
+export type UpdatePhase = 'starting' | 'verifying' | 'preallocating' | 'downloading' | 'installing' | 'finishing';
 export interface UpdateState {
-  status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused'; bytesDone?: number; bytesTotal?: number;
+  status: 'up-to-date' | 'available' | 'queued' | 'downloading' | 'paused';
+  bytesDone?: number;
+  bytesTotal?: number;
   phase?: UpdatePhase;
   /** N° 68 : vitesse lissée (octets/s) pendant le téléchargement. */
   bytesPerSecond?: number;
+  /** Vitesse de pointe atteinte pour cette mise à jour (octets/s). */
+  peakBytesPerSecond?: number;
+  /** Activité disque actuelle (lecture/écriture, octets/s). */
+  diskBytesPerSecond?: number;
+  /** Octets installés sur disque (staging) et total à installer. */
+  stagedBytes?: number;
+  stageTotal?: number;
+  /** Temps restant estimé en secondes. */
+  etaSeconds?: number;
+  /** Position 0-indexée dans la file d'attente (0 = en cours, 1 = suivant…). */
+  queuePosition?: number;
+  /** Date planifiée par Steam pour cette mise à jour (ISO, lue depuis ScheduledAutoUpdate). */
+  scheduledAt?: string;
+  /** Heure de début de la mise à jour en cours (ISO). */
+  startedAt?: string;
+  /** Lancer automatiquement le jeu à la fin de la mise à jour (contrôle direct Steam). */
+  launchOnComplete?: boolean;
+  /** Message d'erreur lisible si Steam a refusé ou n'a pas réagi. */
+  error?: string;
+  /** Source des statistiques en direct. */
+  source?: 'cef' | 'log' | 'acf' | 'epic';
+  /** Mise à jour de shaders ou Workshop. */
+  isShader?: boolean;
+  isWorkshop?: boolean;
+  /** Transfert réseau local (LAN) depuis un autre PC Steam. */
+  lanPeer?: string;
   /** Mise à jour terminée récemment (ISO), affichée « Terminée » un moment dans le panneau. */
   finishedAt?: string;
+}
+/** Relevé horodaté des débits réseau et disque pour le graphique en direct. */
+export interface DownloadSpeedSample {
+  t: number;
+  net: number;
+  disk: number;
+}
+/** État global en direct du gestionnaire de téléchargements et mises à jour. */
+export interface DownloadMonitorState {
+  /** 'cef' = contrôle direct Steam connecté, 'fallback' = mode standard (journal + commandes). */
+  mode: 'cef' | 'fallback';
+  /** Le fichier `.cef-enable-remote-debugging` est présent dans le dossier Steam. */
+  cefMarkerPresent: boolean;
+  /** Toutes les mises à jour sont en pause. */
+  allPaused: boolean;
+  /** Limitation de bande passante Steam temporairement levée (mode direct). */
+  throttlingSuspended: boolean;
+  /** Jeu actuellement en téléchargement (`steam:xxx` ou `epic:xxx`). */
+  activeGameId?: string;
+  /** Débit réseau total actuel (octets/s). */
+  networkBytesPerSecond: number;
+  /** Débit réseau de pointe sur la session (octets/s). */
+  peakNetworkBytesPerSecond: number;
+  /** Débit disque actuel (octets/s). */
+  diskBytesPerSecond: number;
+  /** Volume total téléchargé durant la session (octets). */
+  sessionDownloadedBytes: number;
+  /** Historique glissant (≤ 60 points) pour le graphique temps réel réseau + disque. */
+  history: DownloadSpeedSample[];
 }
 export interface SteamReviews { score: number; label: string; total: number }
 /** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit. */
@@ -127,6 +184,8 @@ export interface LibrarySnapshot {
   activeSession?: LiveSession | null;
   /** N° 58 : sessions récentes de toute la bibliothèque (2 000 au plus). */
   sessions?: (PlaySession & { gameId: string })[];
+  /** Télémétrie et contrôle en direct des téléchargements / mises à jour. */
+  downloads?: DownloadMonitorState;
 }
 /** N° 14 : une collection perso ; `color` = identifiant d'une couleur d'accent (« cyan »…). */
 export interface CollectionInfo { name: string; count: number; color?: string; smart?: boolean; smartId?: string }
@@ -358,6 +417,28 @@ export interface SteammmApi {
   getSystemPrefs(): Promise<SystemPrefs>;
   /** N° 69 : annule une mise à jour Epic faite par Steammm. */
   cancelUpdate(id: string): Promise<void>;
+  /** Met en pause la mise à jour d'un jeu (Steam ou Epic). */
+  pauseUpdate(id: string): Promise<void>;
+  /** Reprend une mise à jour en pause (ou lance la mise à jour). */
+  resumeUpdate(id: string): Promise<void>;
+  /** Passe un jeu en tête de file immédiatement (met le jeu en cours en attente). */
+  prioritizeUpdate(id: string): Promise<void>;
+  /** Déplace un jeu dans la file d'attente (monter / descendre). */
+  moveUpdateInQueue(id: string, direction: 'up' | 'down'): Promise<void>;
+  /** Retire un jeu de la file d'attente (Steam ou Epic). */
+  removeUpdateFromQueue(id: string): Promise<void>;
+  /** Met en pause toutes les mises à jour (Steam + Epic). */
+  pauseAllUpdates(): Promise<void>;
+  /** Reprend toutes les mises à jour en pause. */
+  resumeAllUpdates(): Promise<void>;
+  /** Suspend ou rétablit la limite de bande passante Steam (contrôle direct). */
+  setDownloadThrottling(suspended: boolean): Promise<void>;
+  /** Lance automatiquement le jeu une fois sa mise à jour terminée (contrôle direct). */
+  setLaunchOnUpdateComplete(id: string): Promise<void>;
+  /** Efface la section des mises à jour récemment terminées. */
+  clearFinishedUpdates(): Promise<void>;
+  /** Active ou désactive le contrôle direct de Steam (.cef-enable-remote-debugging) et redémarre Steam discrètement si demandé. */
+  setSteamDirectControl(enabled: boolean, restartSteam: boolean): Promise<{ cefMarkerPresent: boolean; connected: boolean }>;
   setSystemPrefs(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs>;
   getAppUpdate(): Promise<AppUpdateState>; checkAppUpdate(): Promise<AppUpdateState>;
   downloadAppUpdate(): Promise<void>; installAppUpdate(): Promise<void>;

@@ -110,6 +110,8 @@ export interface RestartDeps {
   run?: (cmd: string, args: string[]) => Promise<void>;
   start?: (cmd: string, args: string[]) => void;
   wait?: (ms: number) => Promise<void>;
+  /** Arguments supplémentaires passés au démarrage de Steam (ex. `-cef-enable-debugging`). */
+  extraArgs?: string[];
 }
 
 const runHidden = (cmd: string, args: string[]): Promise<void> =>
@@ -133,6 +135,7 @@ export async function restartSteamQuietly(steamPath: string, deps: RestartDeps):
   const run = deps.run ?? runHidden;
   const start = deps.start ?? startDetached;
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const extra = deps.extraArgs ?? [];
   if (await deps.isRunning().catch(() => false)) {
     if (platform === 'darwin') await run('osascript', ['-e', 'quit app "Steam"']);
     else await run(path.join(steamPath, 'steam.exe'), ['-shutdown']);
@@ -140,6 +143,6 @@ export async function restartSteamQuietly(steamPath: string, deps: RestartDeps):
     for (let i = 0; i < 60 && (await deps.isRunning().catch(() => false)); i++) await wait(1000);
     await wait(2000);
   }
-  if (platform === 'darwin') start('open', ['-g', '-a', 'Steam', '--args', '-silent']);
-  else start(path.join(steamPath, 'steam.exe'), ['-silent']);
+  if (platform === 'darwin') start('open', ['-g', '-a', 'Steam', '--args', '-silent', ...extra]);
+  else start(path.join(steamPath, 'steam.exe'), ['-silent', ...extra]);
 }

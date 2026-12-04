@@ -1,8 +1,9 @@
 import { mkdtemp, writeFile, appendFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { UpdateState } from '@shared/types';
+import type { CefDownloadsSnapshot, SteamCefBridgeLike } from '../../../src/main/steam/cef-bridge';
 import { ContentLogTail, parseContentLogLine } from '../../../src/main/steam/content-log';
 import { SteamUpdateQueue, type AcfProgress, type SteamIo } from '../../../src/main/steam/update-queue';
 
@@ -11,6 +12,9 @@ describe('parseContentLogLine', () => {
     expect(
       parseContentLogLine('[2026-11-28 20:04:03] AppID 2767030 update started : download 0/7808203632, store 0/0, reuse 0/873616935, delta 0/282906317, stage 0/9218422494 '),
     ).toEqual({ kind: 'started', appId: '2767030', download: 7808203632, stage: 9218422494 });
+    expect(
+      parseContentLogLine('[2026-11-28 20:04:03] AppID 2767030 update started : download 120/7808203632, store 0/0, stage 50/9218422494 '),
+    ).toEqual({ kind: 'started', appId: '2767030', download: 7808203632, stage: 9218422494, downloadDone: 120, stageDone: 50 });
     expect(parseContentLogLine('[x] AppID 440 App update changed : Running Update,Downloading,Staging,')).toEqual({ kind: 'phase', appId: '440', phase: 'downloading' });
     expect(parseContentLogLine('[x] AppID 440 App update changed : Running Update,Staging,')).toEqual({ kind: 'phase', appId: '440', phase: 'installing' });
     expect(parseContentLogLine('[x] AppID 440 App update changed : Running Update,Committing,')).toEqual({ kind: 'phase', appId: '440', phase: 'finishing' });
@@ -22,6 +26,17 @@ describe('parseContentLogLine', () => {
     expect(parseContentLogLine('[x] AppID 440 scheduler finished : removed from schedule (result No Error, state 0xc) ')).toEqual({ kind: 'finished', appId: '440' });
     expect(parseContentLogLine('[x] AppID 440 scheduler finished : staying in schedule (result Suspended, state 0xe) ')).toEqual({ kind: 'suspended', appId: '440' });
     expect(parseContentLogLine('[x] Created download interface of type SteamCache')).toBeNull();
+  });
+
+  it('distingue strictement Update Running de Update delayed / Update Queued et détecte les erreurs / redémarrages', () => {
+    expect(parseContentLogLine('[x] AppID 960090 scheduler update : Update delayed for 24500 seconds')).toEqual({ kind: 'delayed', appId: '960090' });
+    expect(parseContentLogLine('[x] AppID 960090 state changed : Update Required,Fully Installed,Update Queued,')).toEqual({ kind: 'delayed', appId: '960090' });
+    expect(parseContentLogLine('[x] AppID 960090 state changed : Update Required,Fully Installed,Update Queued,Update Running,')).toEqual({ kind: 'activity', appId: '960090' });
+    expect(parseContentLogLine('[x] AppID 960090 update canceled : Disabled (Suspended)')).toEqual({ kind: 'suspended', appId: '960090', reason: 'disabled' });
+    expect(parseContentLogLine('[x] AppID 960090 update canceled : Priority (Suspended)')).toEqual({ kind: 'suspended', appId: '960090', reason: 'priority' });
+    expect(parseContentLogLine('[x] AppID 960090 update canceled : Disk Full')).toEqual({ kind: 'error', appId: '960090', reason: 'Disk Full' });
+    expect(parseContentLogLine('[x] AppID 960090 scheduler finished : removed from schedule (result No Connection, state 0xc)')).toEqual({ kind: 'error', appId: '960090', reason: 'No Connection' });
+    expect(parseContentLogLine('[x] Client version: 1732900000')).toEqual({ kind: 'client_restart' });
   });
 });
 
@@ -55,8 +70,8 @@ describe('ContentLogTail', () => {
   });
 });
 
-function setup(opts: { upToDate?: boolean; io?: boolean } = {}) {
-  let t = 0;
+function setup(opts: { upToDate?: boolean; io?: boolean; cef?: SteamCefBridgeLike; cefMarker?: boolean } = {}) {
+  let t = 1_700_000_000_000;
   const log: string[] = [];
   const io: Required<SteamIo> = { read: 1_000, write: 1_000, net: 1_000 };
   const acf = new Map<string, AcfProgress>();
@@ -64,12 +79,14 @@ function setup(opts: { upToDate?: boolean; io?: boolean } = {}) {
   const finished: string[] = [];
   const states: Array<[string, UpdateState | null]> = [];
   const q = new SteamUpdateQueue({
-    trigger: async (id, how) => void triggered.push(how === 'install' ? id : `${how}:${id}`),
+    trigger: async (id, how) => void triggered.push(`${how}:${id}`),
     readLog: async () => log.splice(0),
     isUpToDate: async () => opts.upToDate ?? false,
     onState: (id, st) => void states.push([id, st]),
     onFinished: (id) => void finished.push(id),
     ...(opts.io === false ? {} : { steamIo: async () => ({ ...io }) }),
+    ...(opts.cef ? { cef: opts.cef } : {}),
+    ...(opts.cefMarker !== undefined ? { cefMarkerPresent: async () => opts.cefMarker! } : {}),
     appProgress: async (id) => acf.get(id) ?? null,
     installedSize: async () => 1_000_000,
     now: () => t,
@@ -78,43 +95,105 @@ function setup(opts: { upToDate?: boolean; io?: boolean } = {}) {
   return { q, log, io, acf, triggered, finished, states, last, advance: (ms: number) => (t += ms) };
 }
 
-describe('SteamUpdateQueue', () => {
-  it('lance un seul jeu à la fois, les autres attendent', async () => {
+describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
+  it('envoie directement validate pour un jeu installé, démarre en phase starting et met les autres en file', async () => {
     const s = setup();
     await s.q.enqueue(['440', '730', '440']);
-    expect(s.triggered).toEqual(['440']);
-    expect(s.last('730')).toEqual({ status: 'queued' });
+    expect(s.triggered).toEqual(['validate:440']);
+    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'starting', queuePosition: 0 });
+    expect(s.last('440')?.bytesTotal).toBeUndefined();
+    expect(s.last('730')).toMatchObject({ status: 'queued', queuePosition: 1 });
     expect(s.q.pending).toEqual(['440', '730']);
   });
 
-  it('compte le téléchargement avec le réseau, sur le total « download » (pas la place réservée), puis passe au suivant', async () => {
+  it('compte le téléchargement + disque + pic + ETA + sparkline, attend 1,5 s après la fin puis lance le suivant', async () => {
     const s = setup();
     await s.q.enqueue(['440', '730']);
     s.log.push('[x] AppID 440 update started : download 0/15000, store 0/0, reuse 0/0, delta 0/0, stage 0/23000');
     s.log.push('[x] AppID 440 App update changed : Running Update,Downloading,Staging,');
     await s.q.tick();
     expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 0, bytesTotal: 15000 });
+
     s.io.net += 1800;
+    s.io.write += 900;
     s.advance(3000);
     await s.q.tick();
-    expect(s.last('440')).toMatchObject({ phase: 'downloading', bytesDone: 1800, bytesTotal: 15000, bytesPerSecond: 600 });
+    expect(s.last('440')).toMatchObject({
+      phase: 'downloading',
+      bytesDone: 1800,
+      bytesTotal: 15000,
+      bytesPerSecond: 600,
+      peakBytesPerSecond: 600,
+      diskBytesPerSecond: 300,
+      etaSeconds: 22,
+      stagedBytes: 900,
+      stageTotal: 23000,
+    });
+    const mon = s.q.getMonitorState();
+    expect(mon.mode).toBe('fallback');
+    expect(mon.networkBytesPerSecond).toBe(600);
+    expect(mon.peakNetworkBytesPerSecond).toBe(600);
+    expect(mon.diskBytesPerSecond).toBe(300);
+    expect(mon.sessionDownloadedBytes).toBe(1800);
+    expect(mon.history.length).toBeGreaterThanOrEqual(1);
+
     // Une estimation ne dépasse jamais 99 %.
     s.io.net += 50_000;
     s.advance(3000);
     await s.q.tick();
     expect(s.last('440')).toMatchObject({ bytesDone: 14850 });
+
     // Installation : octets écrits par Steam, sur le total « stage ».
     s.log.push('[x] AppID 440 App update changed : Running Update,Staging,');
     await s.q.tick();
     s.io.write += 2300;
     s.advance(3000);
     await s.q.tick();
-    expect(s.last('440')).toMatchObject({ phase: 'installing', bytesDone: 2300, bytesTotal: 23000 });
+    expect(s.last('440')).toMatchObject({ phase: 'installing', bytesDone: 3200, bytesTotal: 23000 });
+
+    // Fin de 440 : 730 n'est PAS déclenché dans le même tick (délai de stabilisation 1,5 s).
     s.log.push('[x] AppID 440 finished update, 1 mounted depots');
     await s.q.tick();
     expect(s.last('440')).toBeNull();
     expect(s.finished).toEqual(['440']);
-    expect(s.triggered).toEqual(['440', '730']);
+    expect(s.triggered).toEqual(['validate:440']);
+
+    // Après 1,5 s, 730 démarre proprement !
+    s.advance(1_600);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:440', 'validate:730']);
+  });
+
+  it('ne se laisse JAMAIS tromper par Update delayed / Update Queued, réessaie 2× puis signale une erreur claire et passe au suivant', async () => {
+    const s = setup();
+    await s.q.enqueue(['960090', '2767030']);
+    expect(s.triggered).toEqual(['validate:960090']);
+
+    // Steam reporte le jeu (exactement le bug observé sur Bloons TD 6 !) : ne doit PAS bloquer les réessais.
+    s.log.push('[x] AppID 960090 scheduler update : Update delayed for 25200 seconds');
+    s.log.push('[x] AppID 960090 state changed : Update Required,Fully Installed,Update Queued,');
+    s.advance(5_000);
+    await s.q.tick();
+    expect(s.last('960090')?.phase).toBe('starting');
+
+    // +12 s : 1er réessai automatique validate.
+    s.advance(8_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:960090', 'validate:960090']);
+
+    // +12 s : 2e réessai automatique validate.
+    s.advance(13_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:960090', 'validate:960090', 'validate:960090']);
+
+    // +12 s : toujours muet -> erreur explicite (pas de 0 % figé 15 min) + passage au suivant !
+    s.advance(13_000);
+    await s.q.tick();
+    expect(s.last('960090')).toMatchObject({ status: 'paused', error: "Steam n'a pas démarré la mise à jour" });
+
+    s.advance(1_600);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:960090', 'validate:960090', 'validate:960090', 'validate:2767030']);
   });
 
   it('recale sur le manifeste quand Steam le réécrit', async () => {
@@ -140,21 +219,6 @@ describe('SteamUpdateQueue', () => {
     s.advance(2000);
     await s.q.tick();
     expect(s.last('440')).toMatchObject({ bytesDone: 2_000_000, bytesTotal: 100_000_000, bytesPerSecond: 1_000_000 });
-  });
-
-  it("essaie install, puis validate si Steam ne réagit pas en 20 s (A4)", async () => {
-    const s = setup();
-    await s.q.enqueue(['440', '730']);
-    s.advance(21_000);
-    await s.q.tick();
-    expect(s.triggered).toEqual(['440', 'validate:440']);
-    // 730 : Steam réagit à install, pas de repli.
-    s.log.push('[x] AppID 440 finished update, 1 mounted depots');
-    await s.q.tick();
-    s.log.push('[x] AppID 730 state changed : Update Required,Fully Installed,Update Queued,Update Running,');
-    s.advance(29_000);
-    await s.q.tick();
-    expect(s.triggered).toEqual(['440', 'validate:440', '730']);
   });
 
   it("installation préparée par ArcadeX : aucune commande, repli validate seulement après le délai de grâce", async () => {
@@ -184,7 +248,7 @@ describe('SteamUpdateQueue', () => {
     s.advance(5_000);
     await s.q.tick();
     expect(s.q.pending).toEqual(['440']);
-    s.advance(20_000);
+    s.advance(10_000);
     await s.q.tick();
     expect(s.q.pending).toEqual([]);
     expect(s.last('440')).toBeNull();
@@ -203,7 +267,7 @@ describe('SteamUpdateQueue', () => {
     });
     await q.enqueue(['1', '2', '3']);
     expect(s.triggered).toEqual(['2']);
-    q.remove('3');
+    await q.remove('3');
     expect(q.pending).toEqual(['2']);
     expect(s.last('3')).toBeNull();
   });
@@ -219,13 +283,36 @@ describe('SteamUpdateQueue', () => {
 
     await s.q.resume();
     expect(s.q.isPaused).toBe(false);
-    expect(s.triggered).toEqual(['10']);
+    expect(s.triggered).toEqual(['validate:10']);
     expect(s.last('20')?.status).toBe('queued');
   });
 
-  it('suit ce que Steam fait de lui-même (pause comprise), puis le signale terminé', async () => {
+  it('permet pause individuelle, priorisation (switch), réorganisation et reprise en mode standard', async () => {
     const s = setup();
-    // Une ligne de file d'attente seule ne suffit pas (Steam retarde souvent les mises à jour).
+    await s.q.enqueue(['10', '20', '30']);
+    expect(s.triggered).toEqual(['validate:10']);
+
+    // Met 20 en pause individuellement : 30 reste en file.
+    await s.q.pauseGame('20');
+    expect(s.last('20')?.status).toBe('paused');
+
+    // Déplace 30 vers le haut (avant 20).
+    await s.q.move('30', 'up');
+    expect(s.q.pending).toEqual(['10', '30', '20']);
+
+    // Priorise 30 : 30 démarre immédiatement et 10 repasse en file !
+    await s.q.prioritize('30');
+    expect(s.triggered).toEqual(['validate:10', 'validate:30']);
+    expect(s.q.pending).toEqual(['30', '10', '20']);
+    expect(s.last('10')?.status).toBe('queued');
+
+    // Reprend 20 : il repasse en file.
+    await s.q.resumeGame('20');
+    expect(s.last('20')?.status).toBe('queued');
+  });
+
+  it('suit ce que Steam fait de lui-même (pause et erreur comprises), puis le signale terminé', async () => {
+    const s = setup();
     s.log.push('[x] AppID 730 state changed : Update Required,Update Queued,');
     await s.q.tick();
     expect(s.q.tracked).toEqual([]);
@@ -238,9 +325,9 @@ describe('SteamUpdateQueue', () => {
     expect(s.q.tracked).toEqual(['730']);
     expect(s.q.pending).toEqual([]);
     expect(s.last('730')).toMatchObject({ status: 'downloading', phase: 'downloading', bytesDone: 25, bytesTotal: 100 });
-    s.log.push('[x] AppID 730 scheduler finished : staying in schedule (result Suspended, state 0xe)');
+    s.log.push('[x] AppID 730 update canceled : Disk Full');
     await s.q.tick();
-    expect(s.last('730')).toMatchObject({ status: 'paused', bytesDone: 25, bytesTotal: 100 });
+    expect(s.last('730')).toMatchObject({ status: 'paused', error: 'Espace disque insuffisant' });
     s.log.push('[x] AppID 730 App update changed : Running Update,Downloading,');
     s.log.push('[x] AppID 730 finished update, 1 mounted depots');
     await s.q.tick();
@@ -262,7 +349,7 @@ describe('SteamUpdateQueue', () => {
       isUpToDate: async () => false,
       onState: (id, st) => void s.states.push([id, st]),
     });
-    await q.tick(); // l'historique ne crée aucune entrée
+    await q.tick();
     expect(q.tracked).toEqual([]);
     q.adopt('440', 'downloading');
     await q.tick();
@@ -275,15 +362,142 @@ describe('SteamUpdateQueue', () => {
     await s.q.tick();
     expect(s.last('730')).toMatchObject({ phase: 'verifying', bytesDone: 0, bytesTotal: 1_000_000 });
     s.advance(1_000);
-    s.io.read += 490_000; // trop tôt : pas de nouvelle mesure
+    s.io.read += 490_000;
     await s.q.tick();
     expect(s.last('730')).toMatchObject({ bytesDone: 0 });
     s.advance(3_000);
     await s.q.tick();
     expect(s.last('730')).toMatchObject({ phase: 'verifying', bytesDone: 490_000, bytesPerSecond: expect.any(Number) });
     s.advance(3_000);
-    s.io.read += 5_000_000; // jamais 100 % avant la fin
+    s.io.read += 5_000_000;
     await s.q.tick();
     expect(s.last('730')).toMatchObject({ bytesDone: 990_000 });
+  });
+});
+
+describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
+  function mockCef(initial: CefDownloadsSnapshot | null) {
+    let snap = initial;
+    const cef: SteamCefBridgeLike & { setSnap: (s: CefDownloadsSnapshot | null) => void } = {
+      get isConnected() {
+        return snap !== null;
+      },
+      setSnap(s) {
+        snap = s;
+      },
+      poll: vi.fn(async () => snap),
+      startUpdate: vi.fn(async () => true),
+      queueUpdate: vi.fn(async () => true),
+      pauseApp: vi.fn(async () => true),
+      resumeApp: vi.fn(async () => true),
+      prioritizeApp: vi.fn(async () => true),
+      moveUp: vi.fn(async () => true),
+      moveDown: vi.fn(async () => true),
+      removeFromQueue: vi.fn(async () => true),
+      setAllPaused: vi.fn(async () => true),
+      setThrottlingSuspended: vi.fn(async () => true),
+      setLaunchOnComplete: vi.fn(async () => true),
+      dispose: vi.fn(),
+    };
+    return cef;
+  }
+
+  it('prend la main automatiquement en mode CEF, diffuse toutes les stats exactes et pilote la file', async () => {
+    const cef = mockCef({
+      overview: {
+        update_appid: 960090,
+        update_bytes_downloaded: 400_000_000,
+        update_bytes_to_download: 1_300_000_000,
+        update_bytes_staged: 250_000_000,
+        update_bytes_to_stage: 1_500_000_000,
+        update_network_bytes_per_second: 50_000_000,
+        update_peak_network_bytes_per_second: 72_000_000,
+        update_disc_bytes_per_second: 95_000_000,
+        update_seconds_remaining: 18,
+        update_state: 'Downloading',
+        paused: false,
+        throttling_suspended: false,
+        lan_peer_hostname: 'GAMING-PC',
+      },
+      items: [
+        { appid: 960090, active: true, downloaded_bytes: 400_000_000, total_bytes: 1_300_000_000, queue_index: 0, launch_on_completion: true },
+        { appid: 2767030, active: false, downloaded_bytes: 0, total_bytes: 2_800_000_000, queue_index: 1 },
+        { appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 },
+      ],
+      methods: ['QueueAppUpdate', 'SetQueueIndex'],
+    });
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+
+    expect(s.q.isCefConnected).toBe(true);
+    expect(s.last('960090')).toMatchObject({
+      status: 'downloading',
+      phase: 'downloading',
+      source: 'cef',
+      bytesDone: 400_000_000,
+      bytesTotal: 1_300_000_000,
+      stagedBytes: 250_000_000,
+      stageTotal: 1_500_000_000,
+      bytesPerSecond: 50_000_000,
+      peakBytesPerSecond: 72_000_000,
+      diskBytesPerSecond: 95_000_000,
+      etaSeconds: 18,
+      launchOnComplete: true,
+      lanPeer: 'GAMING-PC',
+      queuePosition: 0,
+    });
+    expect(s.last('2767030')).toMatchObject({ status: 'queued', source: 'cef', queuePosition: 1, bytesTotal: 2_800_000_000 });
+    expect(s.last('440')).toMatchObject({ status: 'available', source: 'cef', bytesTotal: 500_000_000, scheduledAt: expect.any(String) });
+
+    const mon = s.q.getMonitorState();
+    expect(mon).toMatchObject({
+      mode: 'cef',
+      cefMarkerPresent: true,
+      activeGameId: 'steam:960090',
+      networkBytesPerSecond: 50_000_000,
+      peakNetworkBytesPerSecond: 72_000_000,
+      diskBytesPerSecond: 95_000_000,
+    });
+
+    // Actions pilotées directement dans Steam :
+    await s.q.pauseGame('960090'); // 2767030 est en file -> onlyActive = false -> RemoveFromDownloadList
+    expect(cef.pauseApp).toHaveBeenCalledWith('960090', false);
+    await s.q.prioritize('2767030');
+    expect(cef.prioritizeApp).toHaveBeenCalledWith('2767030');
+    await s.q.move('2767030', 'up');
+    expect(cef.moveUp).toHaveBeenCalledWith('2767030');
+    await s.q.move('2767030', 'down');
+    expect(cef.moveDown).toHaveBeenCalledWith('2767030');
+    await s.q.setThrottling(true);
+    expect(cef.setThrottlingSuspended).toHaveBeenCalledWith(true);
+    await s.q.setLaunchOnComplete('960090');
+    expect(cef.setLaunchOnComplete).toHaveBeenCalledWith('960090');
+    await s.q.pauseAll();
+    expect(cef.setAllPaused).toHaveBeenCalledWith(true);
+    await s.q.resumeAll();
+    expect(cef.setAllPaused).toHaveBeenCalledWith(false);
+    await s.q.enqueue(['440']);
+    expect(cef.queueUpdate).toHaveBeenCalledWith('440');
+
+    // Fin de 960090 dans CEF -> déclenche onFinished !
+    cef.setSnap({
+      overview: { update_appid: 2767030, update_state: 'Downloading', update_network_bytes_per_second: 30_000_000 },
+      items: [
+        { appid: 960090, completed: true },
+        { appid: 2767030, active: true, downloaded_bytes: 100, total_bytes: 2_800_000_000, queue_index: 0 },
+      ],
+      methods: [],
+    });
+    s.advance(1_500);
+    await s.q.tick();
+    expect(s.finished).toEqual(['960090']);
+    expect(s.last('960090')).toBeNull();
+
+    // Déconnexion CEF -> bascule sans erreur vers le mode standard.
+    cef.setSnap(null);
+    s.advance(1_500);
+    await s.q.tick();
+    expect(s.q.isCefConnected).toBe(false);
+    expect(s.q.getMonitorState().mode).toBe('fallback');
   });
 });

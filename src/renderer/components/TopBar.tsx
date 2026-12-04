@@ -226,7 +226,7 @@ export function TopBar({
           </button>
           <AnimatePresence>
             {updatesOpen && (
-              <UpdatesPanel games={data?.games ?? []} onClose={() => setUpdatesOpen(false)} />
+              <UpdatesPanel games={data?.games ?? []} downloads={data?.downloads} onClose={() => setUpdatesOpen(false)} />
             )}
           </AnimatePresence>
         </div>

@@ -30,6 +30,14 @@ describe('decodeStateFlags', () => {
     expect(decodeStateFlags(2 + 1024 + 524288)).toEqual({ status: 'queued', phase: 'preallocating' });
     expect(decodeStateFlags(518)).toEqual({ status: 'paused' });
     expect(decodeStateFlags(0)).toEqual({ status: 'up-to-date' });
+    // Date de mise à jour planifiée (ScheduledAutoUpdate) conservée sur les jeux non à jour.
+    expect(decodeStateFlags(6, 0, 1_300_000_000, 0, 0, 1_796_000_000)).toEqual({
+      status: 'available',
+      bytesDone: 0,
+      bytesTotal: 1_300_000_000,
+      scheduledAt: new Date(1_796_000_000 * 1000).toISOString(),
+    });
+    expect(decodeStateFlags(4, 0, 0, 0, 0, 1_796_000_000)).toEqual({ status: 'up-to-date' });
   });
 });
 

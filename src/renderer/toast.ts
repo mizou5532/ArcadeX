@@ -8,6 +8,8 @@ export const DEMO_MESSAGE = 'Mode démo : action simulée';
  */
 export function actionErrorMessage(e: unknown): string {
   if (e instanceof Error && e.message === 'windows-only') return 'Ce jeu n’existe que sur Windows : lance-le depuis ton PC.';
+  if (e instanceof Error && e.message === 'steam-game-running') return 'Un jeu Steam est en cours : ferme-le avant de redémarrer Steam.';
+  if (e instanceof Error && e.message === 'steam-missing') return 'Steam est introuvable sur cet ordinateur.';
   return e instanceof Error && e.message === 'demo' ? DEMO_MESSAGE : "L'action a échoué. Réessaie.";
 }
 

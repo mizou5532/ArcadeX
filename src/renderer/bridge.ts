@@ -9,7 +9,7 @@ import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
-import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -41,12 +41,32 @@ export function createDemoApi(): SteammmApi {
   let collectionStyles: CollectionStyles = {};
   let smartCollections: SmartCollection[] = [];
 
+  const demoUpdateOverrides = new Map<string, UpdateState | null>();
+  const nowBase = Date.now();
+  let demoDownloads: DownloadMonitorState = {
+    mode: 'cef',
+    cefMarkerPresent: true,
+    allPaused: false,
+    throttlingSuspended: false,
+    activeGameId: DEMO_GAMES.find((g) => g.update?.status === 'downloading')?.id,
+    networkBytesPerSecond: 42_500_000,
+    peakNetworkBytesPerSecond: 58_400_000,
+    diskBytesPerSecond: 64_200_000,
+    sessionDownloadedBytes: 1_240_000_000,
+    history: [18, 26, 34, 41, 48, 52, 44, 39, 46, 58, 49, 42].map((mb, i) => ({
+      t: nowBase - (12 - i) * 1500,
+      net: mb * 1_000_000,
+      disk: Math.round((mb * 1.35 + (i % 3) * 4) * 1_000_000),
+    })),
+  };
+
   // N° 35 : images personnalisées (en mémoire).
   const customArt = new Map<string, CustomArt>();
   const withArt = (g: Game): Game => {
     const c = customArt.get(g.id);
     const kinds = c ? (Object.keys(c) as ArtKind[]) : [];
-    return kinds.length ? { ...g, art: { ...g.art, ...c }, customArt: kinds } : g;
+    const base = demoUpdateOverrides.has(g.id) ? { ...g, update: demoUpdateOverrides.get(g.id) ?? null } : g;
+    return kinds.length ? { ...base, art: { ...base.art, ...c }, customArt: kinds } : base;
   };
   const demoGames = () => applySmartCollections(DEMO_GAMES.map((g) => withArt({ ...g, ...overrides.get(g.id) })), smartCollections);
   const snapshot = (): LibrarySnapshot => {
@@ -62,6 +82,7 @@ export function createDemoApi(): SteammmApi {
       demo: true,
       activity: DEMO_ACTIVITY,
       sessions: DEMO_SESSIONS,
+      downloads: { ...demoDownloads, history: demoDownloads.history.map((s) => ({ ...s })) },
     };
   };
   const emit = () => {
@@ -739,6 +760,103 @@ export function createDemoApi(): SteammmApi {
       };
     },
     cancelUpdate: async () => undefined,
+    pauseUpdate: async (id) => {
+      const g = demoGames().find((x) => x.id === id);
+      if (g?.update) {
+        demoUpdateOverrides.set(id, { ...g.update, status: 'paused', bytesPerSecond: undefined, diskBytesPerSecond: undefined });
+        if (demoDownloads.activeGameId === id) {
+          demoDownloads = { ...demoDownloads, activeGameId: undefined, networkBytesPerSecond: 0, diskBytesPerSecond: 0 };
+        }
+        emit();
+      }
+    },
+    resumeUpdate: async (id) => {
+      const g = demoGames().find((x) => x.id === id);
+      if (g?.update) {
+        demoUpdateOverrides.set(id, { ...g.update, status: 'downloading', phase: g.update.phase ?? 'downloading', bytesPerSecond: 42_500_000, diskBytesPerSecond: 64_200_000, error: undefined });
+        demoDownloads = { ...demoDownloads, allPaused: false, activeGameId: id, networkBytesPerSecond: 42_500_000, diskBytesPerSecond: 64_200_000 };
+        emit();
+      }
+    },
+    prioritizeUpdate: async (id) => {
+      const games = demoGames();
+      for (const g of games) {
+        if (g.id === id) {
+          demoUpdateOverrides.set(id, { ...(g.update ?? { status: 'downloading' }), status: 'downloading', phase: 'downloading', queuePosition: 0, bytesPerSecond: 45_000_000, diskBytesPerSecond: 60_000_000 });
+        } else if (g.update?.status === 'downloading') {
+          demoUpdateOverrides.set(g.id, { ...g.update, status: 'queued', queuePosition: 1, bytesPerSecond: undefined, diskBytesPerSecond: undefined });
+        }
+      }
+      demoDownloads = { ...demoDownloads, allPaused: false, activeGameId: id, networkBytesPerSecond: 45_000_000, diskBytesPerSecond: 60_000_000 };
+      emit();
+    },
+    moveUpdateInQueue: async (id, direction) => {
+      const g = demoGames().find((x) => x.id === id);
+      if (g?.update) {
+        const cur = g.update.queuePosition ?? 1;
+        demoUpdateOverrides.set(id, { ...g.update, queuePosition: Math.max(0, cur + (direction === 'up' ? -1 : 1)) });
+        emit();
+      }
+    },
+    removeUpdateFromQueue: async (id) => {
+      const g = demoGames().find((x) => x.id === id);
+      if (g?.update) {
+        demoUpdateOverrides.set(id, { status: 'available', bytesTotal: g.update.bytesTotal });
+        if (demoDownloads.activeGameId === id) {
+          demoDownloads = { ...demoDownloads, activeGameId: undefined, networkBytesPerSecond: 0, diskBytesPerSecond: 0 };
+        }
+        emit();
+      }
+    },
+    pauseAllUpdates: async () => {
+      for (const g of demoGames()) {
+        if (g.update?.status === 'downloading' || g.update?.status === 'queued') {
+          demoUpdateOverrides.set(g.id, { ...g.update, status: 'paused', bytesPerSecond: undefined, diskBytesPerSecond: undefined });
+        }
+      }
+      demoDownloads = { ...demoDownloads, allPaused: true, activeGameId: undefined, networkBytesPerSecond: 0, diskBytesPerSecond: 0 };
+      emit();
+    },
+    resumeAllUpdates: async () => {
+      let picked: string | undefined;
+      for (const g of demoGames()) {
+        if (g.update?.status === 'paused') {
+          if (!picked) {
+            picked = g.id;
+            demoUpdateOverrides.set(g.id, { ...g.update, status: 'downloading', phase: 'downloading', bytesPerSecond: 42_500_000, diskBytesPerSecond: 64_200_000 });
+          } else {
+            demoUpdateOverrides.set(g.id, { ...g.update, status: 'queued' });
+          }
+        }
+      }
+      demoDownloads = { ...demoDownloads, allPaused: false, activeGameId: picked, networkBytesPerSecond: picked ? 42_500_000 : 0, diskBytesPerSecond: picked ? 64_200_000 : 0 };
+      emit();
+    },
+    setDownloadThrottling: async (suspended) => {
+      demoDownloads = { ...demoDownloads, throttlingSuspended: suspended };
+      emit();
+    },
+    setLaunchOnUpdateComplete: async (id) => {
+      const g = demoGames().find((x) => x.id === id);
+      if (g?.update) {
+        demoUpdateOverrides.set(id, { ...g.update, launchOnComplete: !g.update.launchOnComplete });
+        emit();
+      }
+    },
+    clearFinishedUpdates: async () => {
+      for (const g of demoGames()) {
+        if (g.update?.finishedAt) {
+          const { finishedAt: _f, ...rest } = g.update;
+          demoUpdateOverrides.set(g.id, rest);
+        }
+      }
+      emit();
+    },
+    setSteamDirectControl: async (enabled) => {
+      demoDownloads = { ...demoDownloads, mode: enabled ? 'cef' : 'fallback', cefMarkerPresent: enabled };
+      emit();
+      return { cefMarkerPresent: enabled, connected: enabled };
+    },
     onLibraryChanged(cb) {
       listeners.add(cb);
       return () => {

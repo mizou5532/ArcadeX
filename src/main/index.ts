@@ -630,7 +630,7 @@ else app.whenReady().then(async () => {
   app.on('before-quit', () => {
     quitting = true;
     if (sunshineWatcher) clearInterval(sunshineWatcher);
-    service.stopWatching();
+    service.dispose();
     stopUpdateChecks();
     discordRpc.disconnect();
     diagnostics.dispose();
