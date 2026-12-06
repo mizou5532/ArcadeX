@@ -24,6 +24,7 @@ import GameDetail from './pages/GameDetail';
 import Stats from './pages/Stats';
 import FriendProfile from './pages/FriendProfile';
 import FriendsHub from './pages/FriendsHub';
+import PersonProfile from './pages/PersonProfile';
 import Settings from './pages/Settings';
 import Wishlist from './pages/Wishlist';
 import Salon from './pages/Salon';
@@ -152,6 +153,7 @@ export function Shell() {
             <Route path="/stats" element={<Stats />} />
             <Route path="/friend/:steamId" element={<FriendProfile />} />
             <Route path="/friends" element={<FriendsHub />} />
+            <Route path="/ami/:id" element={<PersonProfile />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/salon" element={<Salon />} />
             <Route path="/settings" element={<Settings />} />

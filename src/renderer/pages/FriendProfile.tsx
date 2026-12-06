@@ -10,7 +10,8 @@ import type { FriendPresence, FriendProfile, Game } from '@shared/types';
 import { FriendAccountsCard, TogetherCard } from '../components/FriendAccounts';
 import { FriendAvatar } from '../components/FriendsButton';
 import { CARD, H2, MUTED, ProfileCard as Card } from '../components/ProfileCard';
-import { friendPath, gamePath, useFriendLinks, useFriendProfile, useFriendProfileExtras, useLibrary } from '../hooks';
+import { friendPath, gamePath, personPath, useFriendLinks, useFriendProfile, useFriendProfileExtras, useLibrary } from '../hooks';
+import { STAY_ON_CARD } from './PersonProfile';
 import { imageSrc } from '../image-src';
 
 /** Profil d'un ami Steam (spec 2026-11-29-friend-profile-design §5.3). */
@@ -515,6 +516,11 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
         <div className={CARD}>
           <h1 className={H2}>Profil introuvable</h1>
           <p className={MUTED}>Ce joueur n&apos;est pas (ou plus) dans ta liste d&apos;amis Steam, ou les amis sont désactivés dans les Réglages.</p>
+          {person && (
+            <Link to={personPath(person.id)} state={STAY_ON_CARD} className="w-fit text-sm font-semibold text-accent hover:underline">
+              Voir la fiche de {person.name}
+            </Link>
+          )}
         </div>
       </div>
     );

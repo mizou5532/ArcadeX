@@ -199,3 +199,5 @@ export function useHistoricalLows(steamAppIds: readonly string[]) {
 /** Chemin de la fiche d'un jeu ; l'id (ex. steam:367520) est encodé. */
 export const gamePath = (id: string) => `/game/${encodeURIComponent(id)}`;
 export const friendPath = (steamId: string) => `/friend/${encodeURIComponent(steamId)}`;
+/** Fiche d'un ami multi-plateformes (`ami:<12 hex>`). */
+export const personPath = (id: string) => `/ami/${encodeURIComponent(id)}`;
