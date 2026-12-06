@@ -1,13 +1,17 @@
+import { canonicalGameKey } from './game-groups';
 import { isTechnicalCategory } from './library';
-import type { FriendOwnedGame, FriendProfile, FriendProfileExtras, Game } from './types';
+import type { FriendOwnedGame, FriendProfile, FriendProfileExtras, Game, Platform } from './types';
 
 /**
  * Statistiques du profil d'un ami (spec 2026-11-29-friend-profile-design §5.2) : sur lui seul et
- * comparées à l'utilisateur (`myGames` = bibliothèque, seuls les jeux Steam comptent pour la comparaison).
+ * comparées à l'utilisateur (`myGames` = bibliothèque). Ses jeux (Steam) sont rapprochés de mes copies Steam par l'AppID,
+ * sinon de mes copies des autres plateformes par le titre (spec 2026-12-06-amis-multiplateformes §5.3) ; les totaux
+ * d'heures, les genres et « tes jeux qu'il n'a pas » restent sur Steam (ses heures ailleurs sont inconnues).
  */
 
 export interface GenreShare { name: string; minutes: number; share: number }
-export interface CommonGame { appId: string; name: string; myMinutes: number; hisMinutes: number; myGameId: string }
+/** Un jeu à nous deux : `myMinutes` est null quand mon temps sur l'autre plateforme est inconnu. */
+export interface CommonGame { appId: string; name: string; myMinutes: number | null; hisMinutes: number; myGameId: string; myPlatform: Platform }
 export interface ProfileStats {
   /** Jeux privés ou inconnus : seules l'identité et les amis en commun sont affichés. */
   gamesKnown: boolean;
@@ -123,15 +127,35 @@ export function buildProfileStats(profile: FriendProfile, extras: FriendProfileE
   const lastGame = [...games].filter((g) => g.lastPlayed).sort((a, b) => Date.parse(b.lastPlayed!) - Date.parse(a.lastPlayed!))[0] ?? null;
   const minutes2Weeks = Array.isArray(profile.recent) ? profile.recent.reduce((s, r) => s + r.minutes2Weeks, 0) : null;
 
-  // Comparaison.
+  // Comparaison : ma copie Steam (même AppID), sinon une copie d'une autre plateforme au même titre, qui ne sert qu'une
+  // fois (au jeu qu'il a le plus joué : « Skyrim » et « Skyrim Special Edition » n'en prennent pas deux fois une seule).
   const hisIds = new Set(games.map((g) => g.appId));
+  const myOthers = new Map<string, Game[]>();
+  for (const g of myGames) {
+    if (g.platform === 'steam' || g.hidden) continue;
+    const key = canonicalGameKey(g.title);
+    if (key) myOthers.set(key, [...(myOthers.get(key) ?? []), g]);
+  }
+  for (const list of myOthers.values()) list.sort((a, b) => Number(b.installed) - Number(a.installed) || (b.playtimeMinutes ?? -1) - (a.playtimeMinutes ?? -1));
+  const matched = new Map<string, Game>();
+  for (const g of [...games].sort((a, b) => b.playtimeMinutes - a.playtimeMinutes)) {
+    const steam = myById.get(g.appId);
+    if (steam) {
+      matched.set(g.appId, steam);
+      continue;
+    }
+    const other = myOthers.get(canonicalGameKey(g.name))?.shift();
+    if (other) matched.set(g.appId, other);
+  }
   const common: CommonGame[] = games
-    .filter((g) => myById.has(g.appId))
+    .filter((g) => matched.has(g.appId))
     .map((g) => {
-      const mine = myById.get(g.appId)!;
-      return { appId: g.appId, name: mine.title || g.name, myMinutes: mine.playtimeMinutes ?? 0, hisMinutes: g.playtimeMinutes, myGameId: mine.id };
+      const mine = matched.get(g.appId)!;
+      const myMinutes = mine.platform === 'steam' ? (mine.playtimeMinutes ?? 0) : mine.playtimeMinutes;
+      return { appId: g.appId, name: mine.title || g.name, myMinutes, hisMinutes: g.playtimeMinutes, myGameId: mine.id, myPlatform: mine.platform };
     })
-    .sort((a, b) => b.myMinutes + b.hisMinutes - (a.myMinutes + a.hisMinutes) || a.name.localeCompare(b.name, 'fr'));
+    .sort((a, b) => (b.myMinutes ?? 0) + b.hisMinutes - ((a.myMinutes ?? 0) + a.hisMinutes) || a.name.localeCompare(b.name, 'fr'));
+  const crossCount = common.filter((c) => c.myPlatform !== 'steam').length;
   const union = new Set([...hisIds, ...myById.keys()]).size;
   const affinity = gamesKnown && union > 0 ? common.length / union : 0;
   let hoursComparison: string | null = null;
@@ -147,7 +171,8 @@ export function buildProfileStats(profile: FriendProfile, extras: FriendProfileE
   const achievementsCompared = common
     .map((c) => {
       const his = extras?.achievements[c.appId];
-      const mine = myById.get(c.appId)!.achievements;
+      // Ses succès sont ceux de la version Steam : seule ma copie Steam se compare.
+      const mine = c.myPlatform === 'steam' ? myById.get(c.appId)?.achievements : null;
       if (!his || his.total === 0 || !mine || mine.total === 0) return null;
       return { appId: c.appId, name: c.name, myGameId: c.myGameId, myRate: mine.unlocked / mine.total, hisRate: his.unlocked / his.total };
     })
@@ -176,16 +201,16 @@ export function buildProfileStats(profile: FriendProfile, extras: FriendProfileE
     mine: { totalMinutes: myTotal, gameCount: mySteam.length },
     common,
     commonShareOfHis: games.length ? common.length / games.length : 0,
-    commonShareOfMine: mySteam.length ? common.length / mySteam.length : 0,
+    commonShareOfMine: mySteam.length + crossCount ? common.length / (mySteam.length + crossCount) : 0,
     affinity,
     affinityLabel: affinityLabel(affinity),
     hoursComparison,
     leads: {
-      his: common.filter((c) => c.hisMinutes > c.myMinutes).length,
-      mine: common.filter((c) => c.myMinutes > c.hisMinutes).length,
+      his: common.filter((c) => c.myMinutes !== null && c.hisMinutes > c.myMinutes).length,
+      mine: common.filter((c) => c.myMinutes !== null && c.myMinutes > c.hisMinutes).length,
     },
     tips: common.filter((c) => c.hisMinutes > 0 && c.myMinutes === 0).sort((a, b) => b.hisMinutes - a.hisMinutes),
-    hisNotMine: played.filter((g) => !myById.has(g.appId)).slice(0, 12),
+    hisNotMine: played.filter((g) => !matched.has(g.appId)).slice(0, 12),
     mineNotHis: gamesKnown
       ? mySteam.filter((g) => (g.playtimeMinutes ?? 0) > 0 && !hisIds.has(g.platformId)).sort((a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0)).slice(0, 12)
       : [],

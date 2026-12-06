@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import { formatInGameFor, formatSeenAgo } from '@shared/friends';
+import { platformName } from '@shared/platforms';
 import { buildProfileStats, type CommonGame, type ProfileStats } from '@shared/friend-profile';
 import type { FriendPresence, FriendProfile, Game } from '@shared/types';
 import { FriendAvatar } from '../components/FriendsButton';
@@ -356,6 +357,18 @@ function AchievementsCard({ stats, loading, name }: { stats: ProfileStats; loadi
   );
 }
 
+/** Ma copie d'un jeu en commun quand elle n'est pas sur Steam (« toi sur GOG »). */
+function myCopyLabel(c: CommonGame): string | null {
+  if (c.myPlatform === 'steam') return null;
+  return c.myPlatform === 'manual' ? 'toi : jeu ajouté' : `toi sur ${platformName(c.myPlatform)}`;
+}
+
+function leader(c: CommonGame, name: string): ReactNode {
+  if (c.myMinutes === null) return <span className="text-subtle" title={`Ton temps sur ${platformName(c.myPlatform)} est inconnu`}>—</span>;
+  if (c.myMinutes === c.hisMinutes) return <span className="text-subtle">Égalité</span>;
+  return c.myMinutes > c.hisMinutes ? <span className="text-steam">Toi</span> : <span className="text-accent">{name}</span>;
+}
+
 function CommonGamesCard({ stats, name }: { stats: ProfileStats; name: string }) {
   const [all, setAll] = useState(false);
   const rows: CommonGame[] = all ? stats.common : stats.common.slice(0, 10);
@@ -381,12 +394,11 @@ function CommonGamesCard({ stats, name }: { stats: ProfileStats; name: string })
                     <Link to={gamePath(c.myGameId)} className="font-semibold text-text hover:underline">
                       {c.name}
                     </Link>
+                    {myCopyLabel(c) && <span className="ml-2 whitespace-nowrap rounded-full bg-fg/[.06] px-2 py-0.5 text-[11px] font-semibold text-subtle">{myCopyLabel(c)}</span>}
                   </td>
                   <td className="py-2 text-right tabular-nums text-soft">{formatPlaytime(c.myMinutes)}</td>
                   <td className="py-2 text-right tabular-nums text-soft">{formatPlaytime(c.hisMinutes)}</td>
-                  <td className="py-2 pl-4 text-xs font-semibold">
-                    {c.myMinutes === c.hisMinutes ? <span className="text-subtle">Égalité</span> : c.myMinutes > c.hisMinutes ? <span className="text-steam">Toi</span> : <span className="text-accent">{name}</span>}
-                  </td>
+                  <td className="py-2 pl-4 text-xs font-semibold">{leader(c, name)}</td>
                 </tr>
               ))}
             </tbody>

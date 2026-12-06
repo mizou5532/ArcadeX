@@ -71,6 +71,16 @@ describe('profil d’un ami', () => {
     expect(within(screen.getByRole('region', { name: 'Amis en commun' })).getByRole('link', { name: /Lucas/ })).toHaveAttribute('href', '/friend/demo-lucas');
   });
 
+  it('counts my copies on other platforms in the common games, with a badge', async () => {
+    renderAt('/friend/demo-karim');
+    const common = await screen.findByRole('region', { name: 'Jeux en commun' });
+    const rdr2 = within(common).getByRole('link', { name: 'Red Dead Redemption 2' });
+    expect(rdr2).toHaveAttribute('href', '/game/rockstar%3Ardr2');
+    expect(within(rdr2.closest('tr')!).getByText('toi sur Rockstar Games')).toBeInTheDocument();
+    expect(within(within(common).getByRole('link', { name: 'Hollow Knight: Silksong' }).closest('tr')!).queryByText(/^toi sur/)).toBeNull();
+    expect(within(screen.getByRole('region', { name: "Karim l'a, pas toi" })).queryByText('Red Dead Redemption 2')).toBeNull();
+  });
+
   it('shows a private profile without fake numbers', async () => {
     renderAt('/friend/demo-tom');
     expect(await screen.findByRole('heading', { level: 1, name: 'Tom' })).toBeInTheDocument();

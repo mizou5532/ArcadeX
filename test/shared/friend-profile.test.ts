@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { affinityLabel, buildProfileStats, playerStyle } from '../../src/shared/friend-profile';
-import type { FriendOwnedGame, FriendProfile, Game } from '../../src/shared/types';
+import type { FriendOwnedGame, FriendProfile, Game, Platform } from '../../src/shared/types';
 
 const g = (appId: string, min: number, lastPlayed: string | null = null): FriendOwnedGame => ({ appId, name: `G${appId}`, playtimeMinutes: min, lastPlayed });
 const mine = (appId: string, min: number, extra: Partial<Game> = {}): Game =>
@@ -81,7 +81,7 @@ describe('buildProfileStats — par rapport à moi', () => {
     const st = buildProfileStats(profile(his), { genres: {}, achievements: { '1': { unlocked: 5, total: 10 } } }, [mine('1', 10, { achievements: { unlocked: 8, total: 10, recent: [] } })]);
     expect(st.achievementsCompared).toEqual([{ appId: '1', name: 'Mon 1', myGameId: 'steam:1', myRate: 0.8, hisRate: 0.5 }]);
   });
-  it('ignores Epic and hidden games of mine', () => {
+  it('ignores hidden games of mine, and an Epic id equal to his AppID (only Steam ids are AppIDs)', () => {
     const st = buildProfileStats(profile(his), null, [{ ...mine('1', 10), platform: 'epic' } as Game, mine('3', 10, { hidden: true })]);
     expect(st.common).toEqual([]);
   });
@@ -105,5 +105,69 @@ describe('playerStyle', () => {
     expect(playerStyle({ topGameShare: 0.2, neverPlayedShare: 0.5, playedCount: 40, avgAchievementRate: null }).label).toBe('Grande collection');
     expect(playerStyle({ topGameShare: 0.2, neverPlayedShare: 0.1, playedCount: 25, avgAchievementRate: 0.3 }).label).toBe('Touche-à-tout');
     expect(playerStyle({ topGameShare: 0.2, neverPlayedShare: 0.1, playedCount: 5, avgAchievementRate: null }).label).toBe('Profil équilibré');
+  });
+});
+
+describe('buildProfileStats — mes copies des autres plateformes', () => {
+  const named = (appId: string, name: string, min: number): FriendOwnedGame => ({ appId, name, playtimeMinutes: min, lastPlayed: null });
+  const copy = (platform: Platform, title: string, min: number | null, extra: Partial<Game> = {}): Game =>
+    ({ ...mine('x', 0), id: `${platform}:${title}`, platform, platformId: `${platform}-id`, title, playtimeMinutes: min, ...extra }) as Game;
+  const W3 = 'The Witcher 3: Wild Hunt';
+  const his = [named('292030', 'The Witcher® 3: Wild Hunt', 3000), named('10', 'Autre', 50)];
+
+  it('matches my GOG copy to his Steam game by title', () => {
+    const s = buildProfileStats(profile(his), null, [copy('gog', W3, 1200)]);
+    expect(s.common).toEqual([{ appId: '292030', name: W3, myMinutes: 1200, hisMinutes: 3000, myGameId: `gog:${W3}`, myPlatform: 'gog' }]);
+    expect(s.hisNotMine.map((x) => x.appId)).toEqual(['10']);
+  });
+  it('tags my Steam copies as Steam and prefers them to another copy', () => {
+    const s = buildProfileStats(profile(his), null, [copy('gog', W3, 1200), mine('292030', 60)]);
+    expect(s.common).toEqual([{ appId: '292030', name: 'Mon 292030', myMinutes: 60, hisMinutes: 3000, myGameId: 'steam:292030', myPlatform: 'steam' }]);
+  });
+  it('ignores a hidden copy and a different title', () => {
+    expect(buildProfileStats(profile(his), null, [copy('gog', W3, 1200, { hidden: true }), copy('epic', 'The Witcher 2', 10)]).common).toEqual([]);
+  });
+  it('picks the installed copy, then the most played', () => {
+    const lib = [copy('epic', W3, 50), copy('gog', W3, 10, { installed: true }), copy('xbox', W3, 900)];
+    expect(buildProfileStats(profile(his), null, lib).common[0].myPlatform).toBe('gog');
+    expect(buildProfileStats(profile(his), null, lib.slice(0, 1).concat(lib.slice(2))).common[0].myPlatform).toBe('xbox');
+  });
+  it('gives one copy of mine to one game of his: the one he plays most', () => {
+    const skyrim = [named('72850', 'The Elder Scrolls V: Skyrim', 100), named('489830', 'The Elder Scrolls V: Skyrim Special Edition', 2000)];
+    const s = buildProfileStats(profile(skyrim), null, [copy('gog', 'The Elder Scrolls V: Skyrim Special Edition', 300)]);
+    expect(s.common.map((c) => c.appId)).toEqual(['489830']);
+    expect(s.hisNotMine.map((x) => x.appId)).toEqual(['72850']);
+  });
+  it('compares achievements on Steam copies only', () => {
+    const extras = { genres: {}, achievements: { '292030': { unlocked: 5, total: 10 } } };
+    const s = buildProfileStats(profile(his), extras, [copy('gog', W3, 100, { achievements: { unlocked: 8, total: 10, recent: [] } })]);
+    expect(s.common).toHaveLength(1);
+    expect(s.achievementsCompared).toEqual([]);
+  });
+  it('raises the affinity and the shares with the match', () => {
+    const s = buildProfileStats(profile(his), null, [copy('gog', W3, 1200), mine('20', 5)]);
+    expect(s.affinity).toBeCloseTo(1 / 3);
+    expect(s.commonShareOfHis).toBeCloseTo(1 / 2);
+    expect(s.commonShareOfMine).toBeCloseTo(1 / 2);
+  });
+  it('keeps my unknown time on another platform unknown: no leader, no tip', () => {
+    const s = buildProfileStats(profile(his), null, [copy('gog', W3, null), copy('epic', 'Autre', 0)]);
+    expect(s.common.map((c) => [c.appId, c.myMinutes])).toEqual([['292030', null], ['10', 0]]);
+    expect(s.leads).toEqual({ his: 1, mine: 0 });
+    expect(s.tips.map((c) => c.appId)).toEqual(['10']);
+  });
+  it('sorts by our combined hours, my unknown time counting as none', () => {
+    const s = buildProfileStats(profile([named('292030', W3, 100), named('20', 'Vingt', 50)]), null, [copy('gog', W3, null), mine('20', 1000)]);
+    expect(s.common.map((c) => c.appId)).toEqual(['20', '292030']);
+  });
+  it('never matches my Steam copies by title: their AppID decides', () => {
+    const skyrim = [named('72850', 'The Elder Scrolls V: Skyrim', 100), named('489830', 'The Elder Scrolls V: Skyrim Special Edition', 2000)];
+    const s = buildProfileStats(profile(skyrim), null, [mine('489830', 300, { title: 'The Elder Scrolls V: Skyrim Special Edition' })]);
+    expect(s.common.map((c) => c.appId)).toEqual(['489830']);
+  });
+  it('keeps the hours comparison and my totals on Steam', () => {
+    const s = buildProfileStats(profile(his), null, [copy('gog', W3, 1200), mine('20', 5)]);
+    expect(s.mine).toEqual({ totalMinutes: 5, gameCount: 1 });
+    expect(s.mineNotHis.map((g) => g.id)).toEqual(['steam:20']);
   });
 });
