@@ -307,16 +307,89 @@ try {
     if (h > 84) throw new Error('header height ' + h);
   });
   await p.evaluate(() => localStorage.removeItem('steammm.demoAppUpdate'));
+  // AMIS MULTI-PLATEFORMES (spec 2026-12-06-amis-multiplateformes)
+  await step('cross-platform friends: hub (per platform, same person, other platforms)', async () => {
+    await go('#/friends'); await p.waitForTimeout(1000);
+    for (const name of ['Tes amis par plateforme', 'Même personne ?', 'Sur d’autres plateformes']) if (!(await p.getByRole('region', { name }).count())) throw new Error(name + ' missing');
+    const chips = await p.getByRole('region', { name: 'Tes amis par plateforme' }).getByRole('listitem').allTextContents();
+    if (chips[0] !== 'Steam 7' || chips.length !== 8) throw new Error('per platform ' + JSON.stringify(chips));
+    const karim = p.getByRole('region', { name: 'Tous tes amis' }).getByRole('link', { name: /Karim/ });
+    if (!(await karim.getByText('Riot Games').count())) throw new Error('other platforms missing on the Steam card');
+    if (!(await p.getByRole('heading', { name: 'Sur d’autres plateformes (3)' }).count())) throw new Error('other platforms count');
+    await shot('15i-friends-cross'); await p.mouse.wheel(0, 3000); await p.waitForTimeout(400); await shot('15j-friends-other-platforms');
+  });
+  await step('cross-platform friends: « Même personne ? » → Associer', async () => {
+    await go('#/friends'); await p.waitForTimeout(1000);
+    await p.getByRole('region', { name: 'Même personne ?' }).getByRole('button', { name: /^Associer Nora/ }).click(); await p.waitForTimeout(600);
+    if (await p.getByRole('region', { name: 'Même personne ?' }).count()) throw new Error('suggestion still shown');
+    if (!(await p.getByRole('heading', { name: 'Sur d’autres plateformes (2)' }).count())) throw new Error('Nora still under other platforms');
+  });
+  await step('cross-platform friends: add a friend, associate an account, remove the friend', async () => {
+    await go('#/friends'); await p.waitForTimeout(800);
+    await p.getByRole('button', { name: 'Ajouter un ami' }).click(); await p.waitForTimeout(300);
+    const form = p.getByRole('region', { name: 'Ajouter un ami' });
+    await form.getByLabel('Nom').fill('Léa');
+    await form.getByLabel('Plateforme').selectOption('riot');
+    await form.getByLabel('Riot ID').fill('lea #euw');
+    await shot('15k-add-friend');
+    await form.getByRole('button', { name: 'Ajouter' }).click(); await p.waitForTimeout(900);
+    if (!/#\/ami\/ami%3A[0-9a-f]{12}$/.test(p.url())) throw new Error('not on the new card: ' + p.url());
+    if (!(await p.getByRole('heading', { level: 1, name: 'Léa' }).count())) throw new Error('card heading missing');
+    const accounts = p.getByRole('region', { name: 'Ses comptes' });
+    if (!(await accounts.getByText('lea#euw').count())) throw new Error('riot id not cleaned: ' + (await accounts.textContent()));
+    await accounts.getByRole('button', { name: 'Associer un compte' }).click(); await p.waitForTimeout(200);
+    await accounts.getByLabel('Plateforme').selectOption('battlenet');
+    await accounts.getByLabel('BattleTag').fill('Lea2194');
+    await accounts.getByRole('button', { name: 'Associer' }).click(); await p.waitForTimeout(200);
+    if (!(await accounts.getByRole('alert').count())) throw new Error('malformed BattleTag accepted');
+    await accounts.getByLabel('BattleTag').fill('Lea#2194');
+    await accounts.getByRole('button', { name: 'Associer' }).click(); await p.waitForTimeout(500);
+    if (!(await accounts.getByText('Lea#2194').count())) throw new Error('BattleTag not added');
+    await shot('15l-person-card');
+    await p.getByRole('button', { name: 'Retirer cet ami' }).click(); await p.waitForTimeout(200);
+    await p.getByRole('button', { name: 'Confirmer le retrait de Léa' }).click(); await p.waitForTimeout(800);
+    if (!/#\/friends$/.test(p.url())) throw new Error('not back on friends: ' + p.url());
+    if (await p.getByText('Léa').count()) throw new Error('Léa still listed');
+  });
+  await step('cross-platform friends: « Ses comptes » and « Ensemble » on a Steam profile', async () => {
+    await go('#/friend/demo-karim'); await p.waitForTimeout(1500);
+    const accounts = p.getByRole('region', { name: 'Ses comptes' });
+    for (const id of ['Karim#EUW', 'Karim#2194']) if (!(await accounts.getByText(id).count())) throw new Error(id + ' missing');
+    if (!(await accounts.getByRole('link', { name: 'Voir le profil Riot ID Karim#EUW' }).count())) throw new Error('public page link missing');
+    await accounts.getByRole('button', { name: 'Copier Riot ID Karim#EUW' }).click(); await p.waitForTimeout(400);
+    if (!(await p.getByText(/Identifiant copié|Copie impossible/).count())) throw new Error('no copy feedback');
+    if (!(await p.getByRole('region', { name: 'Ensemble' }).count())) throw new Error('Ensemble missing');
+    if (!(await p.getByRole('region', { name: 'Jeux en commun' }).getByText(/toi sur /).count())) throw new Error('cross-platform common game missing');
+    await accounts.scrollIntoViewIfNeeded(); await shot('15m-steam-friend-accounts');
+  });
+  await step('cross-platform friends: card of a friend without Steam', async () => {
+    await go('#/ami/ami%3Ade0000000004'); await p.waitForTimeout(1000);
+    if (!(await p.getByRole('heading', { level: 1, name: 'Mehdi' }).count())) throw new Error('heading missing');
+    for (const name of ['Ses comptes', 'Ensemble', 'C’est aussi un ami Steam ?']) if (!(await p.getByRole('region', { name }).count())) throw new Error(name + ' missing');
+    await shot('15n-person-mehdi');
+    await go('#/ami/ami%3Aunknown'); await p.waitForTimeout(800);
+    if (!(await p.getByRole('heading', { name: 'Ami introuvable' }).count())) throw new Error('unknown card not handled');
+  });
+  await step('cross-platform friends: « Tes amis sur Riot Games » on VALORANT', async () => {
+    await go('#/game/riot%3Avalorant'); await p.waitForTimeout(1500);
+    const card = p.getByRole('complementary', { name: 'Tes amis sur Riot Games' });
+    await card.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+    for (const id of ['Karim#EUW', 'Mehdi#7777']) if (!(await card.getByText(id).count())) throw new Error(id + ' missing');
+    await shot('15o-valorant-friends');
+    await go('#/game/rockstar%3Ardr2'); await p.waitForTimeout(1200);
+    if (await p.getByRole('complementary', { name: /^Tes amis sur/ }).count()) throw new Error('card shown without friends on Rockstar');
+  });
+
   await p.reload();
 
   // SMALL WINDOW
   await p.setViewportSize({ width: 1100, height: 700 });
-  for (const [n, h] of [['24-s-home', '#/'], ['25-s-library', '#/library'], ['26-s-game', '#/game/steam%3A1030300'], ['27-s-stats', '#/stats'], ['28-s-settings', '#/settings']]) {
+  for (const [n, h] of [['24-s-home', '#/'], ['25-s-library', '#/library'], ['26-s-game', '#/game/steam%3A1030300'], ['27-s-stats', '#/stats'], ['28-s-settings', '#/settings'], ['28b-s-friends', '#/friends'], ['28c-s-person', '#/ami/ami%3Ade0000000004']]) {
     await step('small ' + n, async () => { await go(h); await p.waitForTimeout(1200); await shot(n); await audit(n); });
   }
   // LARGE WINDOW
   await p.setViewportSize({ width: 1920, height: 1080 });
-  for (const [n, h] of [['29-l-home', '#/'], ['30-l-library', '#/library'], ['31-l-game', '#/game/steam%3A1030300']]) {
+  for (const [n, h] of [['29-l-home', '#/'], ['30-l-library', '#/library'], ['31-l-game', '#/game/steam%3A1030300'], ['31b-l-friends', '#/friends']]) {
     await step('large ' + n, async () => { await go(h); await p.waitForTimeout(1200); await shot(n); await audit(n); });
   }
   // KEYBOARD focus visibility

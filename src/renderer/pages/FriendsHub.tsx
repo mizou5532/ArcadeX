@@ -123,8 +123,15 @@ function PersonTile({ person }: { person: LinkedFriend }) {
         <PersonInitial name={person.name} className="size-11 text-lg" />
         <div className="flex min-w-0 flex-col gap-1">
           <span className="truncate font-semibold text-text">{person.name}</span>
-          <span className="flex flex-wrap items-center gap-1.5">
-            <PlatformLogos platforms={platformsOf(person)} />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-subtle">
+            {platformsOf(person).map((p) => (
+              <span key={p} className="inline-flex items-center gap-1.5">
+                <span aria-hidden style={{ color: platformColor(p) }} className="inline-flex">
+                  <PlatformIcon platform={p} size={13} />
+                </span>
+                {platformName(p)}
+              </span>
+            ))}
           </span>
         </div>
       </div>
