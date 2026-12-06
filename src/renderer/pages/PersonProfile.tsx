@@ -73,7 +73,7 @@ function PersonBody({ id }: { id: string }) {
   return (
     <div className="relative isolate flex flex-col gap-6 px-14 pb-16 pt-9">
       {back}
-      <PersonHeader person={person} links={links ?? []} />
+      <PersonHeader person={person} />
       <FriendAccountsCard person={person} />
       <div className="grid gap-6 xl:grid-cols-2">
         <TogetherCard name={person.name} accounts={person.accounts} steamFriend={false} />
@@ -83,14 +83,14 @@ function PersonBody({ id }: { id: string }) {
   );
 }
 
-function PersonHeader({ person, links }: { person: LinkedFriend; links: LinkedFriend[] }) {
+function PersonHeader({ person }: { person: LinkedFriend }) {
   const navigate = useNavigate();
   const save = useSetFriendLinks();
   const [confirming, setConfirming] = useState(false);
   const platforms = [...new Set(person.accounts.map((a) => a.platform))];
 
   const remove = () => {
-    save(removePerson(links, person.id))
+    save((cur) => removePerson(cur, person.id))
       .then(() => navigate('/friends'))
       .catch(() => emitToast('Impossible de retirer cet ami. Réessaie.'));
   };
@@ -139,7 +139,7 @@ function LinkToSteamCard({ person, links, steamFriends }: { person: LinkedFriend
     setBusy(true);
     try {
       // La fiche porte maintenant un ami Steam actuel : la page s'ouvre d'elle-même sur son profil Steam.
-      await save(linkToSteam(links, person.id, friend.steamId, friend.name, new Date()));
+      await save((cur) => linkToSteam(cur, person.id, friend.steamId, friend.name, new Date()));
     } catch {
       setBusy(false);
       emitToast('Impossible de relier cette fiche. Réessaie.');

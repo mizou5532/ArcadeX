@@ -35,6 +35,50 @@ const saved = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.at(-1)![
 const accountsOf = (list: LinkedFriend[], name: string): FriendAccount[] => list.find((p) => p.name === name)!.accounts;
 
 describe('carte « Ses comptes »', () => {
+  it('keeps a change that arrived meanwhile from the other computer', async () => {
+    const user = userEvent.setup();
+    renderWith(<FriendAccountsCard person={karim} steam={{ steamId: 'demo-karim', name: 'Karim' }} />);
+    const card = await screen.findByRole('region', { name: 'Ses comptes' });
+    // La synchro vient d'ajouter un compte à Sarah ; la carte affichée ne l'a pas encore relu.
+    const synced = demoFriendLinks().map((p) => (p.name === 'Sarah' ? { ...p, accounts: [...p.accounts, { platform: 'gog' as const, id: 'sarah_gog' }] } : p));
+    await api.setFriendLinks(synced);
+    await user.click(within(card).getByRole('button', { name: 'Retirer Riot ID Karim#EUW' }));
+    await vi.waitFor(async () => expect(accountsOf(await api.getFriendLinks(), 'Karim')).not.toContainEqual({ platform: 'riot', id: 'Karim#EUW' }));
+    expect(accountsOf(await api.getFriendLinks(), 'Sarah')).toContainEqual({ platform: 'gog', id: 'sarah_gog' });
+  });
+
+  it('keeps saving after a failed save', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'setFriendLinks').mockRejectedValueOnce(new Error('disque plein'));
+    renderWith(<FriendAccountsCard person={karim} steam={{ steamId: 'demo-karim', name: 'Karim' }} />);
+    const card = await screen.findByRole('region', { name: 'Ses comptes' });
+    await user.click(within(card).getByRole('button', { name: 'Retirer Riot ID Karim#EUW' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(accountsOf(await api.getFriendLinks(), 'Karim')).toContainEqual({ platform: 'riot', id: 'Karim#EUW' });
+    await user.click(within(card).getByRole('button', { name: 'Retirer BattleTag Karim#2194' }));
+    await vi.waitFor(async () => expect(accountsOf(await api.getFriendLinks(), 'Karim')).toEqual([{ platform: 'steam', id: 'demo-karim' }, { platform: 'riot', id: 'Karim#EUW' }]));
+  });
+
+  it('never undoes a change still being saved (two quick removals)', async () => {
+    const user = userEvent.setup();
+    const real = api.setFriendLinks;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    // Le premier enregistrement traîne (disque occupé) : la seconde action part pendant ce temps.
+    vi.spyOn(api, 'setFriendLinks').mockImplementationOnce(async (list) => {
+      await gate;
+      return real(list);
+    });
+    renderWith(<FriendAccountsCard person={karim} steam={{ steamId: 'demo-karim', name: 'Karim' }} />);
+    const card = await screen.findByRole('region', { name: 'Ses comptes' });
+    await user.click(within(card).getByRole('button', { name: 'Retirer Riot ID Karim#EUW' }));
+    await user.click(within(card).getByRole('button', { name: 'Retirer BattleTag Karim#2194' }));
+    release();
+    await vi.waitFor(async () => expect(accountsOf(await api.getFriendLinks(), 'Karim')).toEqual([{ platform: 'steam', id: 'demo-karim' }]));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(accountsOf(await api.getFriendLinks(), 'Karim')).toEqual([{ platform: 'steam', id: 'demo-karim' }]);
+  });
+
   it('lists his accounts with copy, and a public profile link only when one exists', async () => {
     const user = userEvent.setup();
     renderWith(<FriendAccountsCard person={karim} steam={{ steamId: 'demo-karim', name: 'Karim' }} />);

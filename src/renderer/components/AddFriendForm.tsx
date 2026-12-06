@@ -19,9 +19,13 @@ export function AddFriendForm({ onCancel }: { onCancel: () => void }) {
     const owner = accountOwner(links, a);
     if (owner) return `Ce compte est déjà associé à ${owner.name}.`;
     if (links.length >= MAX_PEOPLE) return `Tu as déjà ${MAX_PEOPLE} amis enregistrés : retire une fiche pour en ajouter une.`;
-    const { links: next, id } = addPerson(links, name, a, new Date());
+    let id = '';
     try {
-      await save(next);
+      await save((cur) => {
+        const added = addPerson(cur, name, a, new Date());
+        id = added.id;
+        return added.links;
+      });
     } catch {
       return 'Impossible d’enregistrer cet ami. Réessaie.';
     }

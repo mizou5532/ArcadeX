@@ -270,7 +270,7 @@ export default function FriendsHub() {
   };
 
   const linkSuggestion = (s: Suggestion) => {
-    save(linkToSteam(links, s.person.id, s.friend.steamId, s.friend.name, new Date()))
+    save((cur) => linkToSteam(cur, s.person.id, s.friend.steamId, s.friend.name, new Date()))
       .then(() => emitToast(`Fiche de ${s.person.name} reliée à son compte Steam`))
       .catch(() => emitToast('Impossible de relier cette fiche. Réessaie.'));
   };

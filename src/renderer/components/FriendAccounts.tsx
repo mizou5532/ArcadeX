@@ -243,7 +243,7 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
     const target = person ? { personId: person.id } : steam ? { steamId: steam.steamId, name: steam.name } : null;
     if (!target) return 'Fiche introuvable.';
     try {
-      await save(addAccount(links, target, a, new Date()));
+      await save((cur) => addAccount(cur, target, a, new Date()));
     } catch {
       return 'Impossible d’enregistrer ce compte. Réessaie.';
     }
@@ -253,7 +253,8 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
 
   const remove = (a: FriendAccount) => {
     if (!person) return;
-    save(removeAccount(links, person.id, a)).catch(() => emitToast('Impossible de retirer ce compte. Réessaie.'));
+    const id = person.id;
+    save((cur) => removeAccount(cur, id, a)).catch(() => emitToast('Impossible de retirer ce compte. Réessaie.'));
   };
 
   return (

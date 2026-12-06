@@ -105,14 +105,26 @@ export function useFriendLinks() {
   return useQuery<LinkedFriend[]>({ queryKey: ['friend-links'], queryFn: () => api.getFriendLinks() });
 }
 
-/** Enregistre de nouvelles fiches ; la liste gardée (nettoyée) remplace aussitôt celle affichée. */
-export function useSetFriendLinks(): (next: LinkedFriend[]) => Promise<LinkedFriend[]> {
+/** File des enregistrements de fiches d'amis (une seule pour l'appli) : un changement à la fois. */
+let friendLinksWrites: Promise<unknown> = Promise.resolve();
+
+/**
+ * Change les fiches d'amis : `update` reçoit la liste la plus récente, relue au moment d'enregistrer, après le
+ * changement précédent (même encore en cours d'enregistrement) et ceux arrivés par la synchro — jamais celle
+ * affichée au moment du clic : deux actions rapprochées ne s'annulent pas. La liste gardée (nettoyée) remplace
+ * aussitôt celle affichée.
+ */
+export function useSetFriendLinks(): (update: (links: LinkedFriend[]) => LinkedFriend[]) => Promise<LinkedFriend[]> {
   const client = useQueryClient();
   return useCallback(
-    async (next: LinkedFriend[]) => {
-      const saved = await api.setFriendLinks(next);
-      client.setQueryData(['friend-links'], saved);
-      return saved;
+    (update: (links: LinkedFriend[]) => LinkedFriend[]) => {
+      const run = friendLinksWrites.then(async () => {
+        const saved = await api.setFriendLinks(update(await api.getFriendLinks()));
+        client.setQueryData(['friend-links'], saved);
+        return saved;
+      });
+      friendLinksWrites = run.catch(() => undefined);
+      return run;
     },
     [client],
   );
