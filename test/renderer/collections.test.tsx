@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { api } from '../../src/renderer/bridge';
 import { useLibrarySync } from '../../src/renderer/hooks';
 import Library from '../../src/renderer/pages/Library';
+import { CollectionsManager } from '../../src/renderer/components/CollectionsManager';
 
 function LibraryWithSync() {
   useLibrarySync();
@@ -86,5 +87,23 @@ describe('sélection multiple (n° 14)', () => {
     await user.type(screen.getByRole('textbox', { name: 'Nouvelle collection' }), 'Lot{Enter}');
     await waitFor(async () => expect((await api.getLibrary()).games.filter((g) => g.collections.includes('Lot'))).toHaveLength(2));
     expect(screen.queryByText(/sélectionnés/)).toBeNull();
+  });
+});
+
+describe('collections intelligentes et autres plateformes (connecteurs)', () => {
+  it('propose chaque plateforme dans la règle « Plateforme »', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <CollectionsManager collections={[]} onClose={() => undefined} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Collection intelligente' }));
+    const select = screen.getByRole('combobox', { name: 'Plateforme' });
+    const options = within(select).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toEqual(['Toutes', 'Steam', 'Epic Games', 'Xbox', 'Riot Games', 'Battle.net', 'Ubisoft Connect', 'EA app', 'GOG', 'Amazon Games', 'Rockstar Games', 'Ajout manuel']);
   });
 });

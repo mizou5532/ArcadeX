@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FolderOpen, HardDrive, Trash2 } from 'lucide-react';
 import { formatBytes, formatLastPlayed } from '@shared/format';
+import { PLATFORM_INFO, platformColor, PLATFORMS } from '@shared/platforms';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { gamePath } from '../hooks';
@@ -41,15 +42,16 @@ export function StoragePanel({ games }: { games: Game[] }) {
   const list = filter === 'dusty' ? dusty : installed;
   const visible = showAll ? list : list.slice(0, INITIAL_LIMIT);
 
-  const steamBytes = useMemo(
-    () => installed.reduce((s, g) => s + (g.platform === 'steam' ? (g.sizeOnDisk ?? 0) : 0), 0),
+  /** Connecteurs : espace occupé par plateforme (ordre du registre, plateformes vides omises). */
+  const byPlatform = useMemo(
+    () =>
+      PLATFORMS.map((platform) => ({
+        platform,
+        bytes: installed.reduce((s, g) => s + (g.platform === platform ? (g.sizeOnDisk ?? 0) : 0), 0),
+      })).filter((p) => p.bytes > 0),
     [installed],
   );
-  const epicBytes = useMemo(
-    () => installed.reduce((s, g) => s + (g.platform === 'epic' ? (g.sizeOnDisk ?? 0) : 0), 0),
-    [installed],
-  );
-  const totalBytes = steamBytes + epicBytes;
+  const totalBytes = byPlatform.reduce((s, p) => s + p.bytes, 0);
   const dustyBytes = useMemo(() => dusty.reduce((s, g) => s + (g.sizeOnDisk ?? 0), 0), [dusty]);
   const maxBytes = installed[0]?.sizeOnDisk || 1;
 
@@ -122,36 +124,25 @@ export function StoragePanel({ games }: { games: Game[] }) {
         </div>
       </div>
 
-      {/* Barre de répartition Steam / Epic */}
+      {/* Barre de répartition par plateforme */}
       {totalBytes > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex h-3 overflow-hidden rounded-full bg-fg/[.06]">
-            {steamBytes > 0 && (
+            {byPlatform.map((p) => (
               <div
-                style={{ width: `${Math.max(2, Math.round((steamBytes / totalBytes) * 100))}%`, background: 'var(--steam)' }}
-                title={`Steam : ${formatBytes(steamBytes)}`}
+                key={p.platform}
+                style={{ width: `${Math.max(2, Math.round((p.bytes / totalBytes) * 100))}%`, background: platformColor(p.platform) }}
+                title={`${PLATFORM_INFO[p.platform].short} : ${formatBytes(p.bytes)}`}
               />
-            )}
-            {epicBytes > 0 && (
-              <div
-                style={{ width: `${Math.max(2, Math.round((epicBytes / totalBytes) * 100))}%`, background: 'var(--epic)' }}
-                title={`Epic : ${formatBytes(epicBytes)}`}
-              />
-            )}
+            ))}
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-subtle">
-            {steamBytes > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--steam)' }} />
-                Steam · {formatBytes(steamBytes)}
+            {byPlatform.map((p) => (
+              <span key={p.platform} className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: platformColor(p.platform) }} />
+                {PLATFORM_INFO[p.platform].short} · {formatBytes(p.bytes)}
               </span>
-            )}
-            {epicBytes > 0 && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'var(--epic)' }} />
-                Epic · {formatBytes(epicBytes)}
-              </span>
-            )}
+            ))}
           </div>
         </div>
       )}

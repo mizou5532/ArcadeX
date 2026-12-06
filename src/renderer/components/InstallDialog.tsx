@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Download, ExternalLink, HardDrive, X } from 'lucide-react';
 import { formatBytes } from '@shared/format';
+import { installHint, openLauncherLabel } from '@shared/platforms';
 import type { Game, InstallLibrary } from '@shared/types';
 import { api } from '../bridge';
 import { useLibrary } from '../hooks';
@@ -160,11 +161,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
             )}
 
             {!inApp && !options.isLoading && (
-              <p className="m-0 text-sm text-soft">
-                {isSteam
-                  ? 'Steam est introuvable ici : la fenêtre d’installation de Steam va s’ouvrir.'
-                  : 'Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.'}
-              </p>
+              <p className="m-0 text-sm text-soft">{installHint(game.platform)}</p>
             )}
 
             {inApp && (
@@ -218,7 +215,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                   className="flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                 >
                   <Download size={16} aria-hidden />
-                  {busy ? 'Préparation…' : inApp ? 'Installer' : isSteam ? 'Ouvrir Steam' : 'Ouvrir le lanceur Epic'}
+                  {busy ? 'Préparation…' : inApp ? 'Installer' : (openLauncherLabel(game.platform) ?? 'Installer')}
                 </button>
               </div>
             </div>

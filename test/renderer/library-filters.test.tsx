@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DEMO_GAMES } from '@shared/demo';
+import { EMPTY_QUERY } from '@shared/library';
+import { api } from '../../src/renderer/bridge';
+import { LibraryFilters } from '../../src/renderer/components/LibraryFilters';
 import Library from '../../src/renderer/pages/Library';
 
 function setup() {
@@ -20,7 +23,10 @@ function setup() {
 }
 
 beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const count = (n: number) => new RegExp(`^${n} jeux? ·`);
 
@@ -103,5 +109,60 @@ describe('filtres combinables (n° 13)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Soirée entre amis' }));
     expect(screen.getByText(count(3))).toBeInTheDocument();
+  });
+});
+
+describe('puces des autres plateformes (connecteurs)', () => {
+  const filters = (over: Partial<Parameters<typeof LibraryFilters>[0]> = {}) => {
+    const onChange = vi.fn();
+    render(
+      <LibraryFilters
+        query={EMPTY_QUERY}
+        onChange={onChange}
+        sort="recent"
+        onApplyView={() => undefined}
+        categories={[]}
+        collections={[]}
+        updatesCount={0}
+        onManageCollections={() => undefined}
+        {...over}
+      />,
+    );
+    return onChange;
+  };
+
+  it('propose une puce par plateforme présente, dans l’ordre du registre', async () => {
+    const user = userEvent.setup();
+    const onChange = filters({ platforms: ['riot', 'steam', 'xbox', 'epic'] });
+    const names = screen.getAllByRole('button').map((b) => b.textContent);
+    expect(names.indexOf('Steam')).toBeLessThan(names.indexOf('Epic'));
+    expect(names.indexOf('Epic')).toBeLessThan(names.indexOf('Xbox'));
+    expect(names.indexOf('Xbox')).toBeLessThan(names.indexOf('Riot Games'));
+    expect(screen.queryByRole('button', { name: 'Battle.net' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Riot Games' }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ platforms: ['riot'] }));
+  });
+
+  it('montre Steam et Epic seulement quand aucune autre plateforme n’a de jeu', () => {
+    filters();
+    expect(screen.getByRole('button', { name: 'Steam' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Epic' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Riot Games' })).toBeNull();
+  });
+
+  it('garde la puce d’une plateforme filtrée même si ses jeux ont disparu', () => {
+    filters({ query: { ...EMPTY_QUERY, platforms: ['xbox'] } });
+    expect(screen.getByRole('button', { name: 'Xbox' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('la bibliothèque affiche la puce Riot Games quand un jeu Riot est présent, et filtre dessus', async () => {
+    const base = await api.getLibrary();
+    const valorant = { ...base.games[0], id: 'riot:valorant', platform: 'riot' as const, platformId: 'valorant', title: 'VALORANT', epic: undefined };
+    vi.spyOn(api, 'getLibrary').mockResolvedValue({ ...base, games: [...base.games, valorant] });
+    const user = userEvent.setup();
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Riot Games' }));
+    expect(screen.getByText(count(1))).toBeInTheDocument();
+    expect(screen.getByText('VALORANT')).toBeInTheDocument();
   });
 });

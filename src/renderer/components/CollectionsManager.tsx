@@ -5,6 +5,7 @@ import {
   hasAnySmartRule,
   SMART_COLLECTION_PRESETS,
 } from '@shared/smart-collections';
+import { PLATFORMS, platformName } from '@shared/platforms';
 import type {
   CollectionInfo,
   CollectionStyles,
@@ -186,8 +187,11 @@ export function CollectionsManager({
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 >
                   <option value="">Toutes</option>
-                  <option value="steam">Steam</option>
-                  <option value="epic">Epic Games</option>
+                  {PLATFORMS.map((p) => (
+                    <option key={p} value={p}>
+                      {platformName(p)}
+                    </option>
+                  ))}
                 </select>
               </label>
 

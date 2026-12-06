@@ -8,6 +8,7 @@ import type { FriendOnGame } from '@shared/friends-hub';
 import { imageSrc } from '../image-src';
 import { CoverArt } from './ArtImage';
 import { PLATFORM_NAME, PlatformIcon } from './PlatformBadge';
+import { platformColor as colorOf } from '@shared/platforms';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { recordCoverTransition } from '../cover-transition';
 
@@ -58,7 +59,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
   const recent = isRecentlyPlayed(game.lastPlayed);
   const { action, label } = primaryGameAction(game);
   const meta = formatCoverMeta(game);
-  const platformColor = game.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+  const platformColor = colorOf(game.platform);
   const versionList = versions && versions.length > 1 ? versions : null;
   const distinctPlatforms = versionList
     ? [...new Set(versionList.map((v) => v.platform))]
@@ -156,7 +157,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
           style={{ color: platformColor }}
         >
           {distinctPlatforms.map((p) => (
-            <span key={p} style={{ color: p === 'steam' ? 'var(--steam)' : 'var(--epic)' }} className="inline-flex">
+            <span key={p} style={{ color: colorOf(p) }} className="inline-flex">
               <PlatformIcon platform={p} size={13} />
             </span>
           ))}

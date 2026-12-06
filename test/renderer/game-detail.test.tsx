@@ -99,6 +99,20 @@ describe('page Fiche de jeu', () => {
     expect(screen.queryByRole('dialog', { name: /Installer Outer Wilds/ })).not.toBeInTheDocument();
   });
 
+  it('présente un jeu Riot : plateforme, identifiant et couleur des versions (connecteurs)', async () => {
+    const base = await api.getLibrary();
+    const valorant = { ...base.games[0], id: 'riot:valorant', platform: 'riot' as const, platformId: 'valorant', title: 'VALORANT', epic: undefined, meta: null, achievements: null };
+    vi.spyOn(api, 'getLibrary').mockResolvedValue({ ...base, games: [...base.games, valorant] });
+    vi.spyOn(api, 'getGameDetails').mockResolvedValue({ game: valorant, achievements: null, news: null });
+    setup('riot:valorant');
+    const infos = await screen.findByRole('complementary', { name: 'Infos' });
+    expect(within(infos).getByText('Riot Games')).toBeInTheDocument();
+    expect(within(infos).getByText('Produit Riot')).toBeInTheDocument();
+    expect(within(infos).getByText('valorant')).toBeInTheDocument();
+    expect(screen.queryByText('Epic Games')).toBeNull();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && /captures de ce jeu\.$/.test(el.textContent ?? ''))).toBeInTheDocument();
+  });
+
   it('affiche le bandeau Steam non lancé quand steamRunning est faux', async () => {
     const user = userEvent.setup();
     const snap = await api.getLibrary();

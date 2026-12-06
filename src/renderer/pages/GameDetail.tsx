@@ -20,6 +20,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GameTrackerCard } from '../components/GameTrackerCard';
 import { Hero } from '../components/Hero';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
+import { PLATFORM_INFO, platformColor, platformName } from '@shared/platforms';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
@@ -282,7 +283,7 @@ export default function GameDetail() {
               <div className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0">
                 <dt className="shrink-0 text-subtle">Plateforme</dt>
                 <dd className="m-0 text-right font-semibold text-text">
-                  {isSteam ? 'Steam' : 'Epic Games'}
+                  {platformName(game.platform)}
                 </dd>
               </div>
               {game.meta?.developer && (
@@ -357,7 +358,7 @@ export default function GameDetail() {
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-subtle">{isSteam ? 'AppID Steam' : 'ID Epic'}</dt>
+                <dt className="shrink-0 text-subtle">{PLATFORM_INFO[game.platform]?.idLabel ?? 'Identifiant'}</dt>
                 <dd className="m-0 flex min-w-0 items-center gap-2">
                   <span className="truncate font-mono text-xs text-soft" title={game.platformId}>{game.platformId}</span>
                   <button
@@ -491,7 +492,7 @@ export default function GameDetail() {
                     }`}
                   >
                     <span
-                      style={{ color: v.platform === 'steam' ? 'var(--steam)' : 'var(--epic)' }}
+                      style={{ color: platformColor(v.platform) }}
                       className="inline-flex shrink-0"
                     >
                       <PlatformIcon platform={v.platform} size={14} />
@@ -562,7 +563,7 @@ export default function GameDetail() {
                       <Link to="/settings" className="font-semibold text-accent hover:underline">
                         Réglages
                       </Link>{' '}
-                      pour compléter automatiquement le résumé, la note et les captures de ce jeu Epic.
+                      pour compléter automatiquement le résumé, la note et les captures de ce jeu.
                     </p>
                   )}
                 </DetailSection>

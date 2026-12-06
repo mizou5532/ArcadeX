@@ -146,6 +146,8 @@ export function CompareBlock({ games, activity, sessions }: { games: Game[]; act
 export function LibraryBlock({ games }: { games: Game[] }) {
   const reduced = useReducedMotionPref();
   const l = useMemo(() => computeLibraryInsights(games), [games]);
+  /** Connecteurs : jeux hors Steam et Epic (Riot, Xbox, Battle.net…). */
+  const others = games.length - l.steam - l.epic;
   const ranking = (title: string, list: { name: string; games: number; minutes: number }[]) => (
     <div className="flex flex-col gap-2">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{title}</span>
@@ -169,7 +171,7 @@ export function LibraryBlock({ games }: { games: Game[] }) {
         <Tile label="Jamais lancés" value={intFmt.format(l.neverPlayed)} hint={games.length ? `${Math.round((l.neverPlayed / games.length) * 100)} % de la bibliothèque` : undefined} />
         <Tile label="Terminés" value={intFmt.format(l.finished)} hint={l.completionRate !== null ? `taux de finition : ${l.completionRate} %` : 'renseigne tes statuts'} />
         <Tile label="Abandonnés" value={intFmt.format(l.abandoned)} />
-        <Tile label="Steam / Epic" value={`${intFmt.format(l.steam)} / ${intFmt.format(l.epic)}`} />
+        <Tile label="Steam / Epic" value={`${intFmt.format(l.steam)} / ${intFmt.format(l.epic)}`} hint={others > 0 ? `+ ${intFmt.format(others)} sur d’autres plateformes` : undefined} />
         <Tile label="Installés" value={intFmt.format(l.installed)} hint={games.length ? `sur ${intFmt.format(games.length)}` : undefined} />
       </div>
       {l.byReleaseYear.length > 0 && (

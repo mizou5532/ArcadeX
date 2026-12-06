@@ -5,8 +5,10 @@ import type { Platform, StorePlatform } from './types';
  * lanceurs et l'ordre d'affichage, au lieu de « Steam, sinon Epic » dispersé dans l'appli.
  */
 export interface PlatformInfo {
-  /** Nom affiché (badge, filtres, fiche, Discord). */
+  /** Nom affiché (badge, fiche, stats, Discord). */
   name: string;
+  /** Nom court des puces de filtre et de l'espace disque. */
+  short: string;
   /** Lanceur à ouvrir (« Ouvrir … ») ; null pour un jeu ajouté à la main. */
   launcher: string | null;
   /** Libellé de l'identifiant sur la fiche du jeu. */
@@ -25,6 +27,7 @@ export const STORE_PLATFORMS: readonly StorePlatform[] = ['xbox', 'riot', 'battl
 
 const local = (name: string, launcher: string | null, idLabel: string, p: StorePlatform): PlatformInfo => ({
   name,
+  short: name,
   launcher,
   idLabel,
   color: `var(--${p})`,
@@ -32,8 +35,8 @@ const local = (name: string, launcher: string | null, idLabel: string, p: StoreP
 });
 
 export const PLATFORM_INFO: Readonly<Record<Platform, PlatformInfo>> = {
-  steam: { name: 'Steam', launcher: 'Steam', idLabel: 'AppID Steam', color: 'var(--steam)', source: 'account' },
-  epic: { name: 'Epic Games', launcher: 'Epic Games Launcher', idLabel: 'ID Epic', color: 'var(--epic)', source: 'account' },
+  steam: { name: 'Steam', short: 'Steam', launcher: 'Steam', idLabel: 'AppID Steam', color: 'var(--steam)', source: 'account' },
+  epic: { name: 'Epic Games', short: 'Epic', launcher: 'Epic Games Launcher', idLabel: 'ID Epic', color: 'var(--epic)', source: 'account' },
   xbox: local('Xbox', 'l’appli Xbox', 'Paquet Xbox', 'xbox'),
   riot: local('Riot Games', 'Riot Client', 'Produit Riot', 'riot'),
   battlenet: local('Battle.net', 'Battle.net', 'Code Battle.net', 'battlenet'),
@@ -66,6 +69,21 @@ export function platformColor(p: Platform): string {
 export function platformRank(p: Platform): number {
   const i = PLATFORMS.indexOf(p);
   return i < 0 ? PLATFORMS.length : i;
+}
+
+/** Bouton qui ouvre le lanceur du jeu (installation, page du jeu) ; null pour un jeu ajouté à la main. */
+export function openLauncherLabel(p: Platform): string | null {
+  if (p === 'epic') return 'Ouvrir le lanceur Epic';
+  const launcher = isPlatform(p) ? PLATFORM_INFO[p].launcher : null;
+  return launcher ? `Ouvrir ${launcher}` : null;
+}
+
+/** Phrase de la fenêtre « Installer » quand l'installation passe par le lanceur de la plateforme. */
+export function installHint(p: Platform): string {
+  if (p === 'steam') return 'Steam est introuvable ici : la fenêtre d’installation de Steam va s’ouvrir.';
+  if (p === 'epic') return 'Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.';
+  const launcher = (isPlatform(p) && PLATFORM_INFO[p].launcher) || 'Le lanceur';
+  return `${launcher.charAt(0).toUpperCase()}${launcher.slice(1)} va s’ouvrir pour installer le jeu.`;
 }
 
 /** Comparateur stable et symétrique entre deux plateformes. */

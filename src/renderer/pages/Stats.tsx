@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
-import { platformColor, platformName } from '@shared/platforms';
+import { PLATFORM_INFO, platformColor, platformName, PLATFORMS } from '@shared/platforms';
 import { CoverArt } from '../components/ArtImage';
 import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
@@ -64,8 +64,14 @@ export default function Stats() {
     [games],
   );
 
-  const steamEntry = stats.byPlatform.find((p) => p.platform === 'steam');
-  const epicEntry = stats.byPlatform.find((p) => p.platform === 'epic');
+  /** Connecteurs : « 12 Steam · 4 Epic · 1 Riot Games » (Steam et Epic toujours cités). */
+  const platformCounts = PLATFORMS.map((platform) => ({
+    platform,
+    games: stats.byPlatform.find((p) => p.platform === platform)?.games ?? 0,
+  }))
+    .filter((p) => p.games > 0 || p.platform === 'steam' || p.platform === 'epic')
+    .map((p) => `${intFmt.format(p.games)} ${PLATFORM_INFO[p.platform].short}`)
+    .join(' · ');
   const installedPct = stats.totalGames > 0 ? Math.round((stats.installedCount / stats.totalGames) * 100) : 0;
   const achPct =
     stats.achievements.total > 0 ? Math.round((stats.achievements.unlocked / stats.achievements.total) * 100) : null;
@@ -127,7 +133,7 @@ export default function Stats() {
             {intFmt.format(stats.totalGames)}
           </span>
           <span className="text-[13px] text-subtle">
-            {intFmt.format(steamEntry?.games ?? 0)} Steam · {intFmt.format(epicEntry?.games ?? 0)} Epic
+            {platformCounts}
           </span>
           {stats.neverPlayedCount > 0 && (
             <span className="text-xs text-muted">
@@ -440,7 +446,7 @@ export default function Stats() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
-          <span className="text-[15px] text-subtle">Steam et Epic réunis</span>
+          <span className="text-[15px] text-subtle">Toutes tes plateformes réunies</span>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
         <button

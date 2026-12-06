@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bookmark, Check, ChevronDown, Pin, Search, Trash2, X } from 'lucide-react';
 import { EMPTY_QUERY, GAME_STATUSES, GAME_STATUS_LABELS, isEmptyQuery, type GameState, type LibraryQuery, type SortKey } from '@shared/library';
+import { PLATFORM_INFO, PLATFORMS } from '@shared/platforms';
 import { api } from '../bridge';
 import type { CollectionInfo, Platform } from '@shared/types';
 import { CollectionDot } from './CollectionsManager';
@@ -83,6 +84,7 @@ export function LibraryFilters({
   onToggleHidden,
   onManageCollections,
   friendsAvailable = false,
+  platforms = ['steam', 'epic'],
 }: {
   query: LibraryQuery;
   onChange: (q: LibraryQuery) => void;
@@ -97,6 +99,8 @@ export function LibraryFilters({
   onManageCollections: () => void;
   /** Amis Steam chargés : filtre « Joué par tes amis ». */
   friendsAvailable?: boolean;
+  /** Plateformes ayant au moins un jeu (une puce chacune ; Steam et Epic par défaut). */
+  platforms?: readonly Platform[];
 }) {
   const [views, setViews] = useState<SavedView[]>(loadViews);
   const [pinned, setPinned] = useState<string[]>(loadPinnedCategories);
@@ -130,8 +134,11 @@ export function LibraryFilters({
         </Chip>
         <Chip {...state('installed')}>Installés</Chip>
         {(api.platform() === 'darwin' || query.states.includes('macCompatible')) && <Chip {...state('macCompatible')}>Jouable sur ce Mac</Chip>}
-        <Chip {...platform('steam')}>Steam</Chip>
-        <Chip {...platform('epic')}>Epic</Chip>
+        {PLATFORMS.filter((p) => platforms.includes(p) || query.platforms.includes(p)).map((p) => (
+          <Chip key={p} {...platform(p)}>
+            {PLATFORM_INFO[p].short}
+          </Chip>
+        ))}
         <Chip {...state('favorites')}>Favoris</Chip>
         <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
         <Chip {...state('localCoop')}>Soirée entre amis</Chip>

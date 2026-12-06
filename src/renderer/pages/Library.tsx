@@ -18,7 +18,7 @@ import {
   type SortKey,
 } from '@shared/library';
 import { groupDuplicateGames } from '@shared/game-groups';
-import type { Game } from '@shared/types';
+import type { Game, Platform } from '@shared/types';
 import { LibraryFilters } from '../components/LibraryFilters';
 import { CollectionsManager } from '../components/CollectionsManager';
 import { RandomGameModal } from '../components/RandomGameModal';
@@ -187,6 +187,8 @@ export default function Library() {
   const games = showHidden ? hiddenGames : unhiddenGames;
   const updatesCount = useMemo(() => unhiddenGames.filter(hasUpdate).length, [unhiddenGames]);
   const categories = useMemo(() => allCategories(unhiddenGames), [unhiddenGames]);
+  /** Connecteurs : une puce par plateforme ayant des jeux (Steam et Epic toujours proposés). */
+  const platformsPresent = useMemo(() => [...new Set<Platform>(['steam', 'epic', ...allGames.map((g) => g.platform)])], [allGames]);
   const userCollections = useMemo(() => {
     const set = new Set<string>();
     for (const g of allGames) for (const c of g.collections) set.add(c);
@@ -538,6 +540,7 @@ export default function Library() {
         showHidden={showHidden}
         onToggleHidden={() => setShowHidden((h) => !h)}
         friendsAvailable={friendsOverview?.status === 'ok'}
+        platforms={platformsPresent}
         onManageCollections={() => setManagerOpen(true)}
       />
 

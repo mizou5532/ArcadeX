@@ -57,7 +57,7 @@ export function YearRecapModal({
               <h2 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text">
                 Ton année {year}
               </h2>
-              <p className="m-0 text-sm text-subtle">Rétrospective de ta bibliothèque Steam &amp; Epic</p>
+              <p className="m-0 text-sm text-subtle">Rétrospective de toute ta bibliothèque</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

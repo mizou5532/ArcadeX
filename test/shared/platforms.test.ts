@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  installHint,
   isPlatform,
+  openLauncherLabel,
   isStorePlatform,
   PLATFORM_INFO,
   platformColor,
@@ -69,5 +71,22 @@ describe('registre des plateformes', () => {
     expect(PLATFORM_INFO.steam.idLabel).toBe('AppID Steam');
     expect(PLATFORM_INFO.epic.idLabel).toBe('ID Epic');
     expect(PLATFORM_INFO.manual.launcher).toBeNull();
+  });
+
+  it('garde « Epic » court sur les puces, le nom complet ailleurs', () => {
+    expect(PLATFORM_INFO.epic.short).toBe('Epic');
+    expect(PLATFORM_INFO.steam.short).toBe('Steam');
+    expect(PLATFORM_INFO.riot.short).toBe('Riot Games');
+  });
+
+  it('rédige le bouton et la phrase qui ouvrent le lanceur', () => {
+    expect(openLauncherLabel('steam')).toBe('Ouvrir Steam');
+    expect(openLauncherLabel('epic')).toBe('Ouvrir le lanceur Epic');
+    expect(openLauncherLabel('riot')).toBe('Ouvrir Riot Client');
+    expect(openLauncherLabel('xbox')).toBe('Ouvrir l’appli Xbox');
+    expect(openLauncherLabel('manual')).toBeNull();
+    expect(installHint('epic')).toBe('Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.');
+    expect(installHint('xbox')).toBe('L’appli Xbox va s’ouvrir pour installer le jeu.');
+    expect(installHint('gog')).toBe('GOG Galaxy va s’ouvrir pour installer le jeu.');
   });
 });

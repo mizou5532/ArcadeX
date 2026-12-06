@@ -46,6 +46,15 @@
   --recent: #3ddc84;
   --steam: #66c0f4;
   --epic: #e8e8e8;
+  --xbox: #5dc21e;
+  --riot: #ff4655;
+  --battlenet: #3d8bff;
+  --ubisoft: #8f7bff;
+  --ea: #ff6b4a;
+  --gog: #c46ee0;
+  --amazon: #ffa31a;
+  --rockstar: #ffd21f;
+  --manual: #a3a8b8;
   /* Notes de la critique */
   --score-high: #3ddc84;
   --on-score-high: #06210f;
@@ -134,6 +143,15 @@
   --recent: #17a35a;
   --steam: #1781c9;
   --epic: #3a3a3a;
+  --xbox: #107c10;
+  --riot: #d13639;
+  --battlenet: #0f62d6;
+  --ubisoft: #5a3fd6;
+  --ea: #c8401f;
+  --gog: #86328a;
+  --amazon: #b86e00;
+  --rockstar: #8a6a00;
+  --manual: #5a6070;
   --border: color-mix(in srgb, var(--fg) 8%, transparent);
 }
 
@@ -225,6 +243,15 @@
   --recent: #2f9e6f;
   --steam: #3a7ca5;
   --epic: #42525f;
+  --xbox: #107c10;
+  --riot: #d13639;
+  --battlenet: #0f62d6;
+  --ubisoft: #5a3fd6;
+  --ea: #c8401f;
+  --gog: #86328a;
+  --amazon: #b86e00;
+  --rockstar: #8a6a00;
+  --manual: #5a6070;
   --score-high: #3a9d72;
   --on-score-high: #ffffff;
   --score-mid: #d49b35;
@@ -260,6 +287,15 @@
   --border: color-mix(in srgb, var(--fg) 8%, transparent);
   --steam: #66c0f4;
   --epic: #e8e8e8;
+  --xbox: #5dc21e;
+  --riot: #ff4655;
+  --battlenet: #3d8bff;
+  --ubisoft: #8f7bff;
+  --ea: #ff6b4a;
+  --gog: #c46ee0;
+  --amazon: #ffa31a;
+  --rockstar: #ffd21f;
+  --manual: #a3a8b8;
 }
 
 @theme inline {
@@ -280,6 +316,15 @@
   --color-recent: var(--recent);
   --color-steam: var(--steam);
   --color-epic: var(--epic);
+  --color-xbox: var(--xbox);
+  --color-riot: var(--riot);
+  --color-battlenet: var(--battlenet);
+  --color-ubisoft: var(--ubisoft);
+  --color-ea: var(--ea);
+  --color-gog: var(--gog);
+  --color-amazon: var(--amazon);
+  --color-rockstar: var(--rockstar);
+  --color-manual: var(--manual);
   --color-on-danger: var(--on-danger);
   --color-on-art: var(--on-art);
   --font-sans: var(--app-font-sans);

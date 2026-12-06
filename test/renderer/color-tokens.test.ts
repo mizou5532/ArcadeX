@@ -35,7 +35,7 @@ describe('couleurs centralisées (n° 28)', () => {
 
   it('les jetons utilisés par les écrans existent dans styles.css', () => {
     const css = readFileSync(join(ROOT, 'styles.css'), 'utf8');
-    for (const token of ['--bg', '--surface', '--surface-2', '--surface-3', '--popover', '--text', '--soft', '--subtle', '--muted', '--fg', '--on-light', '--accent', '--on-accent', '--recent', '--steam', '--epic', '--score-high', '--score-mid', '--score-low']) {
+    for (const token of ['--bg', '--surface', '--surface-2', '--surface-3', '--popover', '--text', '--soft', '--subtle', '--muted', '--fg', '--on-light', '--accent', '--on-accent', '--recent', '--steam', '--epic', '--xbox', '--riot', '--battlenet', '--ubisoft', '--ea', '--gog', '--amazon', '--rockstar', '--manual', '--score-high', '--score-mid', '--score-low']) {
       expect(css, token).toMatch(new RegExp(`${token}:`));
     }
   });

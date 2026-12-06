@@ -20,6 +20,7 @@ import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
 import { formatCoverMeta, primaryGameAction, type GameAction } from '../components/GameCover';
 import { GameMenu } from '../components/GameMenu';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
+import { platformColor as colorOf } from '@shared/platforms';
 import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
@@ -49,7 +50,7 @@ function LandscapeCard({
   const recent = isRecentlyPlayed(game.lastPlayed);
   const meta = formatCoverMeta(game);
   const updateStatus = hasUpdate(game) ? UPDATE_LABEL[game.update!.status] : null;
-  const platformColor = game.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+  const platformColor = colorOf(game.platform);
 
   return (
     <motion.div

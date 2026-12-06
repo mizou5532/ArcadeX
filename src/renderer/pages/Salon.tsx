@@ -32,6 +32,7 @@ import { DiagnosticModal } from '../components/DiagnosticModal';
 import { GamepadTesterModal } from '../components/GamepadTesterModal';
 import { primaryGameAction } from '../components/GameCover';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
+import { platformColor as colorOf } from '@shared/platforms';
 import { SalonHud, collectClientMetricsSample, useFpsMonitor } from '../components/SalonHud';
 import { useAction, useLibrary, useToast } from '../hooks';
 
@@ -509,7 +510,7 @@ export default function Salon() {
 
   const primary = current ? primaryGameAction(current) : null;
   const PrimaryIcon = primary?.action === 'play' ? Play : primary?.action === 'update' ? RefreshCw : Download;
-  const platformColor = current?.platform === 'steam' ? 'var(--steam)' : 'var(--epic)';
+  const platformColor = current ? colorOf(current.platform) : 'var(--epic)';
 
   const detailPrimary = detailGame ? primaryGameAction(detailGame) : null;
   const DetailPrimaryIcon = detailPrimary?.action === 'play' ? Play : detailPrimary?.action === 'update' ? RefreshCw : Download;
@@ -978,7 +979,7 @@ export default function Salon() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-bold"
-                      style={{ color: detailGame.platform === 'steam' ? 'var(--steam)' : 'var(--epic)' }}
+                      style={{ color: colorOf(detailGame.platform) }}
                     >
                       <PlatformIcon platform={detailGame.platform} size={14} />
                       {PLATFORM_NAME[detailGame.platform]}
