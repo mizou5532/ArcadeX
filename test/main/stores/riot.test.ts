@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectRiot, parseProductSettings, parseRiotClientInstalls, RIOT_PRODUCTS, riotProductFromFile } from '../../../src/main/stores/riot';
+import { validateLaunchCommand } from '../../../src/main/stores/launch';
 import { fakeEnv } from './fake-env';
 
 const META = 'C:\\ProgramData\\Riot Games\\Metadata';
@@ -99,6 +100,7 @@ describe('détection des jeux Riot', () => {
     expect(valorant.launch?.install).toEqual(valorant.launch?.play);
     expect(valorant.launch?.uninstall).toEqual({ exe: CLIENT_WIN, args: ['--uninstall-product=valorant', '--uninstall-patchline=live'] });
     expect(valorant.launch?.processNames).toContain('VALORANT-Win64-Shipping');
+    for (const cmd of [valorant.launch?.play, valorant.launch?.uninstall]) expect(validateLaunchCommand(cmd)).toEqual(cmd);
   });
 
   it('distingue une autre version (PBE) et retombe sur le client par défaut', async () => {
@@ -185,5 +187,6 @@ describe('détection des jeux Riot', () => {
     expect(scan.detected).toBe(true);
     expect(scan.games[0]).toMatchObject({ id: 'riot:league_of_legends', installed: true, installPath: '/Applications/League of Legends.app' });
     expect(scan.games[0].launch?.play).toEqual({ exe: macClient, args: ['--launch-product=league_of_legends', '--launch-patchline=live'] });
+    expect(validateLaunchCommand(scan.games[0].launch?.play)).toEqual(scan.games[0].launch?.play);
   });
 });
