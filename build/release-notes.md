@@ -1,12 +1,15 @@
-## Nouveautés de la version 0.3.61
+## Nouveautés de la version 0.3.62
 
-### Mises à jour Steam beaucoup plus fiables (fini les jeux bloqués à 0 %)
-- **Correction des 5 causes de blocage** : les mises à jour planifiées dans Steam ne restent plus coincées sur « Préparation · 0 % » ; ArcadeX envoie directement la bonne commande de déclenchement, ne confond plus un report (`Update delayed` / `Update Queued`) avec un démarrage réel, laisse Steam terminer proprement entre deux jeux (1,5 s), réessaie automatiquement jusqu'à 2 fois si Steam reste silencieux, et affiche une erreur claire avec bouton **Réessayer** si besoin.
-- **Lancement garanti** : si PowerShell échoue ou tarde, ArcadeX bascule automatiquement sur un lancement direct de `steam.exe` pour que l'ordre arrive toujours à Steam.
+### Tous tes jeux, quel que soit le lanceur
+- ArcadeX trouve maintenant les jeux installés par **Xbox / Game Pass PC**, **Riot Games** (VALORANT, League of Legends…), **Battle.net**, **Ubisoft Connect**, **EA app**, **GOG**, **Amazon Games** et **Rockstar Games**, sans te connecter à leurs comptes.
+- **Jouer**, **Installer** et **Désinstaller** passent par le bon lanceur ; « Voir sur la boutique » ouvre la page Xbox du jeu quand elle existe.
+- **Temps de jeu suivi** pour tous ces jeux (VALORANT compris, reconnu par le nom de son programme malgré l'anti-triche) et date de ta dernière session.
+- **Jaquettes** reprises de Steam quand le même jeu y existe.
 
-### Nouveau : Contrôle direct de Steam (1 clic)
-- Active le **Contrôle direct de Steam** dans **Mises à jour** ou **Réglages › Windows/Mac** (crée le marqueur local `.cef-enable-remote-debugging` et redémarre Steam discrètement) pour piloter la file Steam instantanément, sans vérification complète inutile.
+### Ajoute n'importe quel jeu à la main
+- **Réglages › Autres plateformes › Ajouter un jeu…** : choisis le programme ou le raccourci du jeu (l'application sur Mac), corrige son nom si besoin, et il rejoint ta bibliothèque.
+- **Retirer de la bibliothèque** dans le menu du jeu (clic droit) pour l'enlever ; rien n'est supprimé du disque.
 
-### Statistiques en direct et contrôle complet de la file
-- **Télémétrie temps réel** dans le panneau **Mises à jour** : **Réseau**, **Pic**, **Disque**, volume de session, graphique double courbe (réseau + disque), progression d'écriture disque (staging), ETA précis, transfert **LAN**, tags **Shaders / Workshop**, taille et date planifiée des mises à jour disponibles.
-- **Contrôle total** : **Pause / Reprendre** par jeu, **Pause tout / Reprendre tout**, **Lancer maintenant (Prioriser)** pour basculer immédiatement sur un autre jeu, **Monter / Descendre** dans la file, **Retirer**, **Débrider** la limite de bande passante Steam, **Lancer à la fin**, **Jouer** directement depuis les terminées et bouton **Effacer**.
+### Garde le contrôle
+- Chaque plateforme s'active ou se coupe dans **Réglages › Autres plateformes**, avec le nombre de jeux trouvés ou « Non détecté sur ce PC ».
+- Une puce de filtre, un logo et une couleur par plateforme ; les stats comptent tes heures sur toutes tes plateformes.
