@@ -5,16 +5,16 @@ import { formatLastPlayed, formatPlaytime } from '@shared/format';
 import { formatInGameFor, formatSeenAgo } from '@shared/friends';
 import { platformName } from '@shared/platforms';
 import { buildProfileStats, type CommonGame, type ProfileStats } from '@shared/friend-profile';
+import { personOfSteam } from '@shared/friend-links';
 import type { FriendPresence, FriendProfile, Game } from '@shared/types';
+import { FriendAccountsCard, TogetherCard } from '../components/FriendAccounts';
 import { FriendAvatar } from '../components/FriendsButton';
-import { friendPath, gamePath, useFriendProfile, useFriendProfileExtras, useLibrary } from '../hooks';
+import { CARD, H2, MUTED, ProfileCard as Card } from '../components/ProfileCard';
+import { friendPath, gamePath, useFriendLinks, useFriendProfile, useFriendProfileExtras, useLibrary } from '../hooks';
 import { imageSrc } from '../image-src';
 
 /** Profil d'un ami Steam (spec 2026-11-29-friend-profile-design §5.3). */
 
-const CARD = 'flex flex-col gap-4 rounded-[22px] border border-fg/[.06] bg-surface p-[26px]';
-const H2 = 'm-0 font-display text-xl font-extrabold';
-const MUTED = 'm-0 text-sm text-subtle';
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 const regionNames = (() => {
   try {
@@ -23,18 +23,6 @@ const regionNames = (() => {
     return null;
   }
 })();
-
-function Card({ title, children, className = '', aside }: { title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
-  return (
-    <section aria-label={title} className={`${CARD} ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={H2}>{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /** Vignette d'un jeu Steam (image d'en-tête du CDN, nom en repli). Cliquable si le jeu est dans ma bibliothèque. */
 function GameThumb({ appId, name, to, sub }: { appId: string; name: string; to?: string; sub?: ReactNode }) {
@@ -503,6 +491,10 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
   const stats = useMemo(() => (profile ? buildProfileStats(profile, extras.data, myGames) : null), [profile, extras.data, myGames]);
   const extrasLoading = extras.achievementsLoading;
   const genresLoading = extras.genresLoading;
+  // Sa fiche multi-plateformes (comptes associés), s'il en a une.
+  const { data: links } = useFriendLinks();
+  const person = useMemo(() => personOfSteam(links ?? [], steamId), [links, steamId]);
+  const accounts = useMemo(() => person?.accounts ?? [], [person]);
 
   const back = (
     <button
@@ -533,6 +525,7 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
     <div className="relative isolate flex flex-col gap-6 px-14 pb-16 pt-9">
       {back}
       <Header profile={profile} stats={stats} />
+      <FriendAccountsCard person={person} steam={{ steamId, name }} />
       {!stats.gamesKnown ? (
         <>
           <div className={CARD}>
@@ -543,6 +536,7 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
                 : `Impossible de charger les jeux de ${name} pour l'instant. Réessaie plus tard.`}
             </p>
           </div>
+          <TogetherCard name={name} accounts={accounts} steamFriend />
           <CommonFriendsCard profile={profile} />
         </>
       ) : (
@@ -550,6 +544,7 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
           <Tiles stats={stats} extrasLoading={extrasLoading} />
           <div className="grid gap-6 xl:grid-cols-2">
             <VersusCard stats={stats} name={name} />
+            <TogetherCard name={name} accounts={accounts} steamFriend />
             <SoloCard stats={stats} />
             <TopGamesCard stats={stats} owned={owned} />
             <RecentCard profile={profile} owned={owned} />

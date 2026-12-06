@@ -1,0 +1,276 @@
+import { useId, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ExternalLink, Plus } from 'lucide-react';
+import {
+  accountOwner,
+  accountRule,
+  accountUrl,
+  addAccount,
+  checkAccount,
+  FRIEND_PLATFORMS,
+  MAX_ACCOUNTS,
+  personOfSteam,
+  platformsInCommon,
+  playTogether,
+  removeAccount,
+} from '@shared/friend-links';
+import { platformColor, platformName } from '@shared/platforms';
+import type { FriendAccount, FriendAccountPlatform, LinkedFriend, Platform } from '@shared/types';
+import { gamePath, useFriendLinks, useLibrary, useSetFriendLinks } from '../hooks';
+import { emitToast } from '../toast';
+import { PlatformIcon } from './PlatformBadge';
+import { MUTED, ProfileCard } from './ProfileCard';
+
+/**
+ * Amis multi-plateformes (spec 2026-12-06-amis-multiplateformes §5.2) : « Ses comptes » (identifiants à copier,
+ * page publique quand elle existe, ajout et retrait) et « Ensemble » (plateformes en commun, jeux à lancer).
+ */
+
+/** Plateformes qu'on tape à la main : un compte Steam vient de la liste d'amis Steam, jamais d'un champ. */
+const TYPED_PLATFORMS: readonly FriendAccountPlatform[] = FRIEND_PLATFORMS.filter((p) => p !== 'steam');
+
+const what = (a: FriendAccount) => `${accountRule(a.platform).label} ${a.id}`;
+
+function copyId(id: string): void {
+  void Promise.resolve()
+    .then(() => navigator.clipboard.writeText(id))
+    .then(() => emitToast('Identifiant copié'))
+    .catch(() => emitToast('Copie impossible'));
+}
+
+function PlatformTile({ platform }: { platform: Platform }) {
+  return (
+    <span
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg"
+      style={{ color: platformColor(platform), background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }}
+    >
+      <PlatformIcon platform={platform} size={16} />
+    </span>
+  );
+}
+
+function AccountRow({ account, onRemove }: { account: FriendAccount; onRemove?: () => void }) {
+  const url = accountUrl(account);
+  return (
+    <li className="flex flex-wrap items-center gap-3 border-t border-fg/[.06] py-2.5 first:border-t-0">
+      <PlatformTile platform={account.platform} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-xs text-subtle">{platformName(account.platform)}</span>
+        <span className="truncate font-semibold text-text" title={account.id}>
+          {account.id}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-4 text-xs font-semibold">
+        <button type="button" aria-label={`Copier ${what(account)}`} onClick={() => copyId(account.id)} className="cursor-pointer text-accent hover:underline">
+          Copier
+        </button>
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer" aria-label={`Voir le profil ${what(account)}`} className="inline-flex items-center gap-1 text-accent hover:underline">
+            Voir le profil
+            <ExternalLink size={12} aria-hidden />
+          </a>
+        )}
+        {onRemove && (
+          <button type="button" aria-label={`Retirer ${what(account)}`} onClick={onRemove} className="cursor-pointer text-subtle hover:text-text hover:underline">
+            Retirer
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Formulaire « Associer un compte » : plateforme, identifiant (aide et exemple propres à la plateforme),
+ * erreur en clair. `onAdd` rend un message d'erreur, ou null si c'est enregistré.
+ */
+function AddAccountForm({ taken, onAdd, onCancel }: { taken: readonly FriendAccountPlatform[]; onAdd: (a: FriendAccount) => Promise<string | null>; onCancel: () => void }) {
+  const [platform, setPlatform] = useState<FriendAccountPlatform>(() => TYPED_PLATFORMS.find((p) => !taken.includes(p)) ?? TYPED_PLATFORMS[0]);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const hintId = useId();
+  const rule = accountRule(platform);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const checked = checkAccount(platform, value);
+    if ('error' in checked) {
+      setError(checked.error);
+      return;
+    }
+    setBusy(true);
+    const problem = await onAdd({ platform, id: checked.id });
+    setBusy(false);
+    if (problem) setError(problem);
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 rounded-2xl bg-fg/[.04] p-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
+          Plateforme
+          <select
+            value={platform}
+            onChange={(e) => {
+              setPlatform(e.target.value as FriendAccountPlatform);
+              setError(null);
+            }}
+            className="h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text"
+          >
+            {TYPED_PLATFORMS.map((p) => (
+              <option key={p} value={p}>
+                {platformName(p)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-[14rem] flex-1 flex-col gap-1 text-xs font-semibold text-subtle">
+          {rule.label}
+          <input
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setError(null);
+            }}
+            placeholder={rule.placeholder}
+            aria-describedby={hintId}
+            maxLength={80}
+            spellCheck={false}
+            autoComplete="off"
+            className="h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text"
+          />
+        </label>
+        <button type="submit" disabled={busy} className="h-10 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:opacity-60">
+          Associer
+        </button>
+        <button type="button" onClick={onCancel} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
+          Annuler
+        </button>
+      </div>
+      <p id={hintId} className="m-0 text-xs text-subtle">
+        {rule.hint}
+      </p>
+      {error && (
+        <p role="alert" className="m-0 text-sm font-semibold text-text">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Carte « Ses comptes ». `person` : sa fiche (absente tant qu'aucun compte n'est associé à un ami Steam) ;
+ * `steam` : l'ami Steam dont c'est le profil (son compte Steam est l'identité de la page : il ne se retire pas ici).
+ */
+export function FriendAccountsCard({ person: given, steam }: { person: LinkedFriend | undefined; steam?: { steamId: string; name: string } }) {
+  const { data } = useFriendLinks();
+  const links = useMemo(() => data ?? [], [data]);
+  const save = useSetFriendLinks();
+  const [adding, setAdding] = useState(false);
+  // La fiche à jour (créée au premier compte d'un ami Steam, changée ailleurs ou par la synchro) ; `given` en attendant.
+  const person = !data ? given : steam ? personOfSteam(links, steam.steamId) : links.find((p) => p.id === given?.id);
+  const accounts: FriendAccount[] = person?.accounts ?? (steam ? [{ platform: 'steam', id: steam.steamId }] : []);
+  const isPageIdentity = (a: FriendAccount) => !!steam && a.platform === 'steam' && a.id === steam.steamId;
+  const full = accounts.length >= MAX_ACCOUNTS;
+
+  const add = async (a: FriendAccount): Promise<string | null> => {
+    const owner = accountOwner(links, a);
+    if (owner && owner.id === person?.id) return 'Ce compte est déjà sur sa fiche.';
+    if (owner) return `Ce compte est déjà associé à ${owner.name}.`;
+    const target = person ? { personId: person.id } : steam ? { steamId: steam.steamId, name: steam.name } : null;
+    if (!target) return 'Fiche introuvable.';
+    try {
+      await save(addAccount(links, target, a, new Date()));
+    } catch {
+      return 'Impossible d’enregistrer ce compte. Réessaie.';
+    }
+    setAdding(false);
+    return null;
+  };
+
+  const remove = (a: FriendAccount) => {
+    if (!person) return;
+    save(removeAccount(links, person.id, a)).catch(() => emitToast('Impossible de retirer ce compte. Réessaie.'));
+  };
+
+  return (
+    <ProfileCard
+      title="Ses comptes"
+      aside={
+        !adding && !full ? (
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
+            <Plus size={15} aria-hidden />
+            Associer un compte
+          </button>
+        ) : undefined
+      }
+    >
+      {accounts.length === 0 ? (
+        <p className={MUTED}>Aucun compte associé.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {accounts.map((a) => (
+            <AccountRow key={`${a.platform}:${a.id}`} account={a} onRemove={isPageIdentity(a) || !person ? undefined : () => remove(a)} />
+          ))}
+        </ul>
+      )}
+      {full && <p className={MUTED}>{MAX_ACCOUNTS} comptes au plus par ami.</p>}
+      {adding && <AddAccountForm taken={accounts.map((a) => a.platform)} onAdd={add} onCancel={() => setAdding(false)} />}
+      {!adding && accounts.length <= 1 && (
+        <p className={MUTED}>Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.</p>
+      )}
+    </ProfileCard>
+  );
+}
+
+/** Carte « Ensemble » : plateformes où vous êtes tous les deux, et mes jeux à y lancer ensemble. */
+export function TogetherCard({ name, accounts, steamFriend }: { name: string; accounts: FriendAccount[]; steamFriend: boolean }) {
+  const { data: library } = useLibrary();
+  const myGames = useMemo(() => library?.games ?? [], [library]);
+  const shared = useMemo(() => platformsInCommon(myGames, accounts, steamFriend), [myGames, accounts, steamFriend]);
+  const games = useMemo(() => playTogether(myGames, shared), [myGames, shared]);
+
+  return (
+    <ProfileCard title="Ensemble">
+      {!library ? (
+        <p className={MUTED}>Chargement de ta bibliothèque…</p>
+      ) : shared.length === 0 ? (
+        <p className={MUTED}>Pas encore de plateforme en commun avec {name} : associe ses comptes pour voir où jouer ensemble.</p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-sm font-semibold text-text">Vous êtes tous les deux sur</p>
+            <ul aria-label="Plateformes en commun" className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {shared.map((p) => (
+                <li key={p} className="inline-flex items-center gap-2 rounded-full bg-fg/[.06] py-1 pl-1 pr-3 text-sm font-semibold text-text">
+                  <PlatformTile platform={p} />
+                  {platformName(p)}
+                </li>
+              ))}
+            </ul>
+          </div>
+          {games.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-sm font-semibold text-text">À lancer ensemble</p>
+              <ul aria-label="À lancer ensemble" className="m-0 flex list-none flex-col p-0">
+                {games.map((g) => (
+                  <li key={g.id} className="flex items-center gap-3 border-t border-fg/[.06] py-2 first:border-t-0">
+                    <PlatformTile platform={g.platform} />
+                    <Link to={gamePath(g.id)} className="min-w-0 flex-1 truncate font-semibold text-text hover:underline">
+                      {g.title}
+                    </Link>
+                    <span className="shrink-0 text-xs text-subtle">{g.installed ? 'Installé' : 'Pas installé'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className={MUTED}>Associe ses comptes des autres plateformes pour trouver des jeux à lancer ensemble.</p>
+          )}
+        </>
+      )}
+    </ProfileCard>
+  );
+}

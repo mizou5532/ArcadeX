@@ -81,6 +81,22 @@ describe('profil d’un ami', () => {
     expect(within(screen.getByRole('region', { name: "Karim l'a, pas toi" })).queryByText('Red Dead Redemption 2')).toBeNull();
   });
 
+  it('shows his linked accounts under the header and what we can play together', async () => {
+    renderAt('/friend/demo-karim');
+    const accounts = await screen.findByRole('region', { name: 'Ses comptes' });
+    expect(await within(accounts).findByText('Karim#EUW')).toBeInTheDocument();
+    const together = screen.getByRole('region', { name: 'Ensemble' });
+    expect(await within(together).findByRole('list', { name: 'Plateformes en commun' })).toHaveTextContent('Riot Games');
+  });
+
+  it('shows his accounts and « Ensemble » even when his profile is private', async () => {
+    renderAt('/friend/demo-tom');
+    expect(await screen.findByRole('region', { name: 'Ses comptes' })).toBeInTheDocument();
+    const together = screen.getByRole('region', { name: 'Ensemble' });
+    expect(await within(together).findByText(/Associe ses comptes des autres plateformes/)).toBeInTheDocument();
+    expect(within(together).queryByText(/plus bas/)).toBeNull();
+  });
+
   it('shows a private profile without fake numbers', async () => {
     renderAt('/friend/demo-tom');
     expect(await screen.findByRole('heading', { level: 1, name: 'Tom' })).toBeInTheDocument();
