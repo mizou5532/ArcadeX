@@ -32,7 +32,8 @@ const TYPED_PLATFORMS: readonly FriendAccountPlatform[] = FRIEND_PLATFORMS.filte
 
 const what = (a: FriendAccount) => `${accountRule(a.platform).label} ${a.id}`;
 
-function copyId(id: string): void {
+/** Copie un identifiant d'ami dans le presse-papiers, avec un message de réussite ou d'échec. */
+export function copyId(id: string): void {
   void Promise.resolve()
     .then(() => navigator.clipboard.writeText(id))
     .then(() => emitToast('Identifiant copié'))

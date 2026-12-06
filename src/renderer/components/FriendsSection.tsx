@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatLastPlayed, formatPlaytime } from '@shared/format';
+import { accountRule, friendsOnPlatform, isFriendPlatform } from '@shared/friend-links';
+import { PLATFORM_INFO, platformName } from '@shared/platforms';
 import type { FriendGameEntry, Game } from '@shared/types';
-import { friendPath, useGameFriends, useSettings } from '../hooks';
+import { friendPath, personPath, useFriendLinks, useGameFriends, useSettings } from '../hooks';
 import { DetailSection } from './DetailSection';
+import { copyId, PersonInitial } from './FriendAccounts';
 import { FriendAvatar } from './FriendsButton';
 
 const VISIBLE = 8;
@@ -67,6 +70,57 @@ export function FriendsDetailCard({ game, collapsed, resetKey }: { game: Game; c
   return (
     <DetailSection card title="Tes amis" collapsedByDefault={collapsed} resetKey={resetKey}>
       <FriendsSection game={game} />
+    </DetailSection>
+  );
+}
+
+/**
+ * Carte « Tes amis sur <plateforme> » de la fiche d'un jeu hors Steam (spec 2026-12-06-amis-multiplateformes
+ * §5.2) : les amis qui ont un compte sur la plateforme du jeu, avec leurs identifiants à copier pour les
+ * inviter. Absente pour un jeu ajouté à la main, une plateforme sans fonction d'ami ou sans ami dessus.
+ */
+export function PlatformFriendsCard({ game, collapsed, resetKey }: { game: Game; collapsed: boolean; resetKey: string }) {
+  const { data: links } = useFriendLinks();
+  const platform = game.platform;
+  if (platform === 'steam' || !isFriendPlatform(platform)) return null;
+  const friends = friendsOnPlatform(links ?? [], platform);
+  if (friends.length === 0) return null;
+  const title = `Tes amis sur ${platformName(platform)}`;
+  const rule = accountRule(platform);
+  const launcher = PLATFORM_INFO[platform].launcher;
+  return (
+    <DetailSection card title={title} collapsedByDefault={collapsed} resetKey={resetKey}>
+      <aside aria-label={title} className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{title}</h2>
+        {launcher && <p className="m-0 text-sm text-subtle">Copie un identifiant pour ajouter ou inviter ton ami dans {launcher}.</p>}
+        <ul className="-mx-2 m-0 flex list-none flex-col gap-0.5 p-0">
+          {friends.map(({ person, ids }) => (
+            <li key={person.id} className="flex items-start gap-3 rounded-xl px-2 py-2">
+              <PersonInitial name={person.name} className="size-[34px] text-sm" />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <Link to={personPath(person.id)} className="truncate text-sm font-semibold text-text hover:underline">
+                  {person.name}
+                </Link>
+                {ids.map((id) => (
+                  <span key={id} className="flex min-w-0 items-center justify-between gap-3">
+                    <span className="truncate text-xs text-subtle" title={id}>
+                      {id}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Copier ${rule.label} ${id}`}
+                      onClick={() => copyId(id)}
+                      className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
+                    >
+                      Copier
+                    </button>
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </aside>
     </DetailSection>
   );
 }
