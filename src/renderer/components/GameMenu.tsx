@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, ExternalLink, Eye, EyeOff, FolderOpen, FolderPlus, ImageIcon, Plus, Star, BookOpen } from 'lucide-react';
+import { Check, ExternalLink, Eye, EyeOff, FolderOpen, FolderPlus, ImageIcon, Plus, Star, BookOpen, Trash2 } from 'lucide-react';
+import { storeUrl } from '@shared/platforms';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
 import { openArtEditor } from '../art-editor';
 import { gamePath, useToast } from '../hooks';
+import { actionErrorMessage } from '../toast';
 
 export interface GameMenuProps {
   game: Game;
@@ -21,6 +23,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
   const inputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -46,6 +49,8 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
 
   const run = (p: Promise<void>) =>
     p.catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+  // Codes d'erreur des connecteurs (« no-store », « demo »…) traduits en phrases.
+  const runAction = (p: Promise<void>) => p.catch((e: unknown) => toast(actionErrorMessage(e)));
 
   const toggleFavorite = () => {
     void run(api.setFavorite(game.id, !game.favorite));
@@ -199,18 +204,40 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
         </button>
       )}
 
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          void run(api.openStorePage(game.id));
-          onClose();
-        }}
-        className={btnCls}
-      >
-        <ExternalLink size={15} className="text-subtle" aria-hidden />
-        Voir sur la boutique
-      </button>
+      {storeUrl(game) && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            void runAction(api.openStorePage(game.id));
+            onClose();
+          }}
+          className={btnCls}
+        >
+          <ExternalLink size={15} className="text-subtle" aria-hidden />
+          Voir sur la boutique
+        </button>
+      )}
+
+      {/* Jeu ajouté à la main : le retirer de la liste (en deux temps, rien n'est supprimé du disque). */}
+      {game.platform === 'manual' && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            if (!confirmRemove) {
+              setConfirmRemove(true);
+              return;
+            }
+            void runAction(api.removeManualGame(game.id));
+            onClose();
+          }}
+          className={btnCls}
+        >
+          <Trash2 size={15} className={confirmRemove ? 'text-red-400' : 'text-subtle'} aria-hidden />
+          {confirmRemove ? 'Confirmer le retrait' : 'Retirer de la bibliothèque'}
+        </button>
+      )}
     </div>
   );
 }

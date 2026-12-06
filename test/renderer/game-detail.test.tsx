@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { api } from '../../src/renderer/bridge';
 import GameDetail from '../../src/renderer/pages/GameDetail';
 import { useLibrarySync } from '../../src/renderer/hooks';
 import { InstallDialogHost } from '../../src/renderer/components/InstallDialog';
+import { onToast } from '../../src/renderer/toast';
 
 function SyncedDetail() {
   useLibrarySync();
@@ -111,6 +112,23 @@ describe('page Fiche de jeu', () => {
     expect(within(infos).getByText('valorant')).toBeInTheDocument();
     expect(screen.queryByText('Epic Games')).toBeNull();
     expect(screen.getByText((_, el) => el?.tagName === 'P' && /captures de ce jeu\.$/.test(el.textContent ?? ''))).toBeInTheDocument();
+  });
+
+  it('n’affiche « Boutique » que pour un jeu qui a une page, et explique un refus (connecteurs)', async () => {
+    setup('riot:valorant');
+    await screen.findByRole('complementary', { name: 'Infos' });
+    expect(screen.queryByRole('button', { name: 'Boutique ↗' })).toBeNull();
+    cleanup();
+
+    const xbox = (await api.getLibrary()).games.find((g) => g.platform === 'xbox')!;
+    const open = vi.spyOn(api, 'openStorePage').mockRejectedValue(new Error('no-store'));
+    const toasts: string[] = [];
+    const stop = onToast((m) => toasts.push(m));
+    setup(xbox.id);
+    await userEvent.click(await screen.findByRole('button', { name: 'Boutique ↗' }));
+    expect(open).toHaveBeenCalledWith(xbox.id);
+    await waitFor(() => expect(toasts).toEqual(['Aucune page boutique connue pour ce jeu.']));
+    stop();
   });
 
   it('affiche le bandeau Steam non lancé quand steamRunning est faux', async () => {

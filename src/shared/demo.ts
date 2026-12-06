@@ -1,16 +1,18 @@
-import type { GameHistory, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, UpdateState } from './types';
+import type { GameHistory, GameLaunch, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, Platform, UpdateState } from './types';
 
 // Demo dataset: real Steam appids (art from the Steam CDN), dates relative to 2026-11-28.
 // Epic entries carry fake launcher ids but borrow the Steam CDN art of the same game.
+// Connector entries (Xbox, Riot…) look like what their detector reads on a PC: install folder and
+// launch commands, no update state, achievements or size; Riot games have no Steam art at all.
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 const GB = 1024 ** 3;
 const DAY_MS = 86_400_000;
 
 interface Row {
-  platform: 'steam' | 'epic';
-  id: string; // Steam appid or fake Epic appName
-  art: string; // Steam appid whose CDN art is used
+  platform: Platform;
+  id: string; // Steam appid, fake Epic appName or connector id
+  art: string | null; // Steam appid whose CDN art is used (null: not on Steam, no art)
   title: string;
   genres: string[];
   tags: string[];
@@ -23,9 +25,18 @@ interface Row {
   ach: [number, number] | null;
   update?: UpdateState;
   description: string;
+  /** Connecteurs : dossier (absent = plus installé) et commandes, comme les lit le PC ; `sizeGb` reste null. */
+  store?: { installPath?: string; launch: GameLaunch };
 }
 
 const UP: UpdateState = { status: 'up-to-date' };
+
+/** Riot Client : jouer, installer et désinstaller passent tous par lui (comme le lit le connecteur Riot). */
+function riotLaunch(product: string): GameLaunch {
+  const exe = 'C:\\Riot Games\\Riot Client\\RiotClientServices.exe';
+  const play = { exe, args: [`--launch-product=${product}`, '--launch-patchline=live'] };
+  return { play, install: play, uninstall: { exe, args: [`--uninstall-product=${product}`, '--uninstall-patchline=live'] } };
+}
 
 const ROWS: Row[] = [
   { platform: 'steam', id: '367520', art: '367520', title: 'Hollow Knight', genres: ['Metroidvania', 'Action', 'Indépendant'], tags: ['Solo'], developer: 'Team Cherry', year: 2017, critic: 87, sizeGb: 9.1, playtime: 3120, lastPlayed: '2026-10-14T21:05:00', ach: [41, 63], update: UP, description: "Explore un royaume d'insectes en ruine, affronte des créatures corrompues et perce les mystères d'Hallownest." },
@@ -58,6 +69,51 @@ const ROWS: Row[] = [
   { platform: 'epic', id: 'Bramble', art: '2138710', title: 'Sifu', genres: ['Action', 'Indépendant'], tags: ['Solo'], developer: 'Sloclap', year: 2022, critic: 81, sizeGb: 11.2, playtime: 1210, lastPlayed: null, ach: null, update: UP, description: 'Maîtrise le kung-fu Pak Mei et venge ta famille : chaque défaite te fait vieillir.' },
   { platform: 'epic', id: 'Lantana', art: '990080', title: 'Hogwarts Legacy', genres: ['RPG', 'Aventure', 'Action'], tags: ['Solo'], developer: 'Avalanche Software', year: 2023, critic: 84, sizeGb: null, playtime: null, lastPlayed: null, ach: null, description: 'Vis ta propre aventure à Poudlard dans le monde des sorciers des années 1800.' },
   { platform: 'epic', id: 'Oriole', art: '1286680', title: "Tiny Tina's Wonderlands", genres: ['Action', 'RPG'], tags: ['Coopération', 'Multijoueur'], developer: 'Gearbox Software', year: 2022, critic: null, sizeGb: 60.4, playtime: 0, lastPlayed: null, ach: null, update: UP, description: 'Un looter-shooter fantastique où Tiny Tina est la maîtresse du jeu de rôle.' },
+  { platform: 'riot', id: 'valorant', art: null, title: 'VALORANT', genres: ['Action', 'Free-to-play'], tags: ['Multijoueur'], developer: 'Riot Games', year: 2020, critic: 80, sizeGb: null, playtime: 4380, lastPlayed: '2026-11-27T21:30:00', ach: null, description: 'Un jeu de tir tactique en 5 contre 5 où chaque agent apporte ses propres capacités.',
+    store: { installPath: 'C:\\Riot Games\\VALORANT\\live', launch: { ...riotLaunch('valorant'), processNames: ['VALORANT-Win64-Shipping'] } } },
+  { platform: 'riot', id: 'league_of_legends', art: null, title: 'League of Legends', genres: ['Stratégie', 'Free-to-play'], tags: ['Multijoueur'], developer: 'Riot Games', year: 2009, critic: 78, sizeGb: null, playtime: 12600, lastPlayed: '2026-10-02T22:15:00', ach: null, description: 'Deux équipes de cinq champions s’affrontent pour détruire le Nexus adverse.',
+    store: { installPath: 'C:\\Riot Games\\League of Legends', launch: { ...riotLaunch('league_of_legends'), processNames: ['League of Legends'] } } },
+  { platform: 'xbox', id: 'Microsoft.624F8B84B80', art: '1551360', title: 'Forza Horizon 5', genres: ['Course', 'Sport'], tags: ['Solo', 'Multijoueur', 'Coopération'], developer: 'Playground Games', year: 2021, critic: 92, sizeGb: null, playtime: 2150, lastPlayed: '2026-11-16T20:00:00', ach: null, description: 'Explore les paysages du Mexique au volant de centaines de voitures, dans un monde ouvert vivant.',
+    store: { installPath: 'C:\\XboxGames\\Forza Horizon 5\\Content', launch: {
+      play: { exe: 'C:\\Windows\\explorer.exe', args: ['shell:AppsFolder\\Microsoft.624F8B84B80_8wekyb3d8bbwe!Game'] },
+      install: { url: 'msxbox://game/?productId=9NKX70BBCDRN' },
+      uninstall: { url: 'ms-settings:appsfeatures' },
+      store: 'https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN',
+    } } },
+  { platform: 'battlenet', id: 'prometheus', art: '2357570', title: 'Overwatch 2', genres: ['Action', 'Free-to-play'], tags: ['Multijoueur'], developer: 'Blizzard Entertainment', year: 2022, critic: 79, sizeGb: null, playtime: 1860, lastPlayed: '2026-11-08T21:45:00', ach: null, description: 'Des héros aux pouvoirs variés s’affrontent en équipes de cinq dans ce jeu de tir gratuit.',
+    store: { installPath: 'C:\\Program Files (x86)\\Overwatch', launch: {
+      play: { exe: 'C:\\Program Files (x86)\\Battle.net\\Battle.net.exe', args: ['--exec=launch Pro'] },
+      install: { exe: 'C:\\Program Files (x86)\\Battle.net\\Battle.net.exe', args: ['--game=Pro'] },
+      uninstall: { exe: 'C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe', args: ['--lang=frFR', '--uid=prometheus', '--displayname=Overwatch'] },
+    } } },
+  { platform: 'ubisoft', id: '13504', art: '2208920', title: "Assassin's Creed Valhalla", genres: ['Action', 'Aventure', 'RPG'], tags: ['Solo'], developer: 'Ubisoft Montréal', year: 2020, critic: 80, sizeGb: null, playtime: 3320, lastPlayed: '2026-07-04T15:20:00', ach: null, description: 'Incarne Eivor, guerrier viking, et mène ton clan de la Norvège jusqu’à l’Angleterre du IXe siècle.',
+    store: { installPath: "C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games\\Assassin's Creed Valhalla", launch: {
+      play: { url: 'uplay://launch/13504/0' },
+      install: { url: 'uplay://install/13504' },
+      uninstall: { url: 'uplay://uninstall/13504' },
+    } } },
+  { platform: 'gog', id: '1207664643', art: '292030', title: 'The Witcher 3: Wild Hunt', genres: ['RPG', 'Aventure', 'Action'], tags: ['Solo'], developer: 'CD PROJEKT RED', year: 2015, critic: 93, sizeGb: null, playtime: 7460, lastPlayed: '2026-03-21T22:40:00', ach: null, description: 'Geralt de Riv, chasseur de monstres, recherche Ciri dans un monde ouvert ravagé par la guerre.',
+    store: { installPath: 'C:\\Program Files (x86)\\GOG Galaxy\\Games\\The Witcher 3 Wild Hunt', launch: {
+      play: { exe: 'C:\\Program Files (x86)\\GOG Galaxy\\Games\\The Witcher 3 Wild Hunt\\bin\\x64_dx12\\witcher3.exe', cwd: 'C:\\Program Files (x86)\\GOG Galaxy\\Games\\The Witcher 3 Wild Hunt\\bin\\x64_dx12' },
+      install: { url: 'goggalaxy://openGameView/1207664643' },
+      uninstall: { exe: 'C:\\Program Files (x86)\\GOG Galaxy\\Games\\The Witcher 3 Wild Hunt\\unins000.exe' },
+    } } },
+  { platform: 'ea', id: '1035052', art: '1172470', title: 'Apex Legends', genres: ['Action', 'Free-to-play'], tags: ['Multijoueur', 'Coopération'], developer: 'Respawn Entertainment', year: 2019, critic: 88, sizeGb: null, playtime: 960, lastPlayed: '2026-09-14T20:30:00', ach: null, description: 'Un battle royale en escouades de trois où chaque légende possède ses propres capacités.',
+    store: { installPath: 'C:\\Program Files\\EA Games\\Apex', launch: {
+      play: { exe: 'C:\\Program Files\\EA Games\\Apex\\r5apex.exe', cwd: 'C:\\Program Files\\EA Games\\Apex' },
+      uninstall: { exe: 'C:\\Program Files\\Common Files\\EAInstaller\\Apex\\Cleanup.exe', args: ['uninstall_game', '-autologging'] },
+    } } },
+  { platform: 'amazon', id: 'amzn1.adg.product.5b1c5b5e-1f1b-4f0f-9d7e-0a1b2c3d4e5f', art: '1151340', title: 'Fallout 76', genres: ['RPG', 'Action'], tags: ['Multijoueur', 'Coopération'], developer: 'Bethesda Game Studios', year: 2018, critic: 52, sizeGb: null, playtime: null, lastPlayed: null, ach: null, description: 'Survis dans les Appalaches dévastées par les bombes, seul ou avec d’autres habitants de l’Abri 76.',
+    store: { launch: { play: { url: 'amazon-games://play/amzn1.adg.product.5b1c5b5e-1f1b-4f0f-9d7e-0a1b2c3d4e5f' } } } },
+  { platform: 'rockstar', id: 'rdr2', art: '1174180', title: 'Red Dead Redemption 2', genres: ['Action', 'Aventure'], tags: ['Solo', 'Multijoueur'], developer: 'Rockstar Games', year: 2019, critic: 93, sizeGb: null, playtime: 5230, lastPlayed: '2026-05-30T23:20:00', ach: null, description: 'Arthur Morgan et la bande de Dutch van der Linde fuient la loi dans l’Amérique sauvage de 1899.',
+    store: { installPath: 'C:\\Program Files\\Rockstar Games\\Red Dead Redemption 2', launch: {
+      play: { exe: 'C:\\Program Files\\Rockstar Games\\Red Dead Redemption 2\\PlayRDR2.exe', cwd: 'C:\\Program Files\\Rockstar Games\\Red Dead Redemption 2' },
+      uninstall: { exe: 'C:\\Program Files\\Rockstar Games\\Launcher\\uninstall.exe', args: ['-uninstall=rdr2'] },
+    } } },
+  { platform: 'manual', id: '7f3a9c21b04e', art: '238960', title: 'Path of Exile', genres: ['Action', 'RPG', 'Free-to-play'], tags: ['Solo', 'Multijoueur', 'Coopération'], developer: 'Grinding Gear Games', year: 2013, critic: 86, sizeGb: null, playtime: 2780, lastPlayed: '2026-11-03T22:50:00', ach: null, description: 'Un action-RPG sombre et exigeant aux possibilités de personnalisation presque infinies.',
+    store: { installPath: 'D:\\Jeux\\Grinding Gear Games\\Path of Exile', launch: {
+      play: { exe: 'D:\\Jeux\\Grinding Gear Games\\Path of Exile\\PathOfExile.exe', cwd: 'D:\\Jeux\\Grinding Gear Games\\Path of Exile' },
+    } } },
 ];
 
 const ACHIEVEMENT_NAMES = [
@@ -66,7 +122,8 @@ const ACHIEVEMENT_NAMES = [
   'Fortuné', 'Stratège', 'Intrépide', 'Éclaireur', 'Artisan', 'Gardien', 'Conquérant',
 ];
 
-function art(appId: string): Game['art'] {
+function art(appId: string | null): Game['art'] {
+  if (!appId) return {};
   return {
     hero: `${CDN}/${appId}/library_hero.jpg`,
     logo: `${CDN}/${appId}/logo.png`,
@@ -107,7 +164,7 @@ function summary(list: Achievement[] | null): AchievementSummary | null {
 }
 
 function toGame(r: Row): Game {
-  const installed = r.sizeGb !== null;
+  const installed = r.store ? r.store.installPath !== undefined : r.sizeGb !== null;
   const shots = art(r.art);
   const game: Game = {
     id: `${r.platform}:${r.id}`, platform: r.platform, platformId: r.id, title: r.title,
@@ -116,11 +173,12 @@ function toGame(r: Row): Game {
     art: shots,
     meta: {
       description: r.description, genres: r.genres, tags: r.tags, developer: r.developer, releaseYear: r.year,
-      screenshots: [shots.hero!, `${CDN}/${r.art}/capsule_616x353.jpg`, shots.header!],
+      screenshots: r.art ? [shots.hero!, `${CDN}/${r.art}/capsule_616x353.jpg`, shots.header!] : [],
       fetchedAt: '2026-11-28T08:00:00.000Z',
     },
     collections: [], favorite: false,
-    update: installed ? (r.update ?? UP) : null,
+    // Les connecteurs ne savent rien des mises à jour : leur lanceur s'en charge.
+    update: installed && !r.store ? (r.update ?? UP) : null,
   };
   // N° 64 : durées pour finir d'exemple (quelques jeux sans durée connue).
   const h = [...r.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 3);
@@ -145,7 +203,10 @@ function toGame(r: Row): Game {
     const label = score >= 95 ? 'Extrêmement positives' : score >= 80 ? 'Très positives' : 'Plutôt positives';
     game.meta!.steamReviews = { score, label, total: 12400 + (Number(r.id) % 90) * 1300 };
   }
-  if (installed) {
+  if (r.store) {
+    if (r.store.installPath) game.installPath = r.store.installPath;
+    game.launch = r.store.launch;
+  } else if (installed) {
     game.sizeOnDisk = Math.round(r.sizeGb! * GB);
     game.installPath = r.platform === 'steam'
       ? `C:\\Program Files (x86)\\Steam\\steamapps\\common\\${r.title.replace(/[^\p{L}\p{N} ]/gu, '')}`

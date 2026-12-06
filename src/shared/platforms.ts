@@ -98,3 +98,15 @@ export function storeStatusFromGames(games: readonly Pick<Game, 'platform'>[]): 
     return { platform, enabled: true, detected: n > 0, games: n };
   });
 }
+
+/**
+ * Page du jeu dans sa boutique : Steam, Epic, sinon l'adresse https donnée par son connecteur (Xbox) ;
+ * null pour un jeu sans page (Riot, ajout manuel…) ou une adresse douteuse. Le bouton « Boutique »
+ * n'est montré que si elle existe ; le processus principal la recalcule avant de l'ouvrir.
+ */
+export function storeUrl(g: Pick<Game, 'platform' | 'platformId' | 'title' | 'launch'>): string | null {
+  if (g.platform === 'steam') return `https://store.steampowered.com/app/${g.platformId}/`;
+  if (g.platform === 'epic') return `https://store.epicgames.com/fr/browse?q=${encodeURIComponent(g.title)}`;
+  const page = g.launch?.store;
+  return typeof page === 'string' && /^https:\/\/[^\s"<>]+$/.test(page) && page.length <= 2048 ? page : null;
+}

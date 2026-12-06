@@ -11,6 +11,7 @@ import {
   PLATFORMS,
   STORE_PLATFORMS,
   storeStatusFromGames,
+  storeUrl,
 } from '@shared/platforms';
 
 describe('registre des plateformes', () => {
@@ -100,5 +101,24 @@ describe('état des connecteurs déduit des jeux (mode démo)', () => {
     expect(status.find((s) => s.platform === 'riot')).toEqual({ platform: 'riot', enabled: true, detected: true, games: 2 });
     expect(status.find((s) => s.platform === 'xbox')).toEqual({ platform: 'xbox', enabled: true, detected: false, games: 0 });
     expect(status.find((s) => s.platform === 'manual')).toEqual({ platform: 'manual', enabled: true, detected: true, games: 1 });
+  });
+});
+
+describe('page boutique d’un jeu', () => {
+  const g = (platform: string, extra: object = {}) => ({ platform, platformId: '1551360', title: 'Forza Horizon 5', ...extra }) as never;
+
+  it('vient de Steam, d’Epic ou de l’adresse https donnée par le connecteur', () => {
+    expect(storeUrl(g('steam'))).toBe('https://store.steampowered.com/app/1551360/');
+    expect(storeUrl(g('epic'))).toBe('https://store.epicgames.com/fr/browse?q=Forza%20Horizon%205');
+    const page = 'https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN';
+    expect(storeUrl(g('xbox', { launch: { store: page } }))).toBe(page);
+  });
+
+  it('manque pour les jeux sans page sûre (Riot, ajout manuel, adresse douteuse)', () => {
+    expect(storeUrl(g('riot'))).toBeNull();
+    expect(storeUrl(g('manual', { launch: { play: { open: 'C:\\Jeux\\Jeu.lnk' } } }))).toBeNull();
+    expect(storeUrl(g('xbox', { launch: { store: 'http://www.xbox.com/x' } }))).toBeNull();
+    expect(storeUrl(g('xbox', { launch: { store: 'https://www.xbox.com/a b' } }))).toBeNull();
+    expect(storeUrl(g('xbox', { launch: { store: `https://x.com/${'a'.repeat(2048)}` } }))).toBeNull();
   });
 });

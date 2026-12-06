@@ -7,6 +7,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameDetails, LibrarySnapshot } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
 import { Shell } from '../../src/renderer/App';
+import { useLibrarySync } from '../../src/renderer/hooks';
+
+function Sync() {
+  useLibrarySync();
+  return null;
+}
 
 afterEach(() => {
   cleanup();
@@ -14,6 +20,25 @@ afterEach(() => {
 });
 
 describe('synchronisation de la bibliothèque', () => {
+  it('fait relire l’état des connecteurs (Réglages) à chaque changement de la bibliothèque', async () => {
+    let push: ((s: LibrarySnapshot) => void) | null = null;
+    vi.spyOn(api, 'onLibraryChanged').mockImplementation((cb) => {
+      push = cb;
+      return () => undefined;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(['stores'], []);
+    render(
+      <QueryClientProvider client={client}>
+        <Sync />
+      </QueryClientProvider>,
+    );
+    expect(client.getQueryState(['stores'])?.isInvalidated).toBe(false);
+    const snap = await api.getLibrary();
+    await act(async () => push!(snap));
+    expect(client.getQueryState(['stores'])?.isInvalidated).toBe(true);
+  });
+
   it("un seul abonnement (dans Shell) met à jour la bibliothèque et la fiche ouverte, sans la recharger", async () => {
     let push: ((s: LibrarySnapshot) => void) | null = null;
     const subscribe = vi.spyOn(api, 'onLibraryChanged').mockImplementation((cb) => {

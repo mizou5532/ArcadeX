@@ -155,14 +155,14 @@ describe('puces des autres plateformes (connecteurs)', () => {
     expect(screen.getByRole('button', { name: 'Xbox' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('la bibliothèque affiche la puce Riot Games quand un jeu Riot est présent, et filtre dessus', async () => {
-    const base = await api.getLibrary();
-    const valorant = { ...base.games[0], id: 'riot:valorant', platform: 'riot' as const, platformId: 'valorant', title: 'VALORANT', epic: undefined };
-    vi.spyOn(api, 'getLibrary').mockResolvedValue({ ...base, games: [...base.games, valorant] });
+  it('la bibliothèque affiche la puce Riot Games (jeux de démo) et filtre dessus', async () => {
     const user = userEvent.setup();
     setup();
     await user.click(await screen.findByRole('button', { name: 'Riot Games' }));
-    expect(screen.getByText(count(1))).toBeInTheDocument();
-    expect(screen.getByText('VALORANT')).toBeInTheDocument();
+    expect(screen.getByText(count(2))).toBeInTheDocument();
+    // Sans image Steam, la jaquette de repli répète le titre : au moins une fois chacun.
+    expect(screen.getAllByText('VALORANT').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('League of Legends').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Hollow Knight')).toBeNull();
   });
 });

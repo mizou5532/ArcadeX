@@ -69,17 +69,15 @@ describe('page Stats', () => {
 });
 
 describe('page Stats et autres plateformes (connecteurs)', () => {
-  it('compte les jeux et les heures de chaque plateforme présente, Riot comprise', async () => {
-    const base = await api.getLibrary();
-    const valorant = { ...base.games[0], id: 'riot:valorant', platform: 'riot' as const, platformId: 'valorant', title: 'VALORANT', playtimeMinutes: 6000, epic: undefined };
-    vi.spyOn(api, 'getLibrary').mockResolvedValue({ ...base, games: [...base.games, valorant] });
+  it('compte les jeux et les heures de chaque plateforme présente, Riot comprise (jeux de démo)', async () => {
     setup();
     const gamesCard = await screen.findByTestId('kpi-games');
-    expect(within(gamesCard).getByText(/· 1 Riot Games/)).toBeInTheDocument();
+    expect(within(gamesCard).getByText(/· 2 Riot Games/)).toBeInTheDocument();
     const platforms = screen.getByRole('region', { name: 'Heures par plateforme' });
     expect(within(platforms).getByText('Riot Games')).toBeInTheDocument();
-    expect(within(platforms).getByText(/^100 h ·/)).toBeInTheDocument();
+    // VALORANT (4 380 min) + League of Legends (12 600 min), temps suivi par ArcadeX.
+    expect(within(platforms).getByText(/^283 h ·/)).toBeInTheDocument();
     expect(screen.getByText('Toutes tes plateformes réunies')).toBeInTheDocument();
-    expect(screen.getByText('+ 1 sur d’autres plateformes')).toBeInTheDocument();
+    expect(screen.getByText('+ 10 sur d’autres plateformes')).toBeInTheDocument();
   });
 });

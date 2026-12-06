@@ -38,6 +38,15 @@ afterEach(() => {
 });
 
 describe('page Réglages et premier lancement', () => {
+  it('montre la carte « Autres plateformes » dans les réglages, pas à l’accueil', async () => {
+    setup('/settings');
+    expect(await screen.findByRole('heading', { name: 'Autres plateformes' })).toBeInTheDocument();
+    cleanup();
+    setup('/settings?welcome=1');
+    await screen.findByRole('heading', { name: 'Bienvenue dans ArcadeX' });
+    expect(screen.queryByRole('heading', { name: 'Autres plateformes' })).toBeNull();
+  });
+
   it('soumet Steam et affiche le pseudo, et affiche une erreur sur bad-key', async () => {
     const user = userEvent.setup();
     const unconfigured: SettingsView = {

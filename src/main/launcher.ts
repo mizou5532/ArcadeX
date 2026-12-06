@@ -28,13 +28,8 @@ export function launchUrl(g: Game, action: LaunchAction, opts: { steamUpdate?: '
   return `com.epicgames.launcher://apps/${app}?${query}`;
 }
 
-/** Page du jeu dans sa boutique ; null pour un jeu des connecteurs qui n'en donne pas (ou une adresse douteuse). */
-export function storeUrl(g: Game): string | null {
-  if (g.platform === 'steam') return `https://store.steampowered.com/app/${g.platformId}/`;
-  if (g.platform === 'epic') return `https://store.epicgames.com/fr/browse?q=${encodeURIComponent(g.title)}`;
-  const page = g.launch?.store;
-  return typeof page === 'string' && /^https:\/\/[^\s"<>]+$/.test(page) && page.length <= 2048 ? page : null;
-}
+/** Page du jeu dans sa boutique (partagée avec l'interface, qui ne montre le bouton que si elle existe). */
+export { storeUrl } from '@shared/platforms';
 
 type Run = (cmd: string, args: string[]) => Promise<string>;
 

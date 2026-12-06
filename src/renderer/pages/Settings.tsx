@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
+import { StoresCard } from '../components/StoresCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
@@ -924,6 +925,9 @@ export default function Settings() {
           </div>
         </form>
       </section>
+
+      {/* Connecteurs : Xbox, Riot, Battle.net… et jeux ajoutés à la main */}
+      {!isWelcome && <StoresCard />}
 
       {/* N° 35 : SteamGridDB (images personnalisées) */}
       <section aria-labelledby="sgdb-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">

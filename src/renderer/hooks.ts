@@ -21,6 +21,8 @@ export function useLibrarySync(): void {
     () =>
       api.onLibraryChanged((s) => {
         client.setQueryData(['library'], s);
+        // Jeux ajoutés, retirés ou trouvés : les compteurs de « Autres plateformes » (Réglages) sont relus.
+        void client.invalidateQueries({ queryKey: ['stores'] });
         const byId = new Map(s.games.map((g) => [g.id, g]));
         for (const [key, details] of client.getQueriesData<GameDetails>({ queryKey: ['game'] })) {
           const game = byId.get(String(key[1]));
@@ -37,6 +39,11 @@ export function useGameDetails(id: string) {
 
 export function useSettings() {
   return useQuery({ queryKey: ['settings'], queryFn: () => api.getSettings() });
+}
+
+/** État de chaque plateforme lue sur le PC (Réglages › Autres plateformes). */
+export function useStoreStatus() {
+  return useQuery({ queryKey: ['stores'], queryFn: () => api.getStoreStatus() });
 }
 
 /** État de la mise à jour de Steammm, tenu à jour par les événements du processus principal. */

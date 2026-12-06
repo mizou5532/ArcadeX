@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_GAMES, demoDetails } from '@shared/demo';
 import { hasUpdate, searchGames } from '@shared/library';
+import { isStorePlatform, STORE_PLATFORMS, storeUrl } from '@shared/platforms';
+import { validateLaunchCommand } from '../../src/main/stores/launch';
 
 describe('DEMO_GAMES', () => {
   it('has unique ids matching platform:platformId', () => {
@@ -49,7 +51,53 @@ describe('DEMO_GAMES', () => {
     expect(DEMO_GAMES.some((g) => g.meta?.criticScore == null)).toBe(true);
     expect(DEMO_GAMES.some((g) => g.playtimeMinutes === 0 && g.lastPlayed === null)).toBe(true);
     expect(DEMO_GAMES.some((g) => g.playtimeMinutes === null)).toBe(true);
-    for (const g of DEMO_GAMES) expect(g.meta!.screenshots.length).toBeGreaterThan(0);
+    // Les jeux absents de Steam (Riot) n'ont aucune image : comme dans l'appli, ils montrent la jaquette de repli.
+    for (const g of DEMO_GAMES.filter((x) => x.art.cover)) expect(g.meta!.screenshots.length).toBeGreaterThan(0);
+  });
+});
+
+describe('DEMO_GAMES › autres plateformes', () => {
+  it('montre au moins un jeu de chaque plateforme lue sur le PC', () => {
+    for (const p of STORE_PLATFORMS) expect(DEMO_GAMES.filter((g) => g.platform === p).length, p).toBeGreaterThan(0);
+    const titles = DEMO_GAMES.map((g) => g.title);
+    for (const t of ['VALORANT', 'League of Legends', 'Forza Horizon 5', 'Overwatch 2', "Assassin's Creed Valhalla", 'The Witcher 3: Wild Hunt', 'Apex Legends']) {
+      expect(titles).toContain(t);
+    }
+  });
+
+  it('les décrit comme leurs connecteurs : ni mise à jour, ni succès, ni taille, et des commandes valides', () => {
+    const store = DEMO_GAMES.filter((g) => isStorePlatform(g.platform));
+    expect(store.length).toBeGreaterThanOrEqual(10);
+    for (const g of store) {
+      expect(g.update, g.id).toBeNull();
+      expect(g.achievements, g.id).toBeNull();
+      expect(g.sizeOnDisk, g.id).toBeUndefined();
+      expect(g.install, g.id).toBeUndefined();
+      expect(g.epic, g.id).toBeUndefined();
+      expect(g.installed, g.id).toBe(g.installPath !== undefined);
+      // Chemins Windows tels que les lit le connecteur : un seul « \ » entre deux dossiers.
+      for (const p of [g.installPath, ...Object.values(g.launch ?? {}).flatMap((c) => (typeof c === 'object' && c && !Array.isArray(c) ? Object.values(c).flat() : []))]) {
+        if (typeof p === 'string') expect(p, g.id).not.toMatch(/\\\\/);
+      }
+      expect(g.launch?.play, g.id).toBeDefined();
+      for (const action of ['play', 'install', 'uninstall'] as const) {
+        const cmd = g.launch?.[action];
+        if (cmd) expect(validateLaunchCommand(cmd), `${g.id} ${action}`).toEqual(cmd);
+      }
+    }
+    expect(store.some((g) => !g.installed)).toBe(true);
+    expect(DEMO_GAMES.find((g) => g.id === 'riot:valorant')?.launch?.processNames).toEqual(['VALORANT-Win64-Shipping']);
+    expect(storeUrl(DEMO_GAMES.find((g) => g.platform === 'xbox')!)).toMatch(/^https:\/\/www\.xbox\.com\//);
+    expect(DEMO_GAMES.filter((g) => g.platform === 'manual').map((g) => g.id)).toEqual([expect.stringMatching(/^manual:[0-9a-f]{12}$/)]);
+  });
+
+  it('laisse sans image les jeux absents de Steam et garde le temps suivi par ArcadeX', () => {
+    const valorant = DEMO_GAMES.find((g) => g.id === 'riot:valorant')!;
+    expect(valorant.art).toEqual({});
+    expect(valorant.meta!.screenshots).toEqual([]);
+    expect(valorant.playtimeMinutes).toBeGreaterThan(0);
+    expect(demoDetails(valorant.id).history?.sessions.length).toBeGreaterThan(0);
+    expect(DEMO_GAMES.find((g) => g.platform === 'xbox')!.art.cover).toContain('/1551360/');
   });
 });
 

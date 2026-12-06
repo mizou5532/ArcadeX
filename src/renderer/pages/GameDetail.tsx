@@ -13,6 +13,7 @@ import { setGroupPrimaryOverride, useGameGrouping } from '../game-grouping';
 import { ambientStyle, useAmbientColor } from '../ambient';
 import { loadQuery, loadSort } from '../library-query';
 import { gamePath, useAction, useGameDetails, useLibrary, useToast } from '../hooks';
+import { actionErrorMessage } from '../toast';
 import { AchievementRing } from '../components/AchievementRing';
 import { Carousel } from '../components/Carousel';
 import { GameCover, type GameAction } from '../components/GameCover';
@@ -20,7 +21,7 @@ import { GameMenu } from '../components/GameMenu';
 import { GameTrackerCard } from '../components/GameTrackerCard';
 import { Hero } from '../components/Hero';
 import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
-import { PLATFORM_INFO, platformColor, platformName } from '@shared/platforms';
+import { PLATFORM_INFO, platformColor, platformName, storeUrl } from '@shared/platforms';
 import { StatTiles } from '../components/StatTiles';
 import { CoverZoom } from '../components/CoverZoom';
 import { DetailSection } from '../components/DetailSection';
@@ -201,7 +202,7 @@ export default function GameDetail() {
   };
 
   const openStore = () => {
-    void api.openStorePage(game.id).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+    void api.openStorePage(game.id).catch((e: unknown) => toast(actionErrorMessage(e)));
   };
 
   const steamBanner = showSteamBanner ? (
@@ -521,9 +522,11 @@ export default function GameDetail() {
           <LayoutList size={15} aria-hidden />
           Personnaliser la fiche
         </button>
-        <button type="button" onClick={openStore} className={linkCls}>
-          Boutique ↗
-        </button>
+        {storeUrl(game) && (
+          <button type="button" onClick={openStore} className={linkCls}>
+            Boutique ↗
+          </button>
+        )}
         {game.installPath && (
           <button
             type="button"
