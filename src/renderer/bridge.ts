@@ -1,5 +1,6 @@
 import { DEMO_GAMES, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
-import { demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
+import { demoFriendLinks, demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
+import { cleanFriendLinks } from '@shared/friend-links';
 import { demoWishlistItems } from '@shared/demo-wishlist';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 
@@ -10,7 +11,7 @@ import { storeStatusFromGames } from '@shared/platforms';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
-import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
@@ -159,6 +160,8 @@ export function createDemoApi(): SteammmApi {
   });
   // Amis Steam factices (mêmes données que le mode démo de l'appli).
   const friendsListeners = new Set<(s: FriendsSnapshot) => void>();
+  // Fiches d'amis de l'aperçu : en mémoire, nettoyées comme dans l'appli.
+  let friendLinks: LinkedFriend[] = demoFriendLinks();
   let syncState: SyncState = { status: 'off' };
   const syncListeners = new Set<(s: SyncState) => void>();
   const friendsSnapshot = (): FriendsSnapshot =>
@@ -765,6 +768,11 @@ export function createDemoApi(): SteammmApi {
     getFriendProfileExtras: async (steamId, myAppIds, part) => {
       const d = demoFriendProfileExtras(steamId, myAppIds);
       return part === 'genres' ? { genres: d.genres, achievements: {} } : { genres: {}, achievements: d.achievements };
+    },
+    getFriendLinks: async () => friendLinks,
+    setFriendLinks: async (list) => {
+      friendLinks = cleanFriendLinks(list);
+      return friendLinks;
     },
     onFriendsChanged(cb) {
       friendsListeners.add(cb);

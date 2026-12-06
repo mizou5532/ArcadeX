@@ -158,6 +158,8 @@ const api: SteammmApi = {
     };
   },
   getFriendProfileExtras: invoke('getFriendProfileExtras'),
+  getFriendLinks: invoke('getFriendLinks'),
+  setFriendLinks: invoke('setFriendLinks'),
   onFriendsChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: FriendsSnapshot) => cb(s);
     ipcRenderer.on('steammm:friendsChanged', listener);

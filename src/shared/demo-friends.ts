@@ -1,4 +1,4 @@
-import type { FriendEvent, FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, FriendsOverview, GameFriends } from './types';
+import type { FriendEvent, FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, FriendsOverview, GameFriends, LinkedFriend } from './types';
 
 /** Amis factices du mode démo : tous les cas d'affichage (en jeu, en ligne, occupé, hors ligne, privé). */
 export function demoFriends(now: Date = new Date()): FriendPresence[] {
@@ -157,4 +157,20 @@ export function demoFriendsOverview(now: Date = new Date()): FriendsOverview {
     ev('demo-lucas', 'first-play', '1794680', 260, 300),
   ];
   return { status: 'ok', friends, events, demo: true };
+}
+
+/**
+ * Fiches d'amis multi-plateformes de la démo (spec 2026-12-06-amis-multiplateformes) : trois amis Steam avec
+ * d'autres comptes, deux personnes hors Steam, et une Nora hors Steam au même nom que l'amie Steam (suggestion).
+ */
+export function demoFriendLinks(): LinkedFriend[] {
+  const at = (day: number) => `2026-11-${String(day).padStart(2, '0')}T20:00:00.000Z`;
+  return [
+    { id: 'ami:de0000000001', name: 'Karim', accounts: [{ platform: 'steam', id: 'demo-karim' }, { platform: 'riot', id: 'Karim#EUW' }, { platform: 'battlenet', id: 'Karim#2194' }], createdAt: at(2) },
+    { id: 'ami:de0000000002', name: 'Sarah', accounts: [{ platform: 'steam', id: 'demo-sarah' }, { platform: 'xbox', id: 'SarahPlays' }, { platform: 'epic', id: 'sarah_epic' }], createdAt: at(4) },
+    { id: 'ami:de0000000003', name: 'Lucas', accounts: [{ platform: 'steam', id: 'demo-lucas' }, { platform: 'epic', id: 'LucasLuc' }], createdAt: at(6) },
+    { id: 'ami:de0000000004', name: 'Mehdi', accounts: [{ platform: 'riot', id: 'Mehdi#7777' }, { platform: 'ubisoft', id: 'Mehdi.Ubi' }], createdAt: at(8) },
+    { id: 'ami:de0000000005', name: 'Jade', accounts: [{ platform: 'battlenet', id: 'Jade#1188' }, { platform: 'gog', id: 'jade_gog' }], createdAt: at(10) },
+    { id: 'ami:de0000000006', name: 'Nora', accounts: [{ platform: 'ea', id: 'NoraEA' }], createdAt: at(12) },
+  ];
 }

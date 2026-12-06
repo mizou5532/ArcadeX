@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, unflattenUserData } from '../../src/main/sync-merge';
+import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, unflattenUserData, type SyncFile } from '../../src/main/sync-merge';
+import type { FriendAccount, LinkedFriend } from '@shared/types';
 import { SYNC_FILE, SyncService, type SyncDeps } from '../../src/main/sync-service';
 import type { PlaytimeHistory, UserData } from '../../src/main/storage';
 
@@ -19,6 +20,37 @@ describe('données perso : éclatement', () => {
     expect(Object.keys(items).some((k) => k.startsWith('demo') || k.includes('auto'))).toBe(false);
     const back = unflattenUserData(items, u);
     expect(back).toEqual(u);
+  });
+});
+
+const card = (id: string, name: string, accounts: FriendAccount[], createdAt: string): LinkedFriend => ({ id, name, accounts, createdAt });
+const KARIM = card('ami:00000000000b', 'Karim', [{ platform: 'riot', id: 'Karim#EUW' }], '2026-12-01T10:00:00.000Z');
+const EMPTY_HISTORY = { lastSeen: {}, epicLastPlayed: {}, days: {} };
+
+describe('données perso : fiches d’amis', () => {
+  it('round-trips each card as a friend:<id> item, cleaned on the way back', () => {
+    const items = flattenUserData(ud({ friendLinks: [KARIM] }));
+    expect(items).toEqual({ 'friend:ami:00000000000b': KARIM });
+    expect(unflattenUserData(items, ud())).toEqual(ud({ friendLinks: [KARIM] }));
+    expect(unflattenUserData({ ...items, 'friend:ami:000000000bad': { id: 'ami:000000000bad', name: '', accounts: [] } }, ud()).friendLinks).toEqual([KARIM]);
+    expect('friendLinks' in unflattenUserData({ 'fav:steam:1': true }, ud({ friendLinks: [KARIM] }))).toBe(false);
+  });
+
+  it('settles an account claimed on both computers the same way everywhere: the older card keeps it', () => {
+    const young = card('ami:00000000000a', 'K.', [{ platform: 'riot', id: 'karim#euw' }, { platform: 'epic', id: 'kk' }], '2026-12-02T10:00:00.000Z');
+    const one = unflattenUserData({ [`friend:${young.id}`]: young, [`friend:${KARIM.id}`]: KARIM }, ud()).friendLinks;
+    const two = unflattenUserData({ [`friend:${KARIM.id}`]: KARIM, [`friend:${young.id}`]: young }, ud()).friendLinks;
+    expect(one).toEqual([KARIM, { ...young, accounts: [{ platform: 'epic', id: 'kk' }] }]);
+    expect(two).toEqual(one);
+  });
+
+  it('ignores what a file from an older version says about friend cards (it cannot keep them)', () => {
+    const base = { [`friend:${KARIM.id}`]: KARIM, 'fav:steam:1': true };
+    const old = parseSyncFile({ v: 1, updatedAt: 'x', items: { 'fav:steam:2': true }, history: EMPTY_HISTORY }) as SyncFile;
+    expect(remoteItemsFor(old, base)).toEqual({ 'fav:steam:2': true, [`friend:${KARIM.id}`]: KARIM });
+    const recent = parseSyncFile({ v: 1, updatedAt: 'x', items: { 'fav:steam:2': true }, history: EMPTY_HISTORY, kinds: ['friend', 3] }) as SyncFile;
+    expect(recent.kinds).toEqual(['friend']);
+    expect(remoteItemsFor(recent, base)).toEqual({ 'fav:steam:2': true });
   });
 });
 
@@ -205,6 +237,32 @@ describe('SyncService', () => {
     s.library.applySyncData.mockResolvedValueOnce(false);
     await s.service.syncNow();
     expect(s.library.applySyncData).toHaveBeenCalledTimes(2);
+    s.service.stop();
+  });
+
+  it('never loses friend cards to the other computer running an older version', async () => {
+    const s = setup({ local: ud({ friendLinks: [KARIM] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string; kinds: string[] };
+    expect(mine.kinds).toEqual(['friend']);
+    // Le Mac (ancienne version) a réécrit le fichier sans les fiches, qu'il ne connaît pas.
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, items: { 'fav:steam:9': true }, history: EMPTY_HISTORY }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.friendLinks).toEqual([KARIM]);
+    expect(s.local().userData.favorites).toEqual(['steam:9']);
+    expect(JSON.parse(s.file()!).items[`friend:${KARIM.id}`]).toEqual(KARIM);
+    s.service.stop();
+  });
+
+  it('still applies a friend card removed on a computer that knows them', async () => {
+    const s = setup({ local: ud({ friendLinks: [KARIM] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, kinds: ['friend'], items: {}, history: EMPTY_HISTORY }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.friendLinks).toBeUndefined();
     s.service.stop();
   });
 

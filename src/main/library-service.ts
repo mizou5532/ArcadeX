@@ -1,12 +1,15 @@
 import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
+import { demoFriendLinks } from '@shared/demo-friends';
+import { cleanFriendLinks } from '@shared/friend-links';
 import { isStorePlatform, storeStatusFromGames } from '@shared/platforms';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
   InstallLibrary,
   InstallOptions,
+  LinkedFriend,
   StoreStatus,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
@@ -263,6 +266,8 @@ export class LibraryService extends EventEmitter {
   private stores: StoreStatus[] = [];
   /** N° 35 : images personnalisées du mode démo (en mémoire seulement). */
   private demoArt: Record<string, CustomArt> = {};
+  /** Amis multi-plateformes en mode démo : en mémoire seulement. */
+  private demoLinks: LinkedFriend[] = demoFriendLinks();
   /** Images introuvables déjà signalées pendant cette session. */
   private readonly missingArtTried = new Set<string>();
   private artQueue: Promise<void> = Promise.resolve();
@@ -1939,6 +1944,29 @@ export class LibraryService extends EventEmitter {
       this.games = this.withUserData(this.games);
     }
     this.emitChanged();
+  }
+
+  // ---- amis multi-plateformes (spec 2026-12-06-amis-multiplateformes) -----------------------
+
+  /** Fiches d'amis (une par personne, avec ses comptes). */
+  async friendLinks(): Promise<LinkedFriend[]> {
+    await this.init();
+    return this.isDemo ? this.demoLinks : (this.userData.friendLinks ?? []);
+  }
+
+  /** Remplace les fiches d'amis par `raw` nettoyé (rien n'est écrit sans l'être) ; rend ce qui est gardé. */
+  async setFriendLinks(raw: unknown): Promise<LinkedFriend[]> {
+    await this.init();
+    const next = cleanFriendLinks(raw);
+    if (this.isDemo) {
+      this.demoLinks = next;
+    } else {
+      const { friendLinks: _old, ...base } = this.userData;
+      this.userData = next.length > 0 ? { ...base, friendLinks: next } : base;
+      await this.persistUserData();
+    }
+    this.emitChanged();
+    return next;
   }
 
   /** N° 52 : liens perso d'un jeu (https seulement, 20 au plus). */

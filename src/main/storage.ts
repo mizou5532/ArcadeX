@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, PlaySession, SmartCollection, TodoItem } from '@shared/types';
+import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, LinkedFriend, PlaySession, SmartCollection, TodoItem } from '@shared/types';
+import { cleanFriendLinks } from '@shared/friend-links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { cleanLinks } from '@shared/links';
 import { sanitizeSmartRules } from '@shared/smart-collections';
@@ -30,6 +31,8 @@ export interface UserData {
   todos?: Record<string, TodoItem[]>;
   /** N° 80 : prix réellement payé (centimes) et date d'achat (YYYY-MM-DD) par jeu. */
   purchases?: Record<string, { paidPrice?: number; purchasedAt?: string }>;
+  /** Amis multi-plateformes : une fiche par personne avec ses comptes (spec 2026-12-06-amis-multiplateformes). */
+  friendLinks?: LinkedFriend[];
 }
 export interface Secrets {
   steam?: { apiKey: string; steamId: string; personaName: string; avatarUrl?: string };
@@ -220,6 +223,8 @@ export class Storage {
     }
     const autoArt = artMap(o.autoArt);
     if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
+    const friendLinks = cleanFriendLinks(o.friendLinks);
+    if (friendLinks.length > 0) out.friendLinks = friendLinks;
     return out;
   }
 

@@ -39,6 +39,24 @@ describe('synchronisation de la bibliothèque', () => {
     expect(client.getQueryState(['stores'])?.isInvalidated).toBe(true);
   });
 
+  it('fait relire les fiches d’amis (synchro PC ↔ Mac) à chaque changement de la bibliothèque', async () => {
+    let push: ((s: LibrarySnapshot) => void) | null = null;
+    vi.spyOn(api, 'onLibraryChanged').mockImplementation((cb) => {
+      push = cb;
+      return () => undefined;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(['friend-links'], []);
+    render(
+      <QueryClientProvider client={client}>
+        <Sync />
+      </QueryClientProvider>,
+    );
+    const snap = await api.getLibrary();
+    await act(async () => push!(snap));
+    expect(client.getQueryState(['friend-links'])?.isInvalidated).toBe(true);
+  });
+
   it("un seul abonnement (dans Shell) met à jour la bibliothèque et la fiche ouverte, sans la recharger", async () => {
     let push: ((s: LibrarySnapshot) => void) | null = null;
     const subscribe = vi.spyOn(api, 'onLibraryChanged').mockImplementation((cb) => {

@@ -494,6 +494,10 @@ export interface SteammmApi {
   getFriendProfile(steamId: string): Promise<FriendProfile | null>;
   /** Genres (boutique) et succès de ses jeux les plus joués : plus lent, en arrière-plan. */
   getFriendProfileExtras(steamId: string, myAppIds: string[], part: 'achievements' | 'genres'): Promise<FriendProfileExtras>;
+  /** Amis multi-plateformes : fiches (une par personne, avec ses comptes), synchronisées PC ↔ Mac. */
+  getFriendLinks(): Promise<LinkedFriend[]>;
+  /** Remplace les fiches ; la liste est revérifiée et rendue telle qu'enregistrée. */
+  setFriendLinks(list: LinkedFriend[]): Promise<LinkedFriend[]>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;

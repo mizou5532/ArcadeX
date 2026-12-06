@@ -1,3 +1,4 @@
+import { cleanFriendLinks } from '@shared/friend-links';
 import type { PlaySession } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 
@@ -13,6 +14,29 @@ import type { PlaytimeHistory, UserData } from './storage';
 export type SyncItems = Record<string, unknown>;
 
 const isWebUrl = (u: unknown): u is string => typeof u === 'string' && u.startsWith('https://');
+
+/** Type d'un élément : `fav`, `col`, `friend`… (avant le premier « : »). */
+const kindOf = (key: string) => {
+  const i = key.indexOf(':');
+  return i < 0 ? key : key.slice(0, i);
+};
+
+/**
+ * Types d'éléments apparus après les premières versions synchronisées. Le fichier dit lesquels son auteur connaît
+ * (`kinds`) : une version plus ancienne les perd en les relisant, puis les « supprimerait » à sa synchro suivante.
+ */
+export const LATE_KINDS: readonly string[] = ['friend'];
+
+/** Date de création puis identifiant : l'ordre de nettoyage des fiches d'amis, le même sur chaque machine. */
+function friendOrder(a: unknown, b: unknown): number {
+  const key = (v: unknown) => {
+    const o = typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {};
+    return `${typeof o.createdAt === 'string' ? o.createdAt : ''}\u0000${typeof o.id === 'string' ? o.id : ''}`;
+  };
+  const ka = key(a);
+  const kb = key(b);
+  return ka < kb ? -1 : ka > kb ? 1 : 0;
+}
 
 /** Éclate les données perso en éléments. Non synchronisés : mode démo, images trouvées automatiquement, images de fichiers locaux. */
 export function flattenUserData(u: UserData): SyncItems {
@@ -32,6 +56,7 @@ export function flattenUserData(u: UserData): SyncItems {
   for (const [id, t] of Object.entries(u.todos ?? {})) if (t.length) out[`todo:${id}`] = t;
   for (const sc of u.smartCollections ?? []) out[`smartCol:${sc.id}`] = sc;
   for (const [id, p] of Object.entries(u.purchases ?? {})) out[`purchase:${id}`] = p;
+  for (const p of u.friendLinks ?? []) out[`friend:${p.id}`] = p;
   return out;
 }
 
@@ -48,10 +73,10 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   const todos: NonNullable<UserData['todos']> = {};
   const smartCollections: NonNullable<UserData['smartCollections']> = [];
   const purchases: NonNullable<UserData['purchases']> = {};
+  const friends: unknown[] = [];
   for (const [key, value] of Object.entries(items)) {
-    const i = key.indexOf(':');
-    const kind = i < 0 ? key : key.slice(0, i);
-    const id = i < 0 ? '' : key.slice(i + 1);
+    const kind = kindOf(key);
+    const id = key.slice(kind.length + 1);
     switch (kind) {
       case 'fav': out.favorites.push(id); break;
       case 'hid': out.hidden.push(id); break;
@@ -65,6 +90,7 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
       case 'todo': todos[id] = value as NonNullable<UserData['todos']>[string]; break;
       case 'smartCol': smartCollections.push(value as NonNullable<UserData['smartCollections']>[number]); break;
       case 'purchase': purchases[id] = value as NonNullable<UserData['purchases']>[string]; break;
+      case 'friend': friends.push(value); break;
       default: break;
     }
   }
@@ -80,6 +106,9 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   if (Object.keys(links).length) out.links = links;
   if (Object.keys(journal).length) out.journal = journal;
   if (Object.keys(todos).length) out.todos = todos;
+  // Fiches d'amis revérifiées (le fichier vient d'ailleurs) ; un compte réclamé par deux fiches reste à la plus ancienne.
+  const friendLinks = cleanFriendLinks(friends.sort(friendOrder));
+  if (friendLinks.length) out.friendLinks = friendLinks;
   return out;
 }
 
@@ -175,6 +204,21 @@ export interface SyncFile {
   v: 1; updatedAt: string; device: string; items: SyncItems; history: PlaytimeHistory;
   /** Identifiant de cette version du fichier, et de celle dont elle est issue (détection des écritures croisées). */
   rev?: string; parent?: string | null;
+  /** Types d'éléments récents (`LATE_KINDS`) que connaît la version qui a écrit le fichier. */
+  kinds?: string[];
+}
+
+/**
+ * Éléments du fichier tels qu'on peut les croire : pour un type récent que son auteur ne connaît pas, ce qu'il en dit
+ * ne compte pas (on reprend la base : « inchangé ») ; nos fiches d'amis ne sont jamais effacées par une ancienne version.
+ */
+export function remoteItemsFor(remote: SyncFile, base: SyncItems): SyncItems {
+  const known = new Set(remote.kinds ?? []);
+  const ignored = (key: string) => LATE_KINDS.includes(kindOf(key)) && !known.has(kindOf(key));
+  const out: SyncItems = {};
+  for (const [k, v] of Object.entries(remote.items)) if (!ignored(k)) out[k] = v;
+  for (const [k, v] of Object.entries(base)) if (ignored(k)) out[k] = v;
+  return out;
 }
 
 export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
@@ -190,6 +234,7 @@ export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
     items: o.items as SyncItems,
     ...(typeof o.rev === 'string' ? { rev: o.rev } : {}),
     ...(typeof o.parent === 'string' ? { parent: o.parent } : {}),
+    ...(Array.isArray(o.kinds) ? { kinds: o.kinds.filter((k): k is string => typeof k === 'string') } : {}),
     history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
   };
 }

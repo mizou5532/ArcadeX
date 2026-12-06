@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 import { randomUUID } from 'node:crypto';
-import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
+import { flattenUserData, LATE_KINDS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
 
 /**
  * Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6) : fichier
@@ -159,7 +159,8 @@ export class SyncService extends EventEmitter {
         // (écritures croisées des deux machines avant que le cloud ne les échange) : union, rien n'est perdu.
         const baseValid = !!base?.rev && (remote.rev === base.rev || remote.parent === base.rev);
         const localWins = this.localModifiedAt > Date.parse(remote.updatedAt);
-        items = mergeItems(baseValid ? base!.items : {}, localItems, remote.items, localWins);
+        const baseItems = baseValid ? base!.items : {};
+        items = mergeItems(baseItems, localItems, remoteItemsFor(remote, baseItems), localWins);
         history = mergeHistory(local.history, remote.history);
       }
       if (!same(items, localItems) || !same(history, local.history)) {
@@ -175,7 +176,7 @@ export class SyncService extends EventEmitter {
       let rev = remote?.rev;
       if (!remote || !same(items, remote.items) || !same(shared, remote.history)) {
         rev = randomUUID();
-        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null };
+        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null, kinds: [...LATE_KINDS] };
         await this.deps.writeFile(file, JSON.stringify(out));
       }
       await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}) });

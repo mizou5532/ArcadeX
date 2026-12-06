@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
-import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
+import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { isStorePlatform } from '@shared/platforms';
@@ -506,6 +506,9 @@ export function registerIpc(
       profiles && isFriendId(steamId)
         ? profiles.profileExtras(steamId, Array.isArray(myAppIds) ? myAppIds.filter((x): x is string => typeof x === 'string' && /^\d+$/.test(x)).slice(0, 20_000) : [], part === 'genres' ? 'genres' : 'achievements')
         : { genres: {}, achievements: {} },
+    getFriendLinks: async (): Promise<LinkedFriend[]> => service.friendLinks(),
+    // La bibliothèque revérifie chaque fiche ; ici, seule une liste passe.
+    setFriendLinks: async (list: unknown): Promise<LinkedFriend[]> => service.setFriendLinks(Array.isArray(list) ? list : []),
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {

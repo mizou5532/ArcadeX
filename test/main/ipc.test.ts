@@ -294,3 +294,17 @@ describe('registerIpc — jeux des connecteurs', () => {
     expect(service.refresh).not.toHaveBeenCalled();
   });
 });
+
+describe('registerIpc — fiches d’amis', () => {
+  it('reads them from the library and hands it only a list to clean', async () => {
+    const card = { id: 'ami:0123456789ab', name: 'Karim', accounts: [{ platform: 'riot', id: 'Karim#EUW' }], createdAt: '2026-12-01T10:00:00.000Z' };
+    const setFriendLinks = vi.fn(async (raw: unknown) => (Array.isArray(raw) ? raw : []));
+    const service = { ...(fakeService(false) as object), friendLinks: async () => [card], setFriendLinks } as unknown as Service;
+    registerIpc(service, {} as Settings, noUpdates(), () => null);
+    expect(await call('getFriendLinks')).toEqual([card]);
+    await call('setFriendLinks', 'pas une liste');
+    expect(setFriendLinks).toHaveBeenLastCalledWith([]);
+    expect(await call('setFriendLinks', [card])).toEqual([card]);
+    expect(setFriendLinks).toHaveBeenLastCalledWith([card]);
+  });
+});

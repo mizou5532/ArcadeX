@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { openInstallDialog } from './install-dialog';
-import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot, LinkedFriend } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 
@@ -23,6 +23,8 @@ export function useLibrarySync(): void {
         client.setQueryData(['library'], s);
         // Jeux ajoutés, retirés ou trouvés : les compteurs de « Autres plateformes » (Réglages) sont relus.
         void client.invalidateQueries({ queryKey: ['stores'] });
+        // Fiches d'amis changées ici ou arrivées par la synchro PC ↔ Mac : relues.
+        void client.invalidateQueries({ queryKey: ['friend-links'] });
         const byId = new Map(s.games.map((g) => [g.id, g]));
         for (const [key, details] of client.getQueriesData<GameDetails>({ queryKey: ['game'] })) {
           const game = byId.get(String(key[1]));
@@ -98,6 +100,24 @@ export function useFriendProfile(steamId: string) {
  * Succès puis genres des jeux les plus joués d'un ami (demandés une fois le profil chargé ; `version`
  * change quand ses jeux changent, pour relancer). Les succès n'attendent pas la boutique (genres).
  */
+/** Amis multi-plateformes : fiches (une par personne, avec ses comptes). */
+export function useFriendLinks() {
+  return useQuery<LinkedFriend[]>({ queryKey: ['friend-links'], queryFn: () => api.getFriendLinks() });
+}
+
+/** Enregistre de nouvelles fiches ; la liste gardée (nettoyée) remplace aussitôt celle affichée. */
+export function useSetFriendLinks(): (next: LinkedFriend[]) => Promise<LinkedFriend[]> {
+  const client = useQueryClient();
+  return useCallback(
+    async (next: LinkedFriend[]) => {
+      const saved = await api.setFriendLinks(next);
+      client.setQueryData(['friend-links'], saved);
+      return saved;
+    },
+    [client],
+  );
+}
+
 export function useFriendProfileExtras(steamId: string, myAppIds: string[] | null, version: number) {
   const opts = (part: 'achievements' | 'genres') => ({
     queryKey: ['friendProfileExtras', steamId, part, version],
