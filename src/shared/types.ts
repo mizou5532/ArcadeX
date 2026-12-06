@@ -575,6 +575,13 @@ export interface FriendOverviewEntry {
 }
 export interface FriendsOverview { status: 'ok' | 'loading' | 'unavailable'; friends: FriendOverviewEntry[]; events: FriendEvent[]; demo?: boolean }
 
+/** Amis multi-plateformes (spec 2026-12-06-amis-multiplateformes-design) : plateformes où un ami peut avoir un compte. */
+export type FriendAccountPlatform = Extract<Platform, 'steam' | 'epic' | 'xbox' | 'riot' | 'battlenet' | 'ubisoft' | 'ea' | 'gog' | 'rockstar'>;
+/** Un compte d'ami : SteamID, Riot ID « Pseudo#TAG », BattleTag « Pseudo#1234 » ou pseudo. */
+export interface FriendAccount { platform: FriendAccountPlatform; id: string }
+/** Une personne et ses comptes sur plusieurs plateformes (au plus un compte Steam). */
+export interface LinkedFriend { id: string; name: string; accounts: FriendAccount[]; createdAt: string }
+
 /** Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6). */
 export interface SyncState {
   status: 'off' | 'idle' | 'syncing' | 'ok' | 'error';
