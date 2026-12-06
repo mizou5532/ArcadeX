@@ -55,9 +55,19 @@ describe('intégration système (n° 38)', () => {
   it('stores tray and notification choices, and asks Windows for the login item', async () => {
     let login = false;
     const store = new SystemPrefsStore(dir, { get: () => login, set: (on) => { login = on; } });
-    expect(await store.load()).toEqual({ launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, supported: true });
-    expect(await store.update({ closeToTray: true, launchAtStartup: true, notifications: false })).toEqual({ launchAtStartup: true, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, supported: true });
-    expect(await new SystemPrefsStore(dir, null).load()).toEqual({ launchAtStartup: false, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, supported: false });
+    expect(await store.load()).toEqual({ launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en', supported: true });
+    expect(await store.update({ closeToTray: true, launchAtStartup: true, notifications: false })).toEqual({ launchAtStartup: true, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en', supported: true });
+    expect(await new SystemPrefsStore(dir, null).load()).toEqual({ launchAtStartup: false, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en', supported: false });
+  });
+
+  it('starts in English when no language was ever chosen, and remembers the choice (langue)', async () => {
+    const store = new SystemPrefsStore(dir, null);
+    expect((await store.load()).language).toBe('en');
+    expect((await store.update({ language: 'fr' })).language).toBe('fr');
+    expect((await new SystemPrefsStore(dir, null).load()).language).toBe('fr');
+    expect((await store.update({ language: 'de' as never })).language).toBe('fr');
+    await writeFile(path.join(dir, 'system-prefs.json'), JSON.stringify({ language: 'klingon', notifications: false }));
+    expect((await new SystemPrefsStore(dir, null).load()).language).toBe('en');
   });
 
   it('shows Steam friends by default and remembers turning them off', async () => {

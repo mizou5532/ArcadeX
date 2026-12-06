@@ -10,7 +10,7 @@ import type { Game, StorePlatform, SystemPrefs } from '@shared/types';
  * terminée ». Ce module ne touche pas à Electron : `index.ts` branche Tray, Notification, etc.
  */
 
-export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true };
+export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en' };
 
 /** Argument de ligne de commande qui lance un jeu (raccourcis de la barre des tâches). */
 export const PLAY_ARG = '--play=';
@@ -97,6 +97,7 @@ export class SystemPrefsStore {
       if (typeof v.backupFolder === 'string' && v.backupFolder) this.prefs.backupFolder = v.backupFolder;
       const stores = cleanStores(v.stores);
       if (stores) this.prefs.stores = stores;
+      if (v.language === 'en' || v.language === 'fr') this.prefs.language = v.language;
     } catch {
       /* valeurs par défaut */
     }
@@ -127,10 +128,11 @@ export class SystemPrefsStore {
     if (patch.backupFolder === null || (typeof patch.backupFolder === 'string' && patch.backupFolder)) this.prefs.backupFolder = patch.backupFolder;
     const stores = cleanStores(patch.stores);
     if (stores) this.prefs.stores = { ...this.prefs.stores, ...stores };
+    if (patch.language === 'en' || patch.language === 'fr') this.prefs.language = patch.language;
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}) }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language }));
     await rename(tmp, this.file);
     return this.get();
   }

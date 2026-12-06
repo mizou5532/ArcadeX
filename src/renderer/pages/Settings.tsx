@@ -7,6 +7,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDr
 import type { AppUpdateState, DiagnosticRecordingState, GameBarGuideStatus, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { DiagnosticModal } from '../components/DiagnosticModal';
 import { FriendAvatar } from '../components/FriendsButton';
 import { GamepadTesterModal } from '../components/GamepadTesterModal';
@@ -547,6 +548,8 @@ export default function Settings() {
           </div>
         )}
       </div>
+
+      <LanguagePicker />
 
       {!isWelcome && appearanceSection}
 

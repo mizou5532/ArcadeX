@@ -256,6 +256,8 @@ export interface SystemPrefs {
   autoSalonOnMoonlight?: boolean;
   /** Connecteurs : plateformes coupées dans les réglages (absente = activée). */
   stores?: Partial<Record<StorePlatform, boolean>>;
+  /** Langue de l'interface (absente = anglais). Propre à cet ordinateur, jamais synchronisée. */
+  language?: 'en' | 'fr';
 }
 export interface GameBarGuideStatus {
   supported: boolean;

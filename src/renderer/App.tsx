@@ -8,6 +8,7 @@ import { ErrorBanner } from './components/ErrorBanner';
 import { Toasts } from './components/Toasts';
 import { useFriendsSync, useLibrary, useLibrarySync, useSettings } from './hooks';
 import { api } from './bridge';
+import { LanguageProvider } from './i18n';
 import { emitToast } from './toast';
 import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
@@ -185,9 +186,11 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: In
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <HashRouter>
-        <Shell />
-      </HashRouter>
+      <LanguageProvider>
+        <HashRouter>
+          <Shell />
+        </HashRouter>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

@@ -13,6 +13,7 @@ import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
 import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
+import { DEFAULT_LANGUAGE, isLanguage, type Language } from '@shared/i18n';
 import { DEMO_MESSAGE, emitToast } from './toast';
 
 /** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
@@ -23,6 +24,18 @@ function demoAppUpdateWanted(): boolean {
     return globalThis.localStorage?.getItem(DEMO_APP_UPDATE_KEY) === '1';
   } catch {
     return false;
+  }
+}
+
+/** Aperçu web : langue choisie (le réglage système n'existe pas hors Electron). */
+export const DEMO_LANGUAGE_KEY = 'steammm.language';
+
+function demoLanguage(): Language {
+  try {
+    const v = globalThis.localStorage?.getItem(DEMO_LANGUAGE_KEY);
+    return isLanguage(v) ? v : DEFAULT_LANGUAGE;
+  } catch {
+    return DEFAULT_LANGUAGE;
   }
 }
 
@@ -102,7 +115,7 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
-  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true };
+  let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true, language: demoLanguage() };
   let demoGameBarDisabled = false;
   // N° 75 : sauvegardes simulées en mémoire pour l'aperçu démo.
   const customSavePaths = new Map<string, string>();
@@ -717,6 +730,13 @@ export function createDemoApi(): SteammmApi {
     getSystemPrefs: async () => ({ ...systemPrefs }),
     setSystemPrefs: async (patch) => {
       systemPrefs = { ...systemPrefs, ...patch, supported: true };
+      if (isLanguage(patch.language)) {
+        try {
+          globalThis.localStorage?.setItem(DEMO_LANGUAGE_KEY, patch.language);
+        } catch {
+          /* stockage indisponible */
+        }
+      }
       if (patch.showFriends !== undefined) {
         const s = friendsSnapshot();
         friendsListeners.forEach((l) => l(s));

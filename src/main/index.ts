@@ -5,6 +5,7 @@ import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'no
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
+import { DEFAULT_LANGUAGE, setLanguage } from '@shared/i18n';
 import { isStorePlatform } from '@shared/platforms';
 import { CustomArtFiles } from './custom-art';
 import { existsSync } from 'node:fs';
@@ -328,6 +329,8 @@ else app.whenReady().then(async () => {
         : null,
   );
   const prefs = await systemPrefs.load();
+  // Langue des menus, notifications et boîtes de dialogue du processus principal (absente = anglais).
+  setLanguage(prefs.language ?? DEFAULT_LANGUAGE);
   storePrefs = () => systemPrefs.get();
   autoPausePref = () => systemPrefs.get().autoPauseUpdates !== false;
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;

@@ -1,4 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
+import { isLanguage, setLanguage } from '@shared/i18n';
 import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
@@ -472,7 +473,9 @@ export function registerIpc(
       if (typeof p.autoPauseUpdates === 'boolean') clean.autoPauseUpdates = p.autoPauseUpdates;
       if (typeof p.autoSalonOnMoonlight === 'boolean') clean.autoSalonOnMoonlight = p.autoSalonOnMoonlight;
       if (p.backupFolder === null) clean.backupFolder = null;
+      if (isLanguage(p.language)) clean.language = p.language;
       const next = await system.update(clean);
+      if (clean.language) setLanguage(clean.language);
       if (clean.showFriends !== undefined) void friends?.refresh(true);
       if (clean.discordRpc !== undefined) onDiscordRpcChange?.();
       if (clean.autoPauseUpdates !== undefined) service.syncAutoPauseUpdates();
