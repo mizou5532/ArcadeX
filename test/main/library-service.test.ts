@@ -955,7 +955,7 @@ describe('LibraryService — temps de jeu Epic chronométré (A2)', () => {
     let clock = new Date('2026-11-28T14:00:00.000Z');
     const { storage, service } = setup({
       runningSteamAppId: async () => null,
-      runningProcessPaths: async () => paths,
+      runningProcesses: async () => paths.map((p) => ({ name: path.win32.basename(p, '.exe'), path: p })),
       now: () => clock,
     });
     await storage.writeCache({

@@ -3,8 +3,9 @@ import { fetchJson } from '../http';
 import { steamArt } from '../steam/api';
 
 /**
- * Jaquettes de secours pour les jeux Epic dont le catalogue Epic ne donne aucune image
- * (constaté sur le PC de l'utilisateur : GTA V, GTA V Enhanced, Tales from the Borderlands).
+ * Jaquettes de secours pour les jeux hors Steam sans image : jeux Epic dont le catalogue Epic n'en donne
+ * aucune (constaté sur le PC de l'utilisateur : GTA V, GTA V Enhanced, Tales from the Borderlands), et
+ * tous les jeux des connecteurs (Xbox, Riot…, ajout manuel), que leur lanceur ne décrit pas.
  * On reprend les images Steam du même jeu : d'abord un jeu Steam de la bibliothèque au même titre,
  * sinon le premier résultat correspondant de la recherche de la boutique Steam.
  */
@@ -31,7 +32,7 @@ export function matchTitle<T extends { name: string }>(title: string, candidates
   return prefixed[0] ?? null;
 }
 
-const needsArt = (g: Game) => g.platform === 'epic' && !g.art.cover && !g.customArt?.includes('cover');
+const needsArt = (g: Game) => g.platform !== 'steam' && !g.art.cover && !g.customArt?.includes('cover');
 
 /** Complète les images manquantes avec celles d'un jeu Steam de la bibliothèque (sans réseau). */
 export function borrowTwinArt(games: Game[]): Game[] {
@@ -69,11 +70,12 @@ export async function findSteamMatch(title: string, search: StoreSearch = steamS
   return { appId: String(hit.id), exact: normalizeTitle(hit.name) === normalizeTitle(title) };
 }
 
-/** Images Steam d'un jeu Epic d'après la boutique Steam (null : rien de fiable). */
+/** Images Steam d'un jeu hors Steam d'après la boutique Steam (null : rien de fiable). */
 export async function searchSteamArt(title: string, search: StoreSearch = steamStoreSearch): Promise<Game['art'] | null> {
   const items = await search(title).catch(() => []);
   const hit = matchTitle(title, items);
   return hit && /^\d+$/.test(String(hit.id)) ? steamArt(String(hit.id)) : null;
 }
 
-export const epicGamesNeedingArt = (games: Game[]): Game[] => games.filter(needsArt);
+/** Jeux hors Steam encore sans jaquette (ni image choisie par l'utilisateur). */
+export const gamesNeedingArt = (games: Game[]): Game[] => games.filter(needsArt);

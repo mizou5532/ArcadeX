@@ -19,7 +19,7 @@ import { WishlistService } from './wishlist-service';
 import { ItadLowService } from './itad';
 import { SaveBackupService } from './saves';
 import { DiagnosticsService } from './diagnostics';
-import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcessPaths } from './launcher';
+import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcesses } from './launcher';
 import { LibraryService } from './library-service';
 import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
@@ -258,7 +258,7 @@ else app.whenReady().then(async () => {
     readEpicScreenshots: (installPath, title) => readLocalEpicScreenshots(installPath, title, localShots),
     isSteamRunning: () => isSteamRunning(),
     runningSteamAppId: () => detectRunningSteamAppId(),
-    runningProcessPaths: () => runningProcessPaths(),
+    runningProcesses: () => runningProcesses(),
     autoPauseUpdates: () => autoPausePref(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });

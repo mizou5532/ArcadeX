@@ -73,24 +73,52 @@ export async function isEpicLauncherRunning(platform: NodeJS.Platform = process.
   }
 }
 
+/** Programme en cours : son nom (sans « .exe ») et son chemin quand le système le laisse lire. */
+export interface RunningProcess {
+  name: string;
+  path?: string;
+}
+
 /**
- * A2 : chemins des programmes en cours (Windows), pour reconnaître un jeu Epic lancé
- * (Epic ne publie pas le jeu en cours comme Steam le fait avec RunningAppID).
+ * Liste des programmes Windows, une ligne « nom<TAB>chemin » chacun, renvoyée en base64 (UTF-8) :
+ * un chemin accentué (« D:\Jeux vidéo\… ») survit ainsi à la page de code de la console.
  */
-export async function runningProcessPaths(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<string[]> {
+const PROCESS_LIST_SCRIPT = [
+  '$l = Get-Process | ForEach-Object { $_.ProcessName + [char]9 + $_.Path }',
+  '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($l -join [char]10)))',
+].join('\n');
+
+/**
+ * A2 et connecteurs : programmes en cours, pour reconnaître un jeu lancé hors Steam (Epic, Xbox, Riot…
+ * ne publient pas le jeu en cours comme Steam le fait avec RunningAppID). Le chemin d'un programme
+ * protégé (anti-triche, droits administrateur) est illisible : il ne reste que son nom.
+ */
+export async function runningProcesses(platform: NodeJS.Platform = process.platform, run: Run = runCommand): Promise<RunningProcess[]> {
   if (platform === 'darwin') {
     // Mac : `ps` donne le chemin complet de chaque programme (…/Jeu.app/Contents/MacOS/Jeu).
     try {
       const out = await run('ps', ['-axo', 'comm=']);
-      return out.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('/'));
+      return out
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => (l.startsWith('/') ? { name: path.posix.basename(l), path: l } : { name: l }));
     } catch {
       return [];
     }
   }
   if (platform !== 'win32') return [];
   try {
-    const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }']);
-    return out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const encoded = Buffer.from(PROCESS_LIST_SCRIPT, 'utf16le').toString('base64');
+    const out = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded]);
+    return Buffer.from(out.trim(), 'base64')
+      .toString('utf8')
+      .split(/\r?\n/)
+      .flatMap((line): RunningProcess[] => {
+        const [name = '', file = ''] = line.split('\t').map((x) => x.trim());
+        if (!name) return [];
+        return file ? [{ name, path: file }] : [{ name }];
+      });
   } catch {
     return [];
   }
@@ -131,19 +159,26 @@ export async function steamIo(platform: NodeJS.Platform = process.platform, run:
   }
 }
 
-/** A2 : le jeu Epic installé dont le dossier contient un programme en cours (le plus long dossier gagne). */
-export function epicGameFromPaths(paths: string[], games: { id: string; installPath?: string }[]): string | null {
-  // Séparateurs unifiés (« \\ » Windows, « / » Mac) et casse ignorée (systèmes de fichiers insensibles à la casse).
-  const norm = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
-  const running = paths.map(norm);
+/** Chemin comparable : séparateurs unifiés (« \\ » Windows, « / » Mac), sans séparateur final, casse ignorée. */
+const comparablePath = (p: string) => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+const programName = (n: string) => n.trim().replace(/\.exe$/i, '').toLowerCase();
+
+/**
+ * A2 et connecteurs : le jeu installé dont un programme tourne. D'abord par dossier (le plus long gagne :
+ * un jeu peut être installé dans le dossier d'un autre), sinon par nom de programme (chemin illisible).
+ */
+export function trackedGameFromProcesses(processes: RunningProcess[], games: Pick<Game, 'id' | 'installPath' | 'launch'>[]): string | null {
+  const running = processes.flatMap((p) => (p.path ? [comparablePath(p.path)] : []));
   let best: { id: string; len: number } | null = null;
   for (const g of games) {
     if (!g.installPath) continue;
-    const dir = `${norm(g.installPath)}\\`;
+    const dir = `${comparablePath(g.installPath)}\\`;
     if (dir.length < 6) continue; // jamais un dossier racine (« d:\ »)
-    if (running.some((p) => p.startsWith(dir)) && (!best || dir.length > best.len)) best = { id: g.id, len: dir.length };
+    if ((!best || dir.length > best.len) && running.some((p) => p.startsWith(dir))) best = { id: g.id, len: dir.length };
   }
-  return best?.id ?? null;
+  if (best) return best.id;
+  const names = new Set(processes.map((p) => programName(p.name)));
+  return games.find((g) => g.launch?.processNames?.some((n) => names.has(programName(n))))?.id ?? null;
 }
 
 /** N° 42 : extrait RunningAppID (hexadécimal ou décimal) de la sortie `reg query`. */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Game } from '@shared/types';
-import { detectRunningSteamAppId, epicGameFromPaths, isSteamRunning, launchUrl, parseRunningAppId, parseSteamIo, steamIo, storeUrl } from '../../src/main/launcher';
+import { detectRunningSteamAppId, isSteamRunning, launchUrl, parseRunningAppId, parseSteamIo, runningProcesses, steamIo, storeUrl, trackedGameFromProcesses } from '../../src/main/launcher';
 
 const base: Omit<Game, 'id' | 'platform' | 'platformId' | 'title'> = {
   installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null,
@@ -67,17 +67,62 @@ describe('detectRunningSteamAppId (n° 42)', () => {
   });
 });
 
-describe('epicGameFromPaths (A2)', () => {
+describe('trackedGameFromProcesses (A2, connecteurs)', () => {
   const games = [
     { id: 'epic:a', installPath: 'D:\\Epic Games\\Jeu' },
     { id: 'epic:b', installPath: 'D:\\Epic Games\\Jeu Deux\\' },
     { id: 'epic:racine', installPath: 'D:\\' },
     { id: 'epic:sans' },
+    { id: 'riot:valorant', installPath: 'C:\\Riot Games\\VALORANT\\live', launch: { processNames: ['VALORANT-Win64-Shipping'] } },
   ];
+  /** Programmes vus avec leur chemin (nom = fichier sans « .exe »). */
+  const at = (...paths: string[]) => paths.map((p) => ({ name: p.split(/[\\/]/).pop()!.replace(/\.exe$/i, ''), path: p }));
+
   it('trouve le jeu dont le dossier contient un programme en cours, sans confondre les préfixes', () => {
-    expect(epicGameFromPaths(['d:/epic games/jeu deux/bin/x.exe'], games)).toBe('epic:b');
-    expect(epicGameFromPaths(['D:\\Epic Games\\Jeu\\Jeu.exe'], games)).toBe('epic:a');
-    expect(epicGameFromPaths(['D:\\Autre\\x.exe', 'C:\\Windows\\explorer.exe'], games)).toBeNull();
+    expect(trackedGameFromProcesses(at('d:/epic games/jeu deux/bin/x.exe'), games)).toBe('epic:b');
+    expect(trackedGameFromProcesses(at('D:\\Epic Games\\Jeu\\Jeu.exe'), games)).toBe('epic:a');
+    expect(trackedGameFromProcesses(at('D:\\Autre\\x.exe', 'C:\\Windows\\explorer.exe'), games)).toBeNull();
+  });
+
+  it('le dossier le plus long gagne, dans n’importe quel ordre', () => {
+    const nested = [{ id: 'gog:outer', installPath: 'D:\\Jeux\\Outer' }, { id: 'gog:inner', installPath: 'D:\\Jeux\\Outer\\Inner' }];
+    expect(trackedGameFromProcesses(at('D:\\Jeux\\Outer\\Inner\\x.exe'), nested)).toBe('gog:inner');
+    expect(trackedGameFromProcesses(at('D:\\Jeux\\Outer\\Inner\\x.exe'), [...nested].reverse())).toBe('gog:inner');
+    expect(trackedGameFromProcesses(at('D:\\Jeux\\Outer\\x.exe'), nested)).toBe('gog:outer');
+  });
+
+  it('reconnaît un programme par son nom quand son chemin est illisible', () => {
+    expect(trackedGameFromProcesses([{ name: 'valorant-win64-shipping' }], games)).toBe('riot:valorant');
+    expect(trackedGameFromProcesses([{ name: 'VALORANT-Win64-Shipping.exe' }], games)).toBe('riot:valorant');
+    expect(trackedGameFromProcesses([{ name: 'VALORANT' }, { name: 'explorer', path: 'C:\\Windows\\explorer.exe' }], games)).toBeNull();
+  });
+
+  it('préfère un dossier reconnu au seul nom d’un programme', () => {
+    expect(trackedGameFromProcesses([{ name: 'VALORANT-Win64-Shipping' }, ...at('D:\\Epic Games\\Jeu\\Jeu.exe')], games)).toBe('epic:a');
+  });
+});
+
+describe('runningProcesses', () => {
+  it('lit le nom et le chemin de chaque programme (Windows), le nom seul quand le chemin est protégé', async () => {
+    const listing = 'explorer\tC:\\Windows\\explorer.exe\r\nVALORANT-Win64-Shipping\t\r\n\r\nSystem\t\nHades\tD:\\Jeux vidéo\\Hades\\Hades.exe';
+    const run = vi.fn(async () => `${Buffer.from(listing, 'utf8').toString('base64')}\r\n`);
+    expect(await runningProcesses('win32', run)).toEqual([
+      { name: 'explorer', path: 'C:\\Windows\\explorer.exe' },
+      { name: 'VALORANT-Win64-Shipping' },
+      { name: 'System' },
+      { name: 'Hades', path: 'D:\\Jeux vidéo\\Hades\\Hades.exe' },
+    ]);
+    const [cmd, args] = run.mock.calls[0] as unknown as [string, string[]];
+    expect(cmd).toBe('powershell.exe');
+    expect(args.slice(0, 3)).toEqual(['-NoProfile', '-NonInteractive', '-EncodedCommand']);
+    expect(Buffer.from(args[3], 'base64').toString('utf16le')).toContain('Get-Process');
+  });
+
+  it('rend une liste vide en cas d’échec, et ne lance rien hors Windows et Mac', async () => {
+    expect(await runningProcesses('win32', async () => { throw new Error('x'); })).toEqual([]);
+    const run = vi.fn(async () => 'x');
+    expect(await runningProcesses('linux', run)).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

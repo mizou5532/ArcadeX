@@ -2,11 +2,11 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   detectRunningSteamAppId,
-  epicGameFromPaths,
   isEpicLauncherRunning,
   isSteamRunning,
   parseRegistryVdfRunningAppId,
-  runningProcessPaths,
+  runningProcesses,
+  trackedGameFromProcesses,
 } from '../../src/main/launcher';
 import { epicManifestsDir } from '../../src/main/epic/manifests';
 import { macSteamPath } from '../../src/main/steam/local';
@@ -30,12 +30,13 @@ describe('ArcadeX sur Mac : programmes en cours', () => {
     });
     expect(await isSteamRunning('darwin', failing)).toBe(false);
   });
-  it('lists full program paths with ps', async () => {
+  it('lists program names and full paths with ps', async () => {
     const run = vi.fn(async () => '/usr/sbin/cfprefsd\nlaunchd\n/Users/h/Games/Hades.app/Contents/MacOS/Hades\n');
-    const paths = await runningProcessPaths('darwin', run);
+    const procs = await runningProcesses('darwin', run);
     expect(run).toHaveBeenCalledWith('ps', ['-axo', 'comm=']);
-    expect(paths).toEqual(['/usr/sbin/cfprefsd', '/Users/h/Games/Hades.app/Contents/MacOS/Hades']);
-    expect(epicGameFromPaths(paths, [{ id: 'epic:hades', installPath: '/Users/h/Games/Hades.app' }, { id: 'epic:x', installPath: '/Users/h/Games/X' }])).toBe('epic:hades');
+    expect(procs).toEqual([{ name: 'cfprefsd', path: '/usr/sbin/cfprefsd' }, { name: 'launchd' }, { name: 'Hades', path: '/Users/h/Games/Hades.app/Contents/MacOS/Hades' }]);
+    expect(trackedGameFromProcesses(procs, [{ id: 'epic:hades', installPath: '/Users/h/Games/Hades.app' }, { id: 'epic:x', installPath: '/Users/h/Games/X' }])).toBe('epic:hades');
+    expect(await runningProcesses('darwin', async () => Promise.reject(new Error('ps')))).toEqual([]);
   });
   it('reads RunningAppID in registry.vdf', async () => {
     const vdf = '"Registry"\n{\n "HKCU"\n {\n  "Software"\n  {\n   "Valve"\n   {\n    "Steam"\n    {\n     "RunningAppID"\t\t"1030300"\n    }\n   }\n  }\n }\n}';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { borrowTwinArt, matchTitle, normalizeTitle, searchSteamArt } from '../../../src/main/epic/art-fallback';
+import { borrowTwinArt, gamesNeedingArt, matchTitle, normalizeTitle, searchSteamArt } from '../../../src/main/epic/art-fallback';
 
 const g = (id: string, title: string, art: Game['art'] = {}): Game =>
   ({ id, platform: id.split(':')[0], platformId: id.split(':')[1], title, art, installed: false, playtimeMinutes: null, lastPlayed: null, achievements: null, meta: null, collections: [], favorite: false, update: null }) as Game;
@@ -26,6 +26,17 @@ describe('jaquettes Epic de secours', () => {
     const out = borrowTwinArt([steam, epic, withCover]);
     expect(out[1].art).toEqual({ cover: 'c.jpg', hero: 'h.jpg' });
     expect(out[2].art).toEqual({ cover: 'epic.jpg' });
+  });
+
+  it('vaut pour toutes les plateformes hors Steam : Forza Horizon 5 (Xbox) reprend la jaquette Steam', () => {
+    const steam = g('steam:1551360', 'Forza Horizon 5', { cover: 'fh5.jpg' });
+    const xbox = g('xbox:Microsoft.624F8B84B80', 'Forza Horizon 5');
+    const manual = g('manual:0123456789ab', 'Forza Horizon 5');
+    const out = borrowTwinArt([steam, xbox, manual]);
+    expect(out[1].art).toEqual({ cover: 'fh5.jpg' });
+    expect(out[2].art).toEqual({ cover: 'fh5.jpg' });
+    const valorant = g('riot:valorant', 'VALORANT');
+    expect(gamesNeedingArt([steam, g('steam:2', 'Sans image'), xbox, valorant, g('epic:z', 'Avec', { cover: 'z.jpg' })])).toEqual([xbox, valorant]);
   });
 
   it('cherche dans la boutique Steam en dernier recours', async () => {

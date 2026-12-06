@@ -1,11 +1,13 @@
 import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
+import { isStorePlatform } from '@shared/platforms';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
   InstallLibrary,
   InstallOptions,
+  StoreStatus,
 } from '@shared/types';
 import { collectionInfos, renameInList } from '@shared/library';
 import { cleanLinks } from '@shared/links';
@@ -19,19 +21,20 @@ import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
 import { getAchievements, getAppDetails, getDlcs, getNews, getPrices, steamArt, STORE_CURRENCY } from './steam/api';
 import path from 'node:path';
-import { borrowTwinArt, epicGamesNeedingArt, findSteamMatch, searchSteamArt, type StoreSearch } from './epic/art-fallback';
+import { borrowTwinArt, findSteamMatch, gamesNeedingArt, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { hasCefMarker, setCefMarker, SteamCefBridge, type SteamCefBridgeLike } from './steam/cef-bridge';
 import { ContentLogTail } from './steam/content-log';
 import { readAppProgress, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { readGameWorkshopMods } from './steam/workshop';
 import { minimizeSteamMainWindow, openEpicQuietly, openSteamOnMac, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
-import { epicGameFromPaths, isEpicLauncherRunning, launchUrl, steamIo } from './launcher';
+import { isEpicLauncherRunning, launchUrl, steamIo, trackedGameFromProcesses, type RunningProcess } from './launcher';
 import { SteamUpdateQueue, type AcfProgress, type SteamIo } from './steam/update-queue';
 import { restartSteamQuietly, steamLibraryChoices, writeInstallManifest } from './steam/install';
 import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
 import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
+import type { StoreLoadResult } from './stores/index';
 
 export interface LibraryDeps {
   storage: Storage;
@@ -43,8 +46,10 @@ export interface LibraryDeps {
   isSteamRunning: () => Promise<boolean>;
   /** N° 42 : AppID du jeu Steam actuellement lancé (null sinon). */
   runningSteamAppId?: () => Promise<string | null>;
-  /** A2 : chemins des programmes en cours (jeux Epic lancés). */
-  runningProcessPaths?: () => Promise<string[]>;
+  /** A2 et connecteurs : programmes en cours (nom, chemin s'il est lisible), pour chronométrer les jeux hors Steam. */
+  runningProcesses?: () => Promise<RunningProcess[]>;
+  /** Connecteurs (Xbox, Riot Games…, ajout manuel) ; absent : les jeux de ces plateformes restent tels qu'en cache. */
+  loadStores?: () => Promise<StoreLoadResult>;
   now?: () => Date;
   /** STEAMMM_DEMO=1: demo mode regardless of the user setting. */
   forceDemo?: boolean;
@@ -148,6 +153,21 @@ function mergeSource(prev: Game[], fresh: Game[], partial: boolean): Game[] {
 }
 
 /**
+ * Connecteurs, plateforme par plateforme : un jeu vu puis disparu reste « non installé » (comme un jeu
+ * possédé Steam / Epic), sauf un jeu ajouté à la main que l'utilisateur a retiré. Un connecteur illisible
+ * garde ses jeux tels quels ; un connecteur désactivé retire les siens de l'affichage (les données perso
+ * restent, et reviennent avec lui).
+ */
+function mergeStores(prev: Game[], res: StoreLoadResult): Game[] {
+  return res.status.flatMap((s) => {
+    if (!s.enabled) return [];
+    const before = prev.filter((g) => g.platform === s.platform);
+    if (s.error) return before;
+    return mergeSource(before, res.games.filter((g) => g.platform === s.platform), s.platform !== 'manual');
+  });
+}
+
+/**
  * N° 55 : les anciennes « notes libres » (n° 40) deviennent la première entrée du journal de partie
  * (une seule fois ; le statut et la note sur 5 restent dans `notes`).
  */
@@ -239,6 +259,8 @@ export class LibraryService extends EventEmitter {
   }
 
   private history: PlaytimeHistory = { lastSeen: {}, epicLastPlayed: {}, days: {} };
+  /** État des connecteurs à la dernière lecture (vide tant qu'ils n'ont pas été lus). */
+  private stores: StoreStatus[] = [];
   /** N° 35 : images personnalisées du mode démo (en mémoire seulement). */
   private demoArt: Record<string, CustomArt> = {};
   /** Images introuvables déjà signalées pendant cette session. */
@@ -269,14 +291,14 @@ export class LibraryService extends EventEmitter {
     const favorites = new Set(this.userData.favorites);
     const hidden = new Set(this.userData.hidden);
     const notes = this.userData.notes ?? {};
-    const epicLast = this.history.epicLastPlayed;
+    const epicLast = this.history.epicLastPlayed; // dernière session de tous les jeux hors Steam
     const firstSeen = this.history.firstSeen ?? {};
     const nowMs = this.now().getTime();
     const SEVEN_DAYS_MS = 7 * 86_400_000;
     return games.map((g) => {
       const { hidden: _h, status: _st, userRating: _r, userNote: _n, isNew: _new, addedAt: _a, links: _l, journal: _j, todos: _t, paidPrice: _pp, purchasedAt: _pa, ...rest } = g;
       const out: Game = { ...rest, favorite: favorites.has(g.id), collections: this.userData.collections[g.id] ?? [] };
-      if (g.platform === 'epic' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
+      if (g.platform !== 'steam' && !out.lastPlayed && epicLast[g.id]) out.lastPlayed = epicLast[g.id];
       if (hidden.has(g.id)) out.hidden = true;
       const n = notes[g.id];
       if (n?.status) out.status = n.status;
@@ -306,7 +328,7 @@ export class LibraryService extends EventEmitter {
    * (et le cache) gardent les images d'origine, que l'actualisation et l'enrichissement complètent.
    */
   private present(game: Game): Game {
-    const g = this.isDemo ? game : this.withTrackedEpic([game])[0];
+    const g = this.isDemo ? game : this.withTrackedPlaytime([game])[0];
     const auto = this.isDemo ? undefined : this.userData.autoArt?.[g.id];
     const custom = (this.isDemo ? this.demoArt : this.userData.customArt ?? {})[g.id];
     if (!custom && !auto) return g;
@@ -368,7 +390,7 @@ export class LibraryService extends EventEmitter {
     }
     const activity = this.activityList();
     const sessions = this.sessionList();
-    const tracked = this.withTrackedEpic(this.games);
+    const tracked = this.withTrackedPlaytime(this.games);
     const games = smart.length > 0 ? applySmartCollections(tracked, smart) : tracked;
     const downloads = this.downloadsState();
     return {
@@ -391,13 +413,13 @@ export class LibraryService extends EventEmitter {
     return all.slice(-2000);
   }
 
-  /** N° 42 : détecte le jeu Steam (ou, A2, Epic) en cours d'exécution et chronomètre la session. */
+  /** N° 42 : détecte le jeu Steam (ou, A2 et connecteurs, un jeu hors Steam) en cours d'exécution et chronomètre la session. */
   async pollRunningGame(): Promise<void> {
     if (!this.deps.runningSteamAppId) return;
     await this.init();
     if (this.isDemo) return;
     const appId = await this.deps.runningSteamAppId().catch(() => null);
-    const nextId = appId ? `steam:${appId}` : await this.runningEpicGame();
+    const nextId = appId ? `steam:${appId}` : await this.runningTrackedGame();
     const known = nextId && this.games.some((g) => g.id === nextId) ? nextId : null;
     if (known && this.activeSession?.gameId === known) return;
     const wasPlaying = this.activeSession !== null;
@@ -411,30 +433,33 @@ export class LibraryService extends EventEmitter {
     this.emitChanged();
   }
 
-  /** A2 : jeu Epic installé dont un programme tourne (liste des programmes lue au plus toutes les 20 s). */
-  private lastEpicScan = 0;
-  private lastEpicRunning: string | null = null;
-  private async runningEpicGame(): Promise<string | null> {
-    if (!this.deps.runningProcessPaths) return null;
-    const epic = this.games.filter((g) => g.platform === 'epic' && g.installed && g.installPath);
-    if (epic.length === 0) return null;
+  /**
+   * A2 et connecteurs : jeu installé hors Steam dont un programme tourne, par son dossier ou le nom de son
+   * programme (liste des programmes lue au plus toutes les 20 s).
+   */
+  private lastProcessScan = 0;
+  private lastTrackedRunning: string | null = null;
+  private async runningTrackedGame(): Promise<string | null> {
+    if (!this.deps.runningProcesses) return null;
+    const tracked = this.games.filter((g) => g.platform !== 'steam' && g.installed && (g.installPath || g.launch?.processNames?.length));
+    if (tracked.length === 0) return null;
     const t = this.now().getTime();
-    if (t - this.lastEpicScan < 20_000) return this.lastEpicRunning;
-    this.lastEpicScan = t;
-    const paths = await this.deps.runningProcessPaths().catch(() => [] as string[]);
-    this.lastEpicRunning = epicGameFromPaths(paths, epic);
-    return this.lastEpicRunning;
+    if (t - this.lastProcessScan < 20_000) return this.lastTrackedRunning;
+    this.lastProcessScan = t;
+    const processes = await this.deps.runningProcesses().catch((): RunningProcess[] => []);
+    this.lastTrackedRunning = trackedGameFromProcesses(processes, tracked);
+    return this.lastTrackedRunning;
   }
 
   /**
-   * A2 : Epic ne donne le temps de jeu que pour quelques jeux. Pour les autres, on affiche le temps
-   * chronométré par Steammm (sessions en direct) et la fin de la dernière session.
+   * A2 et connecteurs : Epic ne donne le temps de jeu que pour quelques jeux, les autres plateformes jamais.
+   * On affiche alors le temps chronométré par ArcadeX (sessions en direct) et la fin de la dernière session.
    */
-  private withTrackedEpic(games: Game[]): Game[] {
+  private withTrackedPlaytime(games: Game[]): Game[] {
     const perGame = this.history.perGame ?? {};
     const sessions = this.history.sessions ?? {};
     return games.map((g) => {
-      if (g.platform !== 'epic' || g.playtimeMinutes !== null) return g;
+      if (g.platform === 'steam' || g.playtimeMinutes !== null) return g;
       const days = perGame[g.id];
       const minutes = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
       if (minutes <= 0) return g;
@@ -564,6 +589,11 @@ export class LibraryService extends EventEmitter {
 
   // ---- library -----------------------------------------------------------------------------
 
+  /** Connecteurs : état de chaque plateforme à la dernière lecture (vide avant la première). */
+  storeStatus(): StoreStatus[] {
+    return this.stores.map((s) => ({ ...s }));
+  }
+
   async snapshot(): Promise<LibrarySnapshot> {
     await this.init();
     return this.view();
@@ -601,7 +631,7 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
         await this.syncWatch();
         this.startEnrichment();
-        void this.fillMissingEpicArt();
+        void this.fillMissingArt();
         if (this.refreshQueued) {
           this.refreshQueued = false;
           void this.refresh();
@@ -624,11 +654,11 @@ export class LibraryService extends EventEmitter {
     if (Number.isNaN(last) || this.now().getTime() - last > maxAgeMs) await this.refresh();
   }
 
-  /** Jaquettes Epic absentes du catalogue Epic : images Steam du même jeu (recherche boutique, une fois par jeu). */
-  async fillMissingEpicArt(): Promise<void> {
+  /** Jaquettes absentes des jeux hors Steam : images Steam du même jeu (recherche boutique, une fois par jeu). */
+  async fillMissingArt(): Promise<void> {
     if (this.isDemo) return;
     let changed = false;
-    for (const g of epicGamesNeedingArt(this.games)) {
+    for (const g of gamesNeedingArt(this.games)) {
       if (this.artSearched.has(g.id)) continue;
       this.artSearched.add(g.id);
       const art = await searchSteamArt(g.title, this.deps.steamStoreSearch).catch(() => null);
@@ -649,15 +679,21 @@ export class LibraryService extends EventEmitter {
   }
 
   private async load(): Promise<void> {
-    const { loadSteam, loadEpic, isSteamRunning, storage } = this.deps;
+    const { loadSteam, loadEpic, loadStores, isSteamRunning, storage } = this.deps;
     const [secrets, steamPath] = await Promise.all([storage.readSecrets(), this.steamPath()]);
     const steamCfg = secrets.steam ? { apiKey: secrets.steam.apiKey, steamId: secrets.steam.steamId } : null;
     const usedEpic = secrets.epic ?? null;
-    const [steamRes, epicRes, running] = await Promise.allSettled([loadSteam(steamCfg, steamPath), loadEpic(usedEpic), isSteamRunning()]);
+    const [steamRes, epicRes, running, storesRes] = await Promise.allSettled([
+      loadSteam(steamCfg, steamPath),
+      loadEpic(usedEpic),
+      isSteamRunning(),
+      loadStores ? loadStores() : Promise.resolve(null),
+    ]);
 
     const errors: SourceError[] = [];
     const prevSteam = this.games.filter((g) => g.platform === 'steam');
     const prevEpic = this.games.filter((g) => g.platform === 'epic');
+    const prevStores = this.games.filter((g) => isStorePlatform(g.platform));
 
     let steamGames = prevSteam;
     if (steamRes.status === 'rejected') errors.push(rejectionError('steam', steamRes.reason));
@@ -679,8 +715,17 @@ export class LibraryService extends EventEmitter {
       if (usedEpic) storeEpicSession = () => this.persistEpicSession(usedEpic, session);
     }
 
+    // Connecteurs : chacun signale lui-même ses erreurs ; un échec imprévu garde les jeux déjà connus.
+    let storeGames = prevStores;
+    if (storesRes.status === 'rejected') console.warn('[connecteurs] lecture impossible :', storesRes.reason);
+    else if (storesRes.value) {
+      errors.push(...storesRes.value.errors);
+      storeGames = mergeStores(prevStores, storesRes.value);
+      this.stores = storesRes.value.status;
+    }
+
     // Assign before any await: background enrichment may patch this.games meanwhile.
-    const rawGames = borrowTwinArt([...steamGames.filter((g) => !isSteamTool(g.platformId, g.title)), ...epicGames]);
+    const rawGames = borrowTwinArt([...steamGames.filter((g) => !isSteamTool(g.platformId, g.title)), ...epicGames, ...storeGames]);
     const historyChanged = this.recordHistory(rawGames);
     this.games = this.withUserData(rawGames);
     this.errors = errors;
@@ -740,7 +785,7 @@ export class LibraryService extends EventEmitter {
     return changed;
   }
 
-  /** N° 41 : appelé au lancement d'un jeu (donne une date de dernière session aux jeux Epic). */
+  /** N° 41 : appelé au lancement d'un jeu (donne une date de dernière session aux jeux hors Steam). */
   async markLaunched(id: string): Promise<void> {
     await this.init();
     if (this.isDemo) return;
@@ -748,14 +793,14 @@ export class LibraryService extends EventEmitter {
     if (!g) return;
     const now = this.now();
     const today = dayKey(now);
-    if (g.platform === 'epic') this.history.epicLastPlayed[id] = now.toISOString();
+    if (g.platform !== 'steam') this.history.epicLastPlayed[id] = now.toISOString();
     if (today) {
       const entry = this.history.days[today] ?? { minutes: 0, games: [] };
       if (!entry.games.includes(id)) entry.games.push(id);
       this.history.days[today] = entry;
     }
     await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
-    if (g.platform === 'epic') {
+    if (g.platform !== 'steam') {
       this.games = this.withUserData(this.games);
       await this.persistCache();
       this.emitChanged();
