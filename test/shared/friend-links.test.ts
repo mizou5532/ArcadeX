@@ -67,11 +67,14 @@ describe('vérification d’un identifiant', () => {
     expect(checkAccount('riot', 'Karim   B#EUW')).toEqual({ id: 'Karim B#EUW' });
   });
 
-  it('refuse un Riot ID mal formé avec un message clair', () => {
-    for (const bad of ['Karim', 'Ka#EUW', 'Karim#EU', 'Karim#EUWEST', '#EUW', 'Kar#im#EUW', 'Karim#EUW#1', 'Ceci est un pseudo trop long#EUW']) {
-      const r = checkAccount('riot', bad);
-      expect(r, bad).toHaveProperty('error');
-      expect((r as { error: string }).error).toContain('Pseudo#TAG');
+  it('refuse un Riot ID mal formé en disant ce qui ne va pas', () => {
+    const err = (s: string) => (checkAccount('riot', s) as { error: string }).error;
+    for (const bad of ['Karim', '', 'Kar#im#EUW', 'Karim#EUW#1']) expect(err(bad), bad).toBe('Un Riot ID s’écrit Pseudo#TAG (ex. Karim#EUW).');
+    for (const bad of ['Ka#EUW', '#EUW', 'Ceci est un pseudo trop long#EUW']) {
+      expect(err(bad), bad).toBe('Le pseudo d’un Riot ID (avant le #) fait 3 à 16 caractères (ex. Karim#EUW).');
+    }
+    for (const bad of ['Karim#EU', 'Nina#FR', 'Karim#EUWEST', 'Karim#E-W', 'Karim#']) {
+      expect(err(bad), bad).toBe('Le tag d’un Riot ID (après le #) fait 3 à 5 lettres ou chiffres (ex. Karim#EUW).');
     }
   });
 
@@ -82,6 +85,18 @@ describe('vérification d’un identifiant', () => {
     expect(checkAccount('battlenet', 'Karim#12')).toHaveProperty('error');
     expect(checkAccount('battlenet', 'Karim#ABCD')).toHaveProperty('error');
     expect((checkAccount('battlenet', 'Karim') as { error: string }).error).toContain('Pseudo#1234');
+  });
+
+  it('accepte des espaces autour du # d’un BattleTag et dit ce qui ne va pas', () => {
+    expect(checkAccount('battlenet', 'Karim # 2194')).toEqual({ id: 'Karim#2194' });
+    const err = (s: string) => (checkAccount('battlenet', s) as { error: string }).error;
+    for (const bad of ['Karim', '', 'Karim#12#34']) expect(err(bad), bad).toBe('Un BattleTag s’écrit Pseudo#1234 (ex. Karim#2194).');
+    for (const bad of ['Ka rim#2194', 'K#2194', 'Karim_Pro#2194', 'UnPseudoTropLong#2194']) {
+      expect(err(bad), bad).toBe('Le pseudo d’un BattleTag (avant le #) fait 2 à 12 lettres ou chiffres, sans espace (ex. Karim#2194).');
+    }
+    for (const bad of ['Karim#12', 'Karim#ABCD', 'Karim#1234567', 'Karim#']) {
+      expect(err(bad), bad).toBe('Le numéro d’un BattleTag (après le #) fait 4 à 6 chiffres (ex. Karim#2194).');
+    }
   });
 
   it('accepte un SteamID ou un ami de démonstration, rien d’autre', () => {
@@ -142,6 +157,12 @@ describe('nettoyage de la liste des fiches', () => {
     const [p] = cleanFriendLinks([{ id: 'ami:0123456789ab', name: '  Karim   le  Grand ', accounts: [{ platform: 'riot', id: ' Karim#EUW ' }] }]);
     expect(p).toEqual({ id: 'ami:0123456789ab', name: 'Karim le Grand', accounts: [riot('Karim#EUW')], createdAt: '1970-01-01T00:00:00.000Z' });
     expect(cleanFriendLinks([{ ...ok, name: 'K'.repeat(60) }])[0].name).toHaveLength(40);
+  });
+
+  it('retire un caractère de contrôle sans laisser de double espace (un second nettoyage ne change rien)', () => {
+    const [p] = cleanFriendLinks([{ ...ok, name: 'Karim \u0007 le\u0000 Grand' }]);
+    expect(p.name).toBe('Karim le Grand');
+    expect(cleanFriendLinks([p])).toEqual([p]);
   });
 
   it('ne garde qu’un compte Steam par fiche', () => {

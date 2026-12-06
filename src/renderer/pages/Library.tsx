@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { motion } from 'framer-motion';
 import { Check, CheckSquare, ChevronDown, Dices, Layers, LayoutGrid, List } from 'lucide-react';
@@ -563,7 +563,16 @@ export default function Library() {
       )}
 
       <div ref={gridRef} className="relative w-full" onKeyDown={onGridKeyDown}>
-        {visible.length === 0 ? (
+        {visible.length === 0 && library && library.games.length === 0 ? (
+          // Aucun jeu du tout (rien de configuré ou détecté) : « dans ce filtre » serait trompeur.
+          <div className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface/60 px-6 py-16 text-center">
+            <p className="m-0 text-base font-semibold text-text">Aucun jeu pour l’instant</p>
+            <p className="m-0 max-w-md text-sm text-subtle">Connecte Steam ou Epic, ou ajoute un jeu à la main : tout se règle dans les réglages.</p>
+            <Link to="/settings" className="ghost rounded-full border border-fg/15 px-4 py-2 text-sm font-medium text-text">
+              Ouvrir les réglages
+            </Link>
+          </div>
+        ) : visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface/60 px-6 py-16 text-center">
             <p className="m-0 text-base font-semibold text-text">Aucun jeu dans ce filtre</p>
             <button

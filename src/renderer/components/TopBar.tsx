@@ -5,11 +5,11 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
-import { gamePath, isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
+import { gamePath, isFriendsPath, useFriends, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
-import { FriendsButton } from './FriendsButton';
+import { FriendsButton, hasSteamFriendsButton } from './FriendsButton';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
@@ -100,6 +100,9 @@ export function TopBar({
   const { data: wishlistSnap } = useWishlist();
   const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
   const friendsOn = useFriendsNavOn();
+  // Fenêtre étroite (< 1 280 px) : la pastille « Amis » ne se cache que si le bouton « Amis Steam » mène à la page.
+  const { data: friendsSnap } = useFriends();
+  const friendsPillNarrow = hasSteamFriendsButton(friendsSnap) ? 'hidden xl:inline-block' : '';
   const friendsActive = isFriendsPath(pathname);
 
   const pill = (active: boolean) =>
@@ -140,18 +143,19 @@ export function TopBar({
           <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
           <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
           {friendsOn && (
-            <NavLink to="/friends" className={`${pill(friendsActive)} hidden xl:inline-block`}>Amis</NavLink>
+            <NavLink to="/friends" className={`${pill(friendsActive)} ${friendsPillNarrow}`}>Amis</NavLink>
           )}
         </nav>
       )}
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[560px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
+        className={`@container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[560px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">Rechercher parmi tes {count} jeux</span>
-        <kbd className="shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Ctrl K</kbd>
+        {/* Barre étroite (fenêtre de 1 100 px) : le raccourci se cache au lieu de déborder sur le bouton voisin. */}
+        <kbd className="hidden shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs @min-[13rem]:inline-block">Ctrl K</kbd>
       </button>
       <div className="flex shrink-0 items-center gap-2">
         {activeSession && activeGame && (

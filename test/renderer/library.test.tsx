@@ -41,6 +41,25 @@ afterEach(() => {
 });
 
 describe('page Bibliothèque', () => {
+  it('dit que la bibliothèque est vide et mène aux réglages quand il n’y a aucun jeu', async () => {
+    const empty = { ...(await api.getLibrary()), games: [] as Game[] };
+    vi.spyOn(api, 'getLibrary').mockResolvedValue(empty);
+    setup(empty);
+    expect(await screen.findByText('Aucun jeu pour l’instant')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun jeu dans ce filtre')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Ouvrir les réglages' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('garde « Aucun jeu dans ce filtre » quand des jeux existent mais qu’aucun ne correspond', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByRole('heading', { name: 'Ta bibliothèque' });
+    await user.type(screen.getByLabelText('Filtrer la bibliothèque'), 'zzzz-aucun-jeu');
+    expect(await screen.findByText('Aucun jeu dans ce filtre')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Afficher tous les jeux' }));
+    expect(screen.queryByText('Aucun jeu dans ce filtre')).toBeNull();
+  });
+
   it('filtre les jeux Epic au clic sur la puce Epic', async () => {
     const user = userEvent.setup();
     setup();

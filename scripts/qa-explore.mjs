@@ -306,6 +306,22 @@ try {
     await shot('37-s-app-update');
     if (h > 84) throw new Error('header height ' + h);
   });
+  await step('top bar at 1100 px: nothing spills out of its button or overlaps its neighbour', async () => {
+    await p.setViewportSize({ width: 1100, height: 700 }); await go('#/library'); await p.waitForTimeout(1000);
+    const issues = await p.evaluate(() => {
+      const header = document.querySelector('header'); const out = [];
+      for (const b of header.querySelectorAll('button, a')) {
+        const r = b.getBoundingClientRect(); if (!r.width) continue;
+        for (const c of b.querySelectorAll('*')) {
+          const cr = c.getBoundingClientRect();
+          if (cr.width && (cr.right > r.right + 1 || cr.left < r.left - 1)) out.push(`${(b.getAttribute('aria-label') || b.textContent).trim().slice(0, 24)} > ${c.tagName}`);
+        }
+      }
+      return out;
+    });
+    await shot('37b-s-topbar');
+    if (issues.length) throw new Error('spills: ' + JSON.stringify(issues));
+  });
   await p.evaluate(() => localStorage.removeItem('steammm.demoAppUpdate'));
   // AMIS MULTI-PLATEFORMES (spec 2026-12-06-amis-multiplateformes)
   await step('cross-platform friends: hub (per platform, same person, other platforms)', async () => {

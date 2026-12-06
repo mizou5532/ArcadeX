@@ -635,6 +635,29 @@ describe('Storage', () => {
     expect(await storage.readSecrets()).toEqual({ epic: session(1) });
   });
 
+  it('keeps an unreadable user-data.json or history.json as .bak, so replacing it loses nothing for good', async () => {
+    const { readFile, writeFile, access } = await import('node:fs/promises');
+    const storage = new Storage(dir, crypto);
+    const damaged = '{"friendLinks":[{"id":"ami:aaaaaaaaaaaa","name":"Zoé","accounts":[{"platform":"riot","id":"Zoe#FRA"}]}],"notes":{"steam:1":{"note":"très';
+    await writeFile(path.join(dir, 'user-data.json'), damaged);
+    await writeFile(path.join(dir, 'history.json'), '{"lastSeen":{"steam:1":');
+    expect(await storage.readUserData()).toEqual({ favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect((await storage.readHistory()).lastSeen).toEqual({});
+    await storage.writeUserData({ favorites: ['steam:2'], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    await storage.writeHistory(await storage.readHistory());
+    expect((await readFile(path.join(dir, 'user-data.json.bak'))).toString('utf8')).toBe(damaged);
+    expect((await readFile(path.join(dir, 'history.json.bak'))).toString('utf8')).toBe('{"lastSeen":{"steam:1":');
+
+    // Un fichier lisible (ou absent) n'est jamais copié.
+    const fresh = await mkdtemp(path.join(os.tmpdir(), 'arcadex-bak-'));
+    const other = new Storage(fresh, crypto);
+    await other.readUserData();
+    await other.writeUserData({ favorites: ['steam:3'], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    await other.readUserData();
+    await expect(access(path.join(fresh, 'user-data.json.bak'))).rejects.toThrow();
+    await rm(fresh, { recursive: true, force: true });
+  });
+
   it('persists personal game status, rating, and notes via setGameNote (n° 40)', async () => {
     const { storage, service } = setup();
     await storage.writeCache({ games: [game('steam:1')], refreshedAt: null });

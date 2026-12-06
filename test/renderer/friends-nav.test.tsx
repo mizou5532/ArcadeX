@@ -47,6 +47,33 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('entrée « Amis » de la barre du haut selon la largeur de la fenêtre', () => {
+  // Sous 1 280 px (xl), la pastille peut se cacher seulement si le bouton « Amis Steam » est là : il mène à la page.
+  const pillClasses = async () => {
+    renderAt('/library', <TopBar overlay={false} onOpenSearch={() => undefined} />);
+    const link = await within(screen.getByRole('navigation', { name: 'Navigation' })).findByRole('link', { name: 'Amis' });
+    return link.className.split(/\s+/);
+  };
+
+  it('stays at every width when Steam is not set up (no « Amis Steam » button)', async () => {
+    friendsState('unconfigured');
+    expect(await pillClasses()).not.toContain('hidden');
+  });
+
+  it('stays at every width when Steam friends are turned off but friend cards exist', async () => {
+    friendsState('disabled');
+    expect(await pillClasses()).not.toContain('hidden');
+  });
+
+  it('may hide on a narrow window when the « Amis Steam » button is shown', async () => {
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'ok', friends: [], updatedAt: null });
+    renderAt('/library', <TopBar overlay={false} onOpenSearch={() => undefined} />);
+    await screen.findByRole('button', { name: /^Amis Steam/ });
+    const link = within(screen.getByRole('navigation', { name: 'Navigation' })).getByRole('link', { name: 'Amis' });
+    expect(link.className.split(/\s+/)).toEqual(expect.arrayContaining(['hidden', 'xl:inline-block']));
+  });
+});
+
 describe.each(NAVS)('entrée « Amis » dans %s', (_where, ui) => {
   it('shows when Steam is not configured: the page is where friends from other platforms are added', async () => {
     friendsState('unconfigured');

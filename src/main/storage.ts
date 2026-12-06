@@ -91,12 +91,20 @@ export class Storage {
     await rename(tmp, file);
   }
 
-  private async readJson(file: string): Promise<unknown> {
+  /**
+   * `keepDamaged` (données perso) : un fichier présent mais illisible est copié en `<fichier>.bak` avant d'être
+   * remplacé par la prochaine écriture, comme secrets.bin — sinon tout ce qu'il contenait serait perdu pour de bon.
+   */
+  private async readJson(file: string, keepDamaged = false): Promise<unknown> {
     const buf = await this.read(file);
     if (!buf) return null;
     try {
       return JSON.parse(buf.toString('utf8'));
     } catch {
+      if (keepDamaged && buf.toString('utf8').trim()) {
+        await copyFile(file, `${file}.bak`).catch(() => undefined);
+        console.warn(`[storage] ${path.basename(file)} illisible : copie gardée dans ${path.basename(file)}.bak`);
+      }
       return null;
     }
   }
@@ -133,7 +141,7 @@ export class Storage {
   }
 
   async readUserData(): Promise<UserData> {
-    const v = await this.readJson(path.join(this.dir, 'user-data.json'));
+    const v = await this.readJson(path.join(this.dir, 'user-data.json'), true);
     const o = isObject(v) ? v : {};
     const collections: Record<string, string[]> = {};
     if (isObject(o.collections)) {
@@ -233,7 +241,7 @@ export class Storage {
   }
 
   async readHistory(): Promise<PlaytimeHistory> {
-    const v = await this.readJson(path.join(this.dir, 'history.json'));
+    const v = await this.readJson(path.join(this.dir, 'history.json'), true);
     const o = isObject(v) ? v : {};
     const lastSeen: Record<string, number> = {};
     if (isObject(o.lastSeen)) {

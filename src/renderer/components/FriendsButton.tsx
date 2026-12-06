@@ -194,6 +194,11 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
 }
 
 /** Bouton « 👥 N en jeu » de la barre du haut et sa liste d'amis (spec 2026-11-29-friends-design §5.4). */
+/** Le bouton « Amis Steam » de la barre du haut est affiché (Steam configuré, amis non coupés). */
+export function hasSteamFriendsButton(snap: FriendsSnapshot | undefined): snap is FriendsSnapshot {
+  return !!snap && snap.state !== 'disabled' && snap.state !== 'unconfigured';
+}
+
 export function FriendsButton({ className = '' }: { className?: string }) {
   const { data: snap } = useFriends();
   const [open, setOpen] = useState(false);
@@ -216,7 +221,7 @@ export function FriendsButton({ className = '' }: { className?: string }) {
     };
   }, [open]);
 
-  if (!snap || snap.state === 'disabled' || snap.state === 'unconfigured') return null;
+  if (!hasSteamFriendsButton(snap)) return null;
   const label = snap.state === 'ok' ? friendsPillLabel(snap.friends) : null;
   const inGame = snap.friends.some((f) => f.status === 'ingame');
 

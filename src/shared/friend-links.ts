@@ -49,14 +49,19 @@ export function checkAccount(p: FriendAccountPlatform, raw: unknown): { id: stri
     case 'steam':
       return !bad && (/^\d{17}$/.test(s) || /^demo-[a-z0-9-]{1,30}$/.test(s)) ? { id: s } : { error: 'Compte Steam invalide.' };
     case 'riot': {
+      // Règles de Riot : pseudo de 3 à 16 caractères, tag de 3 à 5 lettres ou chiffres ; le message dit ce qui coince.
       const parts = s.split('#').map((x) => x.trim());
-      const ok = !bad && parts.length === 2 && RIOT_NAME.test(parts[0]) && RIOT_TAG.test(parts[1]);
-      return ok ? { id: `${parts[0]}#${parts[1]}` } : { error: 'Un Riot ID s’écrit Pseudo#TAG (ex. Karim#EUW).' };
+      if (bad || parts.length !== 2) return { error: 'Un Riot ID s’écrit Pseudo#TAG (ex. Karim#EUW).' };
+      if (!RIOT_NAME.test(parts[0])) return { error: 'Le pseudo d’un Riot ID (avant le #) fait 3 à 16 caractères (ex. Karim#EUW).' };
+      if (!RIOT_TAG.test(parts[1])) return { error: 'Le tag d’un Riot ID (après le #) fait 3 à 5 lettres ou chiffres (ex. Karim#EUW).' };
+      return { id: `${parts[0]}#${parts[1]}` };
     }
     case 'battlenet': {
-      const parts = s.split('#');
-      const ok = !bad && parts.length === 2 && BNET_NAME.test(parts[0]) && /^\d{4,6}$/.test(parts[1]);
-      return ok ? { id: s } : { error: 'Un BattleTag s’écrit Pseudo#1234 (ex. Karim#2194).' };
+      const parts = s.split('#').map((x) => x.trim());
+      if (bad || parts.length !== 2) return { error: 'Un BattleTag s’écrit Pseudo#1234 (ex. Karim#2194).' };
+      if (!BNET_NAME.test(parts[0])) return { error: 'Le pseudo d’un BattleTag (avant le #) fait 2 à 12 lettres ou chiffres, sans espace (ex. Karim#2194).' };
+      if (!/^\d{4,6}$/.test(parts[1])) return { error: 'Le numéro d’un BattleTag (après le #) fait 4 à 6 chiffres (ex. Karim#2194).' };
+      return { id: `${parts[0]}#${parts[1]}` };
     }
     default:
       return !bad && chars(s) >= 2 && chars(s) <= 32 ? { id: s } : { error: `${RULES[p].label} : de 2 à 32 caractères.` };
@@ -72,7 +77,9 @@ export function sameAccount(a: FriendAccount, b: FriendAccount): boolean {
 
 function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  const s = raw.normalize('NFC').replace(/\s+/g, ' ').replace(/\p{Cc}/gu, '').trim();
+  // Caractères de contrôle retirés avant de réduire les espaces : « a \u0007 b » donne « a b », pas « a  b »
+  // (sinon un second nettoyage changerait encore le nom, et la synchro le verrait modifié).
+  const s = raw.normalize('NFC').replace(/(?!\s)\p{Cc}/gu, '').replace(/\s+/g, ' ').trim();
   return [...s].slice(0, MAX_NAME).join('').trim();
 }
 
