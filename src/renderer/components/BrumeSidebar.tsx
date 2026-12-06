@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, Heart, Home, Library, Settings, Tag, Tv, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
+import { isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
@@ -16,10 +16,9 @@ export function BrumeSidebar() {
   const navigate = useNavigate();
   const { data } = useLibrary();
   const { data: settings } = useSettings();
-  const { data: friendsSnap } = useFriends();
   const { data: wishlistSnap } = useWishlist();
   const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
-  const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
+  const friendsOn = useFriendsNavOn();
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
@@ -89,7 +88,7 @@ export function BrumeSidebar() {
             <span>Statistiques</span>
           </NavLink>
           {friendsOn && (
-            <NavLink to="/friends" className={itemCls(pathname.startsWith('/friend'))}>
+            <NavLink to="/friends" className={itemCls(isFriendsPath(pathname))}>
               <Users size={16} aria-hidden />
               <span>Amis</span>
             </NavLink>

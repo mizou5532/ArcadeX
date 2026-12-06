@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { checkAccount } from '../../src/shared/friend-links';
+import { demoFriendLinks } from '../../src/shared/demo-friends';
 import { api } from '../../src/renderer/bridge';
-import FriendsHub from '../../src/renderer/pages/FriendsHub';
+import FriendsHub, { IGNORED_SUGGESTIONS_KEY } from '../../src/renderer/pages/FriendsHub';
 import { timeAgo } from '../../src/renderer/components/FriendActivity';
+
+/** Page de destination d'une fiche : affiche l'identifiant décodé. */
+function CardPage() {
+  return <p data-testid="card-page">{useParams().id}</p>;
+}
 
 function renderHub() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -16,11 +23,17 @@ function renderHub() {
       <MemoryRouter initialEntries={['/friends']}>
         <Routes>
           <Route path="/friends" element={<FriendsHub />} />
+          <Route path="/ami/:id" element={<CardPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+beforeEach(async () => {
+  localStorage.clear();
+  await api.setFriendLinks(demoFriendLinks());
+});
 
 afterEach(() => {
   cleanup();
@@ -75,6 +88,230 @@ describe('page « Tes amis »', () => {
     expect(within(feed).getAllByRole('listitem')).toHaveLength(15);
     await userEvent.click(within(feed).getByRole('button', { name: 'Voir les 5 autres' }));
     expect(within(feed).getAllByRole('listitem')).toHaveLength(20);
+  });
+});
+
+describe('amis des autres plateformes', () => {
+  async function openAddForm() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un ami' }));
+    return screen.getByRole('region', { name: 'Ajouter un ami' });
+  }
+
+  it('adds a friend with a first account and opens the new card', async () => {
+    renderHub();
+    const form = await openAddForm();
+    await userEvent.type(within(form).getByLabelText('Nom'), '  Léa  ');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), ' Léa #EUW ');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    const page = await screen.findByTestId('card-page');
+    const lea = (await api.getFriendLinks()).find((p) => p.name === 'Léa');
+    expect(lea?.accounts).toEqual([{ platform: 'riot', id: 'Léa#EUW' }]);
+    expect(page).toHaveTextContent(lea!.id);
+  });
+
+  it('never offers Steam in the form', async () => {
+    renderHub();
+    const form = await openAddForm();
+    const options = within(within(form).getByLabelText('Plateforme')).getAllByRole('option').map((o) => o.textContent);
+    expect(options).not.toContain('Steam');
+    expect(options).toContain('Riot Games');
+  });
+
+  it('asks for a name', async () => {
+    renderHub();
+    const form = await openAddForm();
+    expect(within(form).getByLabelText('Nom')).toHaveFocus();
+    await userEvent.type(within(form).getByLabelText('Nom'), '   ');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), 'Léa#EUW');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Donne-lui un nom.');
+    expect(await api.getFriendLinks()).toHaveLength(6);
+  });
+
+  it('explains a malformed identifier', async () => {
+    renderHub();
+    const form = await openAddForm();
+    await userEvent.type(within(form).getByLabelText('Nom'), 'Léa');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), 'Lea');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent((checkAccount('riot', 'Lea') as { error: string }).error);
+  });
+
+  it("refuses an account already on someone's card", async () => {
+    renderHub();
+    const form = await openAddForm();
+    await userEvent.type(within(form).getByLabelText('Nom'), 'Karim bis');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), 'karim#euw');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Ce compte est déjà associé à Karim.');
+    expect(screen.queryByTestId('card-page')).not.toBeInTheDocument();
+    expect(await api.getFriendLinks()).toEqual(demoFriendLinks());
+  });
+
+  it('refuses a 301st friend', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      id: `ami:${i.toString(16).padStart(12, '0')}`,
+      name: `Ami ${i}`,
+      accounts: [{ platform: 'gog' as const, id: `joueur_${i}` }],
+      createdAt: '2026-11-01T20:00:00.000Z',
+    }));
+    await api.setFriendLinks(many);
+    renderHub();
+    await screen.findByRole('heading', { name: 'Sur d’autres plateformes (300)' });
+    const form = await openAddForm();
+    await userEvent.type(within(form).getByLabelText('Nom'), 'Léa');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), 'Léa#EUW');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    expect(within(form).getByRole('alert')).toHaveTextContent('Tu as déjà 300 amis enregistrés : retire une fiche pour en ajouter une.');
+    expect(await api.getFriendLinks()).toHaveLength(300);
+  });
+
+  it('says so when the new friend cannot be saved', async () => {
+    vi.spyOn(api, 'setFriendLinks').mockRejectedValue(new Error('disque plein'));
+    renderHub();
+    const form = await openAddForm();
+    await userEvent.type(within(form).getByLabelText('Nom'), 'Léa');
+    await userEvent.selectOptions(within(form).getByLabelText('Plateforme'), 'riot');
+    await userEvent.type(within(form).getByLabelText('Riot ID'), 'Léa#EUW');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent('Impossible d’enregistrer cet ami. Réessaie.');
+    expect(screen.queryByTestId('card-page')).not.toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Ajouter' })).toBeEnabled();
+  });
+
+  it('closes the form on « Annuler »', async () => {
+    renderHub();
+    const form = await openAddForm();
+    expect(screen.queryByRole('button', { name: 'Ajouter un ami' })).not.toBeInTheDocument();
+    await userEvent.click(within(form).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('region', { name: 'Ajouter un ami' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ajouter un ami' })).toBeInTheDocument();
+  });
+
+  it('lists the friends who are not Steam friends, with their platforms', async () => {
+    renderHub();
+    const others = await screen.findByRole('region', { name: 'Sur d’autres plateformes' });
+    expect(within(others).getByRole('heading', { name: 'Sur d’autres plateformes (3)' })).toBeInTheDocument();
+    const cards = within(others).getAllByRole('link');
+    expect(cards.map((c) => c.getAttribute('href'))).toEqual(['/ami/ami%3Ade0000000005', '/ami/ami%3Ade0000000004', '/ami/ami%3Ade0000000006']);
+    expect(cards[1]).toHaveTextContent('Mehdi');
+    expect(within(cards[1]).getByText('Riot Games')).toBeInTheDocument();
+    expect(within(cards[1]).getByText('Ubisoft Connect')).toBeInTheDocument();
+  });
+
+  it("shows a Steam friend's other platforms on his card", async () => {
+    renderHub();
+    const all = await screen.findByRole('region', { name: 'Tous tes amis' });
+    const karim = within(all).getByRole('link', { name: /Karim/ });
+    expect(within(karim).getByText('Riot Games')).toBeInTheDocument();
+    expect(within(karim).getByText('Battle.net')).toBeInTheDocument();
+    expect(within(karim).queryByText('Steam')).not.toBeInTheDocument();
+    const ines = within(all).getByRole('link', { name: /Inès/ });
+    expect(within(ines).queryByText('Riot Games')).not.toBeInTheDocument();
+  });
+
+  it('links a card to the Steam friend with the same name', async () => {
+    renderHub();
+    const same = await screen.findByRole('region', { name: 'Même personne ?' });
+    expect(within(same).getAllByRole('listitem')).toHaveLength(1);
+    await userEvent.click(within(same).getByRole('button', { name: /^Associer Nora/ }));
+    await screen.findByRole('heading', { name: 'Sur d’autres plateformes (2)' });
+    expect(screen.queryByRole('region', { name: 'Même personne ?' })).not.toBeInTheDocument();
+    const nora = (await api.getFriendLinks()).find((p) => p.id === 'ami:de0000000006');
+    expect(nora?.accounts).toEqual([{ platform: 'ea', id: 'NoraEA' }, { platform: 'steam', id: 'demo-nora' }]);
+    const all = screen.getByRole('region', { name: 'Tous tes amis' });
+    expect(within(within(all).getByRole('link', { name: /Nora/ })).getByText('EA app')).toBeInTheDocument();
+  });
+
+  it('remembers an ignored suggestion on this computer', async () => {
+    renderHub();
+    const same = await screen.findByRole('region', { name: 'Même personne ?' });
+    await userEvent.click(within(same).getByRole('button', { name: /^Ignorer/ }));
+    expect(screen.queryByRole('region', { name: 'Même personne ?' })).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(IGNORED_SUGGESTIONS_KEY) ?? '[]')).toEqual(['ami:de0000000006|demo-nora']);
+    cleanup();
+    renderHub();
+    await screen.findByRole('region', { name: 'Tous tes amis' });
+    expect(screen.queryByRole('region', { name: 'Même personne ?' })).not.toBeInTheDocument();
+    expect((await api.getFriendLinks()).find((p) => p.id === 'ami:de0000000006')?.accounts).toEqual([{ platform: 'ea', id: 'NoraEA' }]);
+  });
+
+  it('keeps the last 200 ignored suggestions', async () => {
+    const old = Array.from({ length: 200 }, (_, i) => `ami:old${i}|demo-x`);
+    localStorage.setItem(IGNORED_SUGGESTIONS_KEY, JSON.stringify(old));
+    renderHub();
+    const same = await screen.findByRole('region', { name: 'Même personne ?' });
+    await userEvent.click(within(same).getByRole('button', { name: /^Ignorer/ }));
+    const kept: string[] = JSON.parse(localStorage.getItem(IGNORED_SUGGESTIONS_KEY) ?? '[]');
+    expect(kept).toHaveLength(200);
+    expect(kept[0]).toBe('ami:old1|demo-x');
+    expect(kept.at(-1)).toBe('ami:de0000000006|demo-nora');
+  });
+
+  it('survives a damaged list of ignored suggestions', async () => {
+    localStorage.setItem(IGNORED_SUGGESTIONS_KEY, '{oops');
+    renderHub();
+    expect(await screen.findByRole('region', { name: 'Même personne ?' })).toBeInTheDocument();
+  });
+
+  it('counts friends per platform', async () => {
+    renderHub();
+    const summary = await screen.findByRole('region', { name: 'Tes amis par plateforme' });
+    await within(summary).findByText('Steam');
+    expect(within(summary).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Steam 7',
+      'Epic Games 2',
+      'Xbox 1',
+      'Riot Games 2',
+      'Battle.net 2',
+      'Ubisoft Connect 1',
+      'EA app 1',
+      'GOG 1',
+    ]);
+  });
+
+  it('works without Steam: Steam message, every card under other platforms, adding still possible', async () => {
+    vi.spyOn(api, 'getFriendsOverview').mockResolvedValue({ status: 'unavailable', friends: [], events: [] });
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'unconfigured', friends: [], updatedAt: null });
+    renderHub();
+    expect(await screen.findByText(/Amis indisponibles/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sur d’autres plateformes (6)' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Même personne ?' })).not.toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Tes amis par plateforme' });
+    expect(within(summary).getAllByRole('listitem')[0]).toHaveTextContent('Steam 3');
+    const form = await openAddForm();
+    expect(within(form).getByLabelText('Nom')).toBeInTheDocument();
+  });
+
+  it('keeps cards with a Steam account out of « other platforms » while Steam friends load', async () => {
+    vi.spyOn(api, 'getFriendsOverview').mockResolvedValue({ status: 'loading', friends: [], events: [] });
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'loading', friends: [], updatedAt: null });
+    renderHub();
+    expect(await screen.findByText(/Chargement de tes amis/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sur d’autres plateformes (3)' })).toBeInTheDocument();
+  });
+
+  it('never lists a friend shown among the Steam friends a second time', async () => {
+    // La liste en direct est en erreur, l'aperçu (plus ancien) a encore les amis Steam.
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'error', friends: [], updatedAt: null });
+    renderHub();
+    const all = await screen.findByRole('region', { name: 'Tous tes amis' });
+    expect(within(all).getByRole('link', { name: /Karim/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sur d’autres plateformes (3)' })).toBeInTheDocument();
+    const summary = screen.getByRole('region', { name: 'Tes amis par plateforme' });
+    expect(within(summary).getAllByRole('listitem')[0]).toHaveTextContent('Steam 7');
+  });
+
+  it('invites to add a friend when no card exists yet', async () => {
+    await api.setFriendLinks([]);
+    renderHub();
+    const others = await screen.findByRole('region', { name: 'Sur d’autres plateformes' });
+    expect(within(others).getByText(/Ajoute un ami avec son pseudo/)).toBeInTheDocument();
   });
 });
 

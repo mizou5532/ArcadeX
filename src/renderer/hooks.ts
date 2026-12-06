@@ -201,3 +201,16 @@ export const gamePath = (id: string) => `/game/${encodeURIComponent(id)}`;
 export const friendPath = (steamId: string) => `/friend/${encodeURIComponent(steamId)}`;
 /** Fiche d'un ami multi-plateformes (`ami:<12 hex>`). */
 export const personPath = (id: string) => `/ami/${encodeURIComponent(id)}`;
+
+/** Pages de la section Amis : la page Amis, le profil Steam d'un ami, la fiche d'un ami. */
+export const isFriendsPath = (pathname: string): boolean => pathname.startsWith('/friend') || pathname.startsWith('/ami/');
+
+/**
+ * Entrée « Amis » de la navigation : la page sert aussi aux amis des autres plateformes, même sans Steam
+ * configuré ; elle se cache seulement quand les amis Steam sont désactivés et qu'aucune fiche d'ami n'existe.
+ */
+export function useFriendsNavOn(): boolean {
+  const { data: snap } = useFriends();
+  const { data: links } = useFriendLinks();
+  return !!snap && (snap.state !== 'disabled' || (links?.length ?? 0) > 0);
+}

@@ -9,6 +9,7 @@ import {
   checkAccount,
   FRIEND_PLATFORMS,
   MAX_ACCOUNTS,
+  MAX_NAME,
   personOfSteam,
   platformsInCommon,
   playTogether,
@@ -80,11 +81,48 @@ function AccountRow({ account, onRemove }: { account: FriendAccount; onRemove?: 
   );
 }
 
+/** Avatar d'une fiche d'ami : son initiale (une fiche n'a pas de photo). */
+export function PersonInitial({ name, className }: { name: string; className: string }) {
+  return (
+    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full bg-fg/[.08] font-display font-extrabold text-text ${className}`}>
+      {[...name][0]?.toUpperCase() ?? '?'}
+    </span>
+  );
+}
+
+/** Logos de plateformes, nommés pour les lecteurs d'écran (cartes d'amis, en-tête d'une fiche). */
+export function PlatformLogos({ platforms, size = 14 }: { platforms: readonly Platform[]; size?: number }) {
+  return (
+    <>
+      {platforms.map((p) => (
+        <span key={p} title={platformName(p)} style={{ color: platformColor(p) }} className="inline-flex">
+          <PlatformIcon platform={p} size={size} />
+          <span className="sr-only">{platformName(p)}</span>
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
- * Formulaire « Associer un compte » : plateforme, identifiant (aide et exemple propres à la plateforme),
- * erreur en clair. `onAdd` rend un message d'erreur, ou null si c'est enregistré.
+ * Formulaire d'un compte d'ami : plateforme, identifiant (aide et exemple propres à la plateforme), erreur en
+ * clair ; avec `withName`, le nom de l'ami d'abord (« Ajouter un ami »). `onSubmit` rend un message d'erreur,
+ * ou null si c'est enregistré.
  */
-function AddAccountForm({ taken, onAdd, onCancel }: { taken: readonly FriendAccountPlatform[]; onAdd: (a: FriendAccount) => Promise<string | null>; onCancel: () => void }) {
+export function AccountForm({
+  taken = [],
+  withName = false,
+  submitLabel,
+  onSubmit,
+  onCancel,
+}: {
+  taken?: readonly FriendAccountPlatform[];
+  withName?: boolean;
+  submitLabel: string;
+  onSubmit: (a: FriendAccount, name: string) => Promise<string | null>;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState('');
   const [platform, setPlatform] = useState<FriendAccountPlatform>(() => TYPED_PLATFORMS.find((p) => !taken.includes(p)) ?? TYPED_PLATFORMS[0]);
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -94,20 +132,42 @@ function AddAccountForm({ taken, onAdd, onCancel }: { taken: readonly FriendAcco
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (withName && !name.trim()) {
+      setError('Donne-lui un nom.');
+      return;
+    }
     const checked = checkAccount(platform, value);
     if ('error' in checked) {
       setError(checked.error);
       return;
     }
     setBusy(true);
-    const problem = await onAdd({ platform, id: checked.id });
+    const problem = await onSubmit({ platform, id: checked.id }, name);
     setBusy(false);
     if (problem) setError(problem);
   };
 
+  const field = 'h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text';
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-2 rounded-2xl bg-fg/[.04] p-4">
       <div className="flex flex-wrap items-end gap-3">
+        {withName && (
+          <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs font-semibold text-subtle">
+            Nom
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              placeholder="Son prénom ou son pseudo"
+              maxLength={MAX_NAME}
+              autoComplete="off"
+              autoFocus
+              className={field}
+            />
+          </label>
+        )}
         <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
           Plateforme
           <select
@@ -116,7 +176,7 @@ function AddAccountForm({ taken, onAdd, onCancel }: { taken: readonly FriendAcco
               setPlatform(e.target.value as FriendAccountPlatform);
               setError(null);
             }}
-            className="h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text"
+            className={field}
           >
             {TYPED_PLATFORMS.map((p) => (
               <option key={p} value={p}>
@@ -138,11 +198,11 @@ function AddAccountForm({ taken, onAdd, onCancel }: { taken: readonly FriendAcco
             maxLength={80}
             spellCheck={false}
             autoComplete="off"
-            className="h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text"
+            className={field}
           />
         </label>
         <button type="submit" disabled={busy} className="h-10 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:opacity-60">
-          Associer
+          {submitLabel}
         </button>
         <button type="button" onClick={onCancel} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
           Annuler
@@ -217,7 +277,7 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
         </ul>
       )}
       {full && <p className={MUTED}>{MAX_ACCOUNTS} comptes au plus par ami.</p>}
-      {adding && <AddAccountForm taken={accounts.map((a) => a.platform)} onAdd={add} onCancel={() => setAdding(false)} />}
+      {adding && <AccountForm taken={accounts.map((a) => a.platform)} submitLabel="Associer" onSubmit={add} onCancel={() => setAdding(false)} />}
       {!adding && accounts.length <= 1 && (
         <p className={MUTED}>Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.</p>
       )}

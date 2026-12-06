@@ -2,10 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { linkToSteam, removePerson, sameNameSuggestions } from '@shared/friend-links';
-import { platformColor, platformName } from '@shared/platforms';
 import type { FriendPresence, LinkedFriend } from '@shared/types';
-import { FriendAccountsCard, TogetherCard } from '../components/FriendAccounts';
-import { PlatformIcon } from '../components/PlatformBadge';
+import { FriendAccountsCard, PersonInitial, PlatformLogos, TogetherCard } from '../components/FriendAccounts';
 import { CARD, H2, MUTED, ProfileCard } from '../components/ProfileCard';
 import { friendPath, useFriendLinks, useFriends, useSetFriendLinks } from '../hooks';
 import { emitToast } from '../toast';
@@ -99,18 +97,11 @@ function PersonHeader({ person, links }: { person: LinkedFriend; links: LinkedFr
 
   return (
     <header className="flex flex-wrap items-center gap-5 rounded-[22px] border border-fg/[.06] bg-surface p-[26px]">
-      <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-full bg-fg/[.08] font-display text-2xl font-extrabold text-text">
-        {[...person.name][0]?.toUpperCase() ?? '?'}
-      </span>
+      <PersonInitial name={person.name} className="size-16 text-2xl" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <h1 className="m-0 truncate font-display text-3xl font-extrabold">{person.name}</h1>
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-subtle">
-          {platforms.map((p) => (
-            <span key={p} title={platformName(p)} style={{ color: platformColor(p) }} className="inline-flex">
-              <PlatformIcon platform={p} size={15} />
-              <span className="sr-only">{platformName(p)}</span>
-            </span>
-          ))}
+          <PlatformLogos platforms={platforms} size={15} />
           <span>
             Ami sur {platforms.length} plateforme{platforms.length > 1 ? 's' : ''}
           </span>

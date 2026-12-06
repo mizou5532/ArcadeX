@@ -5,7 +5,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
-import { gamePath, useFriends, useLibrary, useSettings, useWishlist } from '../hooks';
+import { gamePath, isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
 import { AppUpdatePill } from './AppUpdatePill';
@@ -97,11 +97,10 @@ export function TopBar({
   // L'accueil a son propre bouton : « Bibliothèque » n'y est pas sélectionnée (n° 6).
   const libraryActive = pathname.startsWith('/library') || pathname.startsWith('/game/');
   const persona = settings?.steam.personaName || 'Mon profil';
-  const { data: friendsSnap } = useFriends();
   const { data: wishlistSnap } = useWishlist();
   const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
-  const friendsOn = !!friendsSnap && friendsSnap.state !== 'disabled' && friendsSnap.state !== 'unconfigured';
-  const friendsActive = pathname.startsWith('/friend');
+  const friendsOn = useFriendsNavOn();
+  const friendsActive = isFriendsPath(pathname);
 
   const pill = (active: boolean) =>
     `rounded-full px-[18px] py-2.5 text-sm no-drag ${
