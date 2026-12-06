@@ -212,6 +212,37 @@ describe('registerIpc — jeux des connecteurs', () => {
     expect(service.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("n'attend qu'une fois la première lecture, même quand elle échoue", async () => {
+    // Lecture en échec : l'état reste vide. La carte des Réglages relit l'état à chaque changement de la bibliothèque,
+    // et chaque actualisation en annonce un : relancer une actualisation à chaque appel tournerait en boucle.
+    const service = storeService();
+    service.refresh.mockImplementation(() => service.snapshot());
+    registerStores(service);
+    expect(await call('getStoreStatus')).toEqual([]);
+    expect(await call('getStoreStatus')).toEqual([]);
+    expect(await call('getStoreStatus')).toEqual([]);
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('fait attendre la première lecture à chaque appel qui arrive pendant elle', async () => {
+    const service = storeService();
+    let finish: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => (finish = resolve));
+    service.refresh.mockImplementation(async () => {
+      await done;
+      service.storeStatus.mockReturnValue(STATUS);
+      return service.snapshot();
+    });
+    registerStores(service);
+    const first = call('getStoreStatus');
+    const second = call('getStoreStatus');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    finish();
+    expect(await first).toEqual(STATUS);
+    expect(await second).toEqual(STATUS);
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('ajoute un jeu choisi dans la boîte de dialogue, avec la cible de son raccourci', async () => {
     const service = storeService();
     const { manual } = registerStores(service);

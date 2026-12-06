@@ -132,6 +132,8 @@ export function registerIpc(
 
   /** Fichiers choisis dans la boîte « Ajouter un jeu… » : seuls eux peuvent devenir des jeux. */
   const chosenFiles = new Set<string>();
+  // Première lecture des connecteurs, attendue une seule fois (voir getStoreStatus).
+  let storesFirstLoad: Promise<unknown> | null = null;
 
   const emptyWishlist = { items: [], settings: { defaultDiscountThreshold: 50 }, updatedAt: null, alertCount: 0 };
 
@@ -241,8 +243,10 @@ export function registerIpc(
       await shell.openExternal(url);
     },
     getStoreStatus: async () => {
-      // Avant la première lecture des connecteurs (démarrage), on attend l'actualisation qui les lit.
-      if (!(await service.snapshot()).demo && service.storeStatus().length === 0) await service.refresh();
+      // Avant la première lecture des connecteurs (démarrage), on attend l'actualisation qui les lit, une seule fois :
+      // si elle échoue, l'état reste vide, et une actualisation par appel tournerait en boucle (chacune annonce un
+      // changement de la bibliothèque, qui fait relire l'état par la carte des Réglages).
+      if (!(await service.snapshot()).demo && service.storeStatus().length === 0) await (storesFirstLoad ??= service.refresh());
       return service.storeStatus();
     },
     setStoreEnabled: async (platform, enabled) => {
