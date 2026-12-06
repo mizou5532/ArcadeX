@@ -10,6 +10,10 @@ export function actionErrorMessage(e: unknown): string {
   if (e instanceof Error && e.message === 'windows-only') return 'Ce jeu n’existe que sur Windows : lance-le depuis ton PC.';
   if (e instanceof Error && e.message === 'steam-game-running') return 'Un jeu Steam est en cours : ferme-le avant de redémarrer Steam.';
   if (e instanceof Error && e.message === 'steam-missing') return 'Steam est introuvable sur cet ordinateur.';
+  if (e instanceof Error && e.message === 'no-launch') return 'ArcadeX ne peut pas faire cette action pour ce jeu : passe par son lanceur.';
+  if (e instanceof Error && e.message === 'launch-refused') return 'Lancement refusé : la commande enregistrée pour ce jeu n’est pas sûre. Actualise la bibliothèque.';
+  if (e instanceof Error && e.message === 'no-store') return 'Aucune page boutique connue pour ce jeu.';
+  if (e instanceof Error && e.message === 'manual-path-refused') return 'Ce fichier ne peut pas être ajouté : choisis un programme, un raccourci ou une application.';
   return e instanceof Error && e.message === 'demo' ? DEMO_MESSAGE : "L'action a échoué. Réessaie.";
 }
 

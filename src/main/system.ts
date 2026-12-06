@@ -26,6 +26,11 @@ function cleanStores(raw: unknown): Partial<Record<StorePlatform, boolean>> | un
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Connecteur activé dans les Réglages (oui par défaut). */
+export function storeEnabled(prefs: Pick<SystemPrefs, 'stores'>, p: StorePlatform): boolean {
+  return prefs.stores?.[p] !== false;
+}
+
 export function playArgFrom(argv: readonly string[]): string | null {
   for (const a of argv) {
     if (!a.startsWith(PLAY_ARG)) continue;

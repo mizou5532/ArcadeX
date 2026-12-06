@@ -378,6 +378,14 @@ export interface SteammmApi {
   update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
+  /** N° 74 : connecteurs (« Autres plateformes ») : état de chaque plateforme, activation, jeux ajoutés à la main. */
+  getStoreStatus(): Promise<StoreStatus[]>;
+  setStoreEnabled(platform: StorePlatform, enabled: boolean): Promise<StoreStatus[]>;
+  /** Boîte « Ajouter un jeu… » : fichier choisi et titre proposé (null : annulé). */
+  chooseManualGame(): Promise<{ path: string; title: string } | null>;
+  /** N'accepte qu'un fichier choisi par `chooseManualGame` (« manual-path-refused » sinon). */
+  addManualGame(input: { title: string; path: string }): Promise<void>;
+  removeManualGame(id: string): Promise<void>;
   setFavorite(id: string, favorite: boolean): Promise<void>; setHidden(id: string, hidden: boolean): Promise<void>; setCollections(id: string, collections: string[]): Promise<void>;
   /** N° 40 : statut personnel, note sur 5 et notes libres par jeu. */
   setGameNote(id: string, patch: GameUserNote): Promise<void>;

@@ -1,7 +1,8 @@
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
-import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
+import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
+import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
+import { isStorePlatform } from '@shared/platforms';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
@@ -19,6 +20,18 @@ import type { ItadLowService } from './itad';
 import type { SaveBackupService } from './saves';
 import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
+import { storeLaunchCommand } from './stores/launch';
+import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
+
+/** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
+export interface StoresIpc {
+  /** Exécute une commande déjà vérifiée (adresse de lanceur, programme détaché, raccourci). */
+  run(cmd: LaunchCommand): Promise<void>;
+  manual: Pick<ManualGamesStore, 'add' | 'remove'>;
+  platform: NodeJS.Platform;
+}
+
+const MANUAL_ID = /^manual:[0-9a-f]{12}$/;
 
 type Handlers = { [K in keyof SteammmApi as ReturnType<SteammmApi[K]> extends Promise<unknown> ? K : never]: SteammmApi[K] };
 
@@ -96,15 +109,29 @@ export function registerIpc(
   itad?: ItadLowService,
   saves?: SaveBackupService,
   diagnostics?: DiagnosticsService,
+  stores?: StoresIpc,
 ): void {
-  const launch = async (id: string, action: LaunchAction): Promise<void> => {
-    const game = await service.game(id);
+  const notDemo = async (): Promise<void> => {
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
+  };
+
+  const launch = async (id: string, action: LaunchAction): Promise<void> => {
+    const game = await service.game(id);
+    await notDemo();
     // Mac : un jeu Windows seulement ne peut ni s'installer ni se lancer (message côté rendu).
     if (process.platform === 'darwin' && (action === 'install' || action === 'play') && !game.installed && isMacCompatible(game) === false) throw new Error('windows-only');
+    // Connecteurs : la commande du jeu (revérifiée) part au lanceur, au programme ou au raccourci.
+    if (isStorePlatform(game.platform)) {
+      const cmd = storeLaunchCommand(game, action);
+      if (!stores) throw new Error('no-launch');
+      return stores.run(cmd);
+    }
     await shell.openExternal(launchUrl(game, action, { steamUpdate: system?.get().steamUpdateMode ?? 'direct' }));
   };
+
+  /** Fichiers choisis dans la boîte « Ajouter un jeu… » : seuls eux peuvent devenir des jeux. */
+  const chosenFiles = new Set<string>();
 
   const emptyWishlist = { items: [], settings: { defaultDiscountThreshold: 50 }, updatedAt: null, alertCount: 0 };
 
@@ -208,7 +235,70 @@ export function registerIpc(
     uninstall: (id) => launch(str(id), 'uninstall'),
     startSteam: () => shell.openExternal(STEAM_MAIN_URL),
     openSteamDownloads: () => shell.openExternal(STEAM_DOWNLOADS_URL),
-    openStorePage: async (id) => shell.openExternal(storeUrl(await service.game(str(id)))),
+    openStorePage: async (id) => {
+      const url = storeUrl(await service.game(str(id)));
+      if (!url) throw new Error('no-store');
+      await shell.openExternal(url);
+    },
+    getStoreStatus: async () => {
+      // Avant la première lecture des connecteurs (démarrage), on attend l'actualisation qui les lit.
+      if (!(await service.snapshot()).demo && service.storeStatus().length === 0) await service.refresh();
+      return service.storeStatus();
+    },
+    setStoreEnabled: async (platform, enabled) => {
+      if (!isStorePlatform(platform) || typeof enabled !== 'boolean') throw new Error('Argument invalide');
+      await notDemo();
+      if (!system) throw new Error('Non pris en charge');
+      await system.update({ stores: { [platform]: enabled } });
+      await service.refreshAfterSettingsChange();
+      return service.storeStatus();
+    },
+    chooseManualGame: async () => {
+      await notDemo();
+      if (!stores) return null;
+      const win = getWindow();
+      const opts: OpenDialogOptions = {
+        title: 'Ajouter un jeu',
+        properties: ['openFile'],
+        filters:
+          stores.platform === 'darwin'
+            ? [{ name: 'Applications', extensions: ['app'] }]
+            : [{ name: 'Programmes et raccourcis', extensions: ['exe', 'lnk', 'url'] }],
+      };
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+      const file = r.canceled ? undefined : r.filePaths[0];
+      if (!file) return null;
+      if (!isAllowedManualPath(file, stores.platform)) throw new Error('manual-path-refused');
+      chosenFiles.add(file);
+      return { path: file, title: titleFromPath(file) };
+    },
+    addManualGame: async (input) => {
+      if (typeof input !== 'object' || input === null) throw new Error('Argument invalide');
+      const { title, path: file } = input as unknown as Record<string, unknown>;
+      await notDemo();
+      if (!stores) throw new Error('Non pris en charge');
+      // Seul un fichier choisi par l'utilisateur dans la boîte de dialogue (déjà vérifié) peut devenir un jeu.
+      if (typeof file !== 'string' || !chosenFiles.has(file)) throw new Error('manual-path-refused');
+      // Raccourci Windows : son programme sert au suivi du temps de jeu (jamais à le lancer).
+      let target: string | undefined;
+      if (stores.platform === 'win32' && /\.lnk$/i.test(file)) {
+        try {
+          target = shell.readShortcutLink(file).target || undefined;
+        } catch {
+          target = undefined;
+        }
+      }
+      await stores.manual.add({ title: typeof title === 'string' ? title : '', path: file, ...(target ? { target } : {}) });
+      await service.refreshAfterSettingsChange();
+    },
+    removeManualGame: async (id) => {
+      const gid = str(id);
+      if (!MANUAL_ID.test(gid)) throw new Error('Argument invalide');
+      await notDemo();
+      if (!stores) throw new Error('Non pris en charge');
+      await stores.manual.remove(gid);
+      await service.refreshAfterSettingsChange();
+    },
     openFolder: async (id) => {
       const game = await service.game(str(id));
       if (!game.installPath) throw new Error("Ce jeu n'est pas installé.");

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { isAllowedLaunchUrl, runLaunchCommand, validateLaunchCommand, type LaunchDeps } from '../../../src/main/stores/launch';
+import { isAllowedLaunchUrl, runLaunchCommand, storeLaunchCommand, validateLaunchCommand, type LaunchDeps } from '../../../src/main/stores/launch';
 import { exeCommand, slugId, storeGame } from '../../../src/main/stores/game';
 
 describe('adresses de lancement autorisées', () => {
@@ -133,5 +133,23 @@ describe('jeu trouvé par un connecteur', () => {
     expect(exeCommand('C:\\Jeux\\x.exe')).toEqual({ exe: 'C:\\Jeux\\x.exe' });
     expect(exeCommand('C:\\Jeux\\x.exe', [])).toEqual({ exe: 'C:\\Jeux\\x.exe' });
     expect(exeCommand('C:\\Jeux\\x.exe', ['-a'], 'C:\\Jeux')).toEqual({ exe: 'C:\\Jeux\\x.exe', args: ['-a'], cwd: 'C:\\Jeux' });
+  });
+});
+
+describe('commande d’un jeu des connecteurs pour une action', () => {
+  const ac = storeGame('ubisoft', '13504', "Assassin's Creed Valhalla", {
+    launch: { play: { url: 'uplay://launch/13504/0' }, install: { url: 'uplay://install/13504' }, uninstall: { url: 'uplay://uninstall/13504' } },
+  });
+
+  it('prend la commande de l’action demandée, vérifiée', () => {
+    expect(storeLaunchCommand(ac, 'play')).toEqual({ url: 'uplay://launch/13504/0' });
+    expect(storeLaunchCommand(ac, 'install')).toEqual({ url: 'uplay://install/13504' });
+    expect(storeLaunchCommand(ac, 'uninstall')).toEqual({ url: 'uplay://uninstall/13504' });
+  });
+
+  it('rejette une action sans commande (« no-launch ») et une commande douteuse (« launch-refused »)', () => {
+    expect(() => storeLaunchCommand(ac, 'update')).toThrow(/^no-launch$/);
+    expect(() => storeLaunchCommand(storeGame('ea', 'x', 'X'), 'play')).toThrow(/^no-launch$/);
+    expect(() => storeLaunchCommand(storeGame('gog', '1', 'Y', { launch: { play: { exe: 'C:\\x.bat' } } }), 'play')).toThrow(/^launch-refused$/);
   });
 });

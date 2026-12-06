@@ -6,6 +6,7 @@ import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist
 const DEMO_SESSIONS = demoSessions();
 const DEMO_ACTIVITY = demoActivity();
 import { collectionInfos, renameInList } from '@shared/library';
+import { storeStatusFromGames } from '@shared/platforms';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
@@ -352,6 +353,18 @@ export function createDemoApi(): SteammmApi {
     startSteam: () => simulated('startSteam'),
     openSteamDownloads: () => simulated('openSteamDownloads'),
     openStorePage: (id) => simulated('openStorePage', id),
+    // N° 74 : connecteurs simulés d'après les jeux de démonstration.
+    getStoreStatus: async () => storeStatusFromGames(DEMO_GAMES),
+    setStoreEnabled: async (platform) => {
+      await simulated('setStoreEnabled', platform);
+      return storeStatusFromGames(DEMO_GAMES);
+    },
+    chooseManualGame: async () => {
+      await simulated('chooseManualGame');
+      return null;
+    },
+    addManualGame: (input) => simulated('addManualGame', input.path),
+    removeManualGame: (id) => simulated('removeManualGame', id),
     openFolder: (id) => simulated('openFolder', id),
     setFavorite: async (id, favorite) => {
       overrides.set(id, { ...current(id), favorite });

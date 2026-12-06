@@ -10,6 +10,7 @@ import {
   platformRank,
   PLATFORMS,
   STORE_PLATFORMS,
+  storeStatusFromGames,
 } from '@shared/platforms';
 
 describe('registre des plateformes', () => {
@@ -88,5 +89,16 @@ describe('registre des plateformes', () => {
     expect(installHint('epic')).toBe('Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.');
     expect(installHint('xbox')).toBe('L’appli Xbox va s’ouvrir pour installer le jeu.');
     expect(installHint('gog')).toBe('GOG Galaxy va s’ouvrir pour installer le jeu.');
+  });
+});
+
+describe('état des connecteurs déduit des jeux (mode démo)', () => {
+  it('compte les jeux de chaque plateforme, toutes activées', () => {
+    const g = (id: string) => ({ id, platform: id.split(':')[0] }) as never;
+    const status = storeStatusFromGames([g('steam:1'), g('riot:valorant'), g('riot:lol'), g('manual:0123456789ab')]);
+    expect(status.map((s) => s.platform)).toEqual([...STORE_PLATFORMS]);
+    expect(status.find((s) => s.platform === 'riot')).toEqual({ platform: 'riot', enabled: true, detected: true, games: 2 });
+    expect(status.find((s) => s.platform === 'xbox')).toEqual({ platform: 'xbox', enabled: true, detected: false, games: 0 });
+    expect(status.find((s) => s.platform === 'manual')).toEqual({ platform: 'manual', enabled: true, detected: true, games: 1 });
   });
 });

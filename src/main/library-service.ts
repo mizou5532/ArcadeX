@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
 import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
-import { isStorePlatform } from '@shared/platforms';
+import { isStorePlatform, storeStatusFromGames } from '@shared/platforms';
 import type {
   ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
@@ -589,8 +589,9 @@ export class LibraryService extends EventEmitter {
 
   // ---- library -----------------------------------------------------------------------------
 
-  /** Connecteurs : état de chaque plateforme à la dernière lecture (vide avant la première). */
+  /** Connecteurs : état de chaque plateforme à la dernière lecture (vide avant la première) ; démo : d'après ses jeux. */
   storeStatus(): StoreStatus[] {
+    if (this.isDemo) return storeStatusFromGames(this.demoGames);
     return this.stores.map((s) => ({ ...s }));
   }
 
@@ -670,6 +671,16 @@ export class LibraryService extends EventEmitter {
       await this.persistCache();
       this.emitChanged();
     }
+  }
+
+  /**
+   * Actualise avec les réglages actuels et attend la fin (connecteur activé ou coupé, jeu ajouté à la
+   * main) : une actualisation commencée avant le changement est d'abord attendue, jamais réutilisée.
+   */
+  async refreshAfterSettingsChange(): Promise<LibrarySnapshot> {
+    await this.init();
+    while (this.inflight) await this.inflight.catch(() => undefined);
+    return this.refresh();
   }
 
   /** Refresh after a settings change: never reuse a refresh started with the old settings. */

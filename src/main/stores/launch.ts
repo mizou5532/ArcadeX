@@ -1,4 +1,5 @@
-import type { LaunchCommand } from '@shared/types';
+import type { Game, LaunchCommand } from '@shared/types';
+import type { LaunchAction } from '../launcher';
 
 /**
  * Connecteurs : une commande de lancement est une donnée (gardée dans le cache de la
@@ -104,4 +105,16 @@ export async function runLaunchCommand(cmd: LaunchCommand, deps: LaunchDeps): Pr
       resolve();
     });
   });
+}
+
+/**
+ * Commande vérifiée d'un jeu des connecteurs pour une action : « no-launch » si le connecteur n'en donne
+ * pas (les mises à jour passent toujours par le lanceur), « launch-refused » si elle est douteuse.
+ */
+export function storeLaunchCommand(game: Pick<Game, 'launch'>, action: LaunchAction): LaunchCommand {
+  const raw = action === 'update' ? undefined : game.launch?.[action];
+  if (!raw) throw new Error('no-launch');
+  const cmd = validateLaunchCommand(raw);
+  if (!cmd) throw new Error('launch-refused');
+  return cmd;
 }

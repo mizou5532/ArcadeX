@@ -2,7 +2,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { STORE_PLATFORMS } from '@shared/platforms';
+import { DEMO_GAMES } from '@shared/demo';
+import { STORE_PLATFORMS, storeStatusFromGames } from '@shared/platforms';
 import type { Game, LibrarySnapshot, StorePlatform, StoreStatus } from '@shared/types';
 import type { IgdbClient } from '../../src/main/igdb/client';
 import { LibraryService, type LibraryDeps } from '../../src/main/library-service';
@@ -163,6 +164,43 @@ describe('bibliothèque : jeux des connecteurs', () => {
     expect(ids(await service.refresh())).toEqual(['riot:valorant']);
     res = scan([valorant(), forza()]);
     expect(find(await service.refresh(), FORZA)).toMatchObject({ favorite: true });
+  });
+});
+
+describe('bibliothèque : réglages des connecteurs', () => {
+  it('après un changement de réglage, attend l’actualisation en cours puis relit les connecteurs', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    let xboxOn = true;
+    const loadStores = vi.fn(async () => {
+      const on = xboxOn;
+      await gate;
+      return scan([forza()], on ? {} : { xbox: { enabled: false } });
+    });
+    const { service } = setup({ loadStores });
+    const first = service.refresh();
+    await vi.waitFor(() => expect(loadStores).toHaveBeenCalledTimes(1));
+    xboxOn = false;
+    let second: Promise<LibrarySnapshot>;
+    try {
+      second = service.refreshAfterSettingsChange();
+    } finally {
+      release(); // jamais d'actualisation bloquée, même si l'appel échoue
+    }
+    expect(ids(await first)).toEqual([FORZA]);
+    expect(ids(await second)).toEqual([]);
+    expect(loadStores).toHaveBeenCalledTimes(2);
+    expect(service.storeStatus().find((x) => x.platform === 'xbox')).toMatchObject({ enabled: false });
+  });
+
+  it('en mode démo, donne l’état des connecteurs d’après les jeux de démonstration', async () => {
+    const loadStores = vi.fn(async () => scan([valorant()]));
+    const { service } = setup({ forceDemo: true, loadStores });
+    await service.refresh();
+    expect(service.storeStatus()).toEqual(storeStatusFromGames(DEMO_GAMES));
+    expect(loadStores).not.toHaveBeenCalled();
   });
 });
 

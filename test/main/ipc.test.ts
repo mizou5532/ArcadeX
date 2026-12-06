@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Game, LibrarySnapshot } from '@shared/types';
+import type { Game, LaunchCommand, LibrarySnapshot, StoreStatus, SystemPrefs } from '@shared/types';
 
 const electron = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, ...args: unknown[]) => Promise<unknown>>(),
   openExternal: vi.fn(async () => undefined),
+  showOpenDialog: vi.fn(async (): Promise<{ canceled: boolean; filePaths: string[] }> => ({ canceled: true, filePaths: [] })),
+  readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
 }));
 
 vi.mock('electron', () => ({
@@ -12,7 +14,8 @@ vi.mock('electron', () => ({
     handle: (channel: string, fn: (e: unknown, ...args: unknown[]) => Promise<unknown>) => electron.handlers.set(channel, fn),
     on: () => undefined,
   },
-  shell: { openExternal: electron.openExternal, openPath: async () => '' },
+  dialog: { showOpenDialog: electron.showOpenDialog },
+  shell: { openExternal: electron.openExternal, openPath: async () => '', readShortcutLink: electron.readShortcutLink },
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
@@ -37,6 +40,8 @@ const call = (name: string, ...args: unknown[]) => electron.handlers.get(`steamm
 beforeEach(() => {
   electron.handlers.clear();
   electron.openExternal.mockClear();
+  electron.showOpenDialog.mockReset();
+  electron.readShortcutLink.mockReset();
 });
 
 describe('registerIpc — play / install / update', () => {
@@ -77,5 +82,184 @@ describe('registerIpc — app self-update', () => {
 
     appUpdate.emit('changed', { status: 'checking', currentVersion: '0.2.0' });
     expect(send).toHaveBeenCalledWith('steammm:appUpdate', { status: 'checking', currentVersion: '0.2.0' });
+  });
+});
+
+// ---- Connecteurs (n° 74) --------------------------------------------------------------------
+
+const base = { installed: true, playtimeMinutes: null, lastPlayed: null, achievements: null, art: {}, meta: null, collections: [], favorite: false, update: null };
+const RIOT_CLIENT = 'C:\\Riot Games\\Riot Client\\RiotClientServices.exe';
+const valorant: Game = {
+  ...base, id: 'riot:valorant', platform: 'riot', platformId: 'valorant', title: 'VALORANT',
+  launch: { play: { exe: RIOT_CLIENT, args: ['--launch-product=valorant', '--launch-patchline=live'] }, processNames: ['VALORANT-Win64-Shipping'] },
+};
+const valhalla: Game = {
+  ...base, id: 'ubisoft:13504', platform: 'ubisoft', platformId: '13504', title: "Assassin's Creed Valhalla",
+  launch: { play: { url: 'uplay://launch/13504/0' }, install: { url: 'uplay://install/13504' }, uninstall: { url: 'uplay://uninstall/13504' } },
+};
+const forza: Game = {
+  ...base, id: 'xbox:Microsoft.624F8B84B80', platform: 'xbox', platformId: 'Microsoft.624F8B84B80', title: 'Forza Horizon 5',
+  launch: { play: { exe: 'C:\\Windows\\explorer.exe', args: ['shell:AppsFolder\\Microsoft.624F8B84B80_8wekyb3d8bbwe!ForzaHorizon5'] }, store: 'https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN' },
+};
+const apex: Game = { ...base, id: 'ea:apex', platform: 'ea', platformId: 'apex', title: 'Apex Legends', installed: false, launch: { play: { exe: 'C:\\Games\\Apex\\r5apex.exe' } } };
+const tampered: Game = { ...base, id: 'gog:1', platform: 'gog', platformId: '1', title: 'Modifié', launch: { play: { url: 'javascript:alert(1)' } as LaunchCommand, store: 'javascript:alert(1)' } };
+const STATUS: StoreStatus[] = [{ platform: 'xbox', enabled: false, detected: true, games: 0 }];
+
+function storeService(demo = false, games: Game[] = [steamGame, valorant, valhalla, forza, apex, tampered]) {
+  const snap: LibrarySnapshot = { games, refreshedAt: null, refreshing: false, errors: [], steamRunning: true, demo };
+  let statuses: StoreStatus[] = [];
+  const service = {
+    game: async (id: string) => {
+      const g = games.find((x) => x.id === id);
+      if (!g) throw new Error(`Jeu introuvable : ${id}`);
+      return g;
+    },
+    snapshot: async () => snap,
+    on: () => undefined,
+    markLaunched: vi.fn(async () => undefined),
+    storeStatus: vi.fn(() => statuses),
+    refresh: vi.fn(async () => {
+      statuses = STATUS;
+      return snap;
+    }),
+    refreshAfterSettingsChange: vi.fn(async () => {
+      statuses = STATUS;
+      return snap;
+    }),
+  };
+  return service;
+}
+
+function registerStores(service: ReturnType<typeof storeService>, platform: NodeJS.Platform = 'win32') {
+  const run = vi.fn(async (_cmd: LaunchCommand) => undefined);
+  const manual = { add: vi.fn(async (input: { title: string; path: string; target?: string }) => ({ id: 'manual:0123456789ab', addedAt: '', ...input })), remove: vi.fn(async () => true) };
+  let prefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true };
+  const system = {
+    get: () => prefs,
+    update: vi.fn(async (patch: Partial<Omit<SystemPrefs, 'supported'>>) => {
+      prefs = { ...prefs, ...patch, stores: { ...prefs.stores, ...patch.stores } };
+      return prefs;
+    }),
+  };
+  registerIpc(service as unknown as Service, {} as Settings, noUpdates(), () => null, system, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, { run, manual, platform });
+  return { run, manual, system };
+}
+
+describe('registerIpc — jeux des connecteurs', () => {
+  it('lance un jeu par sa propre commande, jamais par une adresse Steam / Epic', async () => {
+    const service = storeService();
+    const { run } = registerStores(service);
+    await call('play', 'riot:valorant');
+    expect(run).toHaveBeenCalledWith(valorant.launch!.play);
+    expect(electron.openExternal).not.toHaveBeenCalled();
+    expect(service.markLaunched).toHaveBeenCalledWith('riot:valorant');
+  });
+
+  it('installe et désinstalle par les commandes du connecteur', async () => {
+    const { run } = registerStores(storeService());
+    await call('install', 'ubisoft:13504');
+    expect(run).toHaveBeenLastCalledWith({ url: 'uplay://install/13504' });
+    await call('uninstall', 'ubisoft:13504');
+    expect(run).toHaveBeenLastCalledWith({ url: 'uplay://uninstall/13504' });
+  });
+
+  it("rejette avec Error('no-launch') sans moyen d'exécuter les commandes des connecteurs", async () => {
+    registerIpc(storeService() as unknown as Service, {} as Settings, noUpdates(), () => null);
+    await expect(call('play', 'riot:valorant')).rejects.toThrow(/^no-launch$/);
+    expect(electron.openExternal).not.toHaveBeenCalled();
+  });
+
+  it("rejette avec Error('no-launch') quand le connecteur ne donne pas la commande", async () => {
+    const { run } = registerStores(storeService());
+    await expect(call('install', 'ea:apex')).rejects.toThrow(/^no-launch$/);
+    await expect(call('update', 'riot:valorant')).rejects.toThrow(/^no-launch$/);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('refuse une commande modifiée dans le cache (javascript:) sans rien exécuter', async () => {
+    const { run } = registerStores(storeService());
+    await expect(call('play', 'gog:1')).rejects.toThrow(/^launch-refused$/);
+    expect(run).not.toHaveBeenCalled();
+    expect(electron.openExternal).not.toHaveBeenCalled();
+  });
+
+  it('ouvre la page boutique Xbox, et refuse une page absente ou douteuse', async () => {
+    registerStores(storeService());
+    await call('openStorePage', 'xbox:Microsoft.624F8B84B80');
+    expect(electron.openExternal).toHaveBeenCalledWith('https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN');
+    await expect(call('openStorePage', 'riot:valorant')).rejects.toThrow(/^no-store$/);
+    await expect(call('openStorePage', 'gog:1')).rejects.toThrow(/^no-store$/);
+    expect(electron.openExternal).toHaveBeenCalledTimes(1);
+  });
+
+  it("enregistre la préférence d'un connecteur, actualise et rend l'état des plateformes", async () => {
+    const service = storeService();
+    const { system } = registerStores(service);
+    expect(await call('setStoreEnabled', 'xbox', false)).toEqual(STATUS);
+    expect(system.update).toHaveBeenCalledWith({ stores: { xbox: false } });
+    expect(service.refreshAfterSettingsChange).toHaveBeenCalledTimes(1);
+    await expect(call('setStoreEnabled', 'steam', false)).rejects.toThrow('Argument invalide');
+    await expect(call('setStoreEnabled', 'gog', 'non')).rejects.toThrow('Argument invalide');
+    expect(system.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("attend la première lecture des connecteurs avant de rendre leur état", async () => {
+    const service = storeService();
+    registerStores(service);
+    expect(await call('getStoreStatus')).toEqual(STATUS);
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+    expect(await call('getStoreStatus')).toEqual(STATUS);
+    expect(service.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('ajoute un jeu choisi dans la boîte de dialogue, avec la cible de son raccourci', async () => {
+    const service = storeService();
+    const { manual } = registerStores(service);
+    electron.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: ['C:\\Users\\Moi\\Desktop\\Celeste.lnk'] });
+    electron.readShortcutLink.mockReturnValueOnce({ target: 'D:\\Jeux\\Celeste\\Celeste.exe' });
+    expect(await call('chooseManualGame')).toEqual({ path: 'C:\\Users\\Moi\\Desktop\\Celeste.lnk', title: 'Celeste' });
+    await call('addManualGame', { title: 'Celeste', path: 'C:\\Users\\Moi\\Desktop\\Celeste.lnk' });
+    expect(manual.add).toHaveBeenCalledWith({ title: 'Celeste', path: 'C:\\Users\\Moi\\Desktop\\Celeste.lnk', target: 'D:\\Jeux\\Celeste\\Celeste.exe' });
+    expect(service.refreshAfterSettingsChange).toHaveBeenCalledTimes(1);
+    electron.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    expect(await call('chooseManualGame')).toBeNull();
+  });
+
+  it('refuse un chemin relatif, un script, ou un fichier qui ne vient pas de la boîte de dialogue', async () => {
+    const { manual } = registerStores(storeService());
+    await expect(call('addManualGame', { title: 'Hades', path: 'Hades.exe' })).rejects.toThrow(/^manual-path-refused$/);
+    await expect(call('addManualGame', { title: 'Hades', path: 'C:\\Games\\Hades\\Hades.exe' })).rejects.toThrow(/^manual-path-refused$/);
+    electron.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: ['C:\\Games\\start.bat'] });
+    await expect(call('chooseManualGame')).rejects.toThrow(/^manual-path-refused$/);
+    await expect(call('addManualGame', { title: 'x', path: 'C:\\Games\\start.bat' })).rejects.toThrow(/^manual-path-refused$/);
+    await expect(call('addManualGame', null)).rejects.toThrow('Argument invalide');
+    expect(manual.add).not.toHaveBeenCalled();
+  });
+
+  it('retire un jeu ajouté à la main, et seulement un jeu ajouté à la main', async () => {
+    const service = storeService();
+    const { manual } = registerStores(service);
+    await call('removeManualGame', 'manual:0123456789ab');
+    expect(manual.remove).toHaveBeenCalledWith('manual:0123456789ab');
+    expect(service.refreshAfterSettingsChange).toHaveBeenCalledTimes(1);
+    await expect(call('removeManualGame', 'riot:valorant')).rejects.toThrow('Argument invalide');
+    expect(manual.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejette avec Error('demo') en mode démo, sans rien changer", async () => {
+    const service = storeService(true);
+    const { run, manual, system } = registerStores(service);
+    await expect(call('play', 'riot:valorant')).rejects.toThrow(/^demo$/);
+    await expect(call('setStoreEnabled', 'xbox', false)).rejects.toThrow(/^demo$/);
+    await expect(call('chooseManualGame')).rejects.toThrow(/^demo$/);
+    await expect(call('addManualGame', { title: 'Hades', path: 'C:\\Games\\Hades\\Hades.exe' })).rejects.toThrow(/^demo$/);
+    await expect(call('removeManualGame', 'manual:0123456789ab')).rejects.toThrow(/^demo$/);
+    expect(run).not.toHaveBeenCalled();
+    expect(manual.add).not.toHaveBeenCalled();
+    expect(manual.remove).not.toHaveBeenCalled();
+    expect(system.update).not.toHaveBeenCalled();
+    expect(electron.showOpenDialog).not.toHaveBeenCalled();
+    await call('getStoreStatus');
+    expect(service.refresh).not.toHaveBeenCalled();
   });
 });

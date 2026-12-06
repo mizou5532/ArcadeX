@@ -4,7 +4,8 @@ import { basename, dirname, join } from 'node:path';
 import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
-import type { Game, LibrarySnapshot } from '@shared/types';
+import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
+import { isStorePlatform } from '@shared/platforms';
 import { CustomArtFiles } from './custom-art';
 import { existsSync } from 'node:fs';
 import { LegendaryUpdater } from './epic/legendary';
@@ -38,7 +39,11 @@ import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
 import { fetchJson } from './http';
-import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from './system';
+import { finishedUpdates, HIDDEN_ARG, jumpListTasks, playArgFrom, recentPlayable, storeEnabled, SystemPrefsStore } from './system';
+import { createStoreEnv } from './stores/env';
+import { loadStoreGames } from './stores/index';
+import { runLaunchCommand, storeLaunchCommand, type LaunchDeps } from './stores/launch';
+import { ManualGamesStore, manualGameToGame } from './stores/manual';
 import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
@@ -246,6 +251,22 @@ else app.whenReady().then(async () => {
   });
   const localShots = new LocalScreenshotRegistry();
   let autoPausePref = () => true;
+  // N° 74 : connecteurs (Xbox, Riot Games…) et jeux ajoutés à la main, relus à chaque actualisation
+  // (registre lu une seule fois par actualisation) ; une plateforme coupée dans les Réglages n'est pas lue.
+  const manualGames = new ManualGamesStore(app.getPath('userData'));
+  let storePrefs: () => Pick<SystemPrefs, 'stores'> = () => ({});
+  const fileExists = (p: string) => access(p).then(() => true, () => false);
+  const loadStores = () =>
+    loadStoreGames(createStoreEnv(), {
+      enabled: (p) => storeEnabled(storePrefs(), p),
+      manual: async () => Promise.all((await manualGames.list()).map(async (m) => manualGameToGame(m, await fileExists(m.path)))),
+    });
+  const launchDeps: LaunchDeps = {
+    openExternal: (url) => shell.openExternal(url),
+    openPath: (p) => shell.openPath(p),
+    spawn: (exe, args, opts) => spawn(exe, args, opts),
+  };
+  const runStoreCommand = (cmd: LaunchCommand) => runLaunchCommand(cmd, launchDeps);
   const service = new LibraryService({
     epicUpdater,
     customArtFiles: customArt,
@@ -259,6 +280,7 @@ else app.whenReady().then(async () => {
     isSteamRunning: () => isSteamRunning(),
     runningSteamAppId: () => detectRunningSteamAppId(),
     runningProcesses: () => runningProcesses(),
+    loadStores,
     autoPauseUpdates: () => autoPausePref(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
@@ -306,6 +328,7 @@ else app.whenReady().then(async () => {
         : null,
   );
   const prefs = await systemPrefs.load();
+  storePrefs = () => systemPrefs.get();
   autoPausePref = () => systemPrefs.get().autoPauseUpdates !== false;
   hideOnClose = () => systemPrefs.get().closeToTray && tray !== null;
   // Amis Steam : présence (2 min, fenêtre visible), jeux des amis (24 h, cache disque), succès à la demande.
@@ -476,6 +499,7 @@ else app.whenReady().then(async () => {
     itad,
     saves,
     diagnostics,
+    { run: runStoreCommand, manual: manualGames, platform: process.platform },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =
@@ -491,7 +515,8 @@ else app.whenReady().then(async () => {
     try {
       const game = await service.game(id);
       if ((await service.snapshot()).demo) return;
-      await shell.openExternal(launchUrl(game, 'play'));
+      if (isStorePlatform(game.platform)) await runStoreCommand(storeLaunchCommand(game, 'play'));
+      else await shell.openExternal(launchUrl(game, 'play'));
       await service.markLaunched?.(id);
     } catch {
       showMainWindow();

@@ -1,4 +1,4 @@
-import type { Platform, StorePlatform } from './types';
+import type { Game, Platform, StorePlatform, StoreStatus } from './types';
 
 /**
  * Registre partagé des plateformes (connecteurs) : un seul endroit pour les noms, couleurs,
@@ -89,4 +89,12 @@ export function installHint(p: Platform): string {
 /** Comparateur stable et symétrique entre deux plateformes. */
 export function comparePlatforms(a: Platform, b: Platform): number {
   return platformRank(a) - platformRank(b);
+}
+
+/** État des connecteurs déduit d'une liste de jeux (mode démo) : chaque plateforme activée. */
+export function storeStatusFromGames(games: readonly Pick<Game, 'platform'>[]): StoreStatus[] {
+  return STORE_PLATFORMS.map((platform) => {
+    const n = games.filter((g) => g.platform === platform).length;
+    return { platform, enabled: true, detected: n > 0, games: n };
+  });
 }

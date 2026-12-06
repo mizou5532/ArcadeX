@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@shared/types';
-import { finishedUpdates, jumpListTasks, playArgFrom, recentPlayable, SystemPrefsStore } from '../../src/main/system';
+import { finishedUpdates, jumpListTasks, playArgFrom, recentPlayable, storeEnabled, SystemPrefsStore } from '../../src/main/system';
 
 function game(id: string, p: Partial<Game> = {}): Game {
   const [platform, platformId] = id.split(':') as [Game['platform'], string];
@@ -88,6 +88,12 @@ describe('intégration système (n° 38)', () => {
     expect((await store.update({ stores: raw as never })).stores).toEqual({ xbox: false, riot: true });
     expect((await new SystemPrefsStore(dir, null).load()).stores).toEqual({ xbox: false, riot: true });
     expect((await store.update({ stores: { gog: false } })).stores).toEqual({ xbox: false, riot: true, gog: false });
+  });
+
+  it('treats every other platform as enabled unless turned off', () => {
+    expect(storeEnabled({}, 'xbox')).toBe(true);
+    expect(storeEnabled({ stores: { xbox: false, riot: true } }, 'xbox')).toBe(false);
+    expect(storeEnabled({ stores: { xbox: false } }, 'riot')).toBe(true);
   });
 
   it('drops a damaged stores value from the prefs file', async () => {

@@ -33,6 +33,12 @@ describe('storeUrl', () => {
   it('points to the Steam store page or an Epic store search', () => {
     expect(storeUrl(steamGame)).toBe('https://store.steampowered.com/app/367520/');
     expect(storeUrl(epicGame)).toBe('https://store.epicgames.com/fr/browse?q=Jeu%20Epic');
+    const xbox: Game = { ...base, id: 'xbox:Microsoft.624F8B84B80', platform: 'xbox', platformId: 'Microsoft.624F8B84B80', title: 'Forza Horizon 5', launch: { store: 'https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN' } };
+    expect(storeUrl(xbox)).toBe('https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN');
+    expect(storeUrl({ ...xbox, launch: {} })).toBeNull();
+    expect(storeUrl({ ...xbox, launch: { store: 'http://www.xbox.com/x' } })).toBeNull();
+    expect(storeUrl({ ...xbox, launch: { store: 'javascript:alert(1)' } })).toBeNull();
+    expect(storeUrl({ ...xbox, launch: { store: 'https://www.xbox.com/a b' } })).toBeNull();
   });
 });
 
