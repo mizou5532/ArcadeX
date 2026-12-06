@@ -1,5 +1,5 @@
 import type { GameLaunch } from '@shared/types';
-import { joinFor, type StoreEnv } from './env';
+import { joinFor, nativePath } from './env';
 import { storeGame, type StoreDetector } from './game';
 
 /**
@@ -126,10 +126,6 @@ function titleFromFolder(full: string): string | undefined {
   const segments = full.replace(/\\/g, '/').split('/').filter(Boolean).reverse();
   const name = segments.find((seg) => !/^(live|pbe)$/i.test(seg) && !/^[A-Za-z]:$/.test(seg));
   return name?.replace(/\.app$/i, '') || undefined;
-}
-
-function nativePath(env: StoreEnv, p: string): string {
-  return env.platform === 'win32' ? p.replace(/\//g, '\\').replace(/\\+$/, '') : p.replace(/\/+$/, '') || '/';
 }
 
 export const detectRiot: StoreDetector = async (env) => {

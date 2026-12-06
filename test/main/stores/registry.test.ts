@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createStoreEnv, joinFor } from '../../../src/main/stores/env';
+import { createStoreEnv, joinFor, nativePath } from '../../../src/main/stores/env';
 import {
   cleanExePath,
   EMPTY_REGISTRY,
@@ -176,5 +176,12 @@ describe('environnement des connecteurs', () => {
     const mac = createStoreEnv('darwin', async () => '', {});
     expect(joinFor(win, 'C:\\ProgramData', 'Riot Games', 'x.yaml')).toBe('C:\\ProgramData\\Riot Games\\x.yaml');
     expect(joinFor(mac, '/Users/Shared', 'Riot Games', 'x.yaml')).toBe('/Users/Shared/Riot Games/x.yaml');
+  });
+
+  it('écrit un chemin lu dans un fichier à la façon du système, sans séparateur final', () => {
+    expect(nativePath({ platform: 'win32' }, 'C:/Riot Games/VALORANT/live/')).toBe('C:\\Riot Games\\VALORANT\\live');
+    expect(nativePath({ platform: 'win32' }, 'D:/')).toBe('D:\\');
+    expect(nativePath({ platform: 'darwin' }, '/Applications/Diablo IV/')).toBe('/Applications/Diablo IV');
+    expect(nativePath({ platform: 'darwin' }, '/')).toBe('/');
   });
 });

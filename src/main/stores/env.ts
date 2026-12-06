@@ -41,6 +41,13 @@ export function joinFor(env: Pick<StoreEnv, 'platform'>, ...parts: string[]): st
   return env.platform === 'win32' ? path.win32.join(...parts) : path.posix.join(...parts);
 }
 
+/** Chemin lu dans un fichier de lanceur, réécrit à la façon du système, sans séparateur final (« D:\\ » gardé). */
+export function nativePath(env: Pick<StoreEnv, 'platform'>, p: string): string {
+  if (env.platform !== 'win32') return p.replace(/\/+$/, '') || '/';
+  const s = p.replace(/\//g, '\\');
+  return /^[A-Za-z]:\\*$/.test(s) ? `${s.slice(0, 2)}\\` : s.replace(/\\+$/, '');
+}
+
 export function createStoreEnv(platform: NodeJS.Platform = process.platform, run: Run = runCommand, vars: NodeJS.ProcessEnv = process.env): StoreEnv {
   let snapshot: Promise<RegistrySnapshot> | null = null;
   const registry = () => (snapshot ??= readRegistrySnapshot(platform, run));
