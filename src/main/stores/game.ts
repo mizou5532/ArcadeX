@@ -1,4 +1,4 @@
-import type { Game, StorePlatform } from '@shared/types';
+import type { Game, LaunchCommand, StorePlatform } from '@shared/types';
 import type { StoreEnv } from './env';
 
 /** Résultat d'un connecteur : ses jeux, et si son lanceur a été trouvé sur ce PC. */
@@ -34,4 +34,19 @@ export function storeGame(platform: StorePlatform, platformId: string, title: st
     update: null,
     ...extra,
   };
+}
+
+/** Identifiant tiré d'un titre quand le lanceur n'en donne pas (« L.A. Noire » → « l-a-noire »). */
+export function slugId(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Commande de programme, sans arguments ni dossier de travail vides. */
+export function exeCommand(exe: string, args: string[] = [], cwd?: string): LaunchCommand {
+  return { exe, ...(args.length ? { args } : {}), ...(cwd ? { cwd } : {}) };
 }

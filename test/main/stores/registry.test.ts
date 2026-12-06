@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createStoreEnv, joinFor, nativePath } from '../../../src/main/stores/env';
+import { createStoreEnv, folderName, joinFor, nativePath } from '../../../src/main/stores/env';
 import {
   cleanExePath,
   EMPTY_REGISTRY,
@@ -183,5 +183,13 @@ describe('environnement des connecteurs', () => {
     expect(nativePath({ platform: 'win32' }, 'D:/')).toBe('D:\\');
     expect(nativePath({ platform: 'darwin' }, '/Applications/Diablo IV/')).toBe('/Applications/Diablo IV');
     expect(nativePath({ platform: 'darwin' }, '/')).toBe('/');
+  });
+
+  it('donne le nom du dernier dossier d’un chemin', () => {
+    expect(folderName('D:\\GOG Games\\The Witcher 3\\')).toBe('The Witcher 3');
+    expect(folderName('C:/Program Files (x86)/Overwatch')).toBe('Overwatch');
+    expect(folderName('/Applications/Diablo IV')).toBe('Diablo IV');
+    expect(folderName('C:\\')).toBeUndefined();
+    expect(folderName('')).toBeUndefined();
   });
 });

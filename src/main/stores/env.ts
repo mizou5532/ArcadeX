@@ -48,6 +48,12 @@ export function nativePath(env: Pick<StoreEnv, 'platform'>, p: string): string {
   return /^[A-Za-z]:\\*$/.test(s) ? `${s.slice(0, 2)}\\` : s.replace(/\\+$/, '');
 }
 
+/** Nom du dernier dossier d'un chemin (« D:\\GOG Games\\Jeu\\ » → « Jeu ») ; rien pour une racine de disque. */
+export function folderName(p: string): string | undefined {
+  const name = p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  return name && !/^[A-Za-z]:$/.test(name) ? name : undefined;
+}
+
 export function createStoreEnv(platform: NodeJS.Platform = process.platform, run: Run = runCommand, vars: NodeJS.ProcessEnv = process.env): StoreEnv {
   let snapshot: Promise<RegistrySnapshot> | null = null;
   const registry = () => (snapshot ??= readRegistrySnapshot(platform, run));

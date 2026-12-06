@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { isAllowedLaunchUrl, runLaunchCommand, validateLaunchCommand, type LaunchDeps } from '../../../src/main/stores/launch';
-import { storeGame } from '../../../src/main/stores/game';
+import { exeCommand, slugId, storeGame } from '../../../src/main/stores/game';
 
 describe('adresses de lancement autorisées', () => {
   it('accepte les lanceurs connus', () => {
@@ -120,5 +120,18 @@ describe('jeu trouvé par un connecteur', () => {
   it('remplace les caractères qu’un identifiant ne peut pas porter', () => {
     expect(storeGame('rockstar', 'Grand Theft Auto V', 'Grand Theft Auto V').id).toBe('rockstar:Grand-Theft-Auto-V');
     expect(storeGame('ea', 'x'.repeat(200), 'Long').platformId).toHaveLength(120);
+  });
+
+  it('fabrique un identifiant lisible à partir d’un titre', () => {
+    expect(slugId('Battlefield™ 1')).toBe('battlefield-1');
+    expect(slugId('L.A. Noire')).toBe('l-a-noire');
+    expect(slugId('  Pokémon : Édition Œuf  ')).toBe('pokemon-edition-uf');
+    expect(slugId('™')).toBe('');
+  });
+
+  it('écrit une commande de programme sans arguments ni dossier vides', () => {
+    expect(exeCommand('C:\\Jeux\\x.exe')).toEqual({ exe: 'C:\\Jeux\\x.exe' });
+    expect(exeCommand('C:\\Jeux\\x.exe', [])).toEqual({ exe: 'C:\\Jeux\\x.exe' });
+    expect(exeCommand('C:\\Jeux\\x.exe', ['-a'], 'C:\\Jeux')).toEqual({ exe: 'C:\\Jeux\\x.exe', args: ['-a'], cwd: 'C:\\Jeux' });
   });
 });

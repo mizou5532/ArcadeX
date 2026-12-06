@@ -1,5 +1,5 @@
 import type { Game, GameLaunch } from '@shared/types';
-import { joinFor, nativePath, type StoreEnv } from './env';
+import { folderName, joinFor, nativePath, type StoreEnv } from './env';
 import { storeGame, type StoreDetector } from './game';
 import { cleanExePath, splitCommandLine } from './registry';
 
@@ -126,8 +126,6 @@ export function battleNetLaunchCode(i: Pick<BnetInstall, 'uid' | 'productCode'>)
 const IGNORED = new Set(['agent', 'bna', 'battle.net']);
 const SAFE_CODE = /^[A-Za-z0-9_]{1,40}$/;
 
-const lastFolder = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || undefined;
-
 /** Battle.net.exe : icône de son entrée de désinstallation. */
 async function launcherExe(env: StoreEnv): Promise<string | undefined> {
   const entry = (await env.registry()).uninstall.find((e) => e.key.toLowerCase() === 'battle.net' || e.displayName === 'Battle.net');
@@ -156,7 +154,7 @@ export const detectBattleNet: StoreDetector = async (env) => {
   for (const i of installs) {
     if (IGNORED.has(i.uid.toLowerCase()) || IGNORED.has((i.productCode ?? '').toLowerCase())) continue;
     const installPath = i.installPath ? nativePath(env, i.installPath) : undefined;
-    const title = known(i.uid)?.title ?? (installPath && lastFolder(installPath)) ?? i.productCode ?? i.uid;
+    const title = known(i.uid)?.title ?? (installPath && folderName(installPath)) ?? i.productCode ?? i.uid;
     const code = battleNetLaunchCode(i);
     const launch: GameLaunch = {};
     if (SAFE_CODE.test(code)) {
