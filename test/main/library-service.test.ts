@@ -50,6 +50,9 @@ function setup(over: Partial<LibraryDeps> = {}) {
     steamAchievements: async () => null, // never reach the real Steam API from tests
     steamPrices: async () => new Map(),
     steamDlc: async () => [],
+    // Ni la boutique Steam (jaquettes des jeux hors Steam) ni ses actualités : idle() attend ces requêtes.
+    steamStoreSearch: async () => [],
+    steamNews: async () => [],
     now: () => NOW,
     ...over,
   } satisfies LibraryDeps;
@@ -1295,5 +1298,82 @@ describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', (
 
     service.dispose();
     expect(cef.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('LibraryService — idle() attend aussi le travail lancé en arrière-plan', () => {
+  // Sans cela, une écriture du cache arrive après coup : sur macOS, la CI a vu le dossier de test
+  // supprimé pendant qu'elle écrivait (ENOTEMPTY), et rien ne garantissait que le cache était à jour.
+  const gated = () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    return { gate, release };
+  };
+  const settledYet = (p: Promise<void>) => {
+    let done = false;
+    void p.then(() => { done = true; });
+    return () => done;
+  };
+
+  it('waits for the manifest re-read started when Steam takes a game out of its queue', async () => {
+    const { gate, release } = gated();
+    let slow = false;
+    const readSteamApps = vi.fn<NonNullable<LibraryDeps['readSteamApps']>>(async () => {
+      if (slow) await gate;
+      return [];
+    });
+    const ok = async () => true;
+    const cef = {
+      isConnected: true,
+      poll: async () => ({
+        overview: { update_appid: 1, update_state: 'Downloading', update_network_bytes_per_second: 1000 },
+        items: [
+          { appid: 1, active: true, downloaded_bytes: 100, total_bytes: 1000, queue_index: 0 },
+          { appid: 2, active: false, downloaded_bytes: 0, total_bytes: 2000, queue_index: 1 },
+        ],
+        methods: [],
+      }),
+      startUpdate: ok, queueUpdate: ok, pauseApp: ok, resumeApp: ok, prioritizeApp: ok, moveUp: ok, moveDown: ok,
+      removeFromQueue: ok, setAllPaused: ok, setThrottlingSuspended: ok, setLaunchOnComplete: ok, dispose: () => undefined,
+    };
+    const { storage, service } = setup({ steamPath: async () => '/steam', steamLog: async () => [], steamCef: cef, hasCefMarker: async () => true, readSteamApps });
+    await storage.writeCache({ games: [game('steam:1', { installed: true }), game('steam:2', { installed: true })], refreshedAt: null });
+    await service.tickSteamUpdates();
+
+    slow = true;
+    const calls = readSteamApps.mock.calls.length;
+    await service.removeUpdateFromQueue('steam:2'); // Steam l'a retiré : les manifestes redeviennent la référence
+    await vi.waitFor(() => expect(readSteamApps.mock.calls.length).toBeGreaterThan(calls));
+    const idle = service.idle();
+    const done = settledYet(idle);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(done()).toBe(false);
+
+    release();
+    await idle;
+    // Plus aucun manifeste : les deux jeux ne sont plus installés, et le cache le dit déjà.
+    expect((await storage.readCache())!.games.map((g) => g.installed)).toEqual([false, false]);
+  });
+
+  it('waits for the cover search started after a refresh', async () => {
+    const { gate, release } = gated();
+    const steamStoreSearch = vi.fn<NonNullable<LibraryDeps['steamStoreSearch']>>(async (term) => {
+      await gate;
+      return [{ id: 1091500, name: term }];
+    });
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async () => ({ games: [game('epic:A', { title: 'Cyberpunk 2077' })], errors: [], session: null }));
+    const { storage, service } = setup({ loadEpic, steamStoreSearch });
+    await storage.writeSecrets({ epic: session(1) });
+
+    await service.refresh();
+    await vi.waitFor(() => expect(steamStoreSearch).toHaveBeenCalledWith('Cyberpunk 2077'));
+    const idle = service.idle();
+    const done = settledYet(idle);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(done()).toBe(false);
+
+    release();
+    await idle;
+    expect((await storage.readCache())!.games.find((g) => g.id === 'epic:A')!.art.cover).toContain('1091500');
   });
 });

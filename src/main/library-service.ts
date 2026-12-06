@@ -245,6 +245,8 @@ export class LibraryService extends EventEmitter {
   private readonly minimizeOnStart = new Set<string>();
   private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
+  /** Travail lancé sans être attendu (jaquettes, relecture des manifestes) : il peut encore écrire, idle() l'attend. */
+  private readonly background = new Set<Promise<void>>();
 
   private watching = false;
   private watchKey: string | null = null;
@@ -585,11 +587,19 @@ export class LibraryService extends EventEmitter {
   /** Waits until no refresh or enrichment is running (tests, shutdown). */
   async idle(): Promise<void> {
     for (;;) {
-      const p = this.inflight ?? this.enriching;
+      const p = this.inflight ?? this.enriching ?? this.background.values().next().value;
       if (!p) break;
       await p.catch(() => undefined);
     }
     await this.writes;
+  }
+
+  private inBackground(work: Promise<unknown>): void {
+    const p: Promise<void> = work.then(
+      () => undefined,
+      () => undefined,
+    ).finally(() => this.background.delete(p));
+    this.background.add(p);
   }
 
   // ---- library -----------------------------------------------------------------------------
@@ -637,7 +647,7 @@ export class LibraryService extends EventEmitter {
         this.emitChanged();
         await this.syncWatch();
         this.startEnrichment();
-        void this.fillMissingArt();
+        this.inBackground(this.fillMissingArt());
         if (this.refreshQueued) {
           this.refreshQueued = false;
           void this.refresh();
@@ -1436,7 +1446,7 @@ export class LibraryService extends EventEmitter {
           }
         } else {
           // Fin : le manifeste ACF redevient la référence (à jour, ou encore à faire si Steam a refusé).
-          void this.refreshUpdateStates().then(() => this.emitChanged());
+          this.inBackground(this.refreshUpdateStates().then(() => this.emitChanged()));
         }
       },
     });
@@ -1799,7 +1809,7 @@ export class LibraryService extends EventEmitter {
     this.unwatch?.();
     this.unwatch = null;
     this.watchKey = key;
-    if (steamPath) this.unwatch = (this.deps.watch ?? watchSteamApps)(steamPath, () => void this.refreshUpdateStates());
+    if (steamPath) this.unwatch = (this.deps.watch ?? watchSteamApps)(steamPath, () => this.inBackground(this.refreshUpdateStates()));
   }
 
   // ---- user data ---------------------------------------------------------------------------

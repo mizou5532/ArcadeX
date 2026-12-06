@@ -129,11 +129,15 @@ describe('SettingsService', () => {
 
   it('logs in to Epic with a pasted code and logs out', async () => {
     const exchangeAuthCode = vi.fn<NonNullable<SettingsDeps['exchangeAuthCode']>>(async () => session(1));
-    const { storage, settings } = setup({ exchangeAuthCode });
+    // Epic accepte la session (le chargeur la rend telle quelle) ; « session: null » voudrait dire « expirée ».
+    const loadEpic = vi.fn<LibraryDeps['loadEpic']>(async (s) => ({ games: [], errors: [], session: s }));
+    const { storage, settings, library } = setup({ exchangeAuthCode }, { loadEpic });
     await expect(settings.epicLoginWithCode('not a code!')).rejects.toThrow(/^invalid-code$/);
     const v = await settings.epicLoginWithCode('{"authorizationCode":"abc"}');
     expect(exchangeAuthCode).toHaveBeenCalledWith('abc');
     expect(v.epic).toEqual({ loggedIn: true, displayName: 'Joueur' });
+    // L'actualisation lancée par la connexion est finie : la session est toujours là (pas d'aléa de timing).
+    await library.idle();
     expect((await storage.readSecrets()).epic).toEqual(session(1));
     expect((await settings.epicLogout()).epic).toEqual({ loggedIn: false });
     expect((await storage.readSecrets()).epic).toBeUndefined();
