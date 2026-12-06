@@ -47,6 +47,15 @@ describe('stats avancées (n° 58 à 63)', () => {
     expect(l).toMatchObject({ neverPlayed: 1, finished: 1, abandoned: 1, completionRate: 50, steam: 2, epic: 1 });
   });
 
+  it('bibliothèque : compte les jeux de chaque plateforme présente, dans l’ordre du registre', () => {
+    const l = computeLibraryInsights([game('riot:valorant'), game('steam:1'), game('xbox:Forza'), game('riot:lol')]);
+    expect(l.byPlatform).toEqual([
+      { platform: 'steam', games: 1 },
+      { platform: 'xbox', games: 1 },
+      { platform: 'riot', games: 2 },
+    ]);
+  });
+
   it('succès : moyenne, 100 %, presque finis, le plus rare', () => {
     const a = computeAchievementInsights([
       game('steam:1', { achievements: { unlocked: 10, total: 10, recent: [{ id: 'a', name: 'Rare', unlocked: true, globalPercent: 1.2, unlockedAt: '2026-11-20T10:00:00Z' }] } }),

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +21,15 @@ describe('intégration système (n° 38)', () => {
     expect(playArgFrom(['x', '--play=steam:1 & calc'])).toBeNull();
     expect(playArgFrom(['x', '--play=file:///c'])).toBeNull();
     expect(playArgFrom(['x'])).toBeNull();
+  });
+
+  it('accepts a game id from every platform, still refusing unknown ones', () => {
+    expect(playArgFrom(['x', '--play=riot:valorant'])).toBe('riot:valorant');
+    expect(playArgFrom(['x', '--play=xbox:Microsoft.624F8B84B80'])).toBe('xbox:Microsoft.624F8B84B80');
+    expect(playArgFrom(['x', '--play=amazon:amzn1.adg.product.6c3a8a6e-1b2c'])).toBe('amazon:amzn1.adg.product.6c3a8a6e-1b2c');
+    expect(playArgFrom(['x', '--play=manual:0a1b2c3d4e5f'])).toBe('manual:0a1b2c3d4e5f');
+    expect(playArgFrom(['x', '--play=evil:x'])).toBeNull();
+    expect(playArgFrom(['x', '--play=riot:valorant & calc'])).toBeNull();
   });
 
   it('lists the five installed games played most recently, hidden ones excluded', () => {
@@ -70,6 +79,24 @@ describe('intégration système (n° 38)', () => {
     expect((await store.load()).autoPauseUpdates).toBe(true);
     expect((await store.update({ autoPauseUpdates: false })).autoPauseUpdates).toBe(false);
     expect((await new SystemPrefsStore(dir, null).load()).autoPauseUpdates).toBe(false);
+  });
+
+  it('remembers which other platforms are turned off, ignoring unknown ones (connecteurs)', async () => {
+    const store = new SystemPrefsStore(dir, null);
+    expect((await store.load()).stores).toBeUndefined();
+    const raw = { xbox: false, riot: true, steam: false, evil: false, gog: 'non' };
+    expect((await store.update({ stores: raw as never })).stores).toEqual({ xbox: false, riot: true });
+    expect((await new SystemPrefsStore(dir, null).load()).stores).toEqual({ xbox: false, riot: true });
+    expect((await store.update({ stores: { gog: false } })).stores).toEqual({ xbox: false, riot: true, gog: false });
+  });
+
+  it('drops a damaged stores value from the prefs file', async () => {
+    await writeFile(path.join(dir, 'system-prefs.json'), JSON.stringify({ stores: { ubisoft: false, toString: false, ea: 1 }, notifications: false }));
+    const prefs = await new SystemPrefsStore(dir, null).load();
+    expect(prefs.stores).toEqual({ ubisoft: false });
+    expect(prefs.notifications).toBe(false);
+    await writeFile(path.join(dir, 'system-prefs.json'), JSON.stringify({ stores: 'tout' }));
+    expect((await new SystemPrefsStore(dir, null).load()).stores).toBeUndefined();
   });
 
   it('enables autoSalonOnMoonlight by default and persists turning it off', async () => {

@@ -1,4 +1,4 @@
-import type { GameLink } from './types';
+import type { GameLink, Platform } from './types';
 
 export const MAX_LINKS = 20;
 
@@ -27,7 +27,7 @@ export function cleanLinks(raw: unknown): GameLink[] {
 }
 
 /** N° 52 : liens utiles calculés pour un jeu (Steam : par AppID ; sinon recherche par titre). */
-export function usefulLinks(g: { platform: 'steam' | 'epic'; platformId: string; title: string }): GameLink[] {
+export function usefulLinks(g: { platform: Platform; platformId: string; title: string }): GameLink[] {
   const q = encodeURIComponent(g.title);
   const common: GameLink[] = [
     { title: 'HowLongToBeat', url: `https://howlongtobeat.com/?q=${q}` },

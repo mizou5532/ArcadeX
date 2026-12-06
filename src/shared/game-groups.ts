@@ -1,4 +1,5 @@
-import type { Game } from './types';
+import { comparePlatforms } from './platforms';
+import type { Game, Platform } from './types';
 import { normalize } from './library';
 
 /**
@@ -152,6 +153,14 @@ function dateMs(iso: string | null): number {
   return Number.isFinite(t) ? t : 0;
 }
 
+/** Met `first` en tête, puis suit l'ordre du registre (symétrique, quelles que soient les plateformes). */
+function preferPlatform(a: Platform, b: Platform, first: Platform): number {
+  if (a === b) return 0;
+  if (a === first) return -1;
+  if (b === first) return 1;
+  return comparePlatforms(a, b);
+}
+
 function compareVersions(a: Game, b: Game, priority: GroupPriority, overrideId?: string): number {
   if (overrideId) {
     if (a.id === overrideId && b.id !== overrideId) return -1;
@@ -163,8 +172,8 @@ function compareVersions(a: Game, b: Game, priority: GroupPriority, overrideId?:
   const playDiff = pb - pa;
   const instDiff = Number(b.installed) - Number(a.installed);
   const recentDiff = dateMs(b.lastPlayed) - dateMs(a.lastPlayed);
-  const steamFirst = a.platform === b.platform ? 0 : a.platform === 'steam' ? -1 : 1;
-  const epicFirst = a.platform === b.platform ? 0 : a.platform === 'epic' ? -1 : 1;
+  const steamFirst = preferPlatform(a.platform, b.platform, 'steam');
+  const epicFirst = preferPlatform(a.platform, b.platform, 'epic');
   const titleLenDiff = a.title.length - b.title.length;
 
   switch (priority) {

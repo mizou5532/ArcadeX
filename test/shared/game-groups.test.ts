@@ -85,6 +85,15 @@ describe('groupDuplicateGames', () => {
     ).toBe('epic:1');
   });
 
+  it('reste cohérent entre deux plateformes autres que Steam et Epic, quel que soit l’ordre', () => {
+    const riot = g({ id: 'riot:1', title: 'Même Jeu', platform: 'riot', playtimeMinutes: 30 });
+    const xbox = g({ id: 'xbox:1', title: 'Même Jeu', platform: 'xbox', playtimeMinutes: 30 });
+    for (const priority of ['mostPlayed', 'installed', 'steam', 'epic'] as const) {
+      expect(groupDuplicateGames([riot, xbox], { priority }).games[0].id).toBe('xbox:1');
+      expect(groupDuplicateGames([xbox, riot], { priority }).games[0].id).toBe('xbox:1');
+    }
+  });
+
   it('ne regroupe rien quand enabled est faux', () => {
     const a = g({ id: 'steam:1', title: 'Control', platform: 'steam' });
     const b = g({ id: 'epic:1', title: 'Control', platform: 'epic' });

@@ -1,5 +1,6 @@
 import { dayKey } from './activity';
-import type { ActivityDay, Game, PlaySession } from './types';
+import { PLATFORMS } from './platforms';
+import type { ActivityDay, Game, Platform, PlaySession } from './types';
 
 /**
  * N° 58 à 63 : statistiques avancées de la page Stats, calculées à partir de la bibliothèque,
@@ -110,6 +111,8 @@ export interface LibraryInsights {
   completionRate: number | null;
   steam: number;
   epic: number;
+  /** Connecteurs : nombre de jeux par plateforme présente, dans l'ordre du registre. */
+  byPlatform: { platform: Platform; games: number }[];
   installed: number;
 }
 
@@ -146,6 +149,7 @@ export function computeLibraryInsights(games: Game[]): LibraryInsights {
     completionRate: withStatus > 0 ? Math.round((finished / withStatus) * 100) : null,
     steam: games.filter((g) => g.platform === 'steam').length,
     epic: games.filter((g) => g.platform === 'epic').length,
+    byPlatform: PLATFORMS.map((platform) => ({ platform, games: games.filter((g) => g.platform === platform).length })).filter((p) => p.games > 0),
     installed: games.filter((g) => g.installed).length,
   };
 }

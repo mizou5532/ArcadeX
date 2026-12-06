@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import path from 'node:path';
+import { platformName } from '@shared/platforms';
 import type { LiveSession, Platform } from '@shared/types';
 
 /**
@@ -82,7 +83,7 @@ export function buildDiscordActivity(
   game: { title: string; platform: Platform },
   startedAt: string,
 ): DiscordActivity {
-  const platformLabel = game.platform === 'steam' ? 'Steam' : 'Epic Games';
+  const platformLabel = platformName(game.platform);
   const activity: DiscordActivity = {
     details: game.title.slice(0, 128),
     state: `Sur ${platformLabel} · via ArcadeX`,

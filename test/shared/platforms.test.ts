@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isPlatform,
+  isStorePlatform,
+  PLATFORM_INFO,
+  platformColor,
+  platformName,
+  platformRank,
+  PLATFORMS,
+  STORE_PLATFORMS,
+} from '@shared/platforms';
+
+describe('registre des plateformes', () => {
+  it('nomme chaque plateforme comme son lanceur la nomme', () => {
+    expect(platformName('steam')).toBe('Steam');
+    expect(platformName('epic')).toBe('Epic Games');
+    expect(platformName('riot')).toBe('Riot Games');
+    expect(platformName('xbox')).toBe('Xbox');
+    expect(platformName('battlenet')).toBe('Battle.net');
+    expect(platformName('ubisoft')).toBe('Ubisoft Connect');
+    expect(platformName('ea')).toBe('EA app');
+    expect(platformName('gog')).toBe('GOG');
+    expect(platformName('amazon')).toBe('Amazon Games');
+    expect(platformName('rockstar')).toBe('Rockstar Games');
+    expect(platformName('manual')).toBe('Ajout manuel');
+  });
+
+  it('donne à chaque plateforme un jeton de couleur CSS', () => {
+    for (const p of PLATFORMS) expect(platformColor(p)).toBe(`var(--${p})`);
+  });
+
+  it('ne reconnaît que les plateformes connues, y compris face aux noms hérités des objets', () => {
+    expect(isPlatform('riot')).toBe(true);
+    expect(isPlatform('manual')).toBe(true);
+    expect(isPlatform('origin')).toBe(false);
+    expect(isPlatform('toString')).toBe(false);
+    expect(isPlatform('__proto__')).toBe(false);
+    expect(isPlatform(undefined)).toBe(false);
+    expect(isPlatform(42)).toBe(false);
+    expect(isStorePlatform('xbox')).toBe(true);
+    expect(isStorePlatform('manual')).toBe(true);
+    expect(isStorePlatform('steam')).toBe(false);
+    expect(isStorePlatform('epic')).toBe(false);
+  });
+
+  it('liste onze plateformes, dont neuf lues sur ce PC', () => {
+    expect(PLATFORMS).toEqual(['steam', 'epic', 'xbox', 'riot', 'battlenet', 'ubisoft', 'ea', 'gog', 'amazon', 'rockstar', 'manual']);
+    expect(STORE_PLATFORMS).toHaveLength(9);
+    expect(STORE_PLATFORMS).not.toContain('steam');
+    expect(STORE_PLATFORMS).not.toContain('epic');
+    expect(PLATFORM_INFO.steam.source).toBe('account');
+    expect(PLATFORM_INFO.epic.source).toBe('account');
+    for (const p of STORE_PLATFORMS) expect(PLATFORM_INFO[p].source).toBe('local');
+  });
+
+  it('range Steam, puis Epic, puis les autres dans l’ordre du registre', () => {
+    expect(platformRank('steam')).toBeLessThan(platformRank('epic'));
+    expect(platformRank('epic')).toBeLessThan(platformRank('xbox'));
+    expect(platformRank('xbox')).toBeLessThan(platformRank('riot'));
+    expect(platformRank('rockstar')).toBeLessThan(platformRank('manual'));
+  });
+
+  it('nomme le lanceur à ouvrir et l’identifiant affiché sur la fiche', () => {
+    expect(PLATFORM_INFO.riot.launcher).toBe('Riot Client');
+    expect(PLATFORM_INFO.riot.idLabel).toBe('Produit Riot');
+    expect(PLATFORM_INFO.xbox.launcher).toBe('l’appli Xbox');
+    expect(PLATFORM_INFO.battlenet.launcher).toBe('Battle.net');
+    expect(PLATFORM_INFO.gog.launcher).toBe('GOG Galaxy');
+    expect(PLATFORM_INFO.steam.idLabel).toBe('AppID Steam');
+    expect(PLATFORM_INFO.epic.idLabel).toBe('ID Epic');
+    expect(PLATFORM_INFO.manual.launcher).toBeNull();
+  });
+});

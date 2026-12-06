@@ -1,4 +1,5 @@
 import { isLocalMultiplayer } from './library';
+import { isPlatform, platformName } from './platforms';
 import type { CollectionInfo, CollectionStyles, Game, GameStatus, SmartCollection, SmartCollectionRules } from './types';
 
 /**
@@ -88,7 +89,7 @@ export function matchesSmartCollection(g: Game, rules: SmartCollectionRules): bo
 /** Résumé lisible en français des règles d'une collection intelligente. */
 export function describeSmartRules(rules: SmartCollectionRules): string {
   const parts: string[] = [];
-  if (rules.platform) parts.push(rules.platform === 'steam' ? 'Steam' : 'Epic Games');
+  if (rules.platform) parts.push(platformName(rules.platform));
   if (rules.genre?.trim()) parts.push(rules.genre.trim());
   if (rules.installed) parts.push('Installé');
   if (rules.neverPlayed) parts.push('Jamais lancé');
@@ -125,7 +126,7 @@ export function sanitizeSmartRules(raw: unknown): SmartCollectionRules {
   if (typeof raw !== 'object' || raw === null) return {};
   const r = raw as Record<string, unknown>;
   const out: SmartCollectionRules = {};
-  if (r.platform === 'steam' || r.platform === 'epic') out.platform = r.platform;
+  if (isPlatform(r.platform)) out.platform = r.platform;
   if (typeof r.genre === 'string' && r.genre.trim()) out.genre = r.genre.trim().slice(0, 60);
   if (r.installed === true) out.installed = true;
   if (r.neverPlayed === true) out.neverPlayed = true;

@@ -346,3 +346,29 @@ describe('filtre « Soirée entre amis » (n° 79)', () => {
     expect(queryGames(games, { ...EMPTY_QUERY, states: ['localCoop'] }).map((x) => x.id)).toEqual(['1', '2', '3']);
   });
 });
+
+describe('plateformes au-delà de Steam et Epic (connecteurs)', () => {
+  it('regroupe par plateforme dans l’ordre du registre, chacune sous son nom', () => {
+    const games = [
+      g({ id: 'riot:valorant', title: 'VALORANT', platform: 'riot' }),
+      g({ id: 'epic:1', title: 'Fortnite', platform: 'epic' }),
+      g({ id: 'xbox:Forza', title: 'Forza Horizon 5', platform: 'xbox' }),
+      g({ id: 'steam:1', title: 'Hades' }),
+      g({ id: 'manual:0a1b2c3d4e5f', title: 'Mon jeu', platform: 'manual' }),
+    ];
+    expect(groupGames(games, 'platform').map((gr) => [gr.key, gr.label, gr.games.length])).toEqual([
+      ['steam', 'Steam', 1],
+      ['epic', 'Epic Games', 1],
+      ['xbox', 'Xbox', 1],
+      ['riot', 'Riot Games', 1],
+      ['manual', 'Ajout manuel', 1],
+    ]);
+  });
+
+  it('garde la même copie principale d’un doublon Riot / Xbox, quel que soit l’ordre', () => {
+    const riot = g({ id: 'riot:x', title: 'Même Jeu', platform: 'riot', playtimeMinutes: 10 });
+    const xbox = g({ id: 'xbox:x', title: 'Même Jeu', platform: 'xbox', playtimeMinutes: 10 });
+    expect(dedupeGames([riot, xbox]).games.map((x) => x.id)).toEqual(['xbox:x']);
+    expect(dedupeGames([xbox, riot]).games.map((x) => x.id)).toEqual(['xbox:x']);
+  });
+});

@@ -82,6 +82,15 @@ describe('smart-collections (n° 88)', () => {
     expect(infos.find((c) => c.name === 'Vide')).toEqual({ name: 'Vide', count: 0, color: 'cyan', smart: true, smartId: 's3' });
   });
 
+  it('accepte une règle de plateforme pour toutes les plateformes connues', () => {
+    expect(sanitizeSmartRules({ platform: 'riot' })).toEqual({ platform: 'riot' });
+    expect(sanitizeSmartRules({ platform: 'manual' })).toEqual({ platform: 'manual' });
+    expect(sanitizeSmartRules({ platform: 'toString' })).toEqual({});
+    expect(describeSmartRules({ platform: 'riot', installed: true })).toBe('Riot Games · Installé');
+    expect(matchesSmartCollection(makeGame('riot:valorant'), { platform: 'riot' })).toBe(true);
+    expect(matchesSmartCollection(makeGame('xbox:Forza'), { platform: 'riot' })).toBe(false);
+  });
+
   it('nettoie les règles invalides', () => {
     expect(sanitizeSmartRules({ platform: 'bogus', minRating: 9, maxHoursToBeat: -5, installed: true, genre: '  RPG ' })).toEqual({
       installed: true,

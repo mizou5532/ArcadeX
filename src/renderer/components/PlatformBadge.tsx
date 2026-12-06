@@ -1,11 +1,11 @@
+import { platformColor, platformName, PLATFORMS } from '@shared/platforms';
 import type { Platform } from '@shared/types';
 
 /**
  * Logos des plateformes (dessinés à la main, simplifiés) : plus compacts que le nom écrit.
  * Le nom reste lisible par les lecteurs d'écran et dans l'infobulle.
  */
-export const PLATFORM_NAME: Record<Platform, string> = { steam: 'Steam', epic: 'Epic Games' };
-const COLOR: Record<Platform, string> = { steam: 'var(--steam)', epic: 'var(--epic)' };
+export const PLATFORM_NAME = Object.fromEntries(PLATFORMS.map((p) => [p, platformName(p)])) as Record<Platform, string>;
 
 export function PlatformIcon({ platform, size = 14, className = '' }: { platform: Platform; size?: number; className?: string }) {
   if (platform === 'steam') {
@@ -38,7 +38,7 @@ export function PlatformBadge({ platform, size = 13 }: { platform: Platform; siz
     <span
       title={PLATFORM_NAME[platform]}
       className="inline-flex items-center justify-center rounded-md p-1"
-      style={{ color: COLOR[platform], background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }}
+      style={{ color: platformColor(platform), background: 'color-mix(in srgb, var(--fg) 8%, transparent)' }}
     >
       <PlatformIcon platform={platform} size={size} />
       <span className="sr-only">{PLATFORM_NAME[platform]}</span>

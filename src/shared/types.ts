@@ -1,4 +1,22 @@
-export type Platform = 'steam' | 'epic';
+export type Platform = 'steam' | 'epic' | 'xbox' | 'riot' | 'battlenet' | 'ubisoft' | 'ea' | 'gog' | 'amazon' | 'rockstar' | 'manual';
+/** Plateformes dont les jeux sont trouvés sur ce PC (fichiers des lanceurs, registre Windows, ajout manuel). */
+export type StorePlatform = Exclude<Platform, 'steam' | 'epic'>;
+/**
+ * Commande de lancement d'un jeu hors Steam / Epic, exécutée par le processus principal après
+ * vérification : adresse d'un lanceur (`uplay://…`), programme au chemin absolu, ou fichier à ouvrir.
+ */
+export type LaunchCommand = { url: string } | { exe: string; args?: string[]; cwd?: string } | { open: string };
+export interface GameLaunch {
+  play?: LaunchCommand;
+  install?: LaunchCommand;
+  uninstall?: LaunchCommand;
+  /** Page du jeu dans la boutique de la plateforme (https). */
+  store?: string;
+  /** Noms des programmes du jeu (sans .exe), pour reconnaître une partie en cours. */
+  processNames?: string[];
+}
+/** État d'un connecteur dans les réglages (« Autres plateformes »). */
+export interface StoreStatus { platform: StorePlatform; enabled: boolean; detected: boolean; games: number; error?: string }
 export interface Achievement {
   id: string; name: string; description?: string; icon?: string; unlocked: boolean; unlockedAt?: string;
   /** N° 22 : pourcentage mondial de joueurs ayant débloqué ce succès (0–100). */
@@ -142,6 +160,8 @@ export interface Game {
   /** N° 35 : images remplacées par l'utilisateur (déjà appliquées dans `art`). */
   customArt?: ArtKind[];
   update: UpdateState | null; epic?: EpicIds;
+  /** Connecteurs : comment lancer, installer, désinstaller le jeu (plateformes hors Steam / Epic). */
+  launch?: GameLaunch;
   /** Compatibilité Mac connue par la plateforme elle-même (catalogue Epic, installation sur ce Mac). */
   macSupport?: boolean;
   /** N° 80 : prix réellement payé (centimes, 0 = gratuit/offert) et date d'achat (YYYY-MM-DD). */
@@ -234,6 +254,8 @@ export interface SystemPrefs {
   backupFolder?: string | null;
   /** Bascule automatiquement en Mode salon plein écran lorsqu'une session Moonlight (Sunshine) démarre. */
   autoSalonOnMoonlight?: boolean;
+  /** Connecteurs : plateformes coupées dans les réglages (absente = activée). */
+  stores?: Partial<Record<StorePlatform, boolean>>;
 }
 export interface GameBarGuideStatus {
   supported: boolean;

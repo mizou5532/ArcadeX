@@ -59,6 +59,11 @@ describe('Discord Rich Presence IPC (n° 76)', () => {
     });
   });
 
+  it('nomme la plateforme du jeu en cours, quelle qu’elle soit', () => {
+    expect(buildDiscordActivity({ title: 'VALORANT', platform: 'riot' }, 'x').state).toBe('Sur Riot Games · via ArcadeX');
+    expect(buildDiscordActivity({ title: 'Forza Horizon 5', platform: 'xbox' }, 'x').state).toBe('Sur Xbox · via ArcadeX');
+  });
+
   it('ne se connecte pas quand l’option est désactivée, puis envoie et efface l’activité quand activée', async () => {
     let enabled = false;
     const mock = makeMockSocket();

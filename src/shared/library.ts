@@ -1,3 +1,4 @@
+import { comparePlatforms, PLATFORMS, platformName } from './platforms';
 import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
 
 export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'reviews' | 'release' | 'achievements' | 'size' | 'friends';
@@ -480,9 +481,8 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
   };
 
   if (by === 'platform') {
-    for (const g of games) push(g.platform, g.platform === 'steam' ? 'Steam' : 'Epic Games', g);
-    return (['steam', 'epic'] as Platform[])
-      .filter((k) => map.has(k))
+    for (const g of games) push(g.platform, platformName(g.platform), g);
+    return PLATFORMS.filter((k) => map.has(k))
       .map((k) => ({ key: k, ...map.get(k)! }));
   }
 
@@ -540,16 +540,15 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
 }
 
 /**
- * N° 46 : regroupe les doublons Steam / Epic portant le même titre normalisé.
- * Priorité pour la copie principale : installé > plus de temps de jeu > Steam.
+ * N° 46 : regroupe les doublons (Steam, Epic, Xbox…) portant le même titre normalisé.
+ * Priorité pour la copie principale : installé > plus de temps de jeu > ordre des plateformes.
  */
 function dedupeRank(a: Game, b: Game): number {
   if (a.installed !== b.installed) return a.installed ? -1 : 1;
   const pa = a.playtimeMinutes ?? -1;
   const pb = b.playtimeMinutes ?? -1;
   if (pa !== pb) return pb - pa;
-  if (a.platform !== b.platform) return a.platform === 'steam' ? -1 : 1;
-  return 0;
+  return comparePlatforms(a.platform, b.platform);
 }
 
 export function dedupeGames(games: Game[]): { games: Game[]; alternates: Map<string, Game[]> } {

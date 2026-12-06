@@ -1,7 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { hasUpdate } from '@shared/library';
-import type { Game, SystemPrefs } from '@shared/types';
+import { isStorePlatform, PLATFORMS } from '@shared/platforms';
+import type { Game, StorePlatform, SystemPrefs } from '@shared/types';
 
 /**
  * N° 38 : intégration au système (Windows) : liste de raccourcis de la barre des tâches (jeux
@@ -15,7 +16,15 @@ export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtSt
 export const PLAY_ARG = '--play=';
 /** Lancé avec Windows : démarre caché dans la zone de notification. */
 export const HIDDEN_ARG = '--hidden';
-const GAME_ID_RE = /^(steam|epic):[A-Za-z0-9._:-]{1,120}$/;
+const GAME_ID_RE = new RegExp(`^(${PLATFORMS.join('|')}):[A-Za-z0-9._:-]{1,120}$`);
+
+/** Connecteurs : ne garde que les plateformes connues dont la valeur est un vrai booléen. */
+function cleanStores(raw: unknown): Partial<Record<StorePlatform, boolean>> | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const out: Partial<Record<StorePlatform, boolean>> = {};
+  for (const [k, v] of Object.entries(raw)) if (isStorePlatform(k) && typeof v === 'boolean') out[k] = v;
+  return Object.keys(out).length ? out : undefined;
+}
 
 export function playArgFrom(argv: readonly string[]): string | null {
   for (const a of argv) {
@@ -81,6 +90,8 @@ export class SystemPrefsStore {
       if (typeof v.autoSalonOnMoonlight === 'boolean') this.prefs.autoSalonOnMoonlight = v.autoSalonOnMoonlight;
       if (typeof v.syncFolder === 'string' && v.syncFolder) this.prefs.syncFolder = v.syncFolder;
       if (typeof v.backupFolder === 'string' && v.backupFolder) this.prefs.backupFolder = v.backupFolder;
+      const stores = cleanStores(v.stores);
+      if (stores) this.prefs.stores = stores;
     } catch {
       /* valeurs par défaut */
     }
@@ -109,10 +120,12 @@ export class SystemPrefsStore {
     if (typeof patch.autoSalonOnMoonlight === 'boolean') this.prefs.autoSalonOnMoonlight = patch.autoSalonOnMoonlight;
     if (patch.syncFolder === null || (typeof patch.syncFolder === 'string' && patch.syncFolder)) this.prefs.syncFolder = patch.syncFolder;
     if (patch.backupFolder === null || (typeof patch.backupFolder === 'string' && patch.backupFolder)) this.prefs.backupFolder = patch.backupFolder;
+    const stores = cleanStores(patch.stores);
+    if (stores) this.prefs.stores = { ...this.prefs.stores, ...stores };
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}) }));
     await rename(tmp, this.file);
     return this.get();
   }

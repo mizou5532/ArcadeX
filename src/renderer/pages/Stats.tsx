@@ -17,6 +17,7 @@ import {
 } from 'recharts';
 import { formatBytes, formatPlaytime } from '@shared/format';
 import { libraryStats } from '@shared/library';
+import { platformColor, platformName } from '@shared/platforms';
 import { CoverArt } from '../components/ArtImage';
 import { ActivityCalendar } from '../components/ActivityCalendar';
 import { AmbientBackdrop } from '../components/AmbientBackdrop';
@@ -32,15 +33,6 @@ import { useReducedMotionPref } from '../appearance';
 const intFmt = new Intl.NumberFormat('fr-FR');
 const decFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
-const PLATFORM_COLOR: Record<'steam' | 'epic', string> = {
-  steam: 'var(--steam)',
-  epic: 'var(--epic)',
-};
-
-const PLATFORM_LABEL: Record<'steam' | 'epic', string> = {
-  steam: 'Steam',
-  epic: 'Epic',
-};
 
 /** De l'accent pur vers un accent fondu dans la surface : suit la couleur d'accent du thème. */
 const GENRE_COLORS = Array.from({ length: 9 }, (_, i) => `color-mix(in srgb, var(--accent) ${100 - i * 7}%, var(--surface))`);
@@ -80,11 +72,11 @@ export default function Stats() {
 
   const platformChart = stats.byPlatform.map((p) => ({
     platform: p.platform,
-    name: PLATFORM_LABEL[p.platform],
+    name: platformName(p.platform),
     hours: Math.round((p.minutes / 60) * 10) / 10,
     minutes: p.minutes,
     pct: stats.totalMinutes > 0 ? Math.round((p.minutes / stats.totalMinutes) * 100) : 0,
-    color: PLATFORM_COLOR[p.platform],
+    color: platformColor(p.platform),
   }));
 
   const genreChart = stats.byGenre
