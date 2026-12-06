@@ -21,3 +21,9 @@
 ### Garde le contrôle
 - Chaque plateforme s'active ou se coupe dans **Réglages › Autres plateformes**, avec le nombre de jeux trouvés ou « Non détecté sur ce PC ».
 - Une puce de filtre, un logo et une couleur par plateforme ; les stats comptent tes heures sur toutes tes plateformes.
+
+### Plus solide
+- La page **Amis** reste accessible dans une petite fenêtre, même sans Steam.
+- Si un fichier de tes données est abîmé, ArcadeX en garde une copie (`.bak`) au lieu de l'écraser.
+- Un Riot ID ou un BattleTag mal écrit : le message dit ce qui ne va pas (pseudo, tag ou numéro).
+- Bibliothèque vide : un message qui explique quoi faire, avec un lien vers les réglages.

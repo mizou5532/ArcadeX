@@ -155,3 +155,39 @@
 - [ ] **Step 2: run** `npm test`, `npm run typecheck`, `npm run build`, `npm run qa` — Expected: tout vert.
 - [ ] **Step 3:** notes de version 0.3.62 (section amis), PASSATION (État + Journal).
 - [ ] **Step 4: commit** `chore(amis): QA, notes de version et passation`.
+
+## Registre des décisions prises pendant la réalisation
+
+Écarts au plan ou choix qu'il laissait ouverts, avec ce que chacun coûte s'il est faux. La relecture
+finale a été faite par l'IA elle-même, sans second relecteur.
+
+- **Étape 1** — Identifiants souples mais cadrés (Riot : pseudo 3 à 16, tag 3 à 5 ; BattleTag : 2 à 12 lettres ou chiffres, numéro de 4 à 6 chiffres ; autres : 2 à 32 caractères), les règles exactes n'étant pas publiées ou variant selon la région. *Coût :* un identifiant exotique valide refusé (l'aide montre le format).
+- **Étape 1** — `linkToSteam` et `addAccount` gardent eux-mêmes les règles (un seul compte Steam, compte déplacé, fiche vide retirée), en plus de `cleanFriendLinks`. *Coût :* aucun.
+- **Étape 1** — Vérification d'espace redondante retirée du BattleTag (trouvée par mutation). *Coût :* aucun.
+- **Étape 2** — Titres rapprochés par `canonicalGameKey` (la règle du regroupement des doublons), pas par l'ancien `normalize`. *Coût :* les éditions d'un même jeu se rapprochent, ce qui est voulu.
+- **Étape 2** — Ton temps sur une autre plateforme peut être inconnu : jamais meneur ni conseil « jamais lancé », affiché « — ». *Coût :* un « — » au lieu de « 0 h ».
+- **Étape 2** — Une de tes copies ne sert qu'un de ses jeux (le plus joué la prend) ; tes copies Steam ne sont jamais rapprochées par le titre. *Coût :* une seconde édition à lui listée sous « Karim l'a, pas toi ».
+- **Étape 3** — Le fichier de synchro dit quels types il connaît (`kinds`) ; ce qu'un fichier d'une ancienne version dit des fiches est ignoré, sinon elle effacerait les fiches des deux côtés. *Coût :* une fiche supprimée sur un ordinateur encore en ancienne version revient.
+- **Étape 3** — Fiches triées par date de création puis identifiant avant nettoyage, pour que les deux ordinateurs tranchent pareil. *Coût :* aucun visible.
+- **Étape 3** — L'IPC ne transmet qu'une liste (sinon une liste vide) et le service nettoie tout. *Coût :* aucun (voir le premier mineur reporté).
+- **Étape 4** — Steam n'est pas proposé dans « Associer un compte » : il vient de la liste d'amis. *Coût :* on ne peut pas noter le SteamID de quelqu'un hors de tes amis Steam.
+- **Étape 4** — Un compte déjà associé à quelqu'un d'autre est refusé (« Ce compte est déjà associé à … ») au lieu d'être déplacé. *Coût :* une étape de plus pour le déplacer.
+- **Étape 4** — « Ses comptes » suit toujours la fiche à jour (trouvé en TDD : juste après la création, le compte ajouté ne pouvait pas être retiré). *Coût :* aucun.
+- **Étape 4** — « Ensemble » s'affiche aussi sur un profil Steam privé (il n'utilise aucune donnée Steam de l'ami). *Coût :* une carte de plus.
+- **Étape 4** — Carte de profil commune (`ProfileCard.tsx`). *Coût :* aucun.
+- **Étape 5** — Depuis « Profil introuvable », la fiche s'ouvre sans renvoi automatique vers le profil (pas d'aller-retour). *Coût :* aucun.
+- **Étape 5** — « C'est aussi un ami Steam ? » seulement pour une fiche sans compte Steam et une liste d'amis non vide ; l'ami au même nom est présélectionné. *Coût :* invisible sans Steam configuré.
+- **Étape 5** — Après « Relier », la page ouvre d'elle-même le profil Steam. *Coût :* aucun.
+- **Étape 6** — L'entrée « Amis » reste visible sauf si les amis Steam sont coupés et qu'aucune fiche n'existe ; elle s'allume aussi sur `/ami/…`. *Coût :* sans Steam, la partie Steam de la page dit « Amis indisponibles ».
+- **Étape 6** — « Sur d'autres plateformes » liste toute fiche sans ami Steam actuel, jamais deux fois. *Coût :* une fiche Steam + Riot y apparaît quand Steam est coupé.
+- **Étape 6** — « Ajouter un ami » refuse un compte d'une autre fiche et une 301ᵉ fiche, avec un message. *Coût :* une étape de plus pour déplacer un compte.
+- **Étape 6** — Formulaire de compte et logos communs (`AccountForm`, `PlatformLogos`). *Coût :* aucun.
+- **Étape 6** — « Ignorer » de « Même personne ? » est gardé sur cet ordinateur seulement (200 au plus). *Coût :* la suggestion revient une fois sur l'autre ordinateur.
+- **Étape 7** — Sur la fiche d'un jeu, identifiants à copier mais pas de lien « Voir le profil » (tracker.gg serait faux pour League of Legends ou Diablo IV). *Coût :* un clic de plus, par la fiche de l'ami.
+- **Étape 7** — Une ligne par ami avec tous ses comptes sur la plateforme ; la carte prend la place « amis » de la mise en page de la fiche. *Coût :* aucun.
+- **Étape 8** — Six parcours QA et des audits de mise en page ajoutés. *Coût :* aucun.
+- **Étape 8** — Noms des plateformes à côté des logos dans « Sur d'autres plateformes » (les logos seuls se lisaient mal). *Coût :* aucun.
+- **Relecture finale** — Refusé : importer automatiquement listes d'amis, présence ou heures des autres plateformes (non-objectif §6 : pas d'accès public, il faudrait se connecter). *Coût :* identifiants tapés à la main.
+- **Relecture finale** — Refusé : comptes PlayStation et Nintendo (non-objectif §6). *Coût :* ces comptes ne peuvent pas être notés.
+
+Mineurs reportés : voir PASSATION §7 et `docs/qa/2026-12-06-campagne-de-tests.md`.
