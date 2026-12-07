@@ -1,29 +1,25 @@
-## Nouveautés de la version 0.3.62
+## What’s new in 0.3.63
 
-### Tous tes jeux, quel que soit le lanceur
-- ArcadeX trouve maintenant les jeux installés par **Xbox / Game Pass PC**, **Riot Games** (VALORANT, League of Legends…), **Battle.net**, **Ubisoft Connect**, **EA app**, **GOG**, **Amazon Games** et **Rockstar Games**, sans te connecter à leurs comptes.
-- **Jouer**, **Installer** et **Désinstaller** passent par le bon lanceur ; « Voir sur la boutique » ouvre la page Xbox du jeu quand elle existe.
-- **Temps de jeu suivi** pour tous ces jeux (VALORANT compris, reconnu par le nom de son programme malgré l'anti-triche) et date de ta dernière session.
-- **Jaquettes** reprises de Steam quand le même jeu y existe.
+### ArcadeX in English
+- **ArcadeX is now available in English**, and English is the default language. To switch, go to **Settings › Language / Langue** and pick **English** or **Français**: the whole app changes right away, no restart needed.
+- Game descriptions, genres, Steam reviews, achievements and Epic offers are fetched in the language you choose. Your library refreshes them in the background after you switch.
+- The tray menu, notifications, error messages and these release notes follow your language too.
 
-### Tes amis, sur toutes tes plateformes
-- **Associe les comptes de tes amis** : sur le profil d'un ami Steam, « Ses comptes » › **Associer un compte** (Riot ID, BattleTag, gamertag Xbox, pseudo Epic, Ubisoft, EA, GOG ou Rockstar), avec l'aide sur le format et « Copier » pour l'ajouter dans l'autre lanceur.
-- **Ajouter un ami** depuis la page Amis, même s'il n'est pas sur Steam : sa fiche réunit ses comptes, et « C'est aussi un ami Steam ? » la relie à ton ami Steam.
-- **Statistiques ensemble** : « Jeux en commun » compte aussi tes copies des autres plateformes (« toi sur GOG »), et la carte **Ensemble** montre les plateformes où vous êtes tous les deux et les jeux à lancer ensemble.
-- Page Amis : **Tes amis par plateforme**, « **Même personne ?** » quand une fiche porte le nom d'un ami Steam, et **Sur d'autres plateformes** ; elle marche aussi sans Steam.
-- Sur la fiche d'un jeu (VALORANT, Overwatch 2, Forza…), **Tes amis sur Riot Games** (ou la plateforme du jeu) avec leurs identifiants à copier pour les inviter.
-- Liens vers leur profil public quand il existe (Steam, VALORANT sur tracker.gg, Overwatch) ; tes fiches d'amis suivent la synchro entre ton PC et ton Mac.
+### Your friends’ nicknames
+- **Steam nicknames are imported**: the nicknames you gave your friends on Steam now show up in ArcadeX, next to their username.
+- **Rename a friend** directly in ArcadeX; the name you choose wins over the Steam nickname.
 
-### Ajoute n'importe quel jeu à la main
-- **Réglages › Autres plateformes › Ajouter un jeu…** : choisis le programme ou le raccourci du jeu (l'application sur Mac), corrige son nom si besoin, et il rejoint ta bibliothèque.
-- **Retirer de la bibliothèque** dans le menu du jeu (clic droit) pour l'enlever ; rien n'est supprimé du disque.
+---
 
-### Garde le contrôle
-- Chaque plateforme s'active ou se coupe dans **Réglages › Autres plateformes**, avec le nombre de jeux trouvés ou « Non détecté sur ce PC ».
-- Une puce de filtre, un logo et une couleur par plateforme ; les stats comptent tes heures sur toutes tes plateformes.
+## Français
 
-### Plus solide
-- La page **Amis** reste accessible dans une petite fenêtre, même sans Steam.
-- Si un fichier de tes données est abîmé, ArcadeX en garde une copie (`.bak`) au lieu de l'écraser.
-- Un Riot ID ou un BattleTag mal écrit : le message dit ce qui ne va pas (pseudo, tag ou numéro).
-- Bibliothèque vide : un message qui explique quoi faire, avec un lien vers les réglages.
+## Nouveautés de la version 0.3.63
+
+### ArcadeX en anglais
+- **ArcadeX existe maintenant en anglais**, et l’anglais est la langue par défaut. Pour changer : **Réglages › Language / Langue**, puis **English** ou **Français** ; toute l’appli change tout de suite, sans redémarrer.
+- Les descriptions de jeux, genres, avis Steam, succès et offres Epic sont récupérés dans la langue choisie ; ta bibliothèque les met à jour en arrière-plan après le changement.
+- Le menu de la zone de notification, les notifications, les messages d’erreur et ces notes suivent aussi ta langue.
+
+### Les surnoms de tes amis
+- **Les surnoms Steam sont importés** : les surnoms que tu as donnés à tes amis sur Steam apparaissent dans ArcadeX, à côté de leur pseudo.
+- **Renomme un ami** directement dans ArcadeX ; le nom que tu choisis passe avant le surnom Steam.

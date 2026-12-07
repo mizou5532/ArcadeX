@@ -1,4 +1,4 @@
-import { t } from '@shared/i18n';
+import { getLanguage, t, type Language } from '@shared/i18n';
 import { EventEmitter } from 'node:events';
 import type { AppUpdateState } from '@shared/types';
 
@@ -31,6 +31,21 @@ const MAX_NOTES = 300;
 
 const BLOCK_TAG = /<\/?(?:p|div|br|hr|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre)\b[^>]*>/gi;
 const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
+/** Titre qui sépare les notes anglaises (avant) des notes françaises (après), en Markdown ou en HTML. */
+const FRENCH_PART = /(?:^|\n)[ \t]*#{1,6}[ \t]*Français[ \t]*(?:\n|$)|<h[1-6][^>]*>(?:\s|<[^>]+>)*Français(?:\s|<[^>]+>)*<\/h[1-6]>|<!--\s*fr\s*-->/i;
+
+/**
+ * Notes de version bilingues (build/release-notes.md) : l'anglais d'abord, puis un titre « Français »
+ * suivi des notes en français. Rend la partie de la langue demandée ; sans ce titre, tout le texte.
+ */
+export function pickNotes(raw: string, lang: Language): string {
+  const m = FRENCH_PART.exec(raw);
+  if (!m) return raw;
+  const part = lang === 'fr' ? raw.slice(m.index + m[0].length) : raw.slice(0, m.index);
+  // Le trait de séparation (--- ou <hr>) entre les deux parties n'appartient à aucune.
+  return part.replace(/^(?:\s|---+|<hr\s*\/?>)+|(?:\s|---+|<hr\s*\/?>)+$/gi, '');
+}
 
 /** GitHub release notes arrive as HTML (or a list of notes): plain text, truncated. */
 export function releaseNotesText(notes: UpdateInfoLike['releaseNotes']): string | undefined {
@@ -213,7 +228,7 @@ export class AppUpdateService extends EventEmitter {
   }
 
   private setAvailable(info: UpdateInfoLike): void {
-    this.set({ status: 'available', version: info.version, notes: releaseNotesText(info.releaseNotes) });
+    this.set({ status: 'available', version: info.version, notes: releaseNotesText(typeof info.releaseNotes === 'string' ? pickNotes(info.releaseNotes, getLanguage()) : info.releaseNotes) });
   }
 
   /** 'checking' keeps the version / notes already known, so the pastille stays visible. */

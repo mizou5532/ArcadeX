@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { setLanguage } from '../../src/shared/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppUpdateState } from '@shared/types';
-import { AppUpdateService, packagedUpdater, releaseNotesText, type UpdateInfoLike, type UpdaterLike } from '../../src/main/updater';
+import { AppUpdateService, packagedUpdater, pickNotes, releaseNotesText, type UpdateInfoLike, type UpdaterLike } from '../../src/main/updater';
 
 /** Fake electron-updater: tests drive its events and promise outcomes. */
 class FakeUpdater extends EventEmitter implements UpdaterLike {
@@ -281,6 +281,34 @@ describe('UpdaterService — langue', () => {
       });
       const state = await service.check();
       expect(state.error).toBe('Couldn’t check for updates. Check your connection.');
+    } finally {
+      setLanguage('fr');
+    }
+  });
+});
+
+describe('pickNotes — notes de version bilingues', () => {
+  const md = '## What’s new in 0.3.63\n- English UI\n\n---\n\n## Français\n\n## Nouveautés de la version 0.3.63\n- Interface en anglais\n';
+  const html = '<h2>What’s new</h2><ul><li>English UI</li></ul><hr><h2>Français</h2><h2>Nouveautés</h2><ul><li>Interface en anglais</li></ul>';
+
+  it("garde la partie anglaise en anglais et la partie après « Français » en français", () => {
+    expect(pickNotes(md, 'en')).toBe('## What’s new in 0.3.63\n- English UI');
+    expect(pickNotes(md, 'fr')).toBe('## Nouveautés de la version 0.3.63\n- Interface en anglais');
+    expect(releaseNotesText(pickNotes(html, 'en'))).toBe('What’s new English UI');
+    expect(releaseNotesText(pickNotes(html, 'fr'))).toBe('Nouveautés Interface en anglais');
+  });
+
+  it('rend tel quel un texte sans partie française (anciennes notes)', () => {
+    expect(pickNotes('<h2>Nouveautés</h2><p>A</p>', 'en')).toBe('<h2>Nouveautés</h2><p>A</p>');
+  });
+
+  it('suit la langue de l’appli pour la pastille de mise à jour', async () => {
+    setLanguage('en');
+    try {
+      const { fake, service } = setup();
+      fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '9.9.9', releaseNotes: html } });
+      const state = await service.check();
+      expect(state.notes).toBe('What’s new English UI');
     } finally {
       setLanguage('fr');
     }

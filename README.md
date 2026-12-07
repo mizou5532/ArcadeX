@@ -1,5 +1,18 @@
 # Steammm
 
+## Install (English)
+
+ArcadeX gathers all your games (Steam, Epic Games, Xbox / Game Pass PC, Riot, Battle.net, Ubisoft Connect, EA app, GOG, Amazon Games, Rockstar) in one app, with your friends, stats and updates. The app opens in **English**; you can switch to French in **Settings › Language / Langue**.
+
+1. Open the [Releases](https://github.com/mizou5532/arcadex/releases/latest) page.
+2. **Windows**: download `Steammm-Setup-X.Y.Z.exe` and run it. Windows SmartScreen may warn you (unsigned app): *More info → Run anyway*.
+3. **Mac**: download `ArcadeX-X.Y.Z-arm64.dmg` (Apple silicon) or `ArcadeX-X.Y.Z-x64.dmg` (Intel), open it and drag ArcadeX into *Applications*. The first time, right-click the app › *Open*.
+4. In **Settings**, connect your Steam account (profile link + Steam Web API key) and, if you want, Epic Games. Or turn on **demo mode** to look around first.
+
+After that, ArcadeX checks for new versions by itself: click the **New version** badge at the top to update.
+
+---
+
 **Steammm** est une application de bureau **Windows** (Electron + React) qui réunit dans une seule interface sombre et fluide toute ta bibliothèque **Steam** et **Epic Games**, avec fiches de jeu détaillées, suivi des mises à jour, collections personnelles et statistiques graphiques.
 
 > Usage strictement personnel. Steammm ne télécharge pas les fichiers de jeu : les actions **Jouer**, **Installer** et **Mettre à jour** délèguent au launcher officiel (Steam ou Epic Games Launcher).
