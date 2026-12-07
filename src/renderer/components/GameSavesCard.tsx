@@ -4,8 +4,9 @@ import { formatBytes } from '@shared/format';
 import type { Game, GameSaveInfo } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
+import { dateFormat, t } from '@shared/i18n';
 
-const dateTimeFmt = new Intl.DateTimeFormat('fr-CA', {
+const dateTimeFmt = () => dateFormat({
   day: 'numeric',
   month: 'short',
   year: 'numeric',
@@ -61,7 +62,7 @@ export function GameSavesCard({ game }: { game: Game }) {
     try {
       const prefs = await api.chooseBackupFolder();
       if (prefs?.backupFolder) {
-        toast('Dossier de sauvegardes configuré');
+        toast(t('Dossier de sauvegardes configuré'));
         await load();
       }
     } catch (e: unknown) {
@@ -74,11 +75,11 @@ export function GameSavesCard({ game }: { game: Game }) {
   const canBackup = Boolean(info?.backupRoot && info?.savePath && info?.sourceExists);
 
   return (
-    <aside aria-label="Sauvegardes" className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+    <aside aria-label={t('Sauvegardes')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
           <HardDriveDownload size={20} className="text-accent" aria-hidden />
-          Sauvegardes
+          {t('Sauvegardes')}
         </h2>
         {info && info.backups.length > 0 && (
           <span className="text-xs font-semibold text-subtle tabular-nums">
@@ -91,15 +92,15 @@ export function GameSavesCard({ game }: { game: Game }) {
       <div className="flex flex-col gap-2 rounded-[16px] border border-fg/[.06] bg-fg/[.03] p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-            Dossier de sauvegarde du jeu
+            {t('Dossier de sauvegarde du jeu')}
           </span>
           {info?.customPath ? (
             <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
-              Personnalisé
+              {t('Personnalisé')}
             </span>
           ) : info?.detectedPath ? (
             <span className="rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-semibold text-recent">
-              Détecté auto
+              {t('Détecté auto')}
             </span>
           ) : null}
         </div>
@@ -110,7 +111,7 @@ export function GameSavesCard({ game }: { game: Game }) {
           </p>
         ) : (
           <p className="m-0 text-xs leading-relaxed text-subtle">
-            Emplacement non détecté automatiquement. Sélectionne le dossier ou vérifie son chemin sur PCGamingWiki.
+            {t('Emplacement non détecté automatiquement. Sélectionne le dossier ou vérifie son chemin sur PCGamingWiki.')}
           </p>
         )}
 
@@ -118,11 +119,11 @@ export function GameSavesCard({ game }: { game: Game }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void run(() => api.chooseGameSavePath(game.id), 'Dossier de sauvegarde enregistré')}
+            onClick={() => void run(() => api.chooseGameSavePath(game.id), t('Dossier de sauvegarde enregistré'))}
             className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-text disabled:opacity-50"
           >
             <FolderOpen size={13} aria-hidden />
-            {info?.savePath ? 'Changer' : 'Choisir le dossier'}
+            {info?.savePath ? t('Changer') : t('Choisir le dossier')}
           </button>
           {info?.savePath && info.sourceExists && (
             <button
@@ -135,17 +136,17 @@ export function GameSavesCard({ game }: { game: Game }) {
               }
               className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-soft hover:text-text disabled:opacity-50"
             >
-              Ouvrir
+              {t('Ouvrir')}
             </button>
           )}
           {info?.customPath && (
             <button
               type="button"
               disabled={busy}
-              onClick={() => void run(() => api.clearGameSavePath(game.id), 'Emplacement réinitialisé')}
+              onClick={() => void run(() => api.clearGameSavePath(game.id), t('Emplacement réinitialisé'))}
               className="ghost h-8 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle hover:text-text disabled:opacity-50"
             >
-              Réinitialiser
+              {t('Réinitialiser')}
             </button>
           )}
           <button
@@ -157,7 +158,7 @@ export function GameSavesCard({ game }: { game: Game }) {
             }
             className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
           >
-            PCGamingWiki
+            {t('PCGamingWiki')}
             <ExternalLink size={11} aria-hidden />
           </button>
         </div>
@@ -167,7 +168,7 @@ export function GameSavesCard({ game }: { game: Game }) {
       {info && !info.backupRoot && (
         <div className="flex flex-col gap-2 rounded-[16px] border border-accent/25 bg-accent/10 p-3.5 text-xs text-soft">
           <p className="m-0 leading-relaxed">
-            Choisis un dossier où stocker tes backups (disque local, cloud ou partage de ton serveur maison).
+            {t('Choisis un dossier où stocker tes backups (disque local, cloud ou partage de ton serveur maison).')}
           </p>
           <button
             type="button"
@@ -176,7 +177,7 @@ export function GameSavesCard({ game }: { game: Game }) {
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-50"
           >
             <FolderOpen size={13} aria-hidden />
-            Choisir le dossier de backups
+            {t('Choisir le dossier de backups')}
           </button>
         </div>
       )}
@@ -185,20 +186,20 @@ export function GameSavesCard({ game }: { game: Game }) {
       <button
         type="button"
         disabled={busy || !canBackup}
-        onClick={() => void run(() => api.backupGameSaves(game.id), 'Sauvegarde créée')}
+        onClick={() => void run(() => api.backupGameSaves(game.id), t('Sauvegarde créée'))}
         className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
       >
         <Save size={15} aria-hidden />
-        {busy ? 'Opération en cours…' : 'Sauvegarder maintenant'}
+        {busy ? t('Opération en cours…') : t('Sauvegarder maintenant')}
       </button>
 
       {/* Liste des copies horodatées */}
       {info && info.backups.length > 0 ? (
-        <ul aria-label="Sauvegardes enregistrées" className="m-0 flex max-h-[260px] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
+        <ul aria-label={t('Sauvegardes enregistrées')} className="m-0 flex max-h-[260px] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
           {info.backups.map((b) => {
             const label = Number.isNaN(Date.parse(b.createdAt))
               ? b.id
-              : dateTimeFmt.format(new Date(b.createdAt));
+              : dateTimeFmt().format(new Date(b.createdAt));
             const confirmingRestore = confirmRestoreId === b.id;
             const confirmingDelete = confirmDeleteId === b.id;
             return (
@@ -223,11 +224,11 @@ export function GameSavesCard({ game }: { game: Game }) {
                           setConfirmDeleteId(null);
                           setConfirmRestoreId(b.id);
                         }}
-                        aria-label={`Restaurer la sauvegarde du ${label}`}
+                        aria-label={t('Restaurer la sauvegarde du {label}', { label })}
                         className="ghost inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-2.5 text-[11px] font-semibold text-text disabled:opacity-50"
                       >
                         <RotateCcw size={12} aria-hidden />
-                        Restaurer
+                        {t('Restaurer')}
                       </button>
                       <button
                         type="button"
@@ -236,7 +237,7 @@ export function GameSavesCard({ game }: { game: Game }) {
                           setConfirmRestoreId(null);
                           setConfirmDeleteId(b.id);
                         }}
-                        aria-label={`Supprimer la sauvegarde du ${label}`}
+                        aria-label={t('Supprimer la sauvegarde du {label}', { label })}
                         className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:opacity-50"
                       >
                         <Trash2 size={13} />
@@ -247,25 +248,25 @@ export function GameSavesCard({ game }: { game: Game }) {
 
                 {confirmingRestore && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
-                    <span className="text-soft">Copie de sécurité auto créée avant restauration.</span>
+                    <span className="text-soft">{t('Copie de sécurité auto créée avant restauration.')}</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => {
                           setConfirmRestoreId(null);
-                          void run(() => api.restoreGameSaves(game.id, b.id), 'Sauvegarde restaurée');
+                          void run(() => api.restoreGameSaves(game.id, b.id), t('Sauvegarde restaurée'));
                         }}
                         className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent"
                       >
-                        Confirmer
+                        {t('Confirmer')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmRestoreId(null)}
                         className="ghost h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle"
                       >
-                        Annuler
+                        {t('Annuler')}
                       </button>
                     </div>
                   </div>
@@ -273,25 +274,25 @@ export function GameSavesCard({ game }: { game: Game }) {
 
                 {confirmingDelete && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
-                    <span className="text-soft">Supprimer cette copie ?</span>
+                    <span className="text-soft">{t('Supprimer cette copie ?')}</span>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => {
                           setConfirmDeleteId(null);
-                          void run(() => api.deleteGameSaveBackup(game.id, b.id), 'Sauvegarde supprimée');
+                          void run(() => api.deleteGameSaveBackup(game.id, b.id), t('Sauvegarde supprimée'));
                         }}
                         className="h-7 cursor-pointer rounded-full bg-red-500/90 px-3 text-xs font-bold text-on-danger"
                       >
-                        Supprimer
+                        {t('Supprimer')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
                         className="ghost h-7 cursor-pointer rounded-full px-2.5 text-xs font-semibold text-subtle"
                       >
-                        Annuler
+                        {t('Annuler')}
                       </button>
                     </div>
                   </div>
@@ -302,7 +303,7 @@ export function GameSavesCard({ game }: { game: Game }) {
         </ul>
       ) : (
         <p className="m-0 text-xs text-subtle">
-          Aucune sauvegarde enregistrée pour ce jeu pour l’instant.
+          {t('Aucune sauvegarde enregistrée pour ce jeu pour l’instant.')}
         </p>
       )}
     </aside>

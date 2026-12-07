@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Game } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
 import { GameMenu } from '../../src/renderer/components/GameMenu';
-import { DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
+import { demoMessage, onToast } from '../../src/renderer/toast';
 
 afterEach(() => {
   cleanup();
@@ -71,7 +71,7 @@ describe('GameMenu', () => {
     menu(await demoGame('manual'));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Retirer de la bibliothèque' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Confirmer le retrait' }));
-    await waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+    await waitFor(() => expect(toasts).toEqual([demoMessage()]));
     stop();
   });
 

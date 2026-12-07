@@ -32,33 +32,34 @@ import { gamePath, useAction, useFriendsOverview, useLibrary } from '../hooks';
 import { friendsByApp, friendsScore, type FriendOnGame } from '@shared/friends-hub';
 import { gridColumns, useAppearance, useReducedMotionPref } from '../appearance';
 import { setGameGrouping, useGameGrouping } from '../game-grouping';
+import { numberFormat, plural, t } from '@shared/i18n';
 
 const SORT_LABELS: Record<SortKey, string> = {
-  recent: 'Récemment joué',
-  playtime: 'Temps de jeu',
-  name: 'Nom',
-  critic: 'Note de la critique',
+  get recent() { return t('Récemment joué'); },
+  get playtime() { return t('Temps de jeu'); },
+  get name() { return t('Nom'); },
+  get critic() { return t('Note de la critique'); },
   reviews: 'Avis Steam',
-  release: 'Année de sortie',
-  achievements: 'Progression des succès',
-  size: 'Taille sur le disque',
-  friends: 'Populaire chez tes amis',
+  get release() { return t('Année de sortie'); },
+  get achievements() { return t('Progression des succès'); },
+  get size() { return t('Taille sur le disque'); },
+  get friends() { return t('Populaire chez tes amis'); },
 };
 
 const SORT_KEYS: SortKey[] = ['recent', 'playtime', 'name', 'critic', 'reviews', 'release', 'achievements', 'size', 'friends'];
 
 const GROUP_LABELS: Record<GroupBy, string> = {
-  none: 'Aucun regroupement',
-  platform: 'Plateforme',
-  genre: 'Genre',
-  status: 'Statut',
-  year: 'Année',
+  get none() { return t('Aucun regroupement'); },
+  get platform() { return t('Plateforme'); },
+  get genre() { return t('Genre'); },
+  get status() { return t('Statut'); },
+  get year() { return t('Année'); },
   alpha: 'A–Z',
 };
 
 const GROUP_KEYS: GroupBy[] = ['none', 'platform', 'genre', 'status', 'year', 'alpha'];
 
-const numberFmt = new Intl.NumberFormat('fr-FR');
+const numberFmt = () => numberFormat();
 const collator = new Intl.Collator('fr', { sensitivity: 'base' });
 
 const GAP_X = 22;
@@ -330,7 +331,7 @@ export default function Library() {
     }
   };
 
-  const countText = `${numberFmt.format(visible.length)} ${visible.length <= 1 ? 'jeu' : 'jeux'}`;
+  const countText = plural(visible.length, '{n} jeu', '{n} jeux');
 
   return (
     <div className="relative isolate flex flex-col gap-[26px] px-14 pb-16 pt-9">
@@ -338,10 +339,10 @@ export default function Library() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
-            Ta bibliothèque
+            {t('Ta bibliothèque')}
           </h1>
           <span className="text-[15px] text-subtle">
-            {countText} · triés par {SORT_LABELS[sort].toLowerCase()}
+            {t('{countText} · triés par', { countText })}{' '} {SORT_LABELS[sort].toLowerCase()}
           </span>
         </div>
 
@@ -350,7 +351,7 @@ export default function Library() {
           <div className="inline-flex h-11 items-center rounded-full border border-fg/10 bg-surface p-1">
             <button
               type="button"
-              aria-label="Vue grille"
+              aria-label={t('Vue grille')}
               aria-pressed={display.mode === 'grid'}
               onClick={() => setDisplay((d) => ({ ...d, mode: 'grid' }))}
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
@@ -361,7 +362,7 @@ export default function Library() {
             </button>
             <button
               type="button"
-              aria-label="Vue liste"
+              aria-label={t('Vue liste')}
               aria-pressed={display.mode === 'list'}
               onClick={() => setDisplay((d) => ({ ...d, mode: 'list' }))}
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors ${
@@ -374,7 +375,7 @@ export default function Library() {
 
           {display.mode === 'grid' && (
             <label className="inline-flex h-11 items-center gap-2 rounded-full border border-fg/10 bg-surface px-3.5 text-xs text-subtle">
-              <span className="sr-only">Taille des jaquettes</span>
+              <span className="sr-only">{t('Taille des jaquettes')}</span>
               <span aria-hidden className="text-[11px] font-bold">
                 −
               </span>
@@ -383,7 +384,7 @@ export default function Library() {
                 min={130}
                 max={260}
                 step={10}
-                aria-label="Taille des jaquettes"
+                aria-label={t('Taille des jaquettes')}
                 value={effectiveCardSize}
                 onChange={(e) => setDisplay((d) => ({ ...d, cardSize: Number(e.target.value) }))}
                 className="w-20 cursor-pointer accent-accent"
@@ -397,11 +398,11 @@ export default function Library() {
           <button
             type="button"
             onClick={() => setRandomOpen(true)}
-            title="Je ne sais pas à quoi jouer"
+            title={t('Je ne sais pas à quoi jouer')}
             className="ghost no-drag inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-fg/10 bg-surface px-[18px] text-sm font-semibold text-text"
           >
             <Dices size={15} aria-hidden />
-            Au hasard
+            {t('Au hasard')}
           </button>
 
           <button
@@ -413,7 +414,7 @@ export default function Library() {
             }`}
           >
             <CheckSquare size={15} aria-hidden />
-            {selected ? 'Terminer' : 'Sélectionner'}
+            {selected ? t('Terminer') : t('Sélectionner')}
           </button>
 
           {/* N° 17 : Regroupement */}
@@ -432,13 +433,13 @@ export default function Library() {
               }`}
             >
               <Layers size={15} aria-hidden />
-              <span>{display.groupBy === 'none' ? 'Regrouper' : GROUP_LABELS[display.groupBy]}</span>
+              <span>{display.groupBy === 'none' ? t('Regrouper') : GROUP_LABELS[display.groupBy]}</span>
               <ChevronDown size={15} className={`transition-transform ${groupOpen ? 'rotate-180' : ''}`} aria-hidden />
             </button>
             {groupOpen && (
               <div
                 role="menu"
-                aria-label="Regrouper par"
+                aria-label={t('Regrouper par')}
                 className="absolute right-0 top-[calc(100%+8px)] z-40 w-[250px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
               >
                 {GROUP_KEYS.map((key) => {
@@ -468,7 +469,7 @@ export default function Library() {
                   onClick={() => setGameGrouping({ ...grouping, enabled: !grouping.enabled })}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
                 >
-                  <span>Regrouper les doublons et versions</span>
+                  <span>{t('Regrouper les doublons et versions')}</span>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
                     {grouping.enabled && <Check size={12} className="text-accent" aria-hidden />}
                   </span>
@@ -480,7 +481,7 @@ export default function Library() {
           <div ref={sortMenuRef} className="relative">
             <button
               type="button"
-              aria-label={`Trier par : ${SORT_LABELS[sort]}`}
+              aria-label={t('Trier par : {label}', { label: SORT_LABELS[sort] })}
               aria-haspopup="menu"
               aria-expanded={sortOpen}
               onClick={() => {
@@ -495,7 +496,7 @@ export default function Library() {
             {sortOpen && (
               <div
                 role="menu"
-                aria-label="Tri"
+                aria-label={t('Tri')}
                 className="absolute right-0 top-[calc(100%+8px)] z-40 w-[230px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_20px_60px_rgba(0,0,0,.6)] backdrop-blur-xl"
               >
                 {SORT_KEYS.map((key) => {
@@ -545,7 +546,7 @@ export default function Library() {
       />
 
       {display.groupBy === 'alpha' && groups.length > 0 && (
-        <nav aria-label="Index alphabétique" className="flex flex-wrap items-center gap-1">
+        <nav aria-label={t('Index alphabétique')} className="flex flex-wrap items-center gap-1">
           {groups.map((gr) => (
             <button
               key={gr.key}
@@ -566,25 +567,25 @@ export default function Library() {
         {visible.length === 0 && library && library.games.length === 0 ? (
           // Aucun jeu du tout (rien de configuré ou détecté) : « dans ce filtre » serait trompeur.
           <div className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface/60 px-6 py-16 text-center">
-            <p className="m-0 text-base font-semibold text-text">Aucun jeu pour l’instant</p>
-            <p className="m-0 max-w-md text-sm text-subtle">Connecte Steam ou Epic, ou ajoute un jeu à la main : tout se règle dans les réglages.</p>
+            <p className="m-0 text-base font-semibold text-text">{t('Aucun jeu pour l’instant')}</p>
+            <p className="m-0 max-w-md text-sm text-subtle">{t('Connecte Steam ou Epic, ou ajoute un jeu à la main : tout se règle dans les réglages.')}</p>
             <Link to="/settings" className="ghost rounded-full border border-fg/15 px-4 py-2 text-sm font-medium text-text">
-              Ouvrir les réglages
+              {t('Ouvrir les réglages')}
             </Link>
           </div>
         ) : visible.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[22px] border border-border bg-surface/60 px-6 py-16 text-center">
-            <p className="m-0 text-base font-semibold text-text">Aucun jeu dans ce filtre</p>
+            <p className="m-0 text-base font-semibold text-text">{t('Aucun jeu dans ce filtre')}</p>
             <button
               type="button"
               onClick={() => setQuery({ ...EMPTY_QUERY })}
               className="ghost cursor-pointer rounded-full border border-fg/15 px-4 py-2 text-sm font-medium text-text"
             >
-              Afficher tous les jeux
+              {t('Afficher tous les jeux')}
             </button>
           </div>
         ) : display.mode === 'list' ? (
-          <div role="table" aria-label="Liste des jeux" className="flex flex-col gap-2">
+          <div role="table" aria-label={t('Liste des jeux')} className="flex flex-col gap-2">
             <div role="rowgroup">
               <LibraryListHeader sort={sort} sortDir={sortDir} onSort={handleColumnSort} />
             </div>

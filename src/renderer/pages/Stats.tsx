@@ -29,9 +29,10 @@ import { STATS_BLOCKS, useStatsLayout, type StatsBlockId } from '../stats-layout
 import { gamePath, useLibrary } from '../hooks';
 import { AXIS, BAR_CURSOR, TOOLTIP_PROPS, tint } from '../chart-theme';
 import { useReducedMotionPref } from '../appearance';
+import { numberFormat, plural, t } from '@shared/i18n';
 
-const intFmt = new Intl.NumberFormat('fr-FR');
-const decFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const intFmt = () => numberFormat();
+const decFmt = () => numberFormat({ maximumFractionDigits: 1 });
 
 
 /** De l'accent pur vers un accent fondu dans la surface : suit la couleur d'accent du thème. */
@@ -41,13 +42,13 @@ const TOOLTIP_STYLE = TOOLTIP_PROPS.contentStyle;
 
 function formatHoursWhole(minutes: number): string {
   const h = Math.round(minutes / 60);
-  return `${intFmt.format(h)}\u00a0h`;
+  return `${intFmt().format(h)}\u00a0h`;
 }
 
 function formatDaysSubtitle(minutes: number): string {
   const days = minutes / 60 / 24;
   if (days < 1) return `soit ${formatPlaytime(minutes)}`;
-  return `soit ${decFmt.format(days)} jours`;
+  return t('soit {days} jours', { days: decFmt().format(days) });
 }
 
 export default function Stats() {
@@ -70,7 +71,7 @@ export default function Stats() {
     games: stats.byPlatform.find((p) => p.platform === platform)?.games ?? 0,
   }))
     .filter((p) => p.games > 0 || p.platform === 'steam' || p.platform === 'epic')
-    .map((p) => `${intFmt.format(p.games)} ${PLATFORM_INFO[p.platform].short}`)
+    .map((p) => `${intFmt().format(p.games)} ${PLATFORM_INFO[p.platform].short}`)
     .join(' · ');
   const installedPct = stats.totalGames > 0 ? Math.round((stats.installedCount / stats.totalGames) * 100) : 0;
   const achPct =
@@ -117,7 +118,7 @@ export default function Stats() {
   const anim = !reduced;
 
   if (isLoading && !library) {
-    return <div className="px-14 pt-9 text-sm text-subtle">Chargement des statistiques…</div>;
+    return <div className="px-14 pt-9 text-sm text-subtle">{t('Chargement des statistiques…')}</div>;
   }
 
   // N° 57 : chaque bloc de la page, rendu dans l'ordre choisi (stats-layout.ts).
@@ -128,57 +129,57 @@ export default function Stats() {
           data-testid="kpi-games"
           className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]"
         >
-          <span className="text-xs font-bold tracking-[0.1em] text-subtle">JEUX</span>
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">{t('JEUX')}</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
-            {intFmt.format(stats.totalGames)}
+            {intFmt().format(stats.totalGames)}
           </span>
           <span className="text-[13px] text-subtle">
             {platformCounts}
           </span>
           {stats.neverPlayedCount > 0 && (
             <span className="text-xs text-muted">
-              {intFmt.format(stats.neverPlayedCount)} jamais lancé{stats.neverPlayedCount > 1 ? 's' : ''} ({neverPlayedPct} %)
+              {t('{neverPlayedCount} jamais lancé', { neverPlayedCount: intFmt().format(stats.neverPlayedCount) })}{stats.neverPlayedCount > 1 ? 's' : ''} ({neverPlayedPct} %)
             </span>
           )}
         </div>
 
         <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-subtle">HEURES JOUÉES</span>
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">{t('HEURES JOUÉES')}</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {formatHoursWhole(stats.totalMinutes)}
           </span>
           <span className="text-[13px] text-subtle">{formatDaysSubtitle(stats.totalMinutes)}</span>
           {stats.twoWeeksMinutes > 0 && (
             <span className="text-xs font-medium text-accent">
-              {formatPlaytime(stats.twoWeeksMinutes)} ces 2 dernières semaines
+              {t('{twoWeeksMinutes} ces 2 dernières semaines', { twoWeeksMinutes: formatPlaytime(stats.twoWeeksMinutes) })}
             </span>
           )}
           {stats.unknownPlaytimeCount > 0 && (
             <span className="text-xs text-muted">
-              Temps non communiqué pour {intFmt.format(stats.unknownPlaytimeCount)} jeu{stats.unknownPlaytimeCount > 1 ? 'x' : ''}
+              {t('Temps non communiqué pour {unknownPlaytimeCount} jeu', { unknownPlaytimeCount: intFmt().format(stats.unknownPlaytimeCount) })}{stats.unknownPlaytimeCount > 1 ? 'x' : ''}
             </span>
           )}
         </div>
 
         <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-subtle">INSTALLÉS</span>
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">{t('INSTALLÉS')}</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
-            {intFmt.format(stats.installedCount)}
+            {intFmt().format(stats.installedCount)}
           </span>
           <span className="text-[13px] text-subtle">
-            {installedPct} % de la bibliothèque{totalDiskBytes > 0 ? ` · ${formatBytes(totalDiskBytes)}` : ''}
+            {t('{installedPct} % de la bibliothèque', { installedPct })}{totalDiskBytes > 0 ? ` · ${formatBytes(totalDiskBytes)}` : ''}
           </span>
         </div>
 
         <div className="flex flex-col gap-2 rounded-[20px] border border-fg/[.06] bg-surface p-[22px]">
-          <span className="text-xs font-bold tracking-[0.1em] text-subtle">SUCCÈS DÉBLOQUÉS</span>
+          <span className="text-xs font-bold tracking-[0.1em] text-subtle">{t('SUCCÈS DÉBLOQUÉS')}</span>
           <span className="font-display text-[40px] font-extrabold leading-none">
             {achPct !== null ? `${achPct} %` : '—'}
           </span>
           <span className="text-[13px] text-subtle">
             {stats.achievements.total > 0
-              ? `${intFmt.format(stats.achievements.unlocked)} sur ${intFmt.format(stats.achievements.total)} (jeux chargés)`
-              : 'Aucune donnée chargée'}
+              ? t('{unlocked} sur {total} (jeux chargés)', { unlocked: intFmt().format(stats.achievements.unlocked), total: intFmt().format(stats.achievements.total) })
+              : t('Aucune donnée chargée')}
           </span>
         </div>
       </div>
@@ -186,12 +187,12 @@ export default function Stats() {
     calendar: <ActivityCalendar games={games} activity={library?.activity ?? []} />,
     platforms: (
         <section
-          aria-label="Heures par plateforme"
+          aria-label={t('Heures par plateforme')}
           className="flex h-full flex-col gap-[22px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
-          <h2 className="m-0 font-display text-xl font-extrabold">Heures par plateforme</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Heures par plateforme')}</h2>
           {platformChart.length === 0 || stats.totalMinutes === 0 ? (
-            <p className="m-0 text-sm text-subtle">Pas encore de temps de jeu enregistré.</p>
+            <p className="m-0 text-sm text-subtle">{t('Pas encore de temps de jeu enregistré.')}</p>
           ) : (
             <div className="flex flex-wrap items-center gap-7">
               <div className="relative h-[180px] w-[180px] shrink-0">
@@ -215,14 +216,14 @@ export default function Stats() {
                   </Pie>
                   <Tooltip
                     {...TOOLTIP_PROPS}
-                    formatter={(val) => [`${decFmt.format(Number(val ?? 0))} h`, 'Temps de jeu']}
+                    formatter={(val) => [`${decFmt().format(Number(val ?? 0))} h`, t('Temps de jeu')]}
                   />
                 </PieChart>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                   <span className="font-display text-[26px] font-extrabold leading-tight">
                     {formatHoursWhole(stats.totalMinutes)}
                   </span>
-                  <span className="text-xs text-subtle">au total</span>
+                  <span className="text-xs text-subtle">{t('au total')}</span>
                 </div>
               </div>
 
@@ -243,12 +244,12 @@ export default function Stats() {
     ),
     genres: (
         <section
-          aria-label="Heures par genre"
+          aria-label={t('Heures par genre')}
           className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
-          <h2 className="m-0 font-display text-xl font-extrabold">Heures par genre</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Heures par genre')}</h2>
           {genreChart.length === 0 ? (
-            <p className="m-0 text-sm text-subtle">Aucun genre renseigné pour le moment.</p>
+            <p className="m-0 text-sm text-subtle">{t('Aucun genre renseigné pour le moment.')}</p>
           ) : (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 520, height: 260 }}>
@@ -267,7 +268,7 @@ export default function Stats() {
                   <Tooltip
                     cursor={BAR_CURSOR}
                     {...TOOLTIP_PROPS}
-                    formatter={(val) => [`${decFmt.format(Number(val ?? 0))} h`, 'Heures']}
+                    formatter={(val) => [`${decFmt().format(Number(val ?? 0))} h`, t('Heures')]}
                   />
                   <Bar dataKey="hours" radius={[0, 999, 999, 0]} barSize={16} isAnimationActive={anim}>
                     {genreChart.map((entry, idx) => (
@@ -282,12 +283,12 @@ export default function Stats() {
     ),
     top: (
         <section
-          aria-label="Tes 10 jeux les plus joués"
+          aria-label={t('Tes 10 jeux les plus joués')}
           className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
-          <h2 className="m-0 font-display text-xl font-extrabold">Tes 10 jeux les plus joués</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Tes 10 jeux les plus joués')}</h2>
           {stats.topGames.length === 0 ? (
-            <p className="m-0 text-sm text-subtle">Aucun jeu lancé pour le moment.</p>
+            <p className="m-0 text-sm text-subtle">{t('Aucun jeu lancé pour le moment.')}</p>
           ) : (
             <div className="flex flex-col gap-2.5">
               {stats.topGames.map((g, idx) => {
@@ -325,12 +326,12 @@ export default function Stats() {
     ),
     years: (
         <section
-          aria-label="Jeux par année de dernière session"
+          aria-label={t('Jeux par année de dernière session')}
           className="flex h-full flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
         >
-          <h2 className="m-0 font-display text-xl font-extrabold">Jeux par année de dernière session</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Jeux par année de dernière session')}</h2>
           {stats.byLastPlayedYear.length === 0 ? (
-            <p className="m-0 text-sm text-subtle">Aucune date de session disponible.</p>
+            <p className="m-0 text-sm text-subtle">{t('Aucune date de session disponible.')}</p>
           ) : (
             <div className="h-[320px] w-full flex-1">
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 360, height: 320 }}>
@@ -341,7 +342,7 @@ export default function Stats() {
                   <Tooltip
                     cursor={BAR_CURSOR}
                     {...TOOLTIP_PROPS}
-                    formatter={(val) => [`${val} jeu${Number(val) > 1 ? 'x' : ''}`, 'Dernière session']}
+                    formatter={(val) => [plural(Number(val), '{n} jeu', '{n} jeux'), t('Dernière session')]}
                   />
                   <Bar dataKey="games" radius={[10, 10, 4, 4]} maxBarSize={52} isAnimationActive={anim}>
                     {stats.byLastPlayedYear.map((entry) => (
@@ -359,20 +360,20 @@ export default function Stats() {
     ),
     scatter: (
       <section
-        aria-label="Note critique vs temps de jeu"
+        aria-label={t('Note critique vs temps de jeu')}
         className="flex flex-col gap-[18px] rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <h2 className="m-0 font-display text-xl font-extrabold">Note critique vs temps de jeu</h2>
+            <h2 className="m-0 font-display text-xl font-extrabold">{t('Note critique vs temps de jeu')}</h2>
             <span className="text-xs text-subtle">
-              En bas à droite : pépites à lancer · En haut à droite : coups de cœur
+              {t('En bas à droite : pépites à lancer · En haut à droite : coups de cœur')}
             </span>
           </div>
-          <span className="text-xs text-subtle">Clique sur un point pour ouvrir la fiche du jeu</span>
+          <span className="text-xs text-subtle">{t('Clique sur un point pour ouvrir la fiche du jeu')}</span>
         </div>
         {scatterData.length === 0 ? (
-          <p className="m-0 text-sm text-subtle">Pas assez de jeux notés pour afficher le nuage de points.</p>
+          <p className="m-0 text-sm text-subtle">{t('Pas assez de jeux notés pour afficher le nuage de points.')}</p>
         ) : (
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 900, height: 300 }}>
@@ -405,7 +406,7 @@ export default function Stats() {
                       <div style={TOOLTIP_STYLE} className="px-3 py-2 shadow-lg">
                         <div className="font-semibold text-text">{item.title}</div>
                         <div className="text-xs text-subtle">
-                          Note : <strong className="text-accent">{item.critic}</strong> · {decFmt.format(item.hours)} h
+                          {t('Note :')}{' '} <strong className="text-accent">{item.critic}</strong> · {decFmt().format(item.hours)} h
                         </div>
                       </div>
                     );
@@ -445,8 +446,8 @@ export default function Stats() {
       <AmbientBackdrop games={games} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes stats</h1>
-          <span className="text-[15px] text-subtle">Toutes tes plateformes réunies</span>
+          <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">{t('Tes stats')}</h1>
+          <span className="text-[15px] text-subtle">{t('Toutes tes plateformes réunies')}</span>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
         <button
@@ -455,7 +456,7 @@ export default function Stats() {
           className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
         >
           <LayoutList size={15} aria-hidden />
-          Personnaliser
+          {t('Personnaliser')}
         </button>
         <button
           type="button"
@@ -463,7 +464,7 @@ export default function Stats() {
           className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent transition-opacity hover:opacity-90"
         >
           <Sparkles size={16} aria-hidden />
-          Ton année {recapYear}
+          {t('Ton année {recapYear}', { recapYear })}
         </button>
         </div>
       </div>

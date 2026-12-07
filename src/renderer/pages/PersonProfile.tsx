@@ -7,6 +7,7 @@ import { FriendAccountsCard, PersonInitial, PlatformLogos, TogetherCard } from '
 import { CARD, H2, MUTED, ProfileCard } from '../components/ProfileCard';
 import { friendPath, useFriendLinks, useFriends, useSetFriendLinks } from '../hooks';
 import { emitToast } from '../toast';
+import { t } from '@shared/i18n';
 
 /**
  * Fiche d'un ami hors Steam (spec 2026-12-06-amis-multiplateformes §5.2) : ses comptes, « Ensemble », et
@@ -40,7 +41,7 @@ function PersonBody({ id }: { id: string }) {
       className="ghost inline-flex h-10 w-fit cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
     >
       <ArrowLeft size={16} aria-hidden />
-      Retour
+      {t('Retour')}
     </button>
   );
 
@@ -48,7 +49,7 @@ function PersonBody({ id }: { id: string }) {
     return (
       <div className="flex flex-col gap-6 px-14 pb-16 pt-9">
         {back}
-        <p className={MUTED}>Chargement de la fiche…</p>
+        <p className={MUTED}>{t('Chargement de la fiche…')}</p>
       </div>
     );
   }
@@ -57,10 +58,10 @@ function PersonBody({ id }: { id: string }) {
       <div className="flex flex-col gap-6 px-14 pb-16 pt-9">
         {back}
         <div className={CARD}>
-          <h1 className={H2}>Ami introuvable</h1>
-          <p className={MUTED}>Cette fiche n&apos;existe plus : elle a été retirée, ici ou sur ton autre ordinateur.</p>
+          <h1 className={H2}>{t('Ami introuvable')}</h1>
+          <p className={MUTED}>{t("Cette fiche n'existe plus : elle a été retirée, ici ou sur ton autre ordinateur.")}</p>
           <Link to="/friends" className="w-fit text-sm font-semibold text-accent hover:underline">
-            Tes amis
+            {t('Tes amis')}
           </Link>
         </div>
       </div>
@@ -92,7 +93,7 @@ function PersonHeader({ person }: { person: LinkedFriend }) {
   const remove = () => {
     save((cur) => removePerson(cur, person.id))
       .then(() => navigate('/friends'))
-      .catch(() => emitToast('Impossible de retirer cet ami. Réessaie.'));
+      .catch(() => emitToast(t('Impossible de retirer cet ami. Réessaie.')));
   };
 
   return (
@@ -103,22 +104,22 @@ function PersonHeader({ person }: { person: LinkedFriend }) {
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-subtle">
           <PlatformLogos platforms={platforms} size={15} />
           <span>
-            Ami sur {platforms.length} plateforme{platforms.length > 1 ? 's' : ''}
+            {t('Ami sur {length} plateforme', { length: platforms.length })}{platforms.length > 1 ? 's' : ''}
           </span>
         </p>
       </div>
       {confirming ? (
         <span className="flex items-center gap-2">
           <button type="button" onClick={remove} className="h-10 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent">
-            Confirmer le retrait de {person.name}
+            {t('Confirmer le retrait de {name}', { name: person.name })}
           </button>
           <button type="button" onClick={() => setConfirming(false)} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
-            Annuler
+            {t('Annuler')}
           </button>
         </span>
       ) : (
         <button type="button" onClick={() => setConfirming(true)} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
-          Retirer cet ami
+          {t('Retirer cet ami')}
         </button>
       )}
     </header>
@@ -142,20 +143,20 @@ function LinkToSteamCard({ person, links, steamFriends }: { person: LinkedFriend
       await save((cur) => linkToSteam(cur, person.id, friend.steamId, friend.name, new Date()));
     } catch {
       setBusy(false);
-      emitToast('Impossible de relier cette fiche. Réessaie.');
+      emitToast(t('Impossible de relier cette fiche. Réessaie.'));
     }
   };
 
   return (
-    <ProfileCard title="C’est aussi un ami Steam ?">
+    <ProfileCard title={t('C’est aussi un ami Steam ?')}>
       <p className={MUTED}>
-        Relie {person.name} à son compte Steam pour voir ses jeux, ses heures et vos jeux en commun. S&apos;il a déjà une fiche, les deux n&apos;en feront plus qu&apos;une.
+        {t("Relie {name} à son compte Steam pour voir ses jeux, ses heures et vos jeux en commun. S'il a déjà une fiche, les deux n'en feront plus qu'une.", { name: person.name })}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-[14rem] flex-1 flex-col gap-1 text-xs font-semibold text-subtle">
-          Ami Steam
+          {t('Ami Steam')}
           <select value={steamId} onChange={(e) => setSteamId(e.target.value)} className="h-10 rounded-xl border border-fg/15 bg-surface px-3 text-sm text-text">
-            <option value="">Choisis un ami Steam…</option>
+            <option value="">{t('Choisis un ami Steam…')}</option>
             {sorted.map((f) => (
               <option key={f.steamId} value={f.steamId}>
                 {f.name}
@@ -164,7 +165,7 @@ function LinkToSteamCard({ person, links, steamFriends }: { person: LinkedFriend
           </select>
         </label>
         <button type="button" onClick={() => void link()} disabled={!steamId || busy} className="h-10 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:cursor-default disabled:opacity-60">
-          Relier
+          {t('Relier')}
         </button>
       </div>
     </ProfileCard>

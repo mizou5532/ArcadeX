@@ -1,5 +1,6 @@
 import { normalize } from './library';
 import type { FriendAccount, FriendAccountPlatform, Game, LinkedFriend } from './types';
+import { t } from './i18n';
 
 /**
  * Amis multi-plateformes (spec 2026-12-06-amis-multiplateformes-design) : règles des identifiants,
@@ -20,15 +21,15 @@ export function isFriendPlatform(v: unknown): v is FriendAccountPlatform {
 }
 
 const RULES: Record<FriendAccountPlatform, { label: string; placeholder: string; hint: string }> = {
-  steam: { label: 'Compte Steam', placeholder: '', hint: 'Relié depuis ta liste d’amis Steam.' },
-  epic: { label: 'Pseudo Epic', placeholder: 'ex. Karim_FR', hint: 'Son nom affiché sur Epic Games.' },
-  xbox: { label: 'Gamertag', placeholder: 'ex. KarimPlays', hint: 'Son gamertag Xbox, avec son suffixe #123 s’il en a un.' },
-  riot: { label: 'Riot ID', placeholder: 'Pseudo#TAG', hint: 'Son pseudo et son tag, séparés par # (ex. Karim#EUW).' },
-  battlenet: { label: 'BattleTag', placeholder: 'Pseudo#1234', hint: 'Son pseudo et son numéro, séparés par # (ex. Karim#2194).' },
-  ubisoft: { label: 'Pseudo Ubisoft', placeholder: 'ex. Karim_Ubi', hint: 'Son nom sur Ubisoft Connect.' },
-  ea: { label: 'EA ID', placeholder: 'ex. KarimEA', hint: 'Son identifiant sur l’EA app.' },
-  gog: { label: 'Pseudo GOG', placeholder: 'ex. karim', hint: 'Son nom d’utilisateur GOG.' },
-  rockstar: { label: 'Pseudo Rockstar', placeholder: 'ex. Karim_R', hint: 'Son nom sur le Rockstar Games Launcher.' },
+  steam: { get label() { return t('Compte Steam'); }, placeholder: '', get hint() { return t('Relié depuis ta liste d’amis Steam.'); } },
+  epic: { label: 'Pseudo Epic', placeholder: 'ex. Karim_FR', get hint() { return t('Son nom affiché sur Epic Games.'); } },
+  xbox: { get label() { return t('Gamertag'); }, placeholder: 'ex. KarimPlays', get hint() { return t('Son gamertag Xbox, avec son suffixe #123 s’il en a un.'); } },
+  riot: { label: 'Riot ID', placeholder: 'Pseudo#TAG', get hint() { return t('Son pseudo et son tag, séparés par # (ex. Karim#EUW).'); } },
+  battlenet: { label: 'BattleTag', placeholder: 'Pseudo#1234', get hint() { return t('Son pseudo et son numéro, séparés par # (ex. Karim#2194).'); } },
+  ubisoft: { label: 'Pseudo Ubisoft', placeholder: 'ex. Karim_Ubi', get hint() { return t('Son nom sur Ubisoft Connect.'); } },
+  ea: { label: 'EA ID', placeholder: 'ex. KarimEA', get hint() { return t('Son identifiant sur l’EA app.'); } },
+  gog: { label: 'Pseudo GOG', placeholder: 'ex. karim', get hint() { return t('Son nom d’utilisateur GOG.'); } },
+  rockstar: { label: 'Pseudo Rockstar', placeholder: 'ex. Karim_R', get hint() { return t('Son nom sur le Rockstar Games Launcher.'); } },
 };
 
 /** Nom de l'identifiant, exemple et aide affichés dans le formulaire. */
@@ -47,24 +48,24 @@ export function checkAccount(p: FriendAccountPlatform, raw: unknown): { id: stri
   const bad = s === '' || /\p{Cc}/u.test(s);
   switch (p) {
     case 'steam':
-      return !bad && (/^\d{17}$/.test(s) || /^demo-[a-z0-9-]{1,30}$/.test(s)) ? { id: s } : { error: 'Compte Steam invalide.' };
+      return !bad && (/^\d{17}$/.test(s) || /^demo-[a-z0-9-]{1,30}$/.test(s)) ? { id: s } : { error: t('Compte Steam invalide.') };
     case 'riot': {
       // Règles de Riot : pseudo de 3 à 16 caractères, tag de 3 à 5 lettres ou chiffres ; le message dit ce qui coince.
       const parts = s.split('#').map((x) => x.trim());
-      if (bad || parts.length !== 2) return { error: 'Un Riot ID s’écrit Pseudo#TAG (ex. Karim#EUW).' };
-      if (!RIOT_NAME.test(parts[0])) return { error: 'Le pseudo d’un Riot ID (avant le #) fait 3 à 16 caractères (ex. Karim#EUW).' };
-      if (!RIOT_TAG.test(parts[1])) return { error: 'Le tag d’un Riot ID (après le #) fait 3 à 5 lettres ou chiffres (ex. Karim#EUW).' };
+      if (bad || parts.length !== 2) return { error: t('Un Riot ID s’écrit Pseudo#TAG (ex. Karim#EUW).') };
+      if (!RIOT_NAME.test(parts[0])) return { error: t('Le pseudo d’un Riot ID (avant le #) fait 3 à 16 caractères (ex. Karim#EUW).') };
+      if (!RIOT_TAG.test(parts[1])) return { error: t('Le tag d’un Riot ID (après le #) fait 3 à 5 lettres ou chiffres (ex. Karim#EUW).') };
       return { id: `${parts[0]}#${parts[1]}` };
     }
     case 'battlenet': {
       const parts = s.split('#').map((x) => x.trim());
-      if (bad || parts.length !== 2) return { error: 'Un BattleTag s’écrit Pseudo#1234 (ex. Karim#2194).' };
-      if (!BNET_NAME.test(parts[0])) return { error: 'Le pseudo d’un BattleTag (avant le #) fait 2 à 12 lettres ou chiffres, sans espace (ex. Karim#2194).' };
-      if (!/^\d{4,6}$/.test(parts[1])) return { error: 'Le numéro d’un BattleTag (après le #) fait 4 à 6 chiffres (ex. Karim#2194).' };
+      if (bad || parts.length !== 2) return { error: t('Un BattleTag s’écrit Pseudo#1234 (ex. Karim#2194).') };
+      if (!BNET_NAME.test(parts[0])) return { error: t('Le pseudo d’un BattleTag (avant le #) fait 2 à 12 lettres ou chiffres, sans espace (ex. Karim#2194).') };
+      if (!/^\d{4,6}$/.test(parts[1])) return { error: t('Le numéro d’un BattleTag (après le #) fait 4 à 6 chiffres (ex. Karim#2194).') };
       return { id: `${parts[0]}#${parts[1]}` };
     }
     default:
-      return !bad && chars(s) >= 2 && chars(s) <= 32 ? { id: s } : { error: `${RULES[p].label} : de 2 à 32 caractères.` };
+      return !bad && chars(s) >= 2 && chars(s) <= 32 ? { id: s } : { error: t('{label} : de 2 à 32 caractères.', { label: RULES[p].label }) };
   }
 }
 
@@ -175,7 +176,7 @@ export function addAccount(
   const created = !person && 'steamId' in target;
   if (!person) {
     if (!('steamId' in target)) return [...links];
-    person = { id: freshId(links, rand), name: cleanName(target.name) || 'Ami Steam', accounts: [{ platform: 'steam', id: target.steamId }], createdAt: now.toISOString() };
+    person = { id: freshId(links, rand), name: cleanName(target.name) || t('Ami Steam'), accounts: [{ platform: 'steam', id: target.steamId }], createdAt: now.toISOString() };
   }
   if (person.accounts.some((x) => sameAccount(x, a))) return [...links];
   const kept = person.accounts.filter((x) => !(a.platform === 'steam' && x.platform === 'steam'));

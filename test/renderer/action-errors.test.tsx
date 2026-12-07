@@ -9,7 +9,7 @@ import { api } from '../../src/renderer/bridge';
 import { TopBar } from '../../src/renderer/components/TopBar';
 import GameDetail from '../../src/renderer/pages/GameDetail';
 import { InstallDialogHost } from '../../src/renderer/components/InstallDialog';
-import { actionErrorMessage, DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
+import { actionErrorMessage, demoMessage, onToast } from '../../src/renderer/toast';
 
 const GENERIC = "L'action a échoué. Réessaie.";
 let toasts: string[] = [];
@@ -42,8 +42,8 @@ function renderAt(path: string, element: React.ReactNode) {
 
 describe('actionErrorMessage', () => {
   it("traduit Error('demo') en « Mode démo : action simulée » et le reste en message court", () => {
-    expect(DEMO_MESSAGE).toBe('Mode démo : action simulée');
-    expect(actionErrorMessage(new Error('demo'))).toBe(DEMO_MESSAGE);
+    expect(demoMessage()).toBe('Mode démo : action simulée');
+    expect(actionErrorMessage(new Error('demo'))).toBe(demoMessage());
     expect(actionErrorMessage(new Error('spawn steam ENOENT'))).toBe(GENERIC);
     expect(actionErrorMessage('oops')).toBe(GENERIC);
   });
@@ -68,7 +68,7 @@ describe('erreurs des actions', () => {
       </>,
     ); // Outer Wilds, non installé
     const btn = await screen.findByRole('button', { name: /Installer/ });
-    for (const expected of [[DEMO_MESSAGE], [DEMO_MESSAGE, GENERIC]]) {
+    for (const expected of [[demoMessage()], [demoMessage(), GENERIC]]) {
       await user.click(btn);
       const dialog = await screen.findByRole('dialog', { name: /Installer Outer Wilds/ });
       await user.click(await within(dialog).findByRole('checkbox'));
@@ -86,14 +86,14 @@ describe('erreurs des actions', () => {
     renderAt('/library', <TopBar overlay={false} onOpenSearch={() => undefined} />);
 
     await user.click(await screen.findByRole('button', { name: 'Actualiser' }));
-    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+    await vi.waitFor(() => expect(toasts).toEqual([demoMessage()]));
 
     await user.click(await screen.findByRole('button', { name: /Mises à jour : 3/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Mises à jour' });
     await user.click(within(dialog).getByRole('button', { name: 'Mettre à jour' }));
-    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC]));
+    await vi.waitFor(() => expect(toasts).toEqual([demoMessage(), GENERIC]));
 
     await user.click(within(dialog).getByRole('button', { name: 'Ouvrir les téléchargements Steam' }));
-    await vi.waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE, GENERIC, DEMO_MESSAGE]));
+    await vi.waitFor(() => expect(toasts).toEqual([demoMessage(), GENERIC, demoMessage()]));
   });
 });

@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { useEffect } from 'react';
 import { padEvents, setKeyNavMode } from './spatial-nav';
 import { emitToast } from './toast';
@@ -157,7 +158,7 @@ export function useGamepadNavigation({
       if (!frame) frame = requestAnimationFrame(loop);
     };
     const onConnect = (e: GamepadEvent) => {
-      emitToast(`Manette connectée : ${e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || 'manette'}`);
+      emitToast(t('Manette connectée : {name}', { name: e.gamepad.id.replace(/\s*\(.*\)\s*$/, '') || t('manette') }));
       start();
     };
     const onDisconnect = (e: GamepadEvent) => states.delete(e.gamepad.index);

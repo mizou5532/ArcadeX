@@ -9,6 +9,7 @@ import { gamePath } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 import { CoverArt } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 const SIX_MONTHS_MS = 180 * 86_400_000;
 const INITIAL_LIMIT = 8;
@@ -70,7 +71,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
 
   return (
     <section
-      aria-label="Gestion du stockage"
+      aria-label={t('Gestion du stockage')}
       className="flex flex-col gap-5 rounded-[22px] border border-fg/[.06] bg-surface p-[26px]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -79,12 +80,12 @@ export function StoragePanel({ games }: { games: Game[] }) {
             <HardDrive size={19} aria-hidden />
           </span>
           <div>
-            <h2 className="m-0 font-display text-xl font-extrabold text-text">Gestion du stockage</h2>
+            <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Gestion du stockage')}</h2>
             <p className="m-0 text-xs text-subtle">
-              {installed.length} jeu{installed.length > 1 ? 'x' : ''} installé{installed.length > 1 ? 's' : ''}
+              {installed.length} jeu{installed.length > 1 ? 'x' : ''} {' '}{t('installé')}{installed.length > 1 ? 's' : ''}
               {totalBytes > 0 ? ` · ${formatBytes(totalBytes)}` : ''}
               {dusty.length > 0 && dustyBytes > 0
-                ? ` · ${formatBytes(dustyBytes)} récupérables (${dusty.length} non lancés depuis 6 mois)`
+                ? t(' · {dustyBytes} récupérables ({length} non lancés depuis 6 mois)', { dustyBytes: formatBytes(dustyBytes), length: dusty.length })
                 : ''}
             </p>
           </div>
@@ -104,7 +105,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
                 : 'border-fg/10 bg-surface-2 text-subtle hover:text-text'
             }`}
           >
-            Tous ({installed.length})
+            {t('Tous ({length})', { length: installed.length })}
           </button>
           <button
             type="button"
@@ -119,7 +120,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
                 : 'border-fg/10 bg-surface-2 text-subtle hover:text-text'
             }`}
           >
-            Pas lancés depuis 6 mois ({dusty.length})
+            {t('Pas lancés depuis 6 mois ({length})', { length: dusty.length })}
           </button>
         </div>
       </div>
@@ -149,7 +150,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
 
       {list.length === 0 ? (
         <p className="m-0 text-sm text-subtle">
-          {filter === 'dusty' ? 'Tous tes jeux installés ont été lancés récemment !' : 'Aucun jeu installé détecté.'}
+          {filter === 'dusty' ? t('Tous tes jeux installés ont été lancés récemment !') : t('Aucun jeu installé détecté.')}
         </p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -186,8 +187,8 @@ export function StoragePanel({ games }: { games: Game[] }) {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    aria-label={`Ouvrir le dossier de ${g.title}`}
-                    title="Ouvrir le dossier"
+                    aria-label={t('Ouvrir le dossier de {title}', { title: g.title })}
+                    title={t('Ouvrir le dossier')}
                     onClick={() => void api.openFolder(g.id).catch((e) => emitToast(actionErrorMessage(e)))}
                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fg/10 bg-surface text-subtle transition-colors hover:text-text"
                   >
@@ -204,7 +205,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
                     }`}
                   >
                     <Trash2 size={13} aria-hidden />
-                    {confirming ? 'Confirmer ?' : 'Désinstaller'}
+                    {confirming ? t('Confirmer ?') : t('Désinstaller')}
                   </button>
                 </div>
               </div>
@@ -216,7 +217,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
               onClick={() => setShowAll((s) => !s)}
               className="mt-1 self-start cursor-pointer text-xs font-semibold text-accent hover:underline"
             >
-              {showAll ? 'Réduire la liste' : `Tout afficher (${list.length} jeux)`}
+              {showAll ? t('Réduire la liste') : t('Tout afficher ({length} jeux)', { length: list.length })}
             </button>
           )}
         </div>

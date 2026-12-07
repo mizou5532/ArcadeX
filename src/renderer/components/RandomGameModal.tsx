@@ -8,6 +8,7 @@ import { gamePath, useAction } from '../hooks';
 import { CoverArt } from './ArtImage';
 import { formatCoverMeta, primaryGameAction } from './GameCover';
 import { PlatformBadge } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 export interface RandomFilter {
   installed: boolean;
@@ -131,7 +132,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Je ne sais pas à quoi jouer"
+        aria-label={t('Je ne sais pas à quoi jouer')}
         className="flex w-full max-w-[560px] flex-col gap-5 rounded-[24px] border border-fg/10 bg-popover p-6 shadow-[0_24px_80px_rgba(0,0,0,.65)]"
       >
         <div className="flex items-start justify-between gap-3">
@@ -140,15 +141,15 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
               <Dices size={20} aria-hidden />
             </span>
             <div>
-              <h2 className="m-0 font-display text-xl font-extrabold text-text">Je ne sais pas à quoi jouer</h2>
+              <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Je ne sais pas à quoi jouer')}</h2>
               <p className="m-0 text-xs text-subtle">
-                {candidates.length} jeu{candidates.length > 1 ? 'x' : ''} dans le tirage
+                {candidates.length} jeu{candidates.length > 1 ? 'x' : ''} {' '}{t('dans le tirage')}
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Fermer"
+            aria-label={t('Fermer')}
             onClick={onClose}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-subtle transition-colors hover:bg-fg/10 hover:text-text"
           >
@@ -168,7 +169,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
                 : 'border-fg/10 bg-surface text-subtle hover:text-text'
             }`}
           >
-            Installés
+            {t('Installés')}
           </button>
           <button
             type="button"
@@ -180,7 +181,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
                 : 'border-fg/10 bg-surface text-subtle hover:text-text'
             }`}
           >
-            Jamais lancés
+            {t('Jamais lancés')}
           </button>
           <button
             type="button"
@@ -192,16 +193,16 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
                 : 'border-fg/10 bg-surface text-subtle hover:text-text'
             }`}
           >
-            Courts (&lt; 5 h)
+            {t('Courts (< 5 h)')}
           </button>
           {genres.length > 0 && (
             <select
-              aria-label="Filtrer par genre"
+              aria-label={t('Filtrer par genre')}
               value={filter.genre}
               onChange={(e) => setFilter((f) => ({ ...f, genre: e.target.value }))}
               className="cursor-pointer rounded-full border border-fg/10 bg-surface px-3.5 py-1.5 text-xs font-semibold text-text outline-none focus:border-accent"
             >
-              <option value="">Tous les genres</option>
+              <option value="">{t('Tous les genres')}</option>
               {genres.map((g) => (
                 <option key={g} value={g}>
                   {g}
@@ -265,14 +266,14 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface-2 px-4 py-2 text-xs font-semibold text-text transition-colors hover:bg-fg/10 disabled:opacity-50"
                 >
                   <ExternalLink size={13} aria-hidden />
-                  Voir la fiche
+                  {t('Voir la fiche')}
                 </button>
               </div>
             </div>
           </div>
         ) : (
           <div className="rounded-[18px] border border-fg/[.08] bg-surface p-6 text-center text-sm text-subtle">
-            Aucun jeu ne correspond à ces critères. Essaie de retirer un filtre !
+            {t('Aucun jeu ne correspond à ces critères. Essaie de retirer un filtre !')}
           </div>
         )}
 
@@ -284,7 +285,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
             className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/10 bg-surface px-4 py-2.5 text-sm font-semibold text-text transition-colors hover:bg-fg/10 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RefreshCw size={15} className={rolling ? 'animate-spin' : ''} aria-hidden />
-            Relancer le tirage
+            {t('Relancer le tirage')}
           </button>
         </div>
       </div>

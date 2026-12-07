@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
 import { api } from '../bridge';
+import { t } from '@shared/i18n';
 
 const BTN = 'ghost no-drag flex h-9 w-10 items-center justify-center rounded-lg text-muted hover:text-text';
 
@@ -32,13 +33,13 @@ export function WindowControls() {
 
   return (
     <div className="ml-2 flex items-center">
-      <button type="button" aria-label="Réduire" className={BTN} onClick={() => api.windowControl('minimize')}>
+      <button type="button" aria-label={t('Réduire')} className={BTN} onClick={() => api.windowControl('minimize')}>
         <Minus size={16} />
       </button>
-      <button type="button" aria-label={maximized ? 'Restaurer' : 'Agrandir'} className={BTN} onClick={() => api.windowControl('maximize')}>
+      <button type="button" aria-label={maximized ? t('Restaurer') : t('Agrandir')} className={BTN} onClick={() => api.windowControl('maximize')}>
         {maximized ? <Copy size={13} className="-scale-x-100" /> : <Square size={13} />}
       </button>
-      <button type="button" aria-label="Fermer" className={`${BTN} hover:!bg-red-500/80`} onClick={() => api.windowControl('close')}>
+      <button type="button" aria-label={t('Fermer')} className={`${BTN} hover:!bg-red-500/80`} onClick={() => api.windowControl('close')}>
         <X size={16} />
       </button>
     </div>

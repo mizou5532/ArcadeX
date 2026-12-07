@@ -5,6 +5,7 @@ import { formatLastPlayed } from '@shared/format';
 import type { Achievement, AchievementSummary } from '@shared/types';
 import { imageSrc, normalizeImageUrl } from '../image-src';
 import { useReducedMotionPref } from '../appearance';
+import { locale, t } from '@shared/i18n';
 
 const RADIUS = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -93,15 +94,16 @@ type AchFilter = 'all' | 'unlocked' | 'locked' | 'rare';
 type AchSort = 'recent' | 'rare';
 
 function formatUnlockedAt(iso?: string): string {
-  if (!iso) return 'Débloqué';
+  if (!iso) return t('Débloqué');
   const label = formatLastPlayed(iso, 1);
-  if (label.startsWith('Joué ')) return `Débloqué ${label.slice(5)}`;
-  return 'Débloqué';
+  const played = t('Joué ');
+  if (label.startsWith(played)) return t('Débloqué {when}', { when: label.slice(played.length) });
+  return t('Débloqué');
 }
 
 function formatRarity(pct?: number): string | null {
   if (pct === undefined || !Number.isFinite(pct)) return null;
-  return `${pct.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+  return `${pct.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 }
 
 function unlockTime(a: Achievement): number {
@@ -195,14 +197,14 @@ export function AchievementRing({
     <>
       <aside className="flex min-w-0 flex-1 basis-[360px] flex-col gap-[22px] rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
+          <h2 className="m-0 font-display text-2xl font-extrabold">{t('Succès')}</h2>
           {summary.total > 0 && (
             <button
               type="button"
               onClick={() => setModalOpen(true)}
               className="cursor-pointer bg-transparent p-0 text-sm font-semibold text-soft hover:text-fg"
             >
-              Tous les {summary.total} →
+              {t('Tous les {total} →', { total: summary.total })}
             </button>
           )}
         </div>
@@ -214,7 +216,7 @@ export function AchievementRing({
               height="128"
               viewBox="0 0 128 128"
               role="img"
-              aria-label={`${summary.unlocked} succès sur ${summary.total}`}
+              aria-label={t('{unlocked} succès sur {total}', { unlocked: summary.unlocked, total: summary.total })}
             >
               <circle cx="64" cy="64" r={RADIUS} fill="none" stroke="color-mix(in srgb, var(--fg) 10%, transparent)" strokeWidth="12" />
               <motion.circle
@@ -241,14 +243,14 @@ export function AchievementRing({
           <div className="flex flex-col gap-1">
             <span className="font-display text-[32px] font-extrabold">{pct} %</span>
             <span className="text-sm text-subtle">
-              {remaining === 0 ? 'Tous débloqués !' : `${remaining} à débloquer`}
+              {remaining === 0 ? t('Tous débloqués !') : t('{remaining} à débloquer', { remaining })}
             </span>
           </div>
         </div>
 
         {summary.recent.length > 0 && (
           <>
-            <div className="text-xs font-bold tracking-[0.1em] text-subtle">DERNIERS DÉBLOQUÉS</div>
+            <div className="text-xs font-bold tracking-[0.1em] text-subtle">{t('DERNIERS DÉBLOQUÉS')}</div>
             <div className="flex flex-col gap-3.5">
               {summary.recent.slice(0, 3).map((a, i) => {
                 const rarity = formatRarity(a.globalPercent);
@@ -262,7 +264,7 @@ export function AchievementRing({
                     </div>
                     {rarity && (
                       <span
-                        title="Part des joueurs Steam ayant ce succès"
+                        title={t('Part des joueurs Steam ayant ce succès')}
                         className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                           isRare ? 'bg-accent/15 text-accent' : 'bg-fg/[.06] text-subtle'
                         }`}
@@ -281,7 +283,7 @@ export function AchievementRing({
           <div className="flex items-center gap-3 rounded-[16px] border border-accent/20 bg-accent/[.06] px-3.5 py-2.5">
             <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-accent">Ton succès le plus rare</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-accent">{t('Ton succès le plus rare')}</div>
               <div className="truncate text-sm font-semibold text-text">{rarestUnlocked.name}</div>
             </div>
             <span className="shrink-0 text-xs font-bold tabular-nums text-accent">
@@ -298,19 +300,19 @@ export function AchievementRing({
         >
           <div
             role="dialog"
-            aria-label={`Succès (${summary.unlocked}/${summary.total})`}
+            aria-label={t('Succès ({unlocked}/{total})', { unlocked: summary.unlocked, total: summary.total })}
             aria-modal="true"
             className="flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-fg/10 bg-surface/98 shadow-[0_30px_80px_rgba(0,0,0,.7)]"
           >
             <div className="flex items-center justify-between border-b border-border px-6 py-4">
               <div>
                 <h3 className="m-0 font-display text-xl font-extrabold">
-                  Succès · {summary.unlocked}/{summary.total} ({pct} %)
+                  {t('Succès · {unlocked}/{total} ({pct} %)', { unlocked: summary.unlocked, total: summary.total, pct })}
                 </h3>
               </div>
               <button
                 type="button"
-                aria-label="Fermer"
+                aria-label={t('Fermer')}
                 onClick={() => setModalOpen(false)}
                 className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border text-text"
               >
@@ -321,17 +323,17 @@ export function AchievementRing({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button type="button" onClick={() => setFilter('all')} className={pillCls(filter === 'all')}>
-                  Tous ({list.length})
+                  {t('Tous ({length})', { length: list.length })}
                 </button>
                 <button type="button" onClick={() => setFilter('unlocked')} className={pillCls(filter === 'unlocked')}>
-                  Débloqués ({unlockedCount})
+                  {t('Débloqués ({unlockedCount})', { unlockedCount })}
                 </button>
                 <button type="button" onClick={() => setFilter('locked')} className={pillCls(filter === 'locked')}>
-                  Verrouillés ({lockedCount})
+                  {t('Verrouillés ({lockedCount})', { lockedCount })}
                 </button>
                 {hasRarity && rareCount > 0 && (
                   <button type="button" onClick={() => setFilter('rare')} className={pillCls(filter === 'rare')}>
-                    Rares ({rareCount})
+                    {t('Rares ({rareCount})', { rareCount })}
                   </button>
                 )}
               </div>
@@ -340,10 +342,10 @@ export function AchievementRing({
                 {hasRarity && (
                   <>
                     <button type="button" onClick={() => setSort('recent')} className={pillCls(sort === 'recent')}>
-                      Plus récents
+                      {t('Plus récents')}
                     </button>
                     <button type="button" onClick={() => setSort('rare')} className={pillCls(sort === 'rare')}>
-                      Plus rares
+                      {t('Plus rares')}
                     </button>
                   </>
                 )}
@@ -354,7 +356,7 @@ export function AchievementRing({
                     className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface-2/60 px-3 text-xs font-semibold text-soft transition-colors hover:bg-fg/10 whitespace-nowrap"
                   >
                     {revealAllHidden ? <EyeOff size={13} aria-hidden /> : <Eye size={13} aria-hidden />}
-                    {revealAllHidden ? 'Masquer les cachés' : `Révéler les cachés (${hiddenLockedCount})`}
+                    {revealAllHidden ? t('Masquer les cachés') : t('Révéler les cachés ({hiddenLockedCount})', { hiddenLockedCount })}
                   </button>
                 )}
               </div>
@@ -362,7 +364,7 @@ export function AchievementRing({
 
             <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto p-6">
               {visibleList.length === 0 ? (
-                <p className="m-0 py-6 text-center text-sm text-subtle">Aucun succès dans ce filtre.</p>
+                <p className="m-0 py-6 text-center text-sm text-subtle">{t('Aucun succès dans ce filtre.')}</p>
               ) : (
                 visibleList.map((a, i) => {
                   const isHiddenMasked = !a.unlocked && a.hidden && !revealAllHidden && !revealedIds.has(a.id);
@@ -380,13 +382,13 @@ export function AchievementRing({
                       <div className="min-w-0 flex-1">
                         {isHiddenMasked ? (
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-subtle">Succès caché</span>
+                            <span className="text-sm font-semibold text-subtle">{t('Succès caché')}</span>
                             <button
                               type="button"
                               onClick={() => toggleRevealOne(a.id)}
                               className="cursor-pointer rounded-full border border-fg/12 bg-surface px-2.5 py-0.5 text-xs font-semibold text-soft hover:bg-fg/10"
                             >
-                              Révéler
+                              {t('Révéler')}
                             </button>
                           </div>
                         ) : (

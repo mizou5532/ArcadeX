@@ -1,5 +1,6 @@
 import { formatPlaytime } from './format';
 import type { ActivityDay, Game, PlaySession } from './types';
+import { dateFormat, plural, t } from './i18n';
 
 export interface MemoryCard {
   id: string;
@@ -11,11 +12,9 @@ export interface MemoryCard {
 }
 
 const DAY_MS = 86_400_000;
-const MONTH_LABELS = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-];
-const dayMonthYear = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+/** Nom du mois (0 = janvier) dans la langue de l'interface, en minuscules comme en français. */
+const monthLabel = (m: number) => dateFormat({ month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, m, 15)));
+const dayMonthYear = () => dateFormat({ day: 'numeric', month: 'long', year: 'numeric' });
 
 function daysBetween(iso: string, nowMs: number): number | null {
   const t = Date.parse(iso);
@@ -62,9 +61,9 @@ export function buildMemories(
       out.push({
         id: `anniversary:${best.id}`,
         kind: 'anniversary',
-        eyebrow: 'Il y a un an',
-        title: finished ? `Il y a un an, tu finissais ${best.title}` : `Il y a un an, tu jouais à ${best.title}`,
-        detail: best.playtimeMinutes != null ? `${formatPlaytime(best.playtimeMinutes)} au total` : 'Un bon souvenir',
+        eyebrow: t('Il y a un an'),
+        title: finished ? t('Il y a un an, tu finissais {title}', { title: best.title }) : t('Il y a un an, tu jouais à {title}', { title: best.title }),
+        detail: best.playtimeMinutes != null ? t('{playtimeMinutes} au total', { playtimeMinutes: formatPlaytime(best.playtimeMinutes) }) : t('Un bon souvenir'),
         game: best,
       });
     }
@@ -85,9 +84,9 @@ export function buildMemories(
     out.push({
       id: `dormant:${dormant.game.id}`,
       kind: 'dormant',
-      eyebrow: 'Nostalgie',
-      title: `Ça fait ${dormant.days} jours sans ${dormant.game.title}`,
-      detail: `${formatPlaytime(dormant.game.playtimeMinutes)} au total · Envie d’y retourner ?`,
+      eyebrow: t('Nostalgie'),
+      title: t('Ça fait {days} jours sans {title}', { days: dormant.days, title: dormant.game.title }),
+      detail: t('{playtimeMinutes} au total · Envie d’y retourner ?', { playtimeMinutes: formatPlaytime(dormant.game.playtimeMinutes) }),
       game: dormant.game,
     });
   }
@@ -110,13 +109,13 @@ export function buildMemories(
   if (bestMonth) {
     const [yStr, mStr] = bestMonth.ym.split('-');
     const mIdx = Number(mStr) - 1;
-    const label = MONTH_LABELS[mIdx] ? `${MONTH_LABELS[mIdx]} ${yStr}` : bestMonth.ym;
+    const label = mIdx >= 0 && mIdx < 12 ? `${monthLabel(mIdx)} ${yStr}` : bestMonth.ym;
     out.push({
       id: `biggest-month:${bestMonth.ym}`,
       kind: 'biggest-month',
-      eyebrow: 'Record mensuel',
-      title: `Ton plus gros mois : ${label}`,
-      detail: `${formatPlaytime(bestMonth.minutes)} sur ${bestMonth.days} jour${bestMonth.days > 1 ? 's' : ''}`,
+      eyebrow: t('Record mensuel'),
+      title: t('Ton plus gros mois : {label}', { label }),
+      detail: plural(bestMonth.days, '{time} sur {n} jour', '{time} sur {n} jours', { time: formatPlaytime(bestMonth.minutes) }),
     });
   }
 
@@ -132,13 +131,13 @@ export function buildMemories(
   }
   if (bestSession) {
     const parsed = Date.parse(bestSession.start);
-    const dateLabel = Number.isNaN(parsed) ? '' : ` · ${dayMonthYear.format(new Date(parsed))}`;
+    const dateLabel = Number.isNaN(parsed) ? '' : ` · ${dayMonthYear().format(new Date(parsed))}`;
     out.push({
       id: `longest-session:${bestSession.game.id}:${bestSession.start}`,
       kind: 'longest-session',
-      eyebrow: 'Grosse session',
-      title: `${formatPlaytime(bestSession.minutes)} sur ${bestSession.game.title}`,
-      detail: `Ta plus longue session${dateLabel}`,
+      eyebrow: t('Grosse session'),
+      title: t('{minutes} sur {title}', { minutes: formatPlaytime(bestSession.minutes), title: bestSession.game.title }),
+      detail: t('Ta plus longue session{dateLabel}', { dateLabel }),
       game: bestSession.game,
     });
   }

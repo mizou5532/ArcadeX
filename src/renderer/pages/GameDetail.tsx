@@ -35,11 +35,12 @@ import { GameSavesCard } from '../components/GameSavesCard';
 import { GameHistoryPanel } from '../components/GameHistoryPanel';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
 import { sectionsOf, useDetailLayout, type DetailSectionId } from '../detail-layout';
+import { dateFormat, locale, plural, t } from '@shared/i18n';
 
 type NewsFilter = 'all' | 'news' | 'patch';
 type MediaTab = 'trailer' | 'official' | 'local' | 'wallpapers';
 
-const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const dateFmt = () => dateFormat({ day: 'numeric', month: 'long', year: 'numeric' });
 
 function formatNewsDate(iso: string): string {
   const ts = Date.parse(iso);
@@ -47,16 +48,16 @@ function formatNewsDate(iso: string): string {
   const diffDays = Math.floor((Date.now() - ts) / 86_400_000);
   if (diffDays <= 6) {
     const label = formatLastPlayed(iso, 1);
-    if (label.startsWith('Joué ')) {
+    if (label.startsWith(t('Joué '))) {
       const rest = label.slice(5);
       return rest.charAt(0).toUpperCase() + rest.slice(1);
     }
   }
   if (diffDays > 6 && diffDays < 35) {
     const weeks = Math.max(1, Math.round(diffDays / 7));
-    return `Il y a ${weeks} semaine${weeks > 1 ? 's' : ''}`;
+    return plural(weeks, 'Il y a {n} semaine', 'Il y a {n} semaines');
   }
-  return dateFmt.format(new Date(ts));
+  return dateFmt().format(new Date(ts));
 }
 
 const isTyping = (t: EventTarget | null) =>
@@ -176,10 +177,10 @@ export default function GameDetail() {
   if (error || !game) {
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-6 pt-28 text-center">
-        <h1 className="m-0 font-display text-3xl font-extrabold">Jeu introuvable</h1>
-        <p className="m-0 text-sm text-subtle">Ce jeu n'existe pas dans ta bibliothèque.</p>
+        <h1 className="m-0 font-display text-3xl font-extrabold">{t('Jeu introuvable')}</h1>
+        <p className="m-0 text-sm text-subtle">{t("Ce jeu n'existe pas dans ta bibliothèque.")}</p>
         <Link to="/library" className="rounded-full bg-accent px-6 py-3 text-sm font-bold text-on-accent">
-          Retour à la bibliothèque
+          {t('Retour à la bibliothèque')}
         </Link>
       </div>
     );
@@ -208,7 +209,7 @@ export default function GameDetail() {
   const steamBanner = showSteamBanner ? (
     <div className="inline-flex items-center gap-3 rounded-full border border-fg/[.08] bg-surface/70 py-1.5 pl-4 pr-1.5 text-sm text-soft backdrop-blur-md">
       <span className="h-[7px] w-[7px] rounded-full bg-subtle" aria-hidden />
-      <span>Steam n'est pas lancé — Jouer le démarre</span>
+      <span>{t("Steam n'est pas lancé — Jouer le démarre")}</span>
       <button
         type="button"
         onClick={() =>
@@ -216,7 +217,7 @@ export default function GameDetail() {
         }
         className="h-8 cursor-pointer rounded-full bg-text px-3.5 text-[13px] font-semibold text-on-light transition-opacity hover:opacity-90"
       >
-        Lancer Steam
+        {t('Lancer Steam')}
       </button>
     </div>
   ) : null;
@@ -224,19 +225,19 @@ export default function GameDetail() {
   const navPill =
     browseIds.length > 1 && browseIndex >= 0 ? (
       <nav
-        aria-label="Navigation entre fiches"
+        aria-label={t('Navigation entre fiches')}
         className="ml-auto inline-flex items-center gap-1 rounded-full border border-fg/12 bg-surface/65 p-1 text-sm text-text backdrop-blur-md"
       >
         <button
           type="button"
           disabled={!prevGame}
           onClick={() => goTo(prevGame)}
-          aria-label={prevGame ? `Fiche précédente : ${prevGame.title}` : 'Fiche précédente'}
+          aria-label={prevGame ? t('Fiche précédente : {title}', { title: prevGame.title }) : t('Fiche précédente')}
           title={prevGame ? `${prevGame.title} (←)` : undefined}
           className="ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-text disabled:cursor-default disabled:opacity-35"
         >
           <ChevronLeft size={15} aria-hidden />
-          <span className="max-w-[140px] truncate">{prevGame ? prevGame.title : 'Précédent'}</span>
+          <span className="max-w-[140px] truncate">{prevGame ? prevGame.title : t('Précédent')}</span>
         </button>
         <span className="px-1.5 text-xs font-semibold tabular-nums text-subtle">
           {browseIndex + 1} / {browseIds.length}
@@ -245,11 +246,11 @@ export default function GameDetail() {
           type="button"
           disabled={!nextGame}
           onClick={() => goTo(nextGame)}
-          aria-label={nextGame ? `Fiche suivante : ${nextGame.title}` : 'Fiche suivante'}
+          aria-label={nextGame ? t('Fiche suivante : {title}', { title: nextGame.title }) : t('Fiche suivante')}
           title={nextGame ? `${nextGame.title} (→)` : undefined}
           className="ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-semibold text-text disabled:cursor-default disabled:opacity-35"
         >
-          <span className="max-w-[140px] truncate">{nextGame ? nextGame.title : 'Suivant'}</span>
+          <span className="max-w-[140px] truncate">{nextGame ? nextGame.title : t('Suivant')}</span>
           <ChevronRight size={15} aria-hidden />
         </button>
       </nav>
@@ -276,20 +277,20 @@ export default function GameDetail() {
   // N° 20 : panneau Infos (données locales + métadonnées).
   const infoPanel = (
           <aside
-            aria-label="Infos"
+            aria-label={t('Infos')}
             className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]"
           >
-            <h2 className="m-0 font-display text-2xl font-extrabold">Infos</h2>
+            <h2 className="m-0 font-display text-2xl font-extrabold">{t('Infos')}</h2>
             <dl className="m-0 flex flex-col divide-y divide-fg/[.06] text-sm">
               <div className="flex items-baseline justify-between gap-4 py-2.5 first:pt-0">
-                <dt className="shrink-0 text-subtle">Plateforme</dt>
+                <dt className="shrink-0 text-subtle">{t('Plateforme')}</dt>
                 <dd className="m-0 text-right font-semibold text-text">
                   {platformName(game.platform)}
                 </dd>
               </div>
               {game.meta?.developer && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Développeur</dt>
+                  <dt className="shrink-0 text-subtle">{t('Développeur')}</dt>
                   <dd className="m-0 truncate text-right font-semibold text-text" title={game.meta.developer}>
                     {game.meta.developer}
                   </dd>
@@ -297,7 +298,7 @@ export default function GameDetail() {
               )}
               {game.meta?.publisher && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Éditeur</dt>
+                  <dt className="shrink-0 text-subtle">{t('Éditeur')}</dt>
                   <dd className="m-0 truncate text-right font-semibold text-text" title={game.meta.publisher}>
                     {game.meta.publisher}
                   </dd>
@@ -305,14 +306,14 @@ export default function GameDetail() {
               )}
               {game.meta?.releaseYear && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Sortie</dt>
+                  <dt className="shrink-0 text-subtle">{t('Sortie')}</dt>
                   <dd className="m-0 text-right font-semibold tabular-nums text-text">{game.meta.releaseYear}</dd>
                 </div>
               )}
               {!game.installed && <RequiredSpaceRow game={game} />}
               {game.sizeOnDisk != null && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Taille sur le disque</dt>
+                  <dt className="shrink-0 text-subtle">{t('Taille sur le disque')}</dt>
                   <dd className="m-0 text-right font-semibold tabular-nums text-text">
                     {formatBytes(game.sizeOnDisk)}
                   </dd>
@@ -320,7 +321,7 @@ export default function GameDetail() {
               )}
               {game.version && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Version</dt>
+                  <dt className="shrink-0 text-subtle">{t('Version')}</dt>
                   <dd className="m-0 truncate text-right font-semibold text-text" title={game.version}>
                     {game.version}
                   </dd>
@@ -328,59 +329,59 @@ export default function GameDetail() {
               )}
               {(
                 [
-                  ['Ajouté à la bibliothèque', game.addedAt],
-                  ['Installé le', game.install?.installedAt],
-                  ['Dernière mise à jour', game.install?.updatedAt],
+                  [t('Ajouté à la bibliothèque'), game.addedAt],
+                  [t('Installé le'), game.install?.installedAt],
+                  [t('Dernière mise à jour'), game.install?.updatedAt],
                 ] as const
               ).map(([label, iso]) =>
                 iso && !Number.isNaN(Date.parse(iso)) ? (
                   <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
                     <dt className="shrink-0 text-subtle">{label}</dt>
-                    <dd className="m-0 text-right font-semibold tabular-nums text-text">{dateFmt.format(new Date(iso))}</dd>
+                    <dd className="m-0 text-right font-semibold tabular-nums text-text">{dateFmt().format(new Date(iso))}</dd>
                   </div>
                 ) : null,
               )}
               {game.install?.buildId && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Build</dt>
+                  <dt className="shrink-0 text-subtle">{t('Build')}</dt>
                   <dd className="m-0 text-right font-semibold tabular-nums text-text">{game.install.buildId}</dd>
                 </div>
               )}
               {game.install?.branch && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Branche bêta</dt>
+                  <dt className="shrink-0 text-subtle">{t('Branche bêta')}</dt>
                   <dd className="m-0 truncate text-right font-semibold text-text">{game.install.branch}</dd>
                 </div>
               )}
               {localScreenshots.length > 0 && (
                 <div className="flex items-baseline justify-between gap-4 py-2.5">
-                  <dt className="shrink-0 text-subtle">Mes captures</dt>
+                  <dt className="shrink-0 text-subtle">{t('Mes captures')}</dt>
                   <dd className="m-0 text-right font-semibold tabular-nums text-text">{localScreenshots.length}</dd>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-4 py-2.5">
-                <dt className="shrink-0 text-subtle">{PLATFORM_INFO[game.platform]?.idLabel ?? 'Identifiant'}</dt>
+                <dt className="shrink-0 text-subtle">{PLATFORM_INFO[game.platform]?.idLabel ?? t('Identifiant')}</dt>
                 <dd className="m-0 flex min-w-0 items-center gap-2">
                   <span className="truncate font-mono text-xs text-soft" title={game.platformId}>{game.platformId}</span>
                   <button
                     type="button"
-                    aria-label="Copier l’identifiant"
+                    aria-label={t('Copier l’identifiant')}
                     onClick={() =>
                       void navigator.clipboard
                         ?.writeText(game.platformId)
-                        .then(() => toast('Identifiant copié'))
+                        .then(() => toast(t('Identifiant copié')))
                         .catch(() => toast('Copie impossible'))
                     }
                     className="cursor-pointer text-xs font-semibold text-accent hover:underline"
                   >
-                    Copier
+                    {t('Copier')}
                   </button>
                 </dd>
               </div>
               {game.installPath && (
                 <div className="flex flex-col gap-1.5 pt-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <dt className="text-subtle">Dossier</dt>
+                    <dt className="text-subtle">{t('Dossier')}</dt>
                     <button
                       type="button"
                       onClick={() =>
@@ -390,7 +391,7 @@ export default function GameDetail() {
                       }
                       className="cursor-pointer text-xs font-semibold text-accent hover:underline"
                     >
-                      Ouvrir
+                      {t('Ouvrir')}
                     </button>
                   </div>
                   <dd className="m-0 truncate font-mono text-xs text-soft" title={game.installPath}>
@@ -422,18 +423,18 @@ export default function GameDetail() {
         const hasManualOverride = grouping.primaryOverrides[gameGroup.key] === game.id;
         return (
           <section
-            aria-label="Versions et plateformes"
+            aria-label={t('Versions et plateformes')}
             className="mx-14 mt-4 flex flex-col gap-3 rounded-[20px] border border-fg/[.08] bg-surface/90 px-5 py-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-subtle">
                   <Layers size={14} className="text-accent" aria-hidden />
-                  Versions disponibles ({versions.length})
+                  {t('Versions disponibles ({length})', { length: versions.length })}
                 </span>
                 {totalMin !== null && multiPlaytimeCount >= 2 && (
                   <span className="rounded-full bg-fg/[.06] px-2.5 py-0.5 text-xs font-semibold text-soft tabular-nums">
-                    Total combiné : {formatPlaytime(totalMin)}
+                    {t('Total combiné : {totalMin}', { totalMin: formatPlaytime(totalMin) })}
                   </span>
                 )}
               </div>
@@ -441,18 +442,18 @@ export default function GameDetail() {
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent">
                     <Star size={12} aria-hidden />
-                    Version principale
+                    {t('Version principale')}
                   </span>
                   {hasManualOverride && (
                     <button
                       type="button"
                       onClick={() => {
                         setGroupPrimaryOverride(gameGroup.key, null);
-                        toast('Priorité automatique rétablie pour ce jeu');
+                        toast(t('Priorité automatique rétablie pour ce jeu'));
                       }}
                       className="cursor-pointer bg-transparent p-0 text-xs font-semibold text-subtle underline-offset-2 hover:text-text hover:underline"
                     >
-                      Rétablir auto
+                      {t('Rétablir auto')}
                     </button>
                   )}
                 </div>
@@ -461,17 +462,17 @@ export default function GameDetail() {
                   type="button"
                   onClick={() => {
                     setGroupPrimaryOverride(gameGroup.key, game.id);
-                    toast('Version mise en avant par défaut');
+                    toast(t('Version mise en avant par défaut'));
                   }}
                   className="ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 text-xs font-semibold text-text hover:border-accent"
                 >
                   <Star size={12} aria-hidden />
-                  Mettre en avant par défaut
+                  {t('Mettre en avant par défaut')}
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Choisir une version du jeu">
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label={t('Choisir une version du jeu')}>
               {versions.map((v) => {
                 const active = v.id === game.id;
                 const edition = editionLabel(v, versions);
@@ -504,9 +505,9 @@ export default function GameDetail() {
                     )}
                     {v.installed && (
                       <span
-                        title="Installé sur ce PC"
+                        title={t('Installé sur ce PC')}
                         className="h-2 w-2 shrink-0 rounded-full bg-recent"
-                        aria-label="Installé"
+                        aria-label={t('Installé')}
                       />
                     )}
                   </button>
@@ -520,11 +521,11 @@ export default function GameDetail() {
       <div className="flex flex-wrap gap-2.5 px-14 pt-4">
         <button type="button" onClick={() => setLayoutOpen(true)} className={linkCls}>
           <LayoutList size={15} aria-hidden />
-          Personnaliser la fiche
+          {t('Personnaliser la fiche')}
         </button>
         {storeUrl(game) && (
           <button type="button" onClick={openStore} className={linkCls}>
-            Boutique ↗
+            {t('Boutique ↗')}
           </button>
         )}
         {game.installPath && (
@@ -536,7 +537,7 @@ export default function GameDetail() {
             className={linkCls}
           >
             <FolderOpen size={15} aria-hidden />
-            Ouvrir le dossier
+            {t('Ouvrir le dossier')}
           </button>
         )}
       </div>
@@ -547,9 +548,9 @@ export default function GameDetail() {
           switch (id) {
             case 'about':
               return (
-                <DetailSection key={id} title="À propos" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} title={t('À propos')} collapsedByDefault={collapsed} resetKey={rk}>
                   <p className="m-0 max-w-[760px] text-base leading-relaxed text-soft">
-                    {game.meta?.description || 'Aucune description disponible pour ce jeu.'}
+                    {game.meta?.description || t('Aucune description disponible pour ce jeu.')}
                   </p>
                   {tags.length > 0 && (
                     <div className="flex flex-wrap gap-2">
@@ -562,42 +563,42 @@ export default function GameDetail() {
                   )}
                   {!isSteam && !game.meta && (
                     <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
-                      Connecte IGDB dans les{' '}
+                      {t('Connecte IGDB dans les')}{' '}
                       <Link to="/settings" className="font-semibold text-accent hover:underline">
-                        Réglages
+                        {t('Réglages')}
                       </Link>{' '}
-                      pour compléter automatiquement le résumé, la note et les captures de ce jeu.
+                      {t('pour compléter automatiquement le résumé, la note et les captures de ce jeu.')}
                     </p>
                   )}
                 </DetailSection>
               );
             case 'history':
               return (
-                <DetailSection key={id} title="Ton historique" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} title={t('Ton historique')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameHistoryPanel history={details?.history} />
                 </DetailSection>
               );
             case 'journal':
               return (
-                <DetailSection key={id} title="Journal de partie" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} title={t('Journal de partie')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameJournal game={game} />
                 </DetailSection>
               );
             case 'todos':
               return (
-                <DetailSection key={id} card title="À faire" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('À faire')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameTodos game={game} />
                 </DetailSection>
               );
             case 'duration':
               return (
-                <DetailSection key={id} card title="Durée pour finir" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Durée pour finir')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameTimeToBeat game={game} />
                 </DetailSection>
               );
             case 'dlc':
               return (
-                <DetailSection key={id} card title="Prix et DLC" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Prix et DLC')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GamePrices game={game} dlc={details ? (details.dlc ?? (isSteam ? null : [])) : undefined} />
                 </DetailSection>
               );
@@ -608,12 +609,12 @@ export default function GameDetail() {
               const totalSize = mods.reduce((s, m) => s + (m.size ?? 0), 0);
               const workshopUrl = `https://steamcommunity.com/app/${game.platformId}/workshop/`;
               return (
-                <DetailSection key={id} card title="Mods Workshop" collapsedByDefault={collapsed} resetKey={rk}>
-                  <aside aria-label="Mods Workshop" className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+                <DetailSection key={id} card title={t('Mods Workshop')} collapsedByDefault={collapsed} resetKey={rk}>
+                  <aside aria-label={t('Mods Workshop')} className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
                         <Puzzle size={20} className="text-accent" aria-hidden />
-                        Mods Workshop
+                        {t('Mods Workshop')}
                       </h2>
                       {mods.length > 0 && (
                         <span className="text-xs font-semibold text-subtle tabular-nums">
@@ -635,7 +636,7 @@ export default function GameDetail() {
                                 <span className="truncate text-sm font-medium text-text">{mod.title}</span>
                                 {mod.updatedAt && (
                                   <span className="text-[11px] text-subtle">
-                                    Mis à jour le {new Date(mod.updatedAt).toLocaleDateString('fr-FR')}
+                                    {t('Mis à jour le')}{' '} {new Date(mod.updatedAt).toLocaleDateString(locale())}
                                   </span>
                                 )}
                               </span>
@@ -648,14 +649,14 @@ export default function GameDetail() {
                         ))}
                       </ul>
                     ) : (
-                      <p className="m-0 text-sm text-subtle">Aucun mod Workshop installé pour ce jeu.</p>
+                      <p className="m-0 text-sm text-subtle">{t('Aucun mod Workshop installé pour ce jeu.')}</p>
                     )}
                     <button
                       type="button"
                       onClick={() => void api.openExternalUrl(workshopUrl).catch((e) => toast(e instanceof Error ? e.message : String(e)))}
                       className="inline-flex w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-steam hover:underline"
                     >
-                      Ouvrir le Workshop Steam
+                      {t('Ouvrir le Workshop Steam')}
                       <ExternalLink size={12} aria-hidden />
                     </button>
                   </aside>
@@ -664,7 +665,7 @@ export default function GameDetail() {
             }
             case 'saves':
               return (
-                <DetailSection key={id} card title="Sauvegardes" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Sauvegardes')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameSavesCard game={game} />
                 </DetailSection>
               );
@@ -673,7 +674,7 @@ export default function GameDetail() {
               return (
                 <DetailSection
                   key={id}
-                  title="Tes captures"
+                  title={t('Tes captures')}
                   collapsedByDefault={collapsed}
                   resetKey={rk}
                   actions={<span className="text-xs font-semibold text-subtle">{localScreenshots.length} capture{localScreenshots.length > 1 ? 's' : ''}</span>}
@@ -687,21 +688,21 @@ export default function GameDetail() {
               const wallpapers = [...new Set([game.art.hero, game.art.header].filter((u): u is string => !!u))];
               const tabs: { id: MediaTab; label: string; count?: number }[] = [
                 ...(trailer ? [{ id: 'trailer' as const, label: 'Bande-annonce' }] : []),
-                ...(screenshots.length ? [{ id: 'official' as const, label: 'Captures du jeu', count: screenshots.length }] : []),
+                ...(screenshots.length ? [{ id: 'official' as const, label: t('Captures du jeu'), count: screenshots.length }] : []),
                 ...(localScreenshots.length ? [{ id: 'local' as const, label: 'Mes captures', count: localScreenshots.length }] : []),
-                ...(wallpapers.length ? [{ id: 'wallpapers' as const, label: "Fonds d'écran", count: wallpapers.length }] : []),
+                ...(wallpapers.length ? [{ id: 'wallpapers' as const, label: t("Fonds d'écran"), count: wallpapers.length }] : []),
               ];
               if (tabs.length === 0) return null;
               const active = tabs.some((t) => t.id === mediaTab) ? mediaTab : tabs.find((t) => t.id !== 'trailer')?.id ?? tabs[0].id;
               return (
                 <DetailSection
                   key={id}
-                  title="Médias"
+                  title={t('Médias')}
                   collapsedByDefault={collapsed}
                   resetKey={rk}
                   actions={
                     tabs.length > 1 ? (
-                      <div role="tablist" aria-label="Médias" className="flex flex-wrap gap-2">
+                      <div role="tablist" aria-label={t('Médias')} className="flex flex-wrap gap-2">
                         {tabs.map((t) => (
                           <button key={t.id} type="button" role="tab" aria-selected={active === t.id} onClick={() => setMediaTab(t.id)} className={newsPill(active === t.id)}>
                             {t.label}
@@ -719,7 +720,7 @@ export default function GameDetail() {
                       controls
                       preload="metadata"
                       poster={game.art.hero ? imageSrc(game.art.hero) : undefined}
-                      aria-label={`Bande-annonce de ${game.title}`}
+                      aria-label={t('Bande-annonce de {title}', { title: game.title })}
                       className="aspect-video w-full rounded-[18px] bg-black"
                     />
                   )}
@@ -733,7 +734,7 @@ export default function GameDetail() {
                           <img src={imageSrc(u)} alt="" loading="lazy" className="aspect-video w-full rounded-[14px] object-cover" />
                           {u.startsWith('https://') && (
                             <a href={u} target="_blank" rel="noreferrer" className="self-start text-xs font-semibold text-accent hover:underline">
-                              Ouvrir l’image en grand ↗
+                              {t('Ouvrir l’image en grand ↗')}
                             </a>
                           )}
                         </figure>
@@ -748,29 +749,29 @@ export default function GameDetail() {
               return (
                 <DetailSection
                   key={id}
-                  title="Actus"
+                  title={t('Actus')}
                   collapsedByDefault={collapsed}
                   resetKey={rk}
                   actions={
                     <div className="flex gap-2">
                       <button type="button" onClick={() => setNewsFilter('all')} className={newsPill(newsFilter === 'all')}>
-                        Toutes
+                        {t('Toutes')}
                       </button>
                       <button type="button" onClick={() => setNewsFilter('news')} className={newsPill(newsFilter === 'news')}>
-                        Actus
+                        {t('Actus')}
                       </button>
                       <button type="button" onClick={() => setNewsFilter('patch')} className={newsPill(newsFilter === 'patch')}>
-                        Mises à jour
+                        {t('Mises à jour')}
                       </button>
                     </div>
                   }
                 >
                   <span className="-mt-2 text-sm text-subtle">
-                    {game.meta?.developer ? `De ${game.meta.developer}, les plus récentes d'abord` : "Les plus récentes d'abord"}
+                    {game.meta?.developer ? t("De {developer}, les plus récentes d'abord", { developer: game.meta.developer }) : t("Les plus récentes d'abord")}
                   </span>
                   {filteredNews.length === 0 ? (
                     <p className="m-0 rounded-[20px] border border-fg/[.06] bg-surface p-6 text-sm text-subtle">
-                      Aucune actualité dans cette catégorie.
+                      {t('Aucune actualité dans cette catégorie.')}
                     </p>
                   ) : (
                     <div className="flex flex-col gap-4">
@@ -792,7 +793,7 @@ export default function GameDetail() {
                                   item.kind === 'patch' ? 'bg-steam/15 text-steam' : 'bg-accent/15 text-accent'
                                 }`}
                               >
-                                {item.kind === 'patch' ? 'MISE À JOUR' : 'ACTU'}
+                                {item.kind === 'patch' ? t('MISE À JOUR') : t('ACTU')}
                               </span>
                               <span>{formatNewsDate(item.date)}</span>
                             </div>
@@ -808,13 +809,13 @@ export default function GameDetail() {
             case 'achievements':
               if (!isSteam) return null;
               return (
-                <DetailSection key={id} card title="Succès" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Succès')} collapsedByDefault={collapsed} resetKey={rk}>
                   {game.achievements && game.achievements.total > 0 ? (
                     <AchievementRing summary={game.achievements} all={details?.achievements ?? null} />
                   ) : (
                     <aside className="flex flex-col gap-2 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
-                      <h2 className="m-0 font-display text-2xl font-extrabold">Succès</h2>
-                      <p className="m-0 text-sm text-subtle">Aucun succès disponible pour ce jeu.</p>
+                      <h2 className="m-0 font-display text-2xl font-extrabold">{t('Succès')}</h2>
+                      <p className="m-0 text-sm text-subtle">{t('Aucun succès disponible pour ce jeu.')}</p>
                     </aside>
                   )}
                 </DetailSection>
@@ -824,20 +825,20 @@ export default function GameDetail() {
               return <FriendsDetailCard key={id} game={game} collapsed={collapsed} resetKey={rk} />;
             case 'tracker':
               return (
-                <DetailSection key={id} card title="Mon suivi" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Mon suivi')} collapsedByDefault={collapsed} resetKey={rk}>
                   {/* N° 40 : suivi personnel (statut, note sur 5, notes libres). */}
                   <GameTrackerCard game={game} />
                 </DetailSection>
               );
             case 'info':
               return (
-                <DetailSection key={id} card title="Infos" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Infos')} collapsedByDefault={collapsed} resetKey={rk}>
                   {infoPanel}
                 </DetailSection>
               );
             case 'links':
               return (
-                <DetailSection key={id} card title="Liens" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} card title={t('Liens')} collapsedByDefault={collapsed} resetKey={rk}>
                   <GameLinks game={game} />
                 </DetailSection>
               );
@@ -845,7 +846,7 @@ export default function GameDetail() {
               const similar = similarGames(game, games, 6);
               if (similar.length === 0) return null;
               return (
-                <DetailSection key={id} title="Dans ta bibliothèque aussi" collapsedByDefault={collapsed} resetKey={rk}>
+                <DetailSection key={id} title={t('Dans ta bibliothèque aussi')} collapsedByDefault={collapsed} resetKey={rk}>
                   <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-6">
                     {similar.map((g, i) => (
                       <GameCover
@@ -905,7 +906,7 @@ function RequiredSpaceRow({ game }: { game: Game }) {
   if (bytes === null) return null;
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-subtle">Espace nécessaire</dt>
+      <dt className="shrink-0 text-subtle">{t('Espace nécessaire')}</dt>
       <dd className="m-0 text-right font-semibold tabular-nums text-text">{formatBytes(bytes)}</dd>
     </div>
   );

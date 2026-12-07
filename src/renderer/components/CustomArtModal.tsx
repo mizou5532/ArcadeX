@@ -7,20 +7,21 @@ import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, onOpenArtEditor, readFileAsDataU
 import { useToast } from '../hooks';
 import { imageSrc } from '../image-src';
 import { CoverArt, titleGradient } from './ArtImage';
+import { t } from '@shared/i18n';
 
 /** N° 35 : choisir une autre jaquette, bannière ou logo (fichier du PC ou SteamGridDB). */
 
 const KINDS: { kind: ArtKind; label: string; aspect: string }[] = [
-  { kind: 'cover', label: 'Jaquette', aspect: 'aspect-[2/3]' },
-  { kind: 'hero', label: 'Bannière', aspect: 'aspect-[96/31]' },
-  { kind: 'logo', label: 'Logo', aspect: 'aspect-[16/9]' },
+  { kind: 'cover', get label() { return t('Jaquette'); }, aspect: 'aspect-[2/3]' },
+  { kind: 'hero', get label() { return t('Bannière'); }, aspect: 'aspect-[96/31]' },
+  { kind: 'logo', get label() { return t('Logo'); }, aspect: 'aspect-[16/9]' },
 ];
 
 const SEARCH_ERRORS: Record<NonNullable<ArtSearchResult['error']>, string> = {
-  'no-key': 'Ajoute une clé SteamGridDB dans les Réglages pour parcourir le catalogue communautaire.',
-  'bad-key': 'Clé SteamGridDB refusée : vérifie-la dans les Réglages.',
-  'not-found': 'Aucune image trouvée sur SteamGridDB pour ce jeu.',
-  network: 'Impossible de joindre SteamGridDB. Réessaie plus tard.',
+  get 'no-key'() { return t('Ajoute une clé SteamGridDB dans les Réglages pour parcourir le catalogue communautaire.'); },
+  get 'bad-key'() { return t('Clé SteamGridDB refusée : vérifie-la dans les Réglages.'); },
+  get 'not-found'() { return t('Aucune image trouvée sur SteamGridDB pour ce jeu.'); },
+  get network() { return t('Impossible de joindre SteamGridDB. Réessaie plus tard.'); },
 };
 
 export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => void }) {
@@ -47,7 +48,7 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
       await p;
       toast(done);
     } catch (e) {
-      toast(e instanceof Error && e.message === 'bad-image' ? 'Image refusée : choisis un PNG, JPEG, WebP ou GIF.' : "L'action a échoué. Réessaie.");
+      toast(e instanceof Error && e.message === 'bad-image' ? t('Image refusée : choisis un PNG, JPEG, WebP ou GIF.') : t("L'action a échoué. Réessaie."));
     } finally {
       setBusy(false);
     }
@@ -56,10 +57,10 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     if (!ACCEPTED_IMAGE_TYPES.includes(file.type) || file.size > MAX_IMAGE_BYTES) {
-      toast('Image refusée : choisis un PNG, JPEG, WebP ou GIF de 15 Mo maximum.');
+      toast(t('Image refusée : choisis un PNG, JPEG, WebP ou GIF de 15 Mo maximum.'));
       return;
     }
-    await run(readFileAsDataUrl(file).then((url) => api.uploadCustomArt(game.id, kind, url)), 'Image enregistrée');
+    await run(readFileAsDataUrl(file).then((url) => api.uploadCustomArt(game.id, kind, url)), t('Image enregistrée'));
   };
 
   const doSearch = async () => {
@@ -73,7 +74,7 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
     }
   };
 
-  const pick = (c: ArtCandidate) => void run(api.setCustomArt(game.id, kind, c.url), 'Image enregistrée');
+  const pick = (c: ArtCandidate) => void run(api.setCustomArt(game.id, kind, c.url), t('Image enregistrée'));
   const shown = search && search.kind === kind ? search : null;
 
   return (
@@ -84,20 +85,20 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Images de ${game.title}`}
+        aria-label={t('Images de {title}', { title: game.title })}
         className="flex max-h-[88vh] w-full max-w-3xl flex-col gap-5 overflow-hidden rounded-[22px] border border-fg/10 bg-popover/96 p-6 shadow-[0_30px_80px_rgba(0,0,0,.6)]"
       >
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="m-0 font-display text-xl font-extrabold">Personnaliser les images</h2>
+            <h2 className="m-0 font-display text-xl font-extrabold">{t('Personnaliser les images')}</h2>
             <p className="m-0 truncate text-xs text-subtle">{game.title}</p>
           </div>
-          <button type="button" aria-label="Fermer" onClick={onClose} className="ghost flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-text">
+          <button type="button" aria-label={t('Fermer')} onClick={onClose} className="ghost flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-text">
             <X size={18} />
           </button>
         </div>
 
-        <div role="tablist" aria-label="Type d'image" className="flex gap-2">
+        <div role="tablist" aria-label={t("Type d'image")} className="flex gap-2">
           {KINDS.map((k) => (
             <button
               key={k.kind}
@@ -110,14 +111,14 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
               }`}
             >
               {k.label}
-              {game.customArt?.includes(k.kind) && <span className="ml-1.5 text-[10px] font-bold uppercase opacity-80">· perso</span>}
+              {game.customArt?.includes(k.kind) && <span className="ml-1.5 text-[10px] font-bold uppercase opacity-80">{t('· perso')}</span>}
             </button>
           ))}
         </div>
 
         <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pr-1 md:flex-row">
           <div className="flex shrink-0 flex-col gap-3 md:w-56">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Actuelle</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Actuelle')}</span>
             <Preview game={game} kind={kind} aspect={info.aspect} />
             <input
               ref={fileRef}
@@ -137,24 +138,24 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
               className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-60"
             >
               <ImageUp size={16} aria-hidden />
-              Choisir un fichier…
+              {t('Choisir un fichier…')}
             </button>
             {custom && (
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void run(api.setCustomArt(game.id, kind, null), "Image d'origine rétablie")}
+                onClick={() => void run(api.setCustomArt(game.id, kind, null), t("Image d'origine rétablie"))}
                 className="ghost inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text disabled:opacity-60"
               >
                 <RotateCcw size={15} aria-hidden />
-                Rétablir l&apos;original
+                {t("Rétablir l'original")}
               </button>
             )}
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Catalogue SteamGridDB</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Catalogue SteamGridDB')}</span>
               <button
                 type="button"
                 onClick={() => void doSearch()}
@@ -162,10 +163,10 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
                 className="ghost inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text disabled:opacity-60"
               >
                 {shown?.loading ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Search size={15} aria-hidden />}
-                {shown?.result ? 'Relancer' : 'Chercher'}
+                {shown?.result ? t('Relancer') : t('Chercher')}
               </button>
             </div>
-            {!shown && <p className="m-0 text-sm text-subtle">Parcours les images proposées par la communauté pour ce jeu.</p>}
+            {!shown && <p className="m-0 text-sm text-subtle">{t('Parcours les images proposées par la communauté pour ce jeu.')}</p>}
             {shown?.result?.error && (
               <p role="status" className="m-0 text-sm text-soft">
                 {SEARCH_ERRORS[shown.result.error]}{' '}
@@ -178,7 +179,7 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
                     }}
                     className="cursor-pointer font-semibold text-accent hover:underline"
                   >
-                    Ouvrir les Réglages
+                    {t('Ouvrir les Réglages')}
                   </button>
                 )}
               </p>
@@ -190,7 +191,7 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
                     <button
                       type="button"
                       disabled={busy}
-                      aria-label={`Utiliser cette image${c.width && c.height ? ` (${c.width}×${c.height})` : ''}`}
+                      aria-label={c.width && c.height ? t('Utiliser cette image ({width}×{height})', { width: c.width, height: c.height }) : t('Utiliser cette image')}
                       aria-pressed={game.art[kind] === c.url}
                       onClick={() => pick(c)}
                       className={`block w-full cursor-pointer overflow-hidden rounded-[12px] border-2 bg-surface-2 transition-colors ${
@@ -225,7 +226,7 @@ function Preview({ game, kind, aspect }: { game: Game; kind: ArtKind; aspect: st
       {url ? (
         <img src={imageSrc(url)} alt="" className={`h-full w-full ${kind === 'logo' ? 'object-contain p-3' : 'object-cover'}`} />
       ) : (
-        <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-on-art">Aucune image</span>
+        <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-on-art">{t('Aucune image')}</span>
       )}
     </div>
   );

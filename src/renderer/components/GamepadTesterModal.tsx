@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Gamepad2, Gauge, Lock, RotateCcw, Unlock, Vibrate, X } from 'lucide-react';
 import { suspendGamepadNav } from '../gamepad';
+import { t } from '@shared/i18n';
 
 interface PadSnapshot {
   index: number;
@@ -82,11 +83,11 @@ function StickVisual({ label, x, y, pressed }: { label: string; x: number; y: nu
       </svg>
       <span className={`text-[11px] font-semibold ${driftWarn ? 'text-accent' : 'text-subtle'}`}>
         {pressed
-          ? 'Clic stick actif'
+          ? t('Clic stick actif')
           : driftWarn
-            ? `Léger décalage au repos (${mag.toFixed(2)})`
+            ? t('Léger décalage au repos ({toFixed})', { toFixed: mag.toFixed(2) })
             : mag <= 0.08
-              ? 'Centré OK'
+              ? t('Centré OK')
               : `Inclinaison ${Math.round(Math.min(1, mag) * 100)} %`}
       </span>
     </div>
@@ -324,7 +325,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
 
   const triggerVibration = async () => {
     if (!active || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
-      setVibrateMsg('Connecte d’abord une manette et appuie sur un bouton.');
+      setVibrateMsg(t('Connecte d’abord une manette et appuie sur un bouton.'));
       return;
     }
     const raw = navigator.getGamepads()[active.index] as (Gamepad & {
@@ -333,7 +334,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
       };
     }) | null;
     if (!raw?.vibrationActuator?.playEffect) {
-      setVibrateMsg('Vibration non supportée par ce pilote / navigateur.');
+      setVibrateMsg(t('Vibration non supportée par ce pilote / navigateur.'));
       return;
     }
     try {
@@ -343,9 +344,9 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
         weakMagnitude: 0.45,
         strongMagnitude: 0.75,
       });
-      setVibrateMsg('Vibration envoyée (400 ms) ✓');
+      setVibrateMsg(t('Vibration envoyée (400 ms) ✓'));
     } catch {
-      setVibrateMsg('Impossible de déclencher la vibration sur cette manette.');
+      setVibrateMsg(t('Impossible de déclencher la vibration sur cette manette.'));
     }
   };
 
@@ -355,7 +356,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Test manette et latence"
+      aria-label={t('Test manette et latence')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6 backdrop-blur-md"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !freeTestMode) onClose();
@@ -372,18 +373,18 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
               <Gamepad2 size={24} aria-hidden />
             </span>
             <div>
-              <h2 className="m-0 font-display text-2xl font-extrabold">Test manette &amp; latence</h2>
+              <h2 className="m-0 font-display text-2xl font-extrabold">{t('Test manette & latence')}</h2>
               <p className="m-0 text-sm text-subtle">
                 {freeTestMode
-                  ? 'Mode libre actif : teste toutes les touches librement sans déplacer le focus.'
-                  : 'Navigation manette active · Navigue avec ← → et appuie sur ○ / B ou Échap pour fermer.'}
+                  ? t('Mode libre actif : teste toutes les touches librement sans déplacer le focus.')
+                  : t('Navigation manette active · Navigue avec ← → et appuie sur ○ / B ou Échap pour fermer.')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer le test manette"
+            aria-label={t('Fermer le test manette')}
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface-2 text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
           >
             <X size={20} />
@@ -410,7 +411,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             }`}
           >
             {freeTestMode ? <Unlock size={16} aria-hidden /> : <Lock size={16} aria-hidden />}
-            {freeTestMode ? `Quitter le mode libre (${freeTestLeftSec} s)` : 'Mode libre boutons'}
+            {freeTestMode ? t('Quitter le mode libre ({freeTestLeftSec} s)', { freeTestLeftSec }) : t('Mode libre boutons')}
           </button>
 
           <button
@@ -420,7 +421,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-extrabold text-on-accent outline-none transition-transform hover:scale-[1.02] focus:ring-4 focus:ring-fg"
           >
             <Gauge size={16} aria-hidden />
-            {phase === 'waiting' || phase === 'go' ? 'Relancer latence' : 'Test de latence'}
+            {phase === 'waiting' || phase === 'go' ? t('Relancer latence') : t('Test de latence')}
           </button>
 
           <button
@@ -429,7 +430,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface-2 px-5 text-sm font-bold text-text outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
           >
             <Vibrate size={16} aria-hidden />
-            Tester vibrations
+            {t('Tester vibrations')}
           </button>
 
           <button
@@ -437,7 +438,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             onClick={onClose}
             className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface-2 px-5 text-sm font-bold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
           >
-            Fermer (○)
+            {t('Fermer (○)')}
           </button>
         </div>
 
@@ -449,10 +450,10 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-text">
               <span>
-                Mode libre boutons actif — maintiens <strong>L1 + R1</strong> (1 s) pour reprendre la navigation
+                {t('Mode libre boutons actif — maintiens')}{' '} <strong>L1 + R1</strong> {' '}{t('(1 s) pour reprendre la navigation')}
               </span>
               <span className="rounded-full bg-bg/70 px-3 py-1 text-xs font-extrabold tabular-nums text-accent">
-                Retour auto : {freeTestLeftSec} s
+                {t('Retour auto : {freeTestLeftSec} s', { freeTestLeftSec })}
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-bg/60">
@@ -470,7 +471,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-3 rounded-2xl border border-fg/10 bg-surface-2/50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-subtle">
-              Mesure de réactivité / latence d&apos;entrée
+              {t("Mesure de réactivité / latence d'entrée")}
             </span>
             {historyMs.length > 0 && (
               <button
@@ -483,7 +484,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
                 className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-3 py-1 text-xs font-semibold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
               >
                 <RotateCcw size={12} aria-hidden />
-                Effacer l&apos;historique
+                {t("Effacer l'historique")}
               </button>
             )}
           </div>
@@ -500,15 +501,15 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             }`}
           >
             <span>
-              {phase === 'idle' && 'Appuie sur « Test de latence », puis appuie sur n’importe quel bouton dès que ça passe au vert.'}
-              {phase === 'waiting' && 'Attends le signal vert…'}
-              {phase === 'go' && 'APPUIE MAINTENANT !'}
-              {phase === 'tooSoon' && 'Trop tôt ! Relance « Test de latence » pour réessayer.'}
-              {phase === 'result' && lastReactionMs !== null && `Réaction mesurée : ${lastReactionMs} ms`}
+              {phase === 'idle' && t('Appuie sur « Test de latence », puis appuie sur n’importe quel bouton dès que ça passe au vert.')}
+              {phase === 'waiting' && t('Attends le signal vert…')}
+              {phase === 'go' && t('APPUIE MAINTENANT !')}
+              {phase === 'tooSoon' && t('Trop tôt ! Relance « Test de latence » pour réessayer.')}
+              {phase === 'result' && lastReactionMs !== null && t('Réaction mesurée : {lastReactionMs} ms', { lastReactionMs })}
             </span>
             {avgReaction !== null && (
               <span className="shrink-0 rounded-full bg-fg/10 px-3 py-1 text-xs text-text tabular-nums">
-                Moyenne ({historyMs.length}) : {avgReaction} ms
+                {t('Moyenne ({length}) : {avgReaction} ms', { length: historyMs.length, avgReaction })}
               </span>
             )}
           </div>
@@ -517,9 +518,9 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
         {!active ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-fg/10 bg-surface-2/50 px-6 py-10 text-center">
             <Gamepad2 size={40} className="text-accent" aria-hidden />
-            <p className="m-0 text-lg font-bold text-text">Aucune manette détectée pour le moment</p>
+            <p className="m-0 text-lg font-bold text-text">{t('Aucune manette détectée pour le moment')}</p>
             <p className="m-0 max-w-lg text-sm text-subtle">
-              Allume ta manette PS5 (ou Xbox) en Bluetooth et <strong>appuie sur n&apos;importe quel bouton</strong> pour qu&apos;elle apparaisse ici automatiquement.
+              {t('Allume ta manette PS5 (ou Xbox) en Bluetooth et')}{' '} <strong>{t("appuie sur n'importe quel bouton")}</strong> {' '}{t("pour qu'elle apparaisse ici automatiquement.")}
             </p>
           </div>
         ) : (
@@ -538,7 +539,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
                           i === selectedIdx ? 'bg-accent text-on-accent' : 'bg-fg/10 text-soft'
                         }`}
                       >
-                        Manette {i + 1}
+                        {t('Manette')}{' '} {i + 1}
                       </button>
                     ))}
                   </div>
@@ -547,32 +548,32 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
                 {active.mapping === 'standard' ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-recent/15 px-2.5 py-0.5 text-xs font-semibold text-recent">
                     <CheckCircle2 size={12} aria-hidden />
-                    Mapping standard ({active.isPlayStation ? 'PlayStation' : 'Xbox / PC'})
+                    {t('Mapping standard (')}{active.isPlayStation ? t('PlayStation') : 'Xbox / PC'})
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent">
                     <AlertTriangle size={12} aria-hidden />
-                    Mapping non standard ({active.mapping})
+                    {t('Mapping non standard ({mapping})', { mapping: active.mapping })}
                   </span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-soft tabular-nums">
-                <span>Fréquence : {pollHz ? `~${pollHz} Hz` : 'Bouge un stick'}</span>
-                <span>Intervalle : {lastIntervalMs ? `${lastIntervalMs} ms` : '—'}</span>
+                <span>{t('Fréquence :')}{' '} {pollHz ? `~${pollHz} Hz` : t('Bouge un stick')}</span>
+                <span>{t('Intervalle :')}{' '} {lastIntervalMs ? `${lastIntervalMs} ms` : '—'}</span>
               </div>
             </div>
 
             {/* Sticks + Gâchettes */}
             <div className="grid gap-4 md:grid-cols-3">
               <StickVisual
-                label="Stick gauche"
+                label={t('Stick gauche')}
                 x={active.axes[0] ?? 0}
                 y={active.axes[1] ?? 0}
                 pressed={Boolean(active.buttons[10]?.pressed)}
               />
               <StickVisual
-                label="Stick droit"
+                label={t('Stick droit')}
                 x={active.axes[2] ?? 0}
                 y={active.axes[3] ?? 0}
                 pressed={Boolean(active.buttons[11]?.pressed)}
@@ -580,10 +581,10 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
 
               {/* Gâchettes analogiques L2/R2 */}
               <div className="flex flex-col justify-center gap-4 rounded-2xl border border-fg/10 bg-surface-2/60 p-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-subtle">Gâchettes analogiques</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-subtle">{t('Gâchettes analogiques')}</span>
                 {[
-                  { idx: 6, label: active.isPlayStation ? 'L2' : 'LT' },
-                  { idx: 7, label: active.isPlayStation ? 'R2' : 'RT' },
+                  { idx: 6, label: active.isPlayStation ? 'L2' : t('LT') },
+                  { idx: 7, label: active.isPlayStation ? 'R2' : t('RT') },
                 ].map((tr) => {
                   const pct = Math.round((active.buttons[tr.idx]?.value ?? 0) * 100);
                   return (
@@ -604,7 +605,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
             {/* Grille de boutons */}
             <div className="flex flex-col gap-2.5">
               <span className="text-xs font-bold uppercase tracking-wider text-subtle">
-                Boutons ({active.buttons.length}) — utilise « Mode libre boutons » pour tester chaque touche sans bouger le focus
+                {t('Boutons ({length}) — utilise « Mode libre boutons » pour tester chaque touche sans bouger le focus', { length: active.buttons.length })}
               </span>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-9">
                 {active.buttons.slice(0, 18).map((btn, i) => (

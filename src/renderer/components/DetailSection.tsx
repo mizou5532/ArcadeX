@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { t } from '@shared/i18n';
 
 /**
  * N° 50 : section de la fiche, repliable. Repliée, elle n'affiche que son titre (un clic l'ouvre) ;
@@ -46,11 +47,11 @@ export function DetailSection({
           type="button"
           aria-expanded
           aria-label={`Replier : ${title}`}
-          title="Replier"
+          title={t('Replier')}
           onClick={() => setOpen(false)}
           className="absolute -top-3 right-7 z-10 flex h-6 cursor-pointer items-center gap-1 rounded-full border border-fg/10 bg-surface-2 px-2.5 text-[11px] font-semibold text-subtle transition-colors hover:text-text"
         >
-          Replier
+          {t('Replier')}
           <ChevronUp size={12} aria-hidden />
         </button>
       </div>

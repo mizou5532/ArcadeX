@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { dayKey } from '@shared/activity';
-import { DEMO_GAMES, demoDetails, demoDiscountedDlcs } from '@shared/demo';
+import { DEMO_GAMES, demoDetails, demoDiscountedDlcs, localizeDemoGame } from '@shared/demo';
 import { demoFriendLinks } from '@shared/demo-friends';
 import { cleanFriendLinks } from '@shared/friend-links';
 import { isStorePlatform, storeStatusFromGames } from '@shared/platforms';
@@ -388,7 +388,8 @@ export class LibraryService extends EventEmitter {
   private view(): LibrarySnapshot {
     const smart = this.userData.smartCollections ?? [];
     if (this.isDemo) {
-      const games = smart.length > 0 ? applySmartCollections(this.demoGames, smart) : this.demoGames;
+      const local = this.demoGames.map(localizeDemoGame);
+      const games = smart.length > 0 ? applySmartCollections(local, smart) : local;
       return {
         games: this.presentAll(games), refreshedAt: null, refreshing: false, errors: [], steamRunning: this.steamRunning, demo: true,
         collections: this.collectionList(games),
@@ -1021,7 +1022,8 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) {
       const d = demoDetails(id);
-      return { ...d, game: this.present(this.demoGames.find((g) => g.id === id) ?? d.game) };
+      const own = this.demoGames.find((g) => g.id === id);
+      return { ...d, game: this.present(own ? localizeDemoGame(own) : d.game) };
     }
     const g = this.rawGame(id);
     if (!g) throw new Error(`Jeu introuvable : ${id}`);

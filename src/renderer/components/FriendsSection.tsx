@@ -8,6 +8,7 @@ import { friendPath, personPath, useFriendLinks, useGameFriends, useSettings } f
 import { DetailSection } from './DetailSection';
 import { copyId, PersonInitial } from './FriendAccounts';
 import { FriendAvatar } from './FriendsButton';
+import { t } from '@shared/i18n';
 
 const VISIBLE = 8;
 
@@ -51,10 +52,10 @@ function Row({ name, avatarUrl, playtime, lastPlayed, achievements, loadingAch, 
           ) : (
             <span className="truncate text-sm font-semibold text-text">{name}</span>
           )}
-          {inGame && <span className="shrink-0 rounded-full bg-recent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-recent">En jeu</span>}
+          {inGame && <span className="shrink-0 rounded-full bg-recent/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-recent">{t('En jeu')}</span>}
         </span>
         <span className="truncate text-xs text-subtle">
-          {never ? 'Jamais lancé' : `${formatPlaytime(playtime)} · ${formatLastPlayed(lastPlayed, playtime)}`}
+          {never ? t('Jamais lancé') : `${formatPlaytime(playtime)} · ${formatLastPlayed(lastPlayed, playtime)}`}
         </span>
       </span>
       {!never && <Achievements value={achievements} loading={loadingAch} />}
@@ -68,7 +69,7 @@ export function FriendsDetailCard({ game, collapsed, resetKey }: { game: Game; c
   const { data } = useGameFriends(appId, false);
   if (!appId || !data || data.status === 'unavailable') return null;
   return (
-    <DetailSection card title="Tes amis" collapsedByDefault={collapsed} resetKey={resetKey}>
+    <DetailSection card title={t('Tes amis')} collapsedByDefault={collapsed} resetKey={resetKey}>
       <FriendsSection game={game} />
     </DetailSection>
   );
@@ -85,14 +86,14 @@ export function PlatformFriendsCard({ game, collapsed, resetKey }: { game: Game;
   if (platform === 'steam' || !isFriendPlatform(platform)) return null;
   const friends = friendsOnPlatform(links ?? [], platform);
   if (friends.length === 0) return null;
-  const title = `Tes amis sur ${platformName(platform)}`;
+  const title = t('Tes amis sur {platformName}', { platformName: platformName(platform) });
   const rule = accountRule(platform);
   const launcher = PLATFORM_INFO[platform].launcher;
   return (
     <DetailSection card title={title} collapsedByDefault={collapsed} resetKey={resetKey}>
       <aside aria-label={title} className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
         <h2 className="m-0 font-display text-2xl font-extrabold">{title}</h2>
-        {launcher && <p className="m-0 text-sm text-subtle">Copie un identifiant pour ajouter ou inviter ton ami dans {launcher}.</p>}
+        {launcher && <p className="m-0 text-sm text-subtle">{t('Copie un identifiant pour ajouter ou inviter ton ami dans {launcher}.', { launcher })}</p>}
         <ul className="-mx-2 m-0 flex list-none flex-col gap-0.5 p-0">
           {friends.map(({ person, ids }) => (
             <li key={person.id} className="flex items-start gap-3 rounded-xl px-2 py-2">
@@ -108,11 +109,11 @@ export function PlatformFriendsCard({ game, collapsed, resetKey }: { game: Game;
                     </span>
                     <button
                       type="button"
-                      aria-label={`Copier ${rule.label} ${id}`}
+                      aria-label={t('Copier {label} {id}', { label: rule.label, id })}
                       onClick={() => copyId(id)}
                       className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
                     >
-                      Copier
+                      {t('Copier')}
                     </button>
                   </span>
                 ))}
@@ -140,10 +141,10 @@ export function FriendsSection({ game }: { game: Game }) {
   const myAch = game.achievements ? { unlocked: game.achievements.unlocked, total: game.achievements.total } : null;
 
   return (
-    <aside aria-label="Tes amis" className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
-      <h2 className="m-0 font-display text-2xl font-extrabold">Tes amis</h2>
+    <aside aria-label={t('Tes amis')} className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+      <h2 className="m-0 font-display text-2xl font-extrabold">{t('Tes amis')}</h2>
       {data.status === 'loading-games' ? (
-        <p className="m-0 text-sm text-subtle">Chargement des jeux de tes amis…</p>
+        <p className="m-0 text-sm text-subtle">{t('Chargement des jeux de tes amis…')}</p>
       ) : (
         <>
           <ul className="-mx-2 m-0 flex list-none flex-col gap-0.5 p-0">
@@ -171,15 +172,15 @@ export function FriendsSection({ game }: { game: Game }) {
               />
             ))}
           </ul>
-          {owners.length === 0 && <p className="m-0 text-sm text-subtle">Aucun de tes amis (au profil public) n&apos;a ce jeu.</p>}
+          {owners.length === 0 && <p className="m-0 text-sm text-subtle">{t("Aucun de tes amis (au profil public) n'a ce jeu.")}</p>}
           {!expanded && owners.length > VISIBLE && (
             <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
-              Voir les {owners.length - VISIBLE} autres
+              {t('Voir les {n} autres', { n: owners.length - VISIBLE })}
             </button>
           )}
           {data.privateCount > 0 && (
             <p className="m-0 text-xs text-subtle">
-              {data.privateCount === 1 ? '1 ami au profil privé' : `${data.privateCount} amis au profil privé`} : impossible de savoir s&apos;ils l&apos;ont.
+              {data.privateCount === 1 ? t('1 ami au profil privé') : t('{privateCount} amis au profil privé', { privateCount: data.privateCount })} {' '}{t(": impossible de savoir s'ils l'ont.")}
             </p>
           )}
         </>

@@ -5,6 +5,7 @@ import type { Dlc, Game } from '@shared/types';
 import { api } from '../bridge';
 import { useHistoricalLows, useToast } from '../hooks';
 import { imageSrc } from '../image-src';
+import { locale, t } from '@shared/i18n';
 
 /** N° 66, 80 et 86 : prix actuel, prix réellement payé, plus bas historique (ITAD) et liste des DLC. */
 export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | undefined }) {
@@ -35,7 +36,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
     if (raw !== '') {
       const n = Number(raw);
       if (!Number.isFinite(n) || n < 0) {
-        toast('Indique un prix valide (ex. 14,99 ou 0).');
+        toast(t('Indique un prix valide (ex. 14,99 ou 0).'));
         return;
       }
       cents = Math.round(n * 100);
@@ -59,10 +60,10 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
   };
 
   return (
-    <aside aria-label="Prix et DLC" className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
-      <h2 className="m-0 font-display text-2xl font-extrabold">Prix et DLC</h2>
+    <aside aria-label={t('Prix et DLC')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
+      <h2 className="m-0 font-display text-2xl font-extrabold">{t('Prix et DLC')}</h2>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-subtle">Prix actuel</span>
+        <span className="text-sm text-subtle">{t('Prix actuel')}</span>
         <span className="flex items-center gap-2">
           {price && price.discount > 0 && (
             <>
@@ -71,14 +72,14 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
             </>
           )}
           <span className="font-display text-xl font-extrabold tabular-nums text-text">
-            {price === undefined ? (isSteam ? '…' : '—') : price === null ? 'Plus en vente' : formatPrice(price)}
+            {price === undefined ? (isSteam ? '…' : '—') : price === null ? t('Plus en vente') : formatPrice(price)}
           </span>
         </span>
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-fg/[.08] bg-surface-2/40 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-subtle">Prix réellement payé</span>
+          <span className="text-xs font-semibold text-subtle">{t('Prix réellement payé')}</span>
           {!editingPaid && (
             <button
               type="button"
@@ -86,7 +87,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
               className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
             >
               <Pencil size={11} aria-hidden />
-              {game.paidPrice !== undefined || game.purchasedAt ? 'Modifier' : 'Renseigner'}
+              {game.paidPrice !== undefined || game.purchasedAt ? t('Modifier') : t('Renseigner')}
             </button>
           )}
         </div>
@@ -95,11 +96,11 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
             <span className="font-semibold tabular-nums text-text">
               {game.paidPrice !== undefined
                 ? formatPrice({ currency, initial: game.paidPrice, final: game.paidPrice, discount: 0, free: game.paidPrice === 0 })
-                : 'Non renseigné'}
+                : t('Non renseigné')}
             </span>
             {game.purchasedAt && (
               <span className="text-xs text-subtle">
-                Acheté le {new Date(`${game.purchasedAt}T12:00:00Z`).toLocaleDateString('fr-FR')}
+                {t('Acheté le')}{' '} {new Date(`${game.purchasedAt}T12:00:00Z`).toLocaleDateString(locale())}
               </span>
             )}
           </div>
@@ -107,20 +108,20 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
           <form onSubmit={(e) => void savePaid(e)} className="flex flex-col gap-2">
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1 text-[11px] text-subtle">
-                Montant ({currency})
+                {t('Montant ({currency})', { currency })}
                 <input
-                  aria-label="Prix payé"
+                  aria-label={t('Prix payé')}
                   value={paidDraft}
                   onChange={(e) => setPaidDraft(e.target.value)}
-                  placeholder="Ex. 14,99 ou 0"
+                  placeholder={t('Ex. 14,99 ou 0')}
                   className="h-8 rounded-lg border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[11px] text-subtle">
-                Date d'achat
+                {t("Date d'achat")}
                 <input
                   type="date"
-                  aria-label="Date d'achat"
+                  aria-label={t("Date d'achat")}
                   value={dateDraft}
                   onChange={(e) => setDateDraft(e.target.value)}
                   className="h-8 rounded-lg border border-fg/15 bg-bg px-2 text-xs text-text outline-none focus:border-accent"
@@ -130,15 +131,15 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button type="submit" className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent">
-                  Enregistrer
+                  {t('Enregistrer')}
                 </button>
                 <button type="button" onClick={() => setEditingPaid(false)} className="cursor-pointer text-xs text-subtle hover:text-text">
-                  Annuler
+                  {t('Annuler')}
                 </button>
               </div>
               {(game.paidPrice !== undefined || game.purchasedAt) && (
                 <button type="button" onClick={() => void clearPaid()} className="cursor-pointer text-xs text-subtle hover:text-text">
-                  Effacer
+                  {t('Effacer')}
                 </button>
               )}
             </div>
@@ -150,7 +151,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fg/[.08] bg-surface-2/60 px-3 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 text-subtle">
             <TrendingDown size={13} className="text-recent" aria-hidden />
-            Plus bas historique :{' '}
+            {t('Plus bas historique :')}{' '}
             <strong className="font-semibold text-text">
               {formatPrice({ currency: low.currency, initial: low.amount, final: low.amount, discount: low.cut })}
             </strong>
@@ -158,7 +159,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
           </span>
           {low.isCurrentLow && (
             <span className="rounded-full border border-recent/35 bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
-              Plus bas historique
+              {t('Plus bas historique')}
             </span>
           )}
         </div>
@@ -166,11 +167,11 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {isSteam && (
           <a href={`https://steamdb.info/app/${game.platformId}/`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline">
-            Historique des prix (SteamDB) <ExternalLink size={11} aria-hidden />
+            {t('Historique des prix (SteamDB)')}{' '} <ExternalLink size={11} aria-hidden />
           </a>
         )}
         <a href={`https://isthereanydeal.com/search/?q=${q}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline">
-          Meilleur prix (IsThereAnyDeal) <ExternalLink size={11} aria-hidden />
+          {t('Meilleur prix (IsThereAnyDeal)')}{' '} <ExternalLink size={11} aria-hidden />
         </a>
       </div>
 
@@ -178,12 +179,12 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted">DLC ({dlcs.length})</span>
-            {dlcTotal > 0 && <span className="text-xs text-subtle">Total : {formatPrice({ currency, initial: dlcTotal, final: dlcTotal, discount: 0 })}</span>}
+            {dlcTotal > 0 && <span className="text-xs text-subtle">{t('Total :')}{' '} {formatPrice({ currency, initial: dlcTotal, final: dlcTotal, discount: 0 })}</span>}
           </div>
           {dlc === undefined ? (
-            <p className="m-0 text-sm text-subtle">Chargement…</p>
+            <p className="m-0 text-sm text-subtle">{t('Chargement…')}</p>
           ) : dlcs.length === 0 ? (
-            <p className="m-0 text-sm text-subtle">Aucun DLC pour ce jeu.</p>
+            <p className="m-0 text-sm text-subtle">{t('Aucun DLC pour ce jeu.')}</p>
           ) : (
             <ul className="m-0 flex max-h-[320px] list-none flex-col gap-1.5 overflow-y-auto p-0 pr-1">
               {dlcs.map((d) => (

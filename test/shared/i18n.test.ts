@@ -76,9 +76,10 @@ describe('i18n — pluriels', () => {
     expect(plural(1685, '{n} jeu', '{n} jeux')).toBe('1,685 games');
   });
 
-  it('garde le nombre brut en français (« 1685 jeux », comme avant)', () => {
+  it('écrit le nombre à la française (« 1 685 jeux »)', () => {
     setLanguage('fr');
-    expect(plural(1685, '{n} jeu', '{n} jeux')).toBe('1685 jeux');
+    expect(plural(1685, '{n} jeu', '{n} jeux').replace(/\s/g, ' ')).toBe('1 685 jeux');
+    expect(plural(12345, '{n} jeu', '{n} jeux').replace(/\s/g, ' ')).toBe('12 345 jeux');
   });
 });
 

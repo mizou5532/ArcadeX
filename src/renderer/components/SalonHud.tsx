@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Activity, Cpu, Monitor, Radio, Wifi, Cable } from 'lucide-react';
 import type { ClientGamepadSample, ClientMetricsSample, DiagnosticRecordingState, TelemetrySnapshot } from '@shared/types';
+import { locale, t } from '@shared/i18n';
 
 export interface FpsStats {
   fps: number | null;
@@ -113,31 +114,31 @@ export function SalonHud({
 
   const latLabel =
     telemetry?.streaming.localLatencyMs != null
-      ? `${telemetry.streaming.localLatencyMs.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ms`
+      ? `${telemetry.streaming.localLatencyMs.toLocaleString(locale(), { maximumFractionDigits: 1 })} ms`
       : fps.frameTimeMs != null
-        ? `${fps.frameTimeMs.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ms`
+        ? `${fps.frameTimeMs.toLocaleString(locale(), { maximumFractionDigits: 1 })} ms`
         : '—';
 
   const sunshineLabel = telemetry
     ? telemetry.streaming.sunshineSessionActive
       ? 'Stream actif'
       : telemetry.streaming.sunshineRunning
-        ? 'Sunshine prêt'
+        ? t('Sunshine prêt')
         : telemetry.streaming.sunshineInstalled
-          ? 'Sunshine arrêté'
+          ? t('Sunshine arrêté')
           : 'Sunshine absent'
     : '—';
 
   return (
     <aside
-      aria-label="Statistiques en direct"
+      aria-label={t('Statistiques en direct')}
       data-testid="salon-hud"
       className="pointer-events-none fixed right-8 top-24 z-30 flex flex-wrap items-center gap-3 rounded-2xl border border-fg/15 bg-bg/85 px-4 py-2.5 text-xs font-semibold text-text shadow-2xl backdrop-blur-md tabular-nums"
     >
       {recording?.recording && (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-2.5 py-1 text-red-400">
           <span className="h-2 w-2 animate-pulse rounded-full bg-red-400" aria-hidden />
-          REC {formatDuration(recording.startedAt)}
+          {t('REC {startedAt}', { startedAt: formatDuration(recording.startedAt) })}
         </span>
       )}
 
@@ -160,9 +161,9 @@ export function SalonHud({
 
       <span className="h-4 w-px bg-fg/15" aria-hidden />
 
-      <div className="flex items-center gap-1.5 text-soft" title="Latence locale / frametime">
+      <div className="flex items-center gap-1.5 text-soft" title={t('Latence locale / frametime')}>
         <Radio size={13} className="text-accent" aria-hidden />
-        <span>Latence {latLabel}</span>
+        <span>{t('Latence {latLabel}', { latLabel })}</span>
       </div>
 
       {telemetry && (

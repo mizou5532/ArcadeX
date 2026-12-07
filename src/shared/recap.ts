@@ -1,5 +1,6 @@
 import type { ActivityDay, Game } from './types';
 import { isTechnicalCategory } from './library';
+import { dateFormat } from './i18n';
 
 export interface YearRecap {
   year: number;
@@ -14,10 +15,8 @@ export interface YearRecap {
   topGames: { game: Game; minutes: number }[];
 }
 
-const MONTH_LABELS = [
-  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-];
+/** Nom du mois (0 = janvier) dans la langue de l'interface, en minuscules comme en français. */
+const monthLabel = (m: number) => dateFormat({ month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, m, 15)));
 
 function yearOf(iso: string | null | undefined): number | null {
   if (!iso) return null;
@@ -99,7 +98,7 @@ export function buildYearRecap(games: Game[], activity: ActivityDay[], year: num
   let mostActiveMonth: YearRecap['mostActiveMonth'] = null;
   for (const [month, days] of monthCounts.entries()) {
     if (!mostActiveMonth || days > mostActiveMonth.days) {
-      mostActiveMonth = { month, label: MONTH_LABELS[month - 1], days };
+      mostActiveMonth = { month, label: monthLabel(month - 1), days };
     }
   }
 

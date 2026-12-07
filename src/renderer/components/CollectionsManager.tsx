@@ -17,6 +17,7 @@ import type {
 import { ACCENTS } from '../appearance';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
+import { t } from '@shared/i18n';
 
 /** Couleurs proposées pour une collection : les couleurs d'accent (pastilles via [data-accent]). */
 const COLORS = ACCENTS.filter((a) => a.id !== 'theme' && a.id !== 'auto');
@@ -96,11 +97,11 @@ export function CollectionsManager({
     e.preventDefault();
     const trimmed = smartName.trim();
     if (!trimmed) {
-      toast('Indique un nom pour la collection intelligente.');
+      toast(t('Indique un nom pour la collection intelligente.'));
       return;
     }
     if (!hasAnySmartRule(rules)) {
-      toast('Choisis au moins une règle.');
+      toast(t('Choisis au moins une règle.'));
       return;
     }
     const id = smartId ?? `smart:${Date.now()}`;
@@ -119,9 +120,9 @@ export function CollectionsManager({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Gérer les collections" className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-[22px] border border-fg/10 bg-popover/96 shadow-[0_30px_80px_rgba(0,0,0,.6)]">
+      <div role="dialog" aria-modal="true" aria-label={t('Gérer les collections')} className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-[22px] border border-fg/10 bg-popover/96 shadow-[0_30px_80px_rgba(0,0,0,.6)]">
         <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-4">
-          <h2 className="m-0 font-display text-xl font-extrabold">Gérer les collections</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Gérer les collections')}</h2>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -129,9 +130,9 @@ export function CollectionsManager({
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent"
             >
               <Plus size={14} aria-hidden />
-              Collection intelligente
+              {t('Collection intelligente')}
             </button>
-            <button type="button" aria-label="Fermer" onClick={onClose} className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border text-text">
+            <button type="button" aria-label={t('Fermer')} onClick={onClose} className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border text-text">
               <X size={18} />
             </button>
           </div>
@@ -142,10 +143,10 @@ export function CollectionsManager({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-bold text-text">
                 <Sparkles size={14} className="text-accent" aria-hidden />
-                {smartId ? 'Modifier la collection intelligente' : 'Nouvelle collection intelligente'}
+                {smartId ? t('Modifier la collection intelligente') : t('Nouvelle collection intelligente')}
               </span>
               <button type="button" onClick={() => setSmartFormOpen(false)} className="cursor-pointer text-xs text-subtle hover:text-text">
-                Annuler
+                {t('Annuler')}
               </button>
             </div>
 
@@ -168,25 +169,25 @@ export function CollectionsManager({
             )}
 
             <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-              Nom
+              {t('Nom')}
               <input
                 value={smartName}
                 onChange={(e) => setSmartName(e.target.value)}
-                placeholder="Ex. Courts à découvrir"
+                placeholder={t('Ex. Courts à découvrir')}
                 className="h-9 rounded-xl border border-fg/15 bg-bg px-3 text-sm font-normal text-text outline-none focus:border-accent"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-                Plateforme
+                {t('Plateforme')}
                 <select
-                  aria-label="Plateforme"
+                  aria-label={t('Plateforme')}
                   value={rules.platform ?? ''}
                   onChange={(e) => setRules((r) => ({ ...r, platform: (e.target.value || undefined) as Platform | undefined }))}
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 >
-                  <option value="">Toutes</option>
+                  <option value="">{t('Toutes')}</option>
                   {PLATFORMS.map((p) => (
                     <option key={p} value={p}>
                       {platformName(p)}
@@ -196,14 +197,14 @@ export function CollectionsManager({
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-                Genre
+                {t('Genre')}
                 <select
-                  aria-label="Genre"
+                  aria-label={t('Genre')}
                   value={rules.genre ?? ''}
                   onChange={(e) => setRules((r) => ({ ...r, genre: e.target.value || undefined }))}
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 >
-                  <option value="">Tous</option>
+                  <option value="">{t('Tous')}</option>
                   {genres.map((g) => (
                     <option key={g} value={g}>{g}</option>
                   ))}
@@ -211,43 +212,43 @@ export function CollectionsManager({
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-                Statut
+                {t('Statut')}
                 <select
-                  aria-label="Statut"
+                  aria-label={t('Statut')}
                   value={rules.status ?? ''}
                   onChange={(e) => setRules((r) => ({ ...r, status: (e.target.value || undefined) as GameStatus | undefined }))}
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 >
-                  <option value="">Tous</option>
-                  <option value="backlog">À jouer</option>
-                  <option value="playing">En cours</option>
-                  <option value="completed">Terminé</option>
+                  <option value="">{t('Tous')}</option>
+                  <option value="backlog">{t('À jouer')}</option>
+                  <option value="playing">{t('En cours')}</option>
+                  <option value="completed">{t('Terminé')}</option>
                   <option value="100%">100 %</option>
-                  <option value="abandoned">Abandonné</option>
+                  <option value="abandoned">{t('Abandonné')}</option>
                 </select>
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-                Durée max (h)
+                {t('Durée max (h)')}
                 <input
                   type="number"
                   min={1}
                   max={500}
-                  aria-label="Durée max (heures)"
+                  aria-label={t('Durée max (heures)')}
                   value={rules.maxHoursToBeat ?? ''}
                   onChange={(e) => {
                     const n = Number(e.target.value);
                     setRules((r) => ({ ...r, maxHoursToBeat: e.target.value && Number.isFinite(n) && n > 0 ? n : undefined }));
                   }}
-                  placeholder="Ex. 10"
+                  placeholder={t('Ex. 10')}
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 />
               </label>
 
               <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-                Note minimale
+                {t('Note minimale')}
                 <select
-                  aria-label="Note minimale"
+                  aria-label={t('Note minimale')}
                   value={rules.minRating ?? ''}
                   onChange={(e) => {
                     const n = Number(e.target.value);
@@ -255,46 +256,46 @@ export function CollectionsManager({
                   }}
                   className="h-9 rounded-xl border border-fg/15 bg-bg px-2.5 text-xs text-text outline-none focus:border-accent"
                 >
-                  <option value="">Peu importe</option>
-                  <option value="3">3★ et +</option>
-                  <option value="4">4★ et +</option>
-                  <option value="5">5★ uniquement</option>
+                  <option value="">{t('Peu importe')}</option>
+                  <option value="3">{t('3★ et +')}</option>
+                  <option value="4">{t('4★ et +')}</option>
+                  <option value="5">{t('5★ uniquement')}</option>
                 </select>
               </label>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               <button type="button" aria-pressed={!!rules.neverPlayed} onClick={() => setRules((r) => ({ ...r, neverPlayed: !r.neverPlayed || undefined }))} className={toggleBtn(!!rules.neverPlayed)}>
-                Jamais lancé
+                {t('Jamais lancé')}
               </button>
               <button type="button" aria-pressed={!!rules.installed} onClick={() => setRules((r) => ({ ...r, installed: !r.installed || undefined }))} className={toggleBtn(!!rules.installed)}>
-                Installé
+                {t('Installé')}
               </button>
               <button type="button" aria-pressed={!!rules.localCoop} onClick={() => setRules((r) => ({ ...r, localCoop: !r.localCoop || undefined }))} className={toggleBtn(!!rules.localCoop)}>
-                Soirée entre amis
+                {t('Soirée entre amis')}
               </button>
               <button type="button" aria-pressed={!!rules.completedAchievements} onClick={() => setRules((r) => ({ ...r, completedAchievements: !r.completedAchievements || undefined }))} className={toggleBtn(!!rules.completedAchievements)}>
-                Succès 100 %
+                {t('Succès 100 %')}
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-2 pt-1">
               <span className="truncate text-xs text-subtle">{describeSmartRules(rules)}</span>
               <button type="submit" className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-4 text-xs font-bold text-on-accent">
-                Enregistrer
+                {t('Enregistrer')}
               </button>
             </div>
           </form>
         )}
 
         <ul className="m-0 flex list-none flex-col gap-1 overflow-y-auto p-3">
-          {collections.length === 0 && <li className="px-3 py-6 text-center text-sm text-subtle">Aucune collection. Crée-en une depuis le menu « … » d'une jaquette, en sélectionnant des jeux, ou avec « Collection intelligente ».</li>}
+          {collections.length === 0 && <li className="px-3 py-6 text-center text-sm text-subtle">{t("Aucune collection. Crée-en une depuis le menu « … » d'une jaquette, en sélectionnant des jeux, ou avec « Collection intelligente ».")}</li>}
           {collections.map((c, i) => {
             const smartDef = c.smartId ? smartById.get(c.smartId) : undefined;
             return (
               <li key={c.smartId ?? c.name} className="flex flex-col gap-2 rounded-[12px] px-2 py-1.5 hover:bg-fg/[.04]">
                 <div className="flex items-center gap-2">
-                  <button type="button" aria-label={`Couleur de ${c.name}`} onClick={() => setPalette(palette === c.name ? null : c.name)} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-fg/[.08]">
+                  <button type="button" aria-label={t('Couleur de {name}', { name: c.name })} onClick={() => setPalette(palette === c.name ? null : c.name)} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-fg/[.08]">
                     <CollectionDot color={c.color} className="h-4 w-4" />
                   </button>
                   {editing === c.name ? (
@@ -308,7 +309,7 @@ export function CollectionsManager({
                     >
                       <input
                         autoFocus
-                        aria-label={`Nouveau nom de ${c.name}`}
+                        aria-label={t('Nouveau nom de {name}', { name: c.name })}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
@@ -322,7 +323,7 @@ export function CollectionsManager({
                         {c.smart && (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
                             <Sparkles size={10} aria-hidden />
-                            Auto
+                            {t('Auto')}
                           </span>
                         )}
                       </span>
@@ -332,15 +333,15 @@ export function CollectionsManager({
                     </div>
                   )}
                   <span className="shrink-0 text-xs text-subtle">{c.count} {c.count > 1 ? 'jeux' : 'jeu'}</span>
-                  <button type="button" aria-label={`Monter ${c.name}`} disabled={i === 0} onClick={() => move(c.name, -1)} className={iconBtn}>
+                  <button type="button" aria-label={t('Monter {name}', { name: c.name })} disabled={i === 0} onClick={() => move(c.name, -1)} className={iconBtn}>
                     <ArrowUp size={14} />
                   </button>
-                  <button type="button" aria-label={`Descendre ${c.name}`} disabled={i === collections.length - 1} onClick={() => move(c.name, 1)} className={iconBtn}>
+                  <button type="button" aria-label={t('Descendre {name}', { name: c.name })} disabled={i === collections.length - 1} onClick={() => move(c.name, 1)} className={iconBtn}>
                     <ArrowDown size={14} />
                   </button>
                   <button
                     type="button"
-                    aria-label={smartDef ? `Modifier ${c.name}` : `Renommer ${c.name}`}
+                    aria-label={smartDef ? t('Modifier {name}', { name: c.name }) : t('Renommer {name}', { name: c.name })}
                     onClick={() => {
                       if (smartDef) openEditSmart(smartDef);
                       else {
@@ -352,13 +353,13 @@ export function CollectionsManager({
                   >
                     <Pencil size={14} />
                   </button>
-                  <button type="button" aria-label={`Supprimer ${c.name}`} onClick={() => setConfirm(c.name)} className={iconBtn}>
+                  <button type="button" aria-label={t('Supprimer {name}', { name: c.name })} onClick={() => setConfirm(c.name)} className={iconBtn}>
                     <Trash2 size={14} />
                   </button>
                 </div>
                 {palette === c.name && (
-                  <div role="radiogroup" aria-label={`Couleur de ${c.name}`} className="flex flex-wrap gap-1.5 pl-10">
-                    <button type="button" role="radio" aria-checked={!c.color} aria-label="Aucune" onClick={() => setColor(c.name, null)} className="cursor-pointer rounded-full p-0.5 ring-fg/40 hover:ring-2">
+                  <div role="radiogroup" aria-label={t('Couleur de {name}', { name: c.name })} className="flex flex-wrap gap-1.5 pl-10">
+                    <button type="button" role="radio" aria-checked={!c.color} aria-label={t('Aucune')} onClick={() => setColor(c.name, null)} className="cursor-pointer rounded-full p-0.5 ring-fg/40 hover:ring-2">
                       <CollectionDot className="h-5 w-5" />
                     </button>
                     {COLORS.map((col) => (
@@ -371,21 +372,21 @@ export function CollectionsManager({
                 {confirm === c.name && (
                   <div className="flex items-center gap-2 pl-10 text-xs text-soft">
                     <span className="flex-1">
-                      {smartDef ? `Supprimer la collection intelligente « ${c.name} » ?` : `Retirer « ${c.name} » de tous ses jeux ?`}
+                      {smartDef ? t('Supprimer la collection intelligente « {name} » ?', { name: c.name }) : t('Retirer « {name} » de tous ses jeux ?', { name: c.name })}
                     </span>
                     <button
                       type="button"
-                      aria-label="Confirmer la suppression"
+                      aria-label={t('Confirmer la suppression')}
                       onClick={() => {
                         run(smartDef ? api.deleteSmartCollection(smartDef.id) : api.deleteCollection(c.name));
                         setConfirm(null);
                       }}
                       className="h-8 cursor-pointer rounded-full bg-red-500/90 px-3 font-bold text-on-danger"
                     >
-                      Supprimer
+                      {t('Supprimer')}
                     </button>
                     <button type="button" onClick={() => setConfirm(null)} className="ghost h-8 cursor-pointer rounded-full border border-fg/12 px-3 font-semibold text-text">
-                      Annuler
+                      {t('Annuler')}
                     </button>
                   </div>
                 )}

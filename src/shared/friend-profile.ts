@@ -1,6 +1,7 @@
 import { canonicalGameKey } from './game-groups';
 import { isTechnicalCategory } from './library';
 import type { FriendOwnedGame, FriendProfile, FriendProfileExtras, Game, Platform } from './types';
+import { numberFormat, t } from './i18n';
 
 /**
  * Statistiques du profil d'un ami (spec 2026-11-29-friend-profile-design §5.2) : sur lui seul et
@@ -58,7 +59,7 @@ export const BUCKETS: { label: string; max: number }[] = [
   { label: '100 h +', max: Infinity },
 ];
 
-const ratio = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const ratio = () => numberFormat({ maximumFractionDigits: 1 });
 
 function topGenres(minutesByGenre: Map<string, number>, total: number, n: number): GenreShare[] {
   return [...minutesByGenre.entries()]
@@ -74,18 +75,18 @@ function addGenres(acc: Map<string, number>, genres: readonly string[] | undefin
 }
 
 export function affinityLabel(a: number): string {
-  if (a >= 0.3) return 'Goûts très proches';
+  if (a >= 0.3) return t('Goûts très proches');
   if (a >= 0.1) return 'Quelques points communs';
-  return 'Goûts différents';
+  return t('Goûts différents');
 }
 
 /** Style de joueur, première règle vérifiée (seuils de la spec). */
 export function playerStyle(s: { topGameShare: number; neverPlayedShare: number; playedCount: number; avgAchievementRate: number | null }): { label: string; reason: string } {
-  if (s.playedCount > 0 && s.topGameShare > 0.4) return { label: 'Fidèle à un jeu', reason: `${Math.round(s.topGameShare * 100)} % de ses heures sur un seul jeu` };
-  if (s.avgAchievementRate !== null && s.avgAchievementRate >= 0.6) return { label: 'Chasse aux succès', reason: `${Math.round(s.avgAchievementRate * 100)} % des succès en moyenne sur ses jeux phares` };
-  if (s.neverPlayedShare > 0.4) return { label: 'Grande collection', reason: `${Math.round(s.neverPlayedShare * 100)} % de jeux jamais lancés` };
-  if (s.playedCount >= 25) return { label: 'Touche-à-tout', reason: `${s.playedCount} jeux lancés` };
-  return { label: 'Profil équilibré', reason: 'Ni un seul jeu, ni une collection qui dort' };
+  if (s.playedCount > 0 && s.topGameShare > 0.4) return { label: t('Fidèle à un jeu'), reason: t('{pct} % de ses heures sur un seul jeu', { pct: Math.round(s.topGameShare * 100) }) };
+  if (s.avgAchievementRate !== null && s.avgAchievementRate >= 0.6) return { label: t('Chasse aux succès'), reason: t('{pct} % des succès en moyenne sur ses jeux phares', { pct: Math.round(s.avgAchievementRate * 100) }) };
+  if (s.neverPlayedShare > 0.4) return { label: t('Grande collection'), reason: t('{pct} % de jeux jamais lancés', { pct: Math.round(s.neverPlayedShare * 100) }) };
+  if (s.playedCount >= 25) return { label: t('Touche-à-tout'), reason: t('{playedCount} jeux lancés', { playedCount: s.playedCount }) };
+  return { label: t('Profil équilibré'), reason: t('Ni un seul jeu, ni une collection qui dort') };
 }
 
 export function buildProfileStats(profile: FriendProfile, extras: FriendProfileExtras | null, myGames: readonly Game[]): ProfileStats {
@@ -161,9 +162,9 @@ export function buildProfileStats(profile: FriendProfile, extras: FriendProfileE
   let hoursComparison: string | null = null;
   if (gamesKnown && totalMinutes > 0 && myTotal > 0) {
     const r = totalMinutes / myTotal;
-    if (r >= 1.1) hoursComparison = `${name} joue ${ratio.format(r)}× plus que toi`;
-    else if (r <= 1 / 1.1) hoursComparison = `Tu joues ${ratio.format(1 / r)}× plus que ${name}`;
-    else hoursComparison = `Vous jouez à peu près autant`;
+    if (r >= 1.1) hoursComparison = t('{name} joue {r}× plus que toi', { name, r: ratio().format(r) });
+    else if (r <= 1 / 1.1) hoursComparison = t('Tu joues {r}× plus que {name}', { r: ratio().format(1 / r), name });
+    else hoursComparison = t('Vous jouez à peu près autant');
   }
   const topHis = topGenres(hisGenres, covered, 5).map((g) => g.name);
   const topMine = topGenres(myGenres, myTotal, 5).map((g) => g.name);

@@ -15,6 +15,7 @@ import { useAppUpdate, useLibrary, useSettings, useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
+import { t } from '@shared/i18n';
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -23,21 +24,21 @@ function errMsg(e: unknown): string {
 function appUpdateText(s: AppUpdateState): string {
   switch (s.status) {
     case 'unsupported':
-      return "Mises à jour automatiques disponibles dans l'appli installée";
+      return t("Mises à jour automatiques disponibles dans l'appli installée");
     case 'idle':
-      return 'ArcadeX recherche les nouvelles versions au démarrage, puis toutes les heures et quand tu reviens dans l’appli.';
+      return t('ArcadeX recherche les nouvelles versions au démarrage, puis toutes les heures et quand tu reviens dans l’appli.');
     case 'checking':
-      return 'Recherche de mises à jour…';
+      return t('Recherche de mises à jour…');
     case 'not-available':
-      return 'ArcadeX est à jour';
+      return t('ArcadeX est à jour');
     case 'available':
-      return `ArcadeX ${s.version} est disponible : clique sur « Nouvelle version » en haut pour l'installer.`;
+      return t("ArcadeX {version} est disponible : clique sur « Nouvelle version » en haut pour l'installer.", { version: s.version ?? '' });
     case 'downloading':
-      return `Téléchargement d’ArcadeX ${s.version}… ${Math.round(s.percent ?? 0)} %`;
+      return t('Téléchargement d’ArcadeX {version}… {pct} %', { version: s.version ?? '', pct: Math.round(s.percent ?? 0) });
     case 'downloaded':
-      return `ArcadeX ${s.version} est prêt : redémarre pour l'installer.`;
+      return t("ArcadeX {version} est prêt : redémarre pour l'installer.", { version: s.version ?? '' });
     case 'error':
-      return s.error ?? 'La mise à jour a échoué.';
+      return s.error ?? t('La mise à jour a échoué.');
   }
 }
 
@@ -131,7 +132,7 @@ export default function Settings() {
     void api
       .setSystemPrefs(patch)
       .then(setSystemPrefs)
-      .catch(() => toast("L'action a échoué. Réessaie."));
+      .catch(() => toast(t("L'action a échoué. Réessaie.")));
   };
   // N° 35 : SteamGridDB
   const [sgdbKey, setSgdbKey] = useState('');
@@ -168,11 +169,11 @@ export default function Settings() {
     setSteamKeyErr(null);
     setSteamGeneralErr(null);
     if (!steamProfile.trim()) {
-      setSteamProfileErr('Indique ton lien de profil ou ton SteamID.');
+      setSteamProfileErr(t('Indique ton lien de profil ou ton SteamID.'));
       return;
     }
     if (!steamApiKey.trim()) {
-      setSteamKeyErr('Indique ta clé API Steam.');
+      setSteamKeyErr(t('Indique ta clé API Steam.'));
       return;
     }
     setSteamBusy(true);
@@ -180,12 +181,12 @@ export default function Settings() {
       const next = await api.saveSteam({ apiKey: steamApiKey.trim(), profile: steamProfile.trim() });
       applySettings(next);
       setSteamApiKey('');
-      toast('Compte Steam enregistré');
+      toast(t('Compte Steam enregistré'));
     } catch (err) {
       const m = errMsg(err);
-      if (m.includes('bad-key')) setSteamKeyErr('Clé API refusée par Steam');
+      if (m.includes('bad-key')) setSteamKeyErr(t('Clé API refusée par Steam'));
       else if (m.includes('profile-not-found')) setSteamProfileErr('Profil Steam introuvable');
-      else if (m.includes('network')) setSteamGeneralErr('Impossible de joindre Steam. Vérifie ta connexion.');
+      else if (m.includes('network')) setSteamGeneralErr(t('Impossible de joindre Steam. Vérifie ta connexion.'));
       else setSteamGeneralErr(m);
     } finally {
       setSteamBusy(false);
@@ -198,12 +199,12 @@ export default function Settings() {
     try {
       const next = await api.epicLogin();
       applySettings(next);
-      toast('Compte Epic connecté');
+      toast(t('Compte Epic connecté'));
     } catch (err) {
       const m = errMsg(err);
-      if (m.includes('Connexion annulée')) setEpicErr('Connexion annulée.');
-      else if (m.includes('invalid-code')) setEpicErr('Code Epic invalide ou expiré.');
-      else if (m.includes('network')) setEpicErr('Impossible de joindre Epic Games.');
+      if (m.includes(t('Connexion annulée'))) setEpicErr(t('Connexion annulée.'));
+      else if (m.includes('invalid-code')) setEpicErr(t('Code Epic invalide ou expiré.'));
+      else if (m.includes('network')) setEpicErr(t('Impossible de joindre Epic Games.'));
       else setEpicErr(m);
     } finally {
       setEpicBusy(false);
@@ -214,7 +215,7 @@ export default function Settings() {
     e.preventDefault();
     setEpicErr(null);
     if (!epicCode.trim()) {
-      setEpicErr('Colle le code ou le JSON renvoyé par Epic.');
+      setEpicErr(t('Colle le code ou le JSON renvoyé par Epic.'));
       return;
     }
     setEpicBusy(true);
@@ -223,11 +224,11 @@ export default function Settings() {
       applySettings(next);
       setEpicCode('');
       setShowEpicCode(false);
-      toast('Compte Epic connecté');
+      toast(t('Compte Epic connecté'));
     } catch (err) {
       const m = errMsg(err);
-      if (m.includes('invalid-code')) setEpicErr('Code Epic invalide ou expiré.');
-      else if (m.includes('network')) setEpicErr('Impossible de joindre Epic Games.');
+      if (m.includes('invalid-code')) setEpicErr(t('Code Epic invalide ou expiré.'));
+      else if (m.includes('network')) setEpicErr(t('Impossible de joindre Epic Games.'));
       else setEpicErr(m);
     } finally {
       setEpicBusy(false);
@@ -240,7 +241,7 @@ export default function Settings() {
     try {
       const next = await api.epicLogout();
       applySettings(next);
-      toast('Compte Epic déconnecté');
+      toast(t('Compte Epic déconnecté'));
     } catch (err) {
       setEpicErr(errMsg(err));
     } finally {
@@ -252,7 +253,7 @@ export default function Settings() {
     e.preventDefault();
     setIgdbErr(null);
     if (!igdbId.trim() || !igdbSecret.trim()) {
-      setIgdbErr('Renseigne le Client ID et le Client Secret Twitch.');
+      setIgdbErr(t('Renseigne le Client ID et le Client Secret Twitch.'));
       return;
     }
     setIgdbBusy(true);
@@ -260,7 +261,7 @@ export default function Settings() {
       const next = await api.saveIgdb({ clientId: igdbId.trim(), clientSecret: igdbSecret.trim() });
       applySettings(next);
       setIgdbSecret('');
-      toast('Identifiants IGDB enregistrés');
+      toast(t('Identifiants IGDB enregistrés'));
     } catch (err) {
       setIgdbErr(errMsg(err));
     } finally {
@@ -273,7 +274,7 @@ export default function Settings() {
     try {
       applySettings(await api.saveSteamGridDb(key));
       setSgdbKey('');
-      toast(key ? 'Clé SteamGridDB enregistrée' : 'Clé SteamGridDB retirée');
+      toast(key ? t('Clé SteamGridDB enregistrée') : t('Clé SteamGridDB retirée'));
     } catch (err) {
       toast(errMsg(err));
     } finally {
@@ -286,7 +287,7 @@ export default function Settings() {
     try {
       const next = await api.setDemo(on);
       applySettings(next);
-      toast(on ? 'Mode démo activé' : 'Mode démo désactivé');
+      toast(on ? t('Mode démo activé') : t('Mode démo désactivé'));
       if (isWelcome && on) navigate('/');
     } catch (err) {
       toast(errMsg(err));
@@ -299,7 +300,7 @@ export default function Settings() {
     try {
       await api.clearCache();
       setConfirmClear(false);
-      toast('Cache vidé (favoris et collections conservés)');
+      toast(t('Cache vidé (favoris et collections conservés)'));
     } catch (err) {
       toast(errMsg(err));
     }
@@ -316,12 +317,12 @@ export default function Settings() {
   const canEnterLibrary = Boolean(settings?.steam.configured || settings?.epic.loggedIn || settings?.demo);
 
   const appearanceSection = (
-    <section aria-label="Apparence" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+    <section aria-label={t('Apparence')} className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
       <div className="flex flex-col gap-0.5">
-        <h2 className="m-0 font-display text-xl font-extrabold">Apparence</h2>
-        <p className="m-0 text-xs text-subtle">Thème et couleur s'appliquent tout de suite à toute l'appli.</p>
+        <h2 className="m-0 font-display text-xl font-extrabold">{t('Apparence')}</h2>
+        <p className="m-0 text-xs text-subtle">{t("Thème et couleur s'appliquent tout de suite à toute l'appli.")}</p>
       </div>
-      <div role="radiogroup" aria-label="Thème" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div role="radiogroup" aria-label={t('Thème')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {THEMES.map((t) => {
           const selected = appearance.theme === t.id;
           return (
@@ -379,8 +380,8 @@ export default function Settings() {
         })}
       </div>
       <div className="flex flex-col gap-2.5">
-        <span className="text-sm font-semibold text-text">Couleur d'accent</span>
-        <div role="radiogroup" aria-label="Couleur d'accent" className="flex flex-wrap items-center gap-2.5">
+        <span className="text-sm font-semibold text-text">{t("Couleur d'accent")}</span>
+        <div role="radiogroup" aria-label={t("Couleur d'accent")} className="flex flex-wrap items-center gap-2.5">
           {ACCENTS.map((a) => {
             const selected = appearance.accent === a.id;
             // La pastille montre la vraie couleur : celle du thème, ou celle du bloc [data-accent].
@@ -413,8 +414,8 @@ export default function Settings() {
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         <div className="flex flex-col gap-2.5">
-          <span className="text-sm font-semibold text-text">Taille de l'interface</span>
-          <div role="radiogroup" aria-label="Taille de l'interface" className="flex flex-wrap gap-2">
+          <span className="text-sm font-semibold text-text">{t("Taille de l'interface")}</span>
+          <div role="radiogroup" aria-label={t("Taille de l'interface")} className="flex flex-wrap gap-2">
             {ZOOMS.map((z) => {
               const on = appearance.zoom === z;
               return (
@@ -426,8 +427,8 @@ export default function Settings() {
           </div>
         </div>
         <div className="flex flex-col gap-2.5">
-          <span className="text-sm font-semibold text-text">Densité de la grille</span>
-          <div role="radiogroup" aria-label="Densité de la grille" className="flex flex-wrap gap-2">
+          <span className="text-sm font-semibold text-text">{t('Densité de la grille')}</span>
+          <div role="radiogroup" aria-label={t('Densité de la grille')} className="flex flex-wrap gap-2">
             {DENSITIES.map((d) => {
               const on = appearance.density === d.id;
               return (
@@ -440,8 +441,8 @@ export default function Settings() {
         </div>
       </div>
       <div className="flex flex-col gap-2.5">
-        <span className="text-sm font-semibold text-text">Animations</span>
-        <div role="radiogroup" aria-label="Animations" className="flex flex-wrap gap-2">
+        <span className="text-sm font-semibold text-text">{t('Animations')}</span>
+        <div role="radiogroup" aria-label={t('Animations')} className="flex flex-wrap gap-2">
           {MOTIONS.map((m) => {
             const on = appearance.motion === m.id;
             return (
@@ -454,8 +455,8 @@ export default function Settings() {
       </div>
       {api.windowMaterialSupported() && (
         <div className="flex flex-col gap-2.5">
-          <span className="text-sm font-semibold text-text">Effet de verre Windows 11</span>
-          <div role="radiogroup" aria-label="Effet de verre Windows 11" className="flex flex-wrap gap-2">
+          <span className="text-sm font-semibold text-text">{t('Effet de verre Windows 11')}</span>
+          <div role="radiogroup" aria-label={t('Effet de verre Windows 11')} className="flex flex-wrap gap-2">
             {GLASSES.map((g) => {
               const on = appearance.glass === g.id;
               return (
@@ -465,44 +466,44 @@ export default function Settings() {
               );
             })}
           </div>
-          <span className="text-xs text-subtle">Le fond de Windows (fond d’écran teinté) transparaît derrière ArcadeX. Mica est discret, Acrylique plus flou et plus transparent.</span>
+          <span className="text-xs text-subtle">{t('Le fond de Windows (fond d’écran teinté) transparaît derrière ArcadeX. Mica est discret, Acrylique plus flou et plus transparent.')}</span>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-0.5">
-          <span className="text-sm font-semibold text-text">Fiche de jeu</span>
-          <span className="text-xs text-subtle">Sections affichées, leur ordre et celles repliées par défaut.</span>
+          <span className="text-sm font-semibold text-text">{t('Fiche de jeu')}</span>
+          <span className="text-xs text-subtle">{t('Sections affichées, leur ordre et celles repliées par défaut.')}</span>
         </div>
         <button
           type="button"
           onClick={() => setDetailEditorOpen(true)}
           className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
         >
-          Personnaliser la fiche
+          {t('Personnaliser la fiche')}
         </button>
       </div>
       <div className="flex flex-col gap-3">
         <AppearanceSwitch
-          label="Ambiance aux couleurs du jeu"
-          hint="Halo de la couleur du jeu sur les bannières et les fiches, et image floutée de ton dernier jeu en fond de la Bibliothèque et des Stats."
+          label={t('Ambiance aux couleurs du jeu')}
+          hint={t('Halo de la couleur du jeu sur les bannières et les fiches, et image floutée de ton dernier jeu en fond de la Bibliothèque et des Stats.')}
           on={appearance.ambient}
           onChange={(ambient) => updateAppearance({ ambient })}
         />
         <AppearanceSwitch
-          label="Effet 3D au survol des jaquettes"
-          hint="La jaquette s'incline et un reflet suit la souris (sans effet si les animations sont réduites)."
+          label={t('Effet 3D au survol des jaquettes')}
+          hint={t("La jaquette s'incline et un reflet suit la souris (sans effet si les animations sont réduites).")}
           on={appearance.tilt}
           onChange={(tilt) => updateAppearance({ tilt })}
         />
         <AppearanceSwitch
-          label="Flou et transparence"
-          hint="Désactive-les si l'appli te semble lente : les panneaux deviennent opaques."
+          label={t('Flou et transparence')}
+          hint={t("Désactive-les si l'appli te semble lente : les panneaux deviennent opaques.")}
           on={appearance.blur}
           onChange={(blur) => updateAppearance({ blur })}
         />
         <AppearanceSwitch
-          label="Bande-annonce en fond de fiche"
-          hint="Lance la vidéo Steam muette en boucle après 2 secondes quand tu ouvres la fiche d'un jeu."
+          label={t('Bande-annonce en fond de fiche')}
+          hint={t("Lance la vidéo Steam muette en boucle après 2 secondes quand tu ouvres la fiche d'un jeu.")}
           on={appearance.trailers}
           onChange={(trailers) => updateAppearance({ trailers })}
         />
@@ -515,12 +516,12 @@ export default function Settings() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
           <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">
-            {isWelcome ? 'Bienvenue dans ArcadeX' : 'Réglages'}
+            {isWelcome ? t('Bienvenue dans ArcadeX') : t('Réglages')}
           </h1>
           <p className="m-0 text-[15px] text-subtle">
             {isWelcome
-              ? 'Connecte tes comptes Steam et Epic en quelques instants, ou explore directement avec le mode démo.'
-              : 'Comptes connectés, enrichissement des notes et gestion du cache.'}
+              ? t('Connecte tes comptes Steam et Epic en quelques instants, ou explore directement avec le mode démo.')
+              : t('Comptes connectés, enrichissement des notes et gestion du cache.')}
           </p>
         </div>
 
@@ -532,7 +533,7 @@ export default function Settings() {
                 onClick={() => navigate('/')}
                 className="h-11 cursor-pointer rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03]"
               >
-                Accéder à ma bibliothèque →
+                {t('Accéder à ma bibliothèque →')}
               </button>
             ) : (
               <button
@@ -542,7 +543,7 @@ export default function Settings() {
                 className="ghost inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface px-5 text-sm font-semibold text-text"
               >
                 <Sparkles size={16} className="text-accent" aria-hidden />
-                Essayer en mode démo
+                {t('Essayer en mode démo')}
               </button>
             )}
           </div>
@@ -555,7 +556,7 @@ export default function Settings() {
 
       {!isWelcome && (
         <section
-          aria-label="Doublons et versions"
+          aria-label={t('Doublons et versions')}
           className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7"
         >
           <div className="flex items-center gap-3.5">
@@ -563,24 +564,24 @@ export default function Settings() {
               <Layers size={18} aria-hidden />
             </span>
             <div>
-              <h2 className="m-0 font-display text-xl font-extrabold">Doublons et versions</h2>
+              <h2 className="m-0 font-display text-xl font-extrabold">{t('Doublons et versions')}</h2>
               <p className="m-0 text-xs text-subtle">
-                Réunit les jeux possédés sur plusieurs plateformes ou en plusieurs éditions (Enhanced, Remastered, Legacy…) sur une seule fiche.
+                {t('Réunit les jeux possédés sur plusieurs plateformes ou en plusieurs éditions (Enhanced, Remastered, Legacy…) sur une seule fiche.')}
               </p>
             </div>
           </div>
 
           <AppearanceSwitch
-            label="Regrouper les doublons et versions d'un même jeu"
-            hint="Une seule jaquette par jeu dans l'Accueil, la Bibliothèque, la recherche et le Mode salon, avec un sélecteur de version sur la fiche."
+            label={t("Regrouper les doublons et versions d'un même jeu")}
+            hint={t("Une seule jaquette par jeu dans l'Accueil, la Bibliothèque, la recherche et le Mode salon, avec un sélecteur de version sur la fiche.")}
             on={grouping.enabled}
             onChange={(enabled) => setGameGrouping({ ...grouping, enabled })}
           />
 
           {grouping.enabled && (
             <div className="flex flex-col gap-2.5">
-              <span className="text-sm font-semibold text-text">Version mise en avant par défaut</span>
-              <div role="radiogroup" aria-label="Version mise en avant par défaut" className="flex flex-wrap gap-2">
+              <span className="text-sm font-semibold text-text">{t('Version mise en avant par défaut')}</span>
+              <div role="radiogroup" aria-label={t('Version mise en avant par défaut')} className="flex flex-wrap gap-2">
                 {GROUP_PRIORITIES.map((p) => {
                   const on = grouping.priority === p.id;
                   return (
@@ -599,7 +600,7 @@ export default function Settings() {
                 })}
               </div>
               <span className="text-xs text-subtle">
-                {GROUP_PRIORITIES.find((p) => p.id === grouping.priority)?.hint}. Tu peux aussi choisir une version précise sur la fiche d&apos;un jeu.
+                {GROUP_PRIORITIES.find((p) => p.id === grouping.priority)?.hint}{t(". Tu peux aussi choisir une version précise sur la fiche d'un jeu.")}
               </span>
             </div>
           )}
@@ -608,18 +609,18 @@ export default function Settings() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-fg/[.08] bg-fg/[.03] px-4 py-3">
               <span className="text-xs text-subtle">
                 {overrideCount === 1
-                  ? '1 jeu a une version principale choisie manuellement.'
-                  : `${overrideCount} jeux ont une version principale choisie manuellement.`}
+                  ? t('1 jeu a une version principale choisie manuellement.')
+                  : t('{overrideCount} jeux ont une version principale choisie manuellement.', { overrideCount })}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   clearAllGroupOverrides();
-                  toast('Choix par jeu réinitialisés');
+                  toast(t('Choix par jeu réinitialisés'));
                 }}
                 className="ghost h-8 cursor-pointer rounded-full border border-fg/12 px-3 text-xs font-semibold text-text"
               >
-                Réinitialiser
+                {t('Réinitialiser')}
               </button>
             </div>
           )}
@@ -635,7 +636,7 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">Steam</h2>
-              <p className="m-0 text-xs text-subtle">Jeux possédés, temps de jeu, succès et actus</p>
+              <p className="m-0 text-xs text-subtle">{t('Jeux possédés, temps de jeu, succès et actus')}</p>
             </div>
           </div>
 
@@ -646,7 +647,7 @@ export default function Settings() {
               ) : (
                 <CheckCircle2 size={14} className="ml-1.5" aria-hidden />
               )}
-              Connecté{settings.steam.personaName ? ` · ${settings.steam.personaName}` : ''}
+              {t('Connecté')}{settings.steam.personaName ? ` · ${settings.steam.personaName}` : ''}
             </span>
           )}
         </div>
@@ -655,7 +656,7 @@ export default function Settings() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="steam-profile" className="text-sm font-semibold text-text">
-                Profil Steam (lien ou SteamID)
+                {t('Profil Steam (lien ou SteamID)')}
               </label>
               <input
                 id="steam-profile"
@@ -678,7 +679,7 @@ export default function Settings() {
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="steam-apikey" className="text-sm font-semibold text-text">
-                Clé API
+                {t('Clé API')}
               </label>
               <input
                 id="steam-apikey"
@@ -688,7 +689,7 @@ export default function Settings() {
                   setSteamApiKey(e.target.value);
                   setSteamKeyErr(null);
                 }}
-                placeholder={settings?.steam.configured ? '•••••••• (laisser vide pour conserver)' : 'Ta clé Steam Web API'}
+                placeholder={settings?.steam.configured ? t('•••••••• (laisser vide pour conserver)') : t('Ta clé Steam Web API')}
                 className={INPUT_CLS}
               />
               {steamKeyErr && (
@@ -713,10 +714,10 @@ export default function Settings() {
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 font-semibold text-steam hover:underline"
               >
-                Créer une clé API Steam
+                {t('Créer une clé API Steam')}
                 <ExternalLink size={12} aria-hidden />
               </a>
-              <span>Mets « Détails du jeu » en public dans tes paramètres de confidentialité Steam.</span>
+              <span>{t('Mets « Détails du jeu » en public dans tes paramètres de confidentialité Steam.')}</span>
             </div>
 
             <button
@@ -724,15 +725,15 @@ export default function Settings() {
               disabled={steamBusy}
               className="h-11 cursor-pointer rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-transform hover:scale-[1.02] disabled:opacity-60"
             >
-              {steamBusy ? 'Vérification…' : 'Enregistrer Steam'}
+              {steamBusy ? t('Vérification…') : t('Enregistrer Steam')}
             </button>
           </div>
         </form>
 
         {!isWelcome && settings?.steam.configured && systemPrefs && (
           <AppearanceSwitch
-            label="Afficher mes amis Steam"
-            hint="Qui est en ligne et à quoi chacun joue (barre du haut), tes amis sur les fiches de jeu et la page Amis"
+            label={t('Afficher mes amis Steam')}
+            hint={t('Qui est en ligne et à quoi chacun joue (barre du haut), tes amis sur les fiches de jeu et la page Amis')}
             on={systemPrefs.showFriends !== false}
             onChange={(on) => {
               changeSystem({ showFriends: on });
@@ -751,10 +752,10 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">
-                Epic Games <span className="text-sm font-medium text-subtle">(facultatif)</span>
+                Epic Games <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
               </h2>
               <p className="m-0 text-xs text-subtle">
-                Bibliothèque complète et détection des mises à jour (les jeux installés sont déjà détectés sans connexion)
+                {t('Bibliothèque complète et détection des mises à jour (les jeux installés sont déjà détectés sans connexion)')}
               </p>
             </div>
           </div>
@@ -762,7 +763,7 @@ export default function Settings() {
           {settings?.epic.loggedIn && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
               <CheckCircle2 size={14} aria-hidden />
-              Connecté en tant que {settings.epic.displayName || 'Epic'}
+              {t('Connecté en tant que')}{' '} {settings.epic.displayName || 'Epic'}
             </span>
           )}
         </div>
@@ -770,7 +771,7 @@ export default function Settings() {
         {settings?.epic.loggedIn ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-soft">
-              Synchronisation complète de ta bibliothèque Epic activée.
+              {t('Synchronisation complète de ta bibliothèque Epic activée.')}
             </span>
             <button
               type="button"
@@ -779,7 +780,7 @@ export default function Settings() {
               className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
             >
               <LogOut size={15} aria-hidden />
-              Se déconnecter
+              {t('Se déconnecter')}
             </button>
           </div>
         ) : (
@@ -791,21 +792,21 @@ export default function Settings() {
                 onClick={() => void handleEpicLogin()}
                 className="h-11 cursor-pointer rounded-full bg-text px-5 text-sm font-bold text-on-light transition-opacity hover:opacity-90 disabled:opacity-60"
               >
-                {epicBusy ? 'Connexion…' : 'Se connecter à Epic'}
+                {epicBusy ? t('Connexion…') : t('Se connecter à Epic')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowEpicCode((v) => !v)}
                 className="ghost h-11 cursor-pointer rounded-full border border-fg/12 px-5 text-sm font-semibold text-text"
               >
-                Coller le code
+                {t('Coller le code')}
               </button>
             </div>
 
             {showEpicCode && (
               <form onSubmit={(e) => void handleEpicCode(e)} className="flex flex-col gap-2.5 rounded-[16px] bg-bg/60 p-4">
                 <label htmlFor="epic-code" className="text-sm font-semibold text-text">
-                  Code d’autorisation Epic
+                  {t('Code d’autorisation Epic')}
                 </label>
                 <div className="flex flex-wrap gap-2.5">
                   <input
@@ -816,7 +817,7 @@ export default function Settings() {
                       setEpicCode(e.target.value);
                       setEpicErr(null);
                     }}
-                    placeholder='Colle le code brut ou le JSON {"authorizationCode":"…"}'
+                    placeholder={t('Colle le code brut ou le JSON {"authorizationCode":"…"}')}
                     className={`${INPUT_CLS} flex-1`}
                   />
                   <button
@@ -824,7 +825,7 @@ export default function Settings() {
                     disabled={epicBusy}
                     className="h-11 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:opacity-60"
                   >
-                    Valider le code
+                    {t('Valider le code')}
                   </button>
                 </div>
               </form>
@@ -848,10 +849,10 @@ export default function Settings() {
             </span>
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold">
-                Notes de la critique <span className="text-sm font-medium text-subtle">(facultatif)</span>
+                {t('Notes de la critique')}{' '} <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
               </h2>
               <p className="m-0 text-xs text-subtle">
-                IGDB complète les notes critiques absentes de Metacritic (notamment pour les jeux Epic)
+                {t('IGDB complète les notes critiques absentes de Metacritic (notamment pour les jeux Epic)')}
               </p>
             </div>
           </div>
@@ -859,7 +860,7 @@ export default function Settings() {
           {settings?.igdb.configured && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
               <CheckCircle2 size={14} aria-hidden />
-              Configuré
+              {t('Configuré')}
             </span>
           )}
         </div>
@@ -868,7 +869,7 @@ export default function Settings() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="igdb-id" className="text-sm font-semibold text-text">
-                Client ID Twitch
+                {t('Client ID Twitch')}
               </label>
               <input
                 id="igdb-id"
@@ -885,7 +886,7 @@ export default function Settings() {
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="igdb-secret" className="text-sm font-semibold text-text">
-                Client Secret Twitch
+                {t('Client Secret Twitch')}
               </label>
               <input
                 id="igdb-secret"
@@ -895,7 +896,7 @@ export default function Settings() {
                   setIgdbSecret(e.target.value);
                   setIgdbErr(null);
                 }}
-                placeholder="Client Secret"
+                placeholder={t('Client Secret')}
                 className={INPUT_CLS}
               />
             </div>
@@ -914,7 +915,7 @@ export default function Settings() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
             >
-              Créer une appli sur la console Twitch
+              {t('Créer une appli sur la console Twitch')}
               <ExternalLink size={12} aria-hidden />
             </a>
 
@@ -923,7 +924,7 @@ export default function Settings() {
               disabled={igdbBusy}
               className="ghost h-11 cursor-pointer rounded-full border border-fg/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
             >
-              {igdbBusy ? 'Enregistrement…' : 'Enregistrer IGDB'}
+              {igdbBusy ? t('Enregistrement…') : t('Enregistrer IGDB')}
             </button>
           </div>
         </form>
@@ -937,16 +938,16 @@ export default function Settings() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 id="sgdb-title" className="m-0 font-display text-xl font-extrabold">
-              Images personnalisées <span className="text-sm font-medium text-subtle">(facultatif)</span>
+              {t('Images personnalisées')}{' '} <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
             </h2>
             <p className="m-0 text-xs text-subtle">
-              Une clé SteamGridDB permet de choisir d’autres jaquettes, bannières et logos (clic droit sur un jeu › « Personnaliser les images… »). Sans clé, tu peux toujours utiliser tes propres fichiers.
+              {t('Une clé SteamGridDB permet de choisir d’autres jaquettes, bannières et logos (clic droit sur un jeu › « Personnaliser les images… »). Sans clé, tu peux toujours utiliser tes propres fichiers.')}
             </p>
           </div>
           {settings?.steamgriddb?.configured && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
               <CheckCircle2 size={14} aria-hidden />
-              Configuré
+              {t('Configuré')}
             </span>
           )}
         </div>
@@ -958,12 +959,12 @@ export default function Settings() {
           className="flex flex-col gap-4"
         >
           {!settings?.steamgriddb?.configured && (
-            <ol aria-label="Obtenir une clé SteamGridDB, pas à pas" className="m-0 flex list-none flex-col gap-2.5 rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-sm text-soft">
+            <ol aria-label={t('Obtenir une clé SteamGridDB, pas à pas')} className="m-0 flex list-none flex-col gap-2.5 rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-sm text-soft">
               {[
-                <>Clique sur <strong className="text-text">« Obtenir une clé sur SteamGridDB »</strong> (en bas) : le site s'ouvre dans ton navigateur. C'est gratuit.</>,
-                <>En haut à droite, clique sur <strong className="text-text">Login</strong>, puis <strong className="text-text">« Sign in through Steam »</strong> : tu te connectes avec ton compte Steam habituel, aucun nouveau mot de passe.</>,
-                <>Tu arrives sur la page <strong className="text-text">API</strong> de tes préférences (sinon : ton avatar › Preferences › API). Clique sur <strong className="text-text">« Generate API Key »</strong>.</>,
-                <>Copie la clé affichée, colle-la dans le champ ci-dessous, puis <strong className="text-text">« Enregistrer la clé »</strong>. Ensuite : clic droit sur un jeu › « Personnaliser les images… ».</>,
+                <>{t('Clique sur')}{' '} <strong className="text-text">{t('« Obtenir une clé sur SteamGridDB »')}</strong> {' '}{t("(en bas) : le site s'ouvre dans ton navigateur. C'est gratuit.")}</>,
+                <>{t('En haut à droite, clique sur')}{' '} <strong className="text-text">{t('Login')}</strong>{t(', puis')}{' '} <strong className="text-text">{t('« Sign in through Steam »')}</strong> {' '}{t(': tu te connectes avec ton compte Steam habituel, aucun nouveau mot de passe.')}</>,
+                <>{t('Tu arrives sur la page')}{' '} <strong className="text-text">{t('API')}</strong> {' '}{t('de tes préférences (sinon : ton avatar › Preferences › API). Clique sur')}{' '} <strong className="text-text">{t('« Generate API Key »')}</strong>.</>,
+                <>{t('Copie la clé affichée, colle-la dans le champ ci-dessous, puis')}{' '} <strong className="text-text">{t('« Enregistrer la clé »')}</strong>{t('. Ensuite : clic droit sur un jeu › « Personnaliser les images… ».')}</>,
               ].map((step, i) => (
                 <li key={i} className="flex gap-3">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent">{i + 1}</span>
@@ -974,14 +975,14 @@ export default function Settings() {
           )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="sgdb-key" className="text-sm font-semibold text-text">
-              Clé SteamGridDB
+              {t('Clé SteamGridDB')}
             </label>
             <input
               id="sgdb-key"
               type="password"
               value={sgdbKey}
               onChange={(e) => setSgdbKey(e.target.value)}
-              placeholder={settings?.steamgriddb?.configured ? '•••••••• (enregistrée)' : 'Ta clé SteamGridDB'}
+              placeholder={settings?.steamgriddb?.configured ? t('•••••••• (enregistrée)') : t('Ta clé SteamGridDB')}
               className={INPUT_CLS}
             />
           </div>
@@ -992,7 +993,7 @@ export default function Settings() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
             >
-              Obtenir une clé sur SteamGridDB
+              {t('Obtenir une clé sur SteamGridDB')}
               <ExternalLink size={12} aria-hidden />
             </a>
             <div className="flex items-center gap-2">
@@ -1003,7 +1004,7 @@ export default function Settings() {
                   onClick={() => void handleSaveSgdb('')}
                   className="ghost h-11 cursor-pointer rounded-full px-4 text-sm font-semibold text-subtle disabled:opacity-60"
                 >
-                  Retirer la clé
+                  {t('Retirer la clé')}
                 </button>
               )}
               <button
@@ -1011,7 +1012,7 @@ export default function Settings() {
                 disabled={sgdbBusy || !sgdbKey.trim()}
                 className="ghost h-11 cursor-pointer rounded-full border border-fg/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
               >
-                {sgdbBusy ? 'Enregistrement…' : 'Enregistrer la clé'}
+                {sgdbBusy ? t('Enregistrement…') : t('Enregistrer la clé')}
               </button>
             </div>
           </div>
@@ -1025,49 +1026,49 @@ export default function Settings() {
             <h2 id="system-title" className="m-0 font-display text-xl font-extrabold">{isMac ? 'Mac' : 'Windows'}</h2>
             <p className="m-0 text-xs text-subtle">
               {isMac
-                ? 'Clic droit sur l’icône d’ArcadeX dans le Dock ou dans la barre des menus pour lancer un jeu récent.'
-                : 'Clic droit sur l’icône d’ArcadeX dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.'}
+                ? t('Clic droit sur l’icône d’ArcadeX dans le Dock ou dans la barre des menus pour lancer un jeu récent.')
+                : t('Clic droit sur l’icône d’ArcadeX dans la barre des tâches ou dans la zone de notification pour lancer un jeu récent.')}
             </p>
           </div>
           <AppearanceSwitch
-            label={isMac ? 'Ouvrir à la connexion' : 'Lancer au démarrage de Windows'}
-            hint={isMac ? 'ArcadeX s’ouvre quand tu te connectes à ton Mac' : 'ArcadeX démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)'}
+            label={isMac ? t('Ouvrir à la connexion') : t('Lancer au démarrage de Windows')}
+            hint={isMac ? t('ArcadeX s’ouvre quand tu te connectes à ton Mac') : t('ArcadeX démarre avec Windows (caché dans la zone de notification si l’option ci-dessous est active)')}
             on={systemPrefs.launchAtStartup}
             onChange={(on) => changeSystem({ launchAtStartup: on })}
           />
           <AppearanceSwitch
-            label={isMac ? 'Garder ArcadeX dans la barre des menus' : 'Garder ArcadeX dans la zone de notification'}
-            hint="« Fermer » cache la fenêtre au lieu de quitter ; « Quitter » depuis l’icône"
+            label={isMac ? t('Garder ArcadeX dans la barre des menus') : t('Garder ArcadeX dans la zone de notification')}
+            hint={t('« Fermer » cache la fenêtre au lieu de quitter ; « Quitter » depuis l’icône')}
             on={systemPrefs.closeToTray}
             onChange={(on) => changeSystem({ closeToTray: on })}
           />
           <AppearanceSwitch
-            label="Notifications"
-            hint="Prévenir quand la mise à jour d’un jeu est terminée"
+            label={t('Notifications')}
+            hint={t('Prévenir quand la mise à jour d’un jeu est terminée')}
             on={systemPrefs.notifications}
             onChange={(on) => changeSystem({ notifications: on })}
           />
           <AppearanceSwitch
-            label="Mettre en pause les mises à jour pendant le jeu"
-            hint="Suspend automatiquement les téléchargements gérés par ArcadeX dès qu’un jeu se lance et les reprend à la fin"
+            label={t('Mettre en pause les mises à jour pendant le jeu')}
+            hint={t('Suspend automatiquement les téléchargements gérés par ArcadeX dès qu’un jeu se lance et les reprend à la fin')}
             on={systemPrefs.autoPauseUpdates !== false}
             onChange={(on) => changeSystem({ autoPauseUpdates: on })}
           />
           <AppearanceSwitch
-            label="Discord Rich Presence"
-            hint="Affiche le jeu en cours (nom, plateforme et temps écoulé) dans ton statut Discord local"
+            label={t('Discord Rich Presence')}
+            hint={t('Affiche le jeu en cours (nom, plateforme et temps écoulé) dans ton statut Discord local')}
             on={systemPrefs.discordRpc === true}
             onChange={(on) => changeSystem({ discordRpc: on })}
           />
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold text-text">Mise à jour des jeux Steam</span>
+              <span className="text-sm font-semibold text-text">{t('Mise à jour des jeux Steam')}</span>
               <span className="text-xs text-subtle">
-                « Directe » demande à Steam de mettre le jeu à jour sans ouvrir sa fenêtre ; la progression s’affiche dans ArcadeX.
+                {t('« Directe » demande à Steam de mettre le jeu à jour sans ouvrir sa fenêtre ; la progression s’affiche dans ArcadeX.')}
               </span>
             </div>
-            <div role="radiogroup" aria-label="Mise à jour des jeux Steam" className="flex flex-wrap gap-2">
-              {([['direct', 'Directe (recommandé)'], ['downloads', 'Ouvrir les téléchargements de Steam']] as const).map(([id, label]) => {
+            <div role="radiogroup" aria-label={t('Mise à jour des jeux Steam')} className="flex flex-wrap gap-2">
+              {([['direct', t('Directe (recommandé)')], ['downloads', t('Ouvrir les téléchargements de Steam')]] as const).map(([id, label]) => {
                 const on = (systemPrefs.steamUpdateMode ?? 'direct') === id;
                 return (
                   <button key={id} type="button" role="radio" aria-checked={on} onClick={() => changeSystem({ steamUpdateMode: id })} className={PILL(on)}>
@@ -1081,7 +1082,7 @@ export default function Settings() {
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
                 <Zap size={15} className="text-accent" aria-hidden />
-                <span className="text-sm font-semibold text-text">Contrôle direct de Steam</span>
+                <span className="text-sm font-semibold text-text">{t('Contrôle direct de Steam')}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                     library?.downloads?.mode === 'cef'
@@ -1092,14 +1093,14 @@ export default function Settings() {
                   }`}
                 >
                   {library?.downloads?.mode === 'cef'
-                    ? 'Connecté'
+                    ? t('Connecté')
                     : library?.downloads?.cefMarkerPresent
-                      ? 'Prêt (redémarrer Steam)'
-                      : 'Désactivé'}
+                      ? t('Prêt (redémarrer Steam)')
+                      : t('Désactivé')}
                 </span>
               </div>
               <span className="text-xs text-subtle">
-                Crée le marqueur local <code>.cef-enable-remote-debugging</code> pour piloter la file Steam instantanément (pause par jeu, priorité, réorganisation, débits réseau & disque exacts).
+                {t('Crée le marqueur local')}{' '} <code>.cef-enable-remote-debugging</code> {' '}{t('pour piloter la file Steam instantanément (pause par jeu, priorité, réorganisation, débits réseau & disque exacts).')}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -1113,7 +1114,7 @@ export default function Settings() {
                         setCefBusy(true);
                         try {
                           await api.setSteamDirectControl(true, true);
-                          toast('Steam redémarre discrètement en mode direct…');
+                          toast(t('Steam redémarre discrètement en mode direct…'));
                         } catch (e) {
                           toast(actionErrorMessage(e));
                         } finally {
@@ -1122,7 +1123,7 @@ export default function Settings() {
                       }}
                       className="h-9 cursor-pointer rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-60"
                     >
-                      {cefBusy ? 'Redémarrage…' : 'Connecter'}
+                      {cefBusy ? t('Redémarrage…') : t('Connecter')}
                     </button>
                   )}
                   <button
@@ -1132,7 +1133,7 @@ export default function Settings() {
                       setCefBusy(true);
                       try {
                         await api.setSteamDirectControl(false, false);
-                        toast('Contrôle direct désactivé (effectif au prochain redémarrage de Steam)');
+                        toast(t('Contrôle direct désactivé (effectif au prochain redémarrage de Steam)'));
                       } catch (e) {
                         toast(actionErrorMessage(e));
                       } finally {
@@ -1141,7 +1142,7 @@ export default function Settings() {
                     }}
                     className={PILL(false)}
                   >
-                    Désactiver
+                    {t('Désactiver')}
                   </button>
                 </>
               ) : (
@@ -1152,7 +1153,7 @@ export default function Settings() {
                     setCefBusy(true);
                     try {
                       const res = await api.setSteamDirectControl(true, true);
-                      toast(res.connected ? 'Contrôle direct de Steam activé' : 'Contrôle direct activé : Steam redémarre discrètement…');
+                      toast(res.connected ? t('Contrôle direct de Steam activé') : t('Contrôle direct activé : Steam redémarre discrètement…'));
                     } catch (e) {
                       toast(actionErrorMessage(e));
                     } finally {
@@ -1161,7 +1162,7 @@ export default function Settings() {
                   }}
                   className="h-9 cursor-pointer rounded-full bg-accent px-3.5 text-xs font-bold text-on-accent disabled:opacity-60"
                 >
-                  {cefBusy ? 'Activation…' : 'Activer et redémarrer Steam'}
+                  {cefBusy ? t('Activation…') : t('Activer et redémarrer Steam')}
                 </button>
               )}
             </div>
@@ -1169,17 +1170,17 @@ export default function Settings() {
           {!isMac && (
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold text-text">Mise à jour des jeux Epic</span>
+              <span className="text-sm font-semibold text-text">{t('Mise à jour des jeux Epic')}</span>
               <span className="text-xs text-subtle">
-                « Par ArcadeX » télécharge la mise à jour avec Legendary (outil libre de Heroic), avec la progression dans ArcadeX, sans ouvrir le lanceur Epic ni lancer le jeu. Expérimental.
+                {t('« Par ArcadeX » télécharge la mise à jour avec Legendary (outil libre de Heroic), avec la progression dans ArcadeX, sans ouvrir le lanceur Epic ni lancer le jeu. Expérimental.')}
               </span>
             </div>
-            <div role="radiogroup" aria-label="Mise à jour des jeux Epic" className="flex flex-wrap gap-2">
-              {([['launcher', 'Par le lanceur Epic'], ['steammm', 'Par ArcadeX (expérimental)']] as const).map(([id, label]) => {
+            <div role="radiogroup" aria-label={t('Mise à jour des jeux Epic')} className="flex flex-wrap gap-2">
+              {([['launcher', t('Par le lanceur Epic')], ['steammm', t('Par ArcadeX (expérimental)')]] as const).map(([id, label]) => {
                 const on = (systemPrefs.epicUpdateMode ?? 'steammm') === id;
                 const disabled = id === 'steammm' && !systemPrefs.epicUpdaterAvailable;
                 return (
-                  <button key={id} type="button" role="radio" aria-checked={on} disabled={disabled} title={disabled ? 'Legendary est absent de cette installation' : undefined} onClick={() => changeSystem({ epicUpdateMode: id })} className={`${PILL(on)} disabled:cursor-not-allowed disabled:opacity-50`}>
+                  <button key={id} type="button" role="radio" aria-checked={on} disabled={disabled} title={disabled ? t('Legendary est absent de cette installation') : undefined} onClick={() => changeSystem({ epicUpdateMode: id })} className={`${PILL(on)} disabled:cursor-not-allowed disabled:opacity-50`}>
                     {label}
                   </button>
                 );
@@ -1200,10 +1201,10 @@ export default function Settings() {
           <div className="flex flex-col gap-1">
             <h2 id="saves-title" className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold">
               <HardDriveDownload size={20} className="text-accent" aria-hidden />
-              Sauvegarde des parties
+              {t('Sauvegarde des parties')}
             </h2>
             <p className="m-0 text-xs leading-relaxed text-subtle">
-              Choisis le dossier où ArcadeX range les copies horodatées de tes sauvegardes de jeu (disque externe, dossier cloud ou partage réseau de ton serveur maison).
+              {t('Choisis le dossier où ArcadeX range les copies horodatées de tes sauvegardes de jeu (disque externe, dossier cloud ou partage réseau de ton serveur maison).')}
             </p>
           </div>
           {systemPrefs.backupFolder && (
@@ -1222,7 +1223,7 @@ export default function Settings() {
                   .then((next) => {
                     if (next) {
                       setSystemPrefs(next);
-                      toast('Dossier de sauvegarde enregistré');
+                      toast(t('Dossier de sauvegarde enregistré'));
                     }
                   })
                   .catch((err) => toast(errMsg(err)))
@@ -1234,7 +1235,7 @@ export default function Settings() {
               }
             >
               <FolderOpen size={16} aria-hidden />
-              {systemPrefs.backupFolder ? 'Changer de dossier' : 'Choisir le dossier de backups'}
+              {systemPrefs.backupFolder ? t('Changer de dossier') : t('Choisir le dossier de backups')}
             </button>
             {systemPrefs.backupFolder && (
               <button
@@ -1242,7 +1243,7 @@ export default function Settings() {
                 onClick={() => changeSystem({ backupFolder: null })}
                 className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-subtle hover:text-text"
               >
-                Retirer
+                {t('Retirer')}
               </button>
             )}
           </div>
@@ -1253,15 +1254,15 @@ export default function Settings() {
       <section className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-base font-bold text-text">Mode démo</span>
+            <span className="text-base font-bold text-text">{t('Mode démo')}</span>
             <span className="text-xs text-subtle">
-              Affiche une bibliothèque d’exemple de 30 jeux sans utiliser tes comptes
+              {t('Affiche une bibliothèque d’exemple de 30 jeux sans utiliser tes comptes')}
             </span>
           </div>
           <button
             type="button"
             role="switch"
-            aria-label="Mode démo"
+            aria-label={t('Mode démo')}
             aria-checked={Boolean(settings?.demo)}
             disabled={demoBusy}
             onClick={() => void handleToggleDemo(!settings?.demo)}
@@ -1281,9 +1282,9 @@ export default function Settings() {
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <span className="text-base font-bold text-text">Cache de la bibliothèque</span>
+            <span className="text-base font-bold text-text">{t('Cache de la bibliothèque')}</span>
             <span className="text-xs text-subtle">
-              Force le rechargement complet des métadonnées et des images. Tes favoris et collections personnelles sont conservés.
+              {t('Force le rechargement complet des métadonnées et des images. Tes favoris et collections personnelles sont conservés.')}
             </span>
           </div>
 
@@ -1294,14 +1295,14 @@ export default function Settings() {
                 onClick={() => void handleClearCache()}
                 className="h-10 cursor-pointer rounded-full bg-red-500/90 px-4 text-sm font-bold text-on-danger hover:bg-red-500"
               >
-                Confirmer
+                {t('Confirmer')}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
                 className="ghost h-10 cursor-pointer rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
               >
-                Annuler
+                {t('Annuler')}
               </button>
             </div>
           ) : (
@@ -1311,7 +1312,7 @@ export default function Settings() {
               className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
             >
               <Trash2 size={15} aria-hidden />
-              Vider le cache
+              {t('Vider le cache')}
             </button>
           )}
         </div>
@@ -1319,14 +1320,14 @@ export default function Settings() {
 
       {!isWelcome && (
         <section
-          aria-label="Diagnostic et manette"
+          aria-label={t('Diagnostic et manette')}
           className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">
-              <h2 className="m-0 font-display text-xl font-extrabold">Mode salon, diagnostic &amp; manette</h2>
+              <h2 className="m-0 font-display text-xl font-extrabold">{t('Mode salon, diagnostic & manette')}</h2>
               <span className="text-xs text-subtle">
-                Teste ta manette PS5 / Xbox (boutons, sticks, vibrations, latence) ou consulte et copie tes rapports de diagnostic enregistrés au salon.
+                {t('Teste ta manette PS5 / Xbox (boutons, sticks, vibrations, latence) ou consulte et copie tes rapports de diagnostic enregistrés au salon.')}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1336,7 +1337,7 @@ export default function Settings() {
                 className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
               >
                 <Gamepad2 size={15} aria-hidden />
-                Tester la manette
+                {t('Tester la manette')}
               </button>
               <button
                 type="button"
@@ -1344,15 +1345,15 @@ export default function Settings() {
                 className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text"
               >
                 <AlertTriangle size={15} aria-hidden />
-                {diagRecording.recording ? 'Enregistrement en cours…' : 'Rapports de diagnostic'}
+                {diagRecording.recording ? t('Enregistrement en cours…') : t('Rapports de diagnostic')}
               </button>
             </div>
           </div>
 
           {systemPrefs?.supported && (
             <AppearanceSwitch
-              label="Basculer automatiquement en Mode salon à la connexion Moonlight"
-              hint="Dès qu’une session Sunshine / Moonlight démarre depuis la télé, ArcadeX passe automatiquement en plein écran Mode salon."
+              label={t('Basculer automatiquement en Mode salon à la connexion Moonlight')}
+              hint={t('Dès qu’une session Sunshine / Moonlight démarre depuis la télé, ArcadeX passe automatiquement en plein écran Mode salon.')}
               on={systemPrefs.autoSalonOnMoonlight !== false}
               onChange={(on) => changeSystem({ autoSalonOnMoonlight: on })}
             />
@@ -1360,8 +1361,8 @@ export default function Settings() {
 
           {gameBarStatus?.supported && (
             <AppearanceSwitch
-              label="Empêcher le bouton PS / Xbox d’ouvrir la Xbox Game Bar"
-              hint="Évite qu’un menu Windows bloque ta manette quand tu appuies sur le bouton central en jeu. (Dans Steam › Paramètres › Contrôleur, désactive aussi « Le bouton Guide active Steam ».)"
+              label={t('Empêcher le bouton PS / Xbox d’ouvrir la Xbox Game Bar')}
+              hint={t('Évite qu’un menu Windows bloque ta manette quand tu appuies sur le bouton central en jeu. (Dans Steam › Paramètres › Contrôleur, désactive aussi « Le bouton Guide active Steam ».)')}
               on={gameBarStatus.disabled}
               onChange={(disabled) => {
                 void api
@@ -1370,8 +1371,8 @@ export default function Settings() {
                     setGameBarStatus(next);
                     toast(
                       next.disabled
-                        ? 'Xbox Game Bar désactivée sur le bouton PS / Xbox'
-                        : 'Xbox Game Bar réactivée sur le bouton PS / Xbox',
+                        ? t('Xbox Game Bar désactivée sur le bouton PS / Xbox')
+                        : t('Xbox Game Bar réactivée sur le bouton PS / Xbox'),
                     );
                   })
                   .catch((err) => toast(errMsg(err)));
@@ -1384,8 +1385,8 @@ export default function Settings() {
       <section className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-0.5">
-            <h2 className="m-0 font-display text-xl font-extrabold">Application</h2>
-            {appUpdate && <span className="text-xs text-subtle">Version actuelle : {appUpdate.currentVersion}</span>}
+            <h2 className="m-0 font-display text-xl font-extrabold">{t('Application')}</h2>
+            {appUpdate && <span className="text-xs text-subtle">{t('Version actuelle : {currentVersion}', { currentVersion: appUpdate.currentVersion })}</span>}
           </div>
           {appUpdate && appUpdate.status !== 'unsupported' && (
             <div className="flex flex-wrap items-center gap-2">
@@ -1395,7 +1396,7 @@ export default function Settings() {
                   onClick={() => void api.installAppUpdate().catch((e: unknown) => toast(errMsg(e)))}
                   className="h-10 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent"
                 >
-                  Redémarrer pour installer
+                  {t('Redémarrer pour installer')}
                 </button>
               )}
               <button
@@ -1404,7 +1405,7 @@ export default function Settings() {
                 onClick={() => void handleCheckAppUpdate()}
                 className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/12 px-4 text-sm font-semibold text-text disabled:opacity-60"
               >
-                Rechercher des mises à jour
+                {t('Rechercher des mises à jour')}
               </button>
             </div>
           )}

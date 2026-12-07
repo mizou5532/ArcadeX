@@ -10,6 +10,7 @@ import { installErrorMessage, onInstallDialog } from '../install-dialog';
 import { actionErrorMessage, emitToast } from '../toast';
 import { CoverArt } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 /** Bibliothèque choisie par défaut : la première où le jeu tient (le dossier de Steam d'abord). */
 export function defaultLibrary(libs: readonly InstallLibrary[], required: number | null): InstallLibrary | null {
@@ -57,7 +58,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
     try {
       if (inApp && chosen) {
         await api.installInApp(game.id, chosen.path);
-        emitToast(`Installation de ${game.title} lancée : la progression s'affiche dans Mises à jour.`);
+        emitToast(t("Installation de {title} lancée : la progression s'affiche dans Mises à jour.", { title: game.title }));
       } else {
         await api.install(game.id);
       }
@@ -87,7 +88,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Installer ${game.title}`}
+        aria-label={t('Installer {title}', { title: game.title })}
         className="flex max-h-[90vh] w-full max-w-[560px] flex-col gap-5 overflow-y-auto rounded-[24px] border border-fg/10 bg-popover p-6 shadow-[0_24px_80px_rgba(0,0,0,.65)]"
       >
         <div className="flex items-start gap-4">
@@ -95,37 +96,37 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
             <CoverArt game={game} compact />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="m-0 font-display text-xl font-extrabold text-text">Installer</h2>
+            <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Installer')}</h2>
             <div className="flex items-center gap-2 text-sm font-semibold text-soft">
               <PlatformBadge platform={game.platform} size={12} />
               <span className="truncate">{game.title}</span>
             </div>
             <div className="text-sm text-subtle">
               {options.isLoading ? (
-                'Taille…'
+                t('Taille…')
               ) : required !== null ? (
                 <>
-                  Espace nécessaire : <span className="font-semibold text-text">{formatBytes(required)}</span>
+                  {t('Espace nécessaire :')}{' '} <span className="font-semibold text-text">{formatBytes(required)}</span>
                 </>
               ) : (
-                'Espace nécessaire : non communiqué par la boutique'
+                t('Espace nécessaire : non communiqué par la boutique')
               )}
             </div>
           </div>
-          <button type="button" aria-label="Fermer" onClick={onClose} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-fg/10 hover:text-text">
+          <button type="button" aria-label={t('Fermer')} onClick={onClose} className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-fg/10 hover:text-text">
             <X size={18} aria-hidden />
           </button>
         </div>
 
         {installing ? (
           <p className="m-0 rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-4 py-3 text-sm text-soft">
-            L’installation est déjà en cours : suis sa progression dans le panneau Mises à jour (icône de téléchargement en haut).
+            {t('L’installation est déjà en cours : suis sa progression dans le panneau Mises à jour (icône de téléchargement en haut).')}
           </p>
         ) : (
           <>
             {inApp && (
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-                <legend className="mb-2 text-xs font-bold tracking-[0.1em] text-subtle">OÙ L’INSTALLER</legend>
+                <legend className="mb-2 text-xs font-bold tracking-[0.1em] text-subtle">{t('OÙ L’INSTALLER')}</legend>
                 {opts!.libraries.map((l) => {
                   const fits = required === null || l.freeBytes === null || l.freeBytes >= required;
                   const used = l.totalBytes && l.freeBytes !== null ? Math.round(((l.totalBytes - l.freeBytes) / l.totalBytes) * 100) : null;
@@ -142,7 +143,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="truncate text-sm font-semibold text-text" title={l.path}>
                           {l.path}
-                          {l.isSteamFolder && <span className="ml-2 text-xs font-medium text-subtle">(dossier de Steam)</span>}
+                          {l.isSteamFolder && <span className="ml-2 text-xs font-medium text-subtle">{t('(dossier de Steam)')}</span>}
                         </span>
                         {used !== null && (
                           <span className="h-1 overflow-hidden rounded-full bg-fg/10">
@@ -150,8 +151,8 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                           </span>
                         )}
                         <span className={`text-xs ${fits ? 'text-subtle' : 'font-semibold text-red-400'}`}>
-                          {l.freeBytes === null ? 'Espace libre inconnu' : `${formatBytes(l.freeBytes)} libres${l.totalBytes ? ` sur ${formatBytes(l.totalBytes)}` : ''}`}
-                          {!fits && ' · pas assez de place'}
+                          {l.freeBytes === null ? t('Espace libre inconnu') : l.totalBytes ? t('{free} libres sur {total}', { free: formatBytes(l.freeBytes), total: formatBytes(l.totalBytes) }) : t('{free} libres', { free: formatBytes(l.freeBytes) })}
+                          {!fits && t(' · pas assez de place')}
                         </span>
                       </span>
                     </label>
@@ -169,21 +170,21 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                 <label className="flex cursor-pointer items-start gap-3 text-sm text-soft">
                   <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--accent)]" />
                   <span>
-                    J’accepte le contrat de licence de ce jeu et l’accord de souscription Steam.{' '}
+                    {t('J’accepte le contrat de licence de ce jeu et l’accord de souscription Steam.')}{' '}
                     <button type="button" onClick={() => void api.openStorePage(game.id).catch(() => undefined)} className="inline-flex cursor-pointer items-center gap-1 font-semibold text-text underline-offset-2 hover:underline">
-                      Voir la page du jeu <ExternalLink size={12} aria-hidden />
+                      {t('Voir la page du jeu')}{' '} <ExternalLink size={12} aria-hidden />
                     </button>
                   </span>
                 </label>
                 <p className="m-0 text-xs text-subtle">
                   {opts!.steamRunning
-                    ? 'Steam va redémarrer en arrière-plan, sans fenêtre, pour lancer le téléchargement. Les téléchargements en cours reprendront tout seuls.'
-                    : 'Steam va démarrer en arrière-plan, sans fenêtre, pour lancer le téléchargement.'}{' '}
-                  Certains jeux demandent encore d’accepter leur licence au premier lancement.
+                    ? t('Steam va redémarrer en arrière-plan, sans fenêtre, pour lancer le téléchargement. Les téléchargements en cours reprendront tout seuls.')
+                    : t('Steam va démarrer en arrière-plan, sans fenêtre, pour lancer le téléchargement.')}{' '}
+                  {t('Certains jeux demandent encore d’accepter leur licence au premier lancement.')}
                 </p>
                 {opts!.gameRunning && (
                   <p className="m-0 flex items-center gap-2 text-sm font-semibold text-red-400">
-                    <AlertTriangle size={16} aria-hidden /> Un jeu Steam est en cours : ferme-le d’abord.
+                    <AlertTriangle size={16} aria-hidden /> {' '}{t('Un jeu Steam est en cours : ferme-le d’abord.')}
                   </p>
                 )}
               </>
@@ -198,14 +199,14 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
             <div className="flex flex-wrap items-center justify-between gap-3">
               {inApp ? (
                 <button type="button" onClick={() => void viaLauncher()} className="cursor-pointer text-xs font-semibold text-subtle hover:text-text">
-                  Utiliser plutôt la fenêtre de Steam
+                  {t('Utiliser plutôt la fenêtre de Steam')}
                 </button>
               ) : (
                 <span />
               )}
               <div className="flex gap-2">
                 <button type="button" onClick={onClose} className="ghost h-10 cursor-pointer rounded-full border border-fg/10 bg-transparent px-4 text-sm font-semibold text-soft">
-                  Annuler
+                  {t('Annuler')}
                 </button>
                 <button
                   type="button"
@@ -215,7 +216,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                   className="flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
                 >
                   <Download size={16} aria-hidden />
-                  {busy ? 'Préparation…' : inApp ? 'Installer' : (openLauncherLabel(game.platform) ?? 'Installer')}
+                  {busy ? t('Préparation…') : inApp ? t('Installer') : (openLauncherLabel(game.platform) ?? t('Installer'))}
                 </button>
               </div>
             </div>

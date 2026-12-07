@@ -1,4 +1,4 @@
-import { DEMO_GAMES, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
+import { DEMO_GAMES, localizeDemoGame, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
 import { demoFriendLinks, demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
 import { cleanFriendLinks } from '@shared/friend-links';
 import { demoWishlistItems } from '@shared/demo-wishlist';
@@ -13,8 +13,8 @@ import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
 import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { version } from '../../package.json';
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from '@shared/i18n';
-import { DEMO_MESSAGE, emitToast } from './toast';
+import { DEFAULT_LANGUAGE, isLanguage, t, type Language } from '@shared/i18n';
+import { demoMessage, emitToast } from './toast';
 
 /** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
 export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
@@ -83,7 +83,7 @@ export function createDemoApi(): SteammmApi {
     const base = demoUpdateOverrides.has(g.id) ? { ...g, update: demoUpdateOverrides.get(g.id) ?? null } : g;
     return kinds.length ? { ...base, art: { ...base.art, ...c }, customArt: kinds } : base;
   };
-  const demoGames = () => applySmartCollections(DEMO_GAMES.map((g) => withArt({ ...g, ...overrides.get(g.id) })), smartCollections);
+  const demoGames = () => applySmartCollections(DEMO_GAMES.map((g) => withArt(localizeDemoGame({ ...g, ...overrides.get(g.id) }))), smartCollections);
   const snapshot = (): LibrarySnapshot => {
     const games = demoGames();
     return {
@@ -109,8 +109,8 @@ export function createDemoApi(): SteammmApi {
     return overrides.get(id) ?? { favorite: g?.favorite ?? false, hidden: g?.hidden ?? false, collections: g?.collections ?? [] };
   };
   let state: SettingsView = {
-    steam: { configured: true, personaName: 'Démo' },
-    epic: { loggedIn: true, displayName: 'Démo' },
+    steam: { configured: true, personaName: t('Démo') },
+    epic: { loggedIn: true, displayName: t('Démo') },
     igdb: { configured: false },
     steamgriddb: { configured: true },
     demo: true,
@@ -128,14 +128,14 @@ export function createDemoApi(): SteammmApi {
           createdAt: new Date(Date.now() - 86_400_000).toISOString(),
           sizeBytes: 184_320,
           fileCount: 4,
-          sourcePath: 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight',
+          sourcePath: t('C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight'),
         },
         {
           id: '2026-11-20_18-42-10',
           createdAt: new Date(Date.now() - 9 * 86_400_000).toISOString(),
           sizeBytes: 172_040,
           fileCount: 4,
-          sourcePath: 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight',
+          sourcePath: t('C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight'),
         },
       ],
     ],
@@ -144,7 +144,7 @@ export function createDemoApi(): SteammmApi {
     const g = DEMO_GAMES.find((x) => x.id === id);
     const detectedPath =
       id === 'steam:367520'
-        ? 'C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight'
+        ? t('C:\\Users\\Démo\\AppData\\LocalLow\\Team Cherry\\Hollow Knight')
         : g?.installed && g.platform === 'steam'
           ? `C:\\Program Files (x86)\\Steam\\userdata\\123456\\${g.platformId}\\remote`
           : null;
@@ -190,7 +190,7 @@ export function createDemoApi(): SteammmApi {
           status: 'available',
           currentVersion: version,
           version: '0.9.9',
-          notes: 'Version de démonstration : pastille de mise à jour, téléchargement simulé.',
+          notes: t('Version de démonstration : pastille de mise à jour, téléchargement simulé.'),
         }
       : { status: 'unsupported', currentVersion: version });
   const setAppUpdate = (next: AppUpdateState) => {
@@ -215,7 +215,7 @@ export function createDemoApi(): SteammmApi {
 
   const simulated = async (name: string, id?: string) => {
     console.info(`[demo] ${name}`, id ?? '');
-    emitToast(DEMO_MESSAGE);
+    emitToast(demoMessage());
   };
 
   return {
@@ -223,7 +223,7 @@ export function createDemoApi(): SteammmApi {
     refresh: async () => snapshot(),
     getGameDetails: async (id) => {
       const d = demoDetails(id);
-      return { ...d, game: withArt({ ...d.game, ...overrides.get(id) }) };
+      return { ...d, game: withArt(localizeDemoGame({ ...d.game, ...overrides.get(id) })) };
     },
     getEpicFreeGames: async () => [
       {
@@ -259,7 +259,7 @@ export function createDemoApi(): SteammmApi {
     getSteamSpecials: async () => [
       {
         id: '1245620',
-        title: 'Mass Effect™ Édition Légendaire',
+        title: t('Mass Effect™ Édition Légendaire'),
         image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1328670/header.jpg',
         price: { currency: 'CAD', initial: 7999, final: 1199, discount: 85 },
         url: 'https://store.steampowered.com/app/1328670',
@@ -355,7 +355,7 @@ export function createDemoApi(): SteammmApi {
           ? [
               { path: 'C:\\Program Files (x86)\\Steam', freeBytes: 48e9, totalBytes: 500e9, isSteamFolder: true },
               { path: 'D:\\SteamLibrary', freeBytes: 812e9, totalBytes: 2000e9, isSteamFolder: false },
-              { path: 'E:\\Jeux', freeBytes: 9e9, totalBytes: 250e9, isSteamFolder: false },
+              { path: t('E:\\Jeux'), freeBytes: 9e9, totalBytes: 250e9, isSteamFolder: false },
             ]
           : [],
         canInstallInApp: isSteam,
@@ -513,7 +513,7 @@ export function createDemoApi(): SteammmApi {
     saveSmartCollection: async (col) => {
       const id = col.id.trim() || `smart:${Date.now()}`;
       const name = col.name.trim();
-      if (!name) throw new Error('Nom de collection requis');
+      if (!name) throw new Error(t('Nom de collection requis'));
       const clean: SmartCollection = { id, name, rules: sanitizeSmartRules(col.rules) };
       const idx = smartCollections.findIndex((c) => c.id === id);
       smartCollections = idx >= 0 ? smartCollections.map((c, i) => (i === idx ? clean : c)) : [...smartCollections, clean];
@@ -546,7 +546,7 @@ export function createDemoApi(): SteammmApi {
     getSalonInfo: async () => ({
       sunshineInstalled: true,
       sunshinePath: 'C:\\Program Files\\Sunshine\\sunshine.exe',
-      launchCommand: '"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon',
+      launchCommand: t('"C:\\Program Files\\ArcadeX\\ArcadeX.exe" --salon'),
       platform: 'win32',
     }),
     getGameBarStatus: async () => ({ supported: true, disabled: demoGameBarDisabled }),
@@ -573,7 +573,7 @@ export function createDemoApi(): SteammmApi {
           ramTotalBytes: 32 * 1024 ** 3,
           ramPercent: 36,
           gpu: {
-            name: 'NVIDIA GeForce RTX (démo)',
+            name: t('NVIDIA GeForce RTX (démo)'),
             utilizationPercent: 24,
             temperatureC: 54,
             vramUsedMb: 2840,
@@ -665,8 +665,8 @@ export function createDemoApi(): SteammmApi {
     },
     backupGameSaves: async (id) => {
       const info = demoSaveInfo(id);
-      if (!info.backupRoot) throw new Error('Choisis d’abord un dossier de sauvegarde global dans les Réglages.');
-      if (!info.savePath) throw new Error('Dossier de sauvegarde du jeu introuvable. Sélectionne-le manuellement.');
+      if (!info.backupRoot) throw new Error(t('Choisis d’abord un dossier de sauvegarde global dans les Réglages.'));
+      if (!info.savePath) throw new Error(t('Dossier de sauvegarde du jeu introuvable. Sélectionne-le manuellement.'));
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
       const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
@@ -679,7 +679,7 @@ export function createDemoApi(): SteammmApi {
     },
     restoreGameSaves: async (id, backupId) => {
       const info = demoSaveInfo(id);
-      if (!info.backups.some((b) => b.id === backupId)) throw new Error('Sauvegarde introuvable.');
+      if (!info.backups.some((b) => b.id === backupId)) throw new Error(t('Sauvegarde introuvable.'));
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
       const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-safe`;
@@ -698,15 +698,15 @@ export function createDemoApi(): SteammmApi {
     openGameSaveFolder: (id) => simulated('openGameSaveFolder', id),
     getSettings: async () => ({ ...state }),
     saveSteam: async ({ profile }) => {
-      state = { ...state, steam: { configured: true, steamId: profile, personaName: profile || 'Démo' } };
+      state = { ...state, steam: { configured: true, steamId: profile, personaName: profile || t('Démo') } };
       return { ...state };
     },
     epicLogin: async () => {
-      state = { ...state, epic: { loggedIn: true, displayName: 'Démo' } };
+      state = { ...state, epic: { loggedIn: true, displayName: t('Démo') } };
       return { ...state };
     },
     epicLoginWithCode: async () => {
-      state = { ...state, epic: { loggedIn: true, displayName: 'Démo' } };
+      state = { ...state, epic: { loggedIn: true, displayName: t('Démo') } };
       return { ...state };
     },
     epicLogout: async () => {
@@ -763,7 +763,7 @@ export function createDemoApi(): SteammmApi {
     // Synchro : l'aperçu web n'a pas de dossier ; un dossier fictif montre les états.
     getSync: async () => ({ ...syncState }),
     chooseSyncFolder: async () => {
-      syncState = { status: 'ok', folder: 'C:\\Users\\Démo\\OneDrive\\ArcadeX', lastSyncAt: new Date().toISOString(), otherDevice: 'MacBook de démo' };
+      syncState = { status: 'ok', folder: t('C:\\Users\\Démo\\OneDrive\\ArcadeX'), lastSyncAt: new Date().toISOString(), otherDevice: t('MacBook de démo') };
       syncListeners.forEach((l) => l({ ...syncState }));
       return { ...syncState };
     },

@@ -16,6 +16,7 @@ import { Chip } from '../components/Chip';
 import { useHistoricalLows, useWishlist } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 import { markWishlistAlertsSeen } from '../wishlist-seen';
+import { t } from '@shared/i18n';
 
 type FilterMode = 'all' | 'deals' | 'alerts';
 const THRESHOLDS = [25, 50, 75] as const;
@@ -59,7 +60,7 @@ function PriceCell({
           onClick={open}
           className="mt-0.5 inline-flex cursor-pointer items-center gap-1 self-start text-[11px] font-semibold text-soft hover:text-fg"
         >
-          Ouvrir
+          {t('Ouvrir')}
           <ExternalLink size={11} aria-hidden />
         </button>
       )}
@@ -182,10 +183,10 @@ export default function Wishlist() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text">
-            Liste de souhaits
+            {t('Liste de souhaits')}
           </h1>
           <p className="m-0 text-sm text-subtle">
-            {items.length} jeu{items.length > 1 ? 'x' : ''} suivi{items.length > 1 ? 's' : ''} · {dealsCount} en rabais
+            {items.length} jeu{items.length > 1 ? 'x' : ''} suivi{items.length > 1 ? 's' : ''} {' '}{t('· {dealsCount} en rabais', { dealsCount })}
             {alertCount > 0 ? ` · ${alertCount} alerte${alertCount > 1 ? 's' : ''}` : ''}
           </p>
         </div>
@@ -196,7 +197,7 @@ export default function Wishlist() {
             className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-4 text-sm font-bold text-on-accent"
           >
             <Plus size={15} aria-hidden />
-            Ajouter un jeu
+            {t('Ajouter un jeu')}
           </button>
           <button
             type="button"
@@ -205,7 +206,7 @@ export default function Wishlist() {
             className="ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-text disabled:opacity-60"
           >
             <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} aria-hidden />
-            Actualiser
+            {t('Actualiser')}
           </button>
         </div>
       </header>
@@ -216,17 +217,17 @@ export default function Wishlist() {
           className="flex flex-wrap items-end gap-3 rounded-[18px] border border-fg/12 bg-surface p-5"
         >
           <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-semibold text-subtle">
-            Titre du jeu
+            {t('Titre du jeu')}
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ex. Hades II"
+              placeholder={t('Ex. Hades II')}
               className="h-10 rounded-xl border border-fg/15 bg-bg px-3 text-sm font-normal text-text outline-none focus:border-accent"
             />
           </label>
           <label className="flex w-[140px] flex-col gap-1 text-xs font-semibold text-subtle">
-            Plateforme
+            {t('Plateforme')}
             <select
               value={platform}
               onChange={(e) => setPlatform(e.target.value as Platform)}
@@ -237,7 +238,7 @@ export default function Wishlist() {
             </select>
           </label>
           <label className="flex w-[160px] flex-col gap-1 text-xs font-semibold text-subtle">
-            {platform === 'steam' ? 'AppID Steam (facultatif)' : 'Identifiant Epic (facultatif)'}
+            {platform === 'steam' ? t('AppID Steam (facultatif)') : t('Identifiant Epic (facultatif)')}
             <input
               value={platformId}
               onChange={(e) => setPlatformId(e.target.value)}
@@ -246,7 +247,7 @@ export default function Wishlist() {
             />
           </label>
           <label className="flex w-[130px] flex-col gap-1 text-xs font-semibold text-subtle">
-            Prix cible ($ CAD)
+            {t('Prix cible ($ CAD)')}
             <input
               value={targetEur}
               onChange={(e) => setTargetEur(e.target.value)}
@@ -259,27 +260,27 @@ export default function Wishlist() {
             type="submit"
             className="h-10 cursor-pointer rounded-full bg-accent px-5 text-sm font-bold text-on-accent"
           >
-            Suivre
+            {t('Suivre')}
           </button>
         </form>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filtres wishlist">
+        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('Filtres wishlist')}>
           <Chip active={filter === 'all'} onClick={() => setFilter('all')}>
-            Tous ({items.length})
+            {t('Tous ({length})', { length: items.length })}
           </Chip>
           <Chip active={filter === 'deals'} onClick={() => setFilter('deals')}>
-            En promo ({dealsCount})
+            {t('En promo ({dealsCount})', { dealsCount })}
           </Chip>
           <Chip active={filter === 'alerts'} onClick={() => setFilter('alerts')}>
-            Alertes ({alertCount})
+            {t('Alertes ({alertCount})', { alertCount })}
           </Chip>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
           <Bell size={14} className="text-accent" aria-hidden />
-          <span>Alerte dès :</span>
+          <span>{t('Alerte dès :')}</span>
           {THRESHOLDS.map((pct) => (
             <button
               key={pct}
@@ -304,11 +305,11 @@ export default function Wishlist() {
           <Tag size={28} className="text-subtle" aria-hidden />
           <p className="m-0 text-base font-semibold text-text">
             {items.length === 0
-              ? 'Ta liste de souhaits est vide'
-              : 'Aucun jeu ne correspond à ce filtre'}
+              ? t('Ta liste de souhaits est vide')
+              : t('Aucun jeu ne correspond à ce filtre')}
           </p>
           <p className="m-0 max-w-md text-sm text-subtle">
-            Ta wishlist Steam publique est importée automatiquement ; tu peux aussi ajouter des jeux Steam ou Epic à la main.
+            {t('Ta wishlist Steam publique est importée automatiquement ; tu peux aussi ajouter des jeux Steam ou Epic à la main.')}
           </p>
         </div>
       ) : (
@@ -346,13 +347,13 @@ export default function Wishlist() {
                       {alert && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent">
                           <Bell size={11} aria-hidden />
-                          Alerte rabais
+                          {t('Alerte rabais')}
                         </span>
                       )}
                       {item.platform === 'steam' && historicalLows[item.platformId]?.isCurrentLow && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-recent/35 bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
                           <TrendingDown size={11} aria-hidden />
-                          Plus bas historique
+                          {t('Plus bas historique')}
                         </span>
                       )}
                     </div>
@@ -367,10 +368,10 @@ export default function Wishlist() {
                         >
                           <input
                             autoFocus
-                            aria-label={`Prix cible pour ${item.title}`}
+                            aria-label={t('Prix cible pour {title}', { title: item.title })}
                             value={editingTarget.value}
                             onChange={(e) => setEditingTarget({ id: item.id, value: e.target.value })}
-                            placeholder="Ex. 25"
+                            placeholder={t('Ex. 25')}
                             className="h-7 w-20 rounded-lg border border-fg/20 bg-bg px-2 text-xs text-text outline-none focus:border-accent"
                           />
                           <button type="submit" className="cursor-pointer font-semibold text-accent">
@@ -389,8 +390,8 @@ export default function Wishlist() {
                           className="cursor-pointer text-xs font-medium text-subtle hover:text-text"
                         >
                           {item.targetPrice
-                            ? `Cible : ≤ ${formatPrice({ currency: item.steamPrice?.currency ?? item.epicPrice?.currency ?? 'CAD', initial: item.targetPrice, final: item.targetPrice, discount: 0 })}`
-                            : 'Définir un prix cible'}
+                            ? `Cible : ≤ ${formatPrice({ currency: item.steamPrice?.currency ?? item.epicPrice?.currency ?? t('CAD'), initial: item.targetPrice, final: item.targetPrice, discount: 0 })}`
+                            : t('Définir un prix cible')}
                         </button>
                       )}
                       <button
@@ -402,14 +403,14 @@ export default function Wishlist() {
                         }
                         className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-soft hover:text-fg"
                       >
-                        Historique IsThereAnyDeal
+                        {t('Historique IsThereAnyDeal')}
                         <ExternalLink size={11} aria-hidden />
                       </button>
                     </div>
                     {discount === 0 && soonSale && (
                       <span className="inline-flex items-center gap-1 text-xs text-accent">
                         <Calendar size={12} aria-hidden />
-                        {soonSale.sale.name} dans {soonSale.daysUntil} jours — pense à attendre
+                        {t('{name} dans {daysUntil} jours — pense à attendre', { name: soonSale.sale.name, daysUntil: soonSale.daysUntil })}
                       </span>
                     )}
                   </div>
@@ -420,7 +421,7 @@ export default function Wishlist() {
                   <PriceCell label="Epic Games" price={item.epicPrice} url={item.epicUrl} />
                   <button
                     type="button"
-                    aria-label={`Retirer ${item.title} de la liste de souhaits`}
+                    aria-label={t('Retirer {title} de la liste de souhaits', { title: item.title })}
                     onClick={() => void handleRemove(item.id)}
                     className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-fg/10 text-subtle hover:text-text"
                   >

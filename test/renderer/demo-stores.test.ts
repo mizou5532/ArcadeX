@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { STORE_PLATFORMS } from '@shared/platforms';
 import { createDemoApi } from '../../src/renderer/bridge';
-import { DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
+import { demoMessage, onToast } from '../../src/renderer/toast';
 
 let unsubscribe: () => void = () => undefined;
 afterEach(() => unsubscribe());
@@ -19,6 +19,6 @@ describe('connecteurs du mode démo (aperçu web)', () => {
     expect(await api.chooseManualGame()).toBeNull();
     await api.addManualGame({ title: 'Hades', path: 'C:\\Games\\Hades\\Hades.exe' });
     await api.removeManualGame('manual:0123456789ab');
-    expect(toasts).toEqual([DEMO_MESSAGE, DEMO_MESSAGE, DEMO_MESSAGE, DEMO_MESSAGE]);
+    expect(toasts).toEqual([demoMessage(), demoMessage(), demoMessage(), demoMessage()]);
   });
 });

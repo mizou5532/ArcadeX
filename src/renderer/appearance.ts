@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { GLASS_MATERIALS, type GlassMaterial } from '@shared/window';
+import { t } from '@shared/i18n';
 
 // Apparence de l'appli (n° 30, puis 29, 33, 34) : réglages purement visuels, gardés sur ce PC
 // (localStorage de l'appli) et appliqués avant le premier rendu (main.tsx).
@@ -19,15 +20,15 @@ export interface ThemeInfo {
 
 /** L'ordre est celui de la section Apparence. Les couleurs sont dans styles.css ([data-theme="…"]). */
 export const THEMES: ThemeInfo[] = [
-  { id: 'nuit', label: 'Nuit', description: 'Le thème d’origine : sombre et doré' },
-  { id: 'oled', label: 'OLED', description: 'Noir pur, idéal pour les écrans OLED' },
-  { id: 'ardoise', label: 'Ardoise', description: 'Bleu-gris plus doux, accent bleu ciel' },
-  { id: 'neon', label: 'Néon', description: 'Violet profond et rose néon' },
-  { id: 'clair', label: 'Clair', description: 'Fond clair pour jouer en journée' },
-  { id: 'arcade', label: 'Néon Arcade', description: 'Années 80 : sol quadrillé, néons rose et cyan', immersive: true },
-  { id: 'terminal', label: 'Terminal rétro', description: 'Vert phosphore, écran cathodique, liste en texte', immersive: true },
-  { id: 'holo', label: 'Cartes holo', description: 'Tes jeux en cartes à collectionner, rareté et reflets', immersive: true },
-  { id: 'brume', label: 'Brume du Matin', description: 'Nordique clair et zen, colonne douce à gauche', immersive: true },
+  { id: 'nuit', get label() { return t('Nuit'); }, get description() { return t('Le thème d’origine : sombre et doré'); } },
+  { id: 'oled', label: 'OLED', get description() { return t('Noir pur, idéal pour les écrans OLED'); } },
+  { id: 'ardoise', get label() { return t('Ardoise'); }, get description() { return t('Bleu-gris plus doux, accent bleu ciel'); } },
+  { id: 'neon', get label() { return t('Néon'); }, get description() { return t('Violet profond et rose néon'); } },
+  { id: 'clair', get label() { return t('Clair'); }, get description() { return t('Fond clair pour jouer en journée'); } },
+  { id: 'arcade', get label() { return t('Néon Arcade'); }, get description() { return t('Années 80 : sol quadrillé, néons rose et cyan'); }, immersive: true },
+  { id: 'terminal', get label() { return t('Terminal rétro'); }, get description() { return t('Vert phosphore, écran cathodique, liste en texte'); }, immersive: true },
+  { id: 'holo', label: 'Cartes holo', get description() { return t('Tes jeux en cartes à collectionner, rareté et reflets'); }, immersive: true },
+  { id: 'brume', get label() { return t('Brume du Matin'); }, get description() { return t('Nordique clair et zen, colonne douce à gauche'); }, immersive: true },
 ];
 
 /** Rareté d'une carte (thème Cartes holo) d'après le temps de jeu : légendaire ≥ 100 h, rare ≥ 10 h. */
@@ -41,15 +42,15 @@ export type AccentId = 'theme' | 'auto' | 'or' | 'cyan' | 'violet' | 'menthe' | 
 
 /** N° 29 : « Celle du thème » garde l'accent du thème ; les autres sont dans styles.css ([data-accent="…"]). */
 export const ACCENTS: { id: AccentId; label: string }[] = [
-  { id: 'theme', label: 'Celle du thème' },
-  { id: 'auto', label: 'Couleur du jeu' },
-  { id: 'or', label: 'Or' },
-  { id: 'cyan', label: 'Cyan' },
-  { id: 'violet', label: 'Violet' },
-  { id: 'menthe', label: 'Menthe' },
-  { id: 'corail', label: 'Corail' },
-  { id: 'rouge', label: 'Rouge' },
-  { id: 'rose', label: 'Rose' },
+  { id: 'theme', get label() { return t('Celle du thème'); } },
+  { id: 'auto', get label() { return t('Couleur du jeu'); } },
+  { id: 'or', get label() { return t('Or'); } },
+  { id: 'cyan', get label() { return t('Cyan'); } },
+  { id: 'violet', get label() { return t('Violet'); } },
+  { id: 'menthe', get label() { return t('Menthe'); } },
+  { id: 'corail', get label() { return t('Corail'); } },
+  { id: 'rouge', get label() { return t('Rouge'); } },
+  { id: 'rose', get label() { return t('Rose'); } },
 ];
 
 /** N° 34 : zoom de toute l'interface (utile en 1440p / 4K). */
@@ -59,9 +60,9 @@ export type Zoom = (typeof ZOOMS)[number];
 /** N° 34 : largeur minimale d'une jaquette dans la grille de la bibliothèque. */
 export type Density = 'compact' | 'normal' | 'large';
 export const DENSITIES: { id: Density; label: string; minWidth: number }[] = [
-  { id: 'compact', label: 'Compacte', minWidth: 160 },
-  { id: 'normal', label: 'Normale', minWidth: 200 },
-  { id: 'large', label: 'Grande', minWidth: 260 },
+  { id: 'compact', get label() { return t('Compacte'); }, minWidth: 160 },
+  { id: 'normal', get label() { return t('Normale'); }, minWidth: 200 },
+  { id: 'large', get label() { return t('Grande'); }, minWidth: 260 },
 ];
 
 /** Nombre de colonnes de la grille (au moins 2) pour une largeur et une densité. */
@@ -73,9 +74,9 @@ export function gridColumns(width: number, density: Density): number {
 /** N° 33 : intensité des animations (Réduites/Aucune s'ajoutent au réglage « réduire les animations » de Windows). */
 export type Motion = 'full' | 'reduced' | 'none';
 export const MOTIONS: { id: Motion; label: string }[] = [
-  { id: 'full', label: 'Complètes' },
-  { id: 'reduced', label: 'Réduites' },
-  { id: 'none', label: 'Aucune' },
+  { id: 'full', get label() { return t('Complètes'); } },
+  { id: 'reduced', get label() { return t('Réduites'); } },
+  { id: 'none', get label() { return t('Aucune'); } },
 ];
 
 export interface Appearance {
@@ -98,9 +99,9 @@ export interface Appearance {
 
 /** N° 39 : choix proposés dans la section Apparence (Windows 11 22H2+ seulement). */
 export const GLASSES: { id: GlassMaterial; label: string }[] = [
-  { id: 'off', label: 'Désactivé' },
-  { id: 'mica', label: 'Mica' },
-  { id: 'acrylic', label: 'Acrylique' },
+  { id: 'off', get label() { return t('Désactivé'); } },
+  { id: 'mica', get label() { return t('Mica'); } },
+  { id: 'acrylic', get label() { return t('Acrylique'); } },
 ];
 
 export const APPEARANCE_KEY = 'steammm.appearance';

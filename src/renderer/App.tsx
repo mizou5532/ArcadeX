@@ -9,6 +9,7 @@ import { Toasts } from './components/Toasts';
 import { useFriendsSync, useLibrary, useLibrarySync, useSettings } from './hooks';
 import { api } from './bridge';
 import { LanguageProvider } from './i18n';
+import { onLanguageChange } from '@shared/i18n';
 import { emitToast } from './toast';
 import { CustomArtHost } from './components/CustomArtModal';
 import { rememberScroll, scrollTarget } from './scroll-memory';
@@ -182,6 +183,8 @@ export function Shell() {
 }
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+// Les données affichées (genres, descriptions, actus) dépendent de la langue : on les redemande.
+onLanguageChange(() => void queryClient.invalidateQueries());
 
 export default function App() {
   return (

@@ -6,6 +6,7 @@ import type { FriendEvent, FriendsOverview, Game } from '@shared/types';
 import { friendPath, gamePath } from '../hooks';
 import { imageSrc } from '../image-src';
 import { FriendAvatar } from './FriendsButton';
+import { t } from '@shared/i18n';
 
 /** « Il y a 3 h », « Il y a 2 j » (à partir de formatSeenAgo). */
 export function timeAgo(iso: string, now = new Date()): string {
@@ -16,11 +17,11 @@ export function timeAgo(iso: string, now = new Date()): string {
 function eventText(e: FriendEvent): { before: string; after: string } {
   switch (e.kind) {
     case 'new-game':
-      return { before: 'a ajouté', after: 'à sa bibliothèque' };
+      return { before: t('a ajouté'), after: t('à sa bibliothèque') };
     case 'first-play':
-      return { before: 'a lancé', after: 'pour la première fois' };
+      return { before: t('a lancé'), after: t('pour la première fois') };
     default:
-      return { before: `a joué ${formatPlaytime(e.minutes ?? 0)} à`, after: '' };
+      return { before: t('a joué {time} à', { time: formatPlaytime(e.minutes ?? 0) }), after: '' };
   }
 }
 
@@ -33,7 +34,7 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
   const max = limit ?? (expanded ? events.length : 15);
   const shown = events.slice(0, max);
   if (events.length === 0) {
-    return <p className="m-0 text-sm text-subtle">Rien de neuf pour l&apos;instant : l&apos;activité apparaît après un jour ou deux, une fois les jeux de tes amis relevés deux fois.</p>;
+    return <p className="m-0 text-sm text-subtle">{t("Rien de neuf pour l'instant : l'activité apparaît après un jour ou deux, une fois les jeux de tes amis relevés deux fois.")}</p>;
   }
   return (
     <div className="flex flex-col gap-2">
@@ -41,7 +42,7 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
         {shown.map((e, i) => {
           const f = byId.get(e.friendId)!;
           const mine = owned.get(e.appId);
-          const t = eventText(e);
+          const ev = eventText(e);
           const game = mine ? (
             <Link to={gamePath(mine.id)} className="font-semibold text-text hover:underline">
               {e.name}
@@ -51,7 +52,7 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
           );
           return (
             <li key={`${e.friendId}-${e.kind}-${e.appId}-${e.at}-${i}`} className="flex items-center gap-3 rounded-[16px] border border-fg/[.06] bg-surface p-3">
-              <Link to={friendPath(f.steamId)} aria-label={`Profil de ${f.name}`}>
+              <Link to={friendPath(f.steamId)} aria-label={t('Profil de {name}', { name: f.name })}>
                 <FriendAvatar name={f.name} url={f.avatarUrl} size={36} />
               </Link>
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -59,8 +60,8 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
                   <Link to={friendPath(f.steamId)} className="font-semibold text-text hover:underline">
                     {f.name}
                   </Link>{' '}
-                  {t.before} {game}
-                  {t.after ? ` ${t.after}` : ''}
+                  {ev.before} {game}
+                  {ev.after ? ` ${ev.after}` : ''}
                 </p>
                 <span className="text-xs text-subtle">{timeAgo(e.at)}</span>
               </div>
@@ -77,7 +78,7 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
       </ul>
       {limit === undefined && !expanded && events.length > max && (
         <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
-          Voir les {events.length - max} autres
+          {t('Voir les {n} autres', { n: events.length - max })}
         </button>
       )}
     </div>

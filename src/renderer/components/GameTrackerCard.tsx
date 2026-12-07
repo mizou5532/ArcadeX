@@ -4,6 +4,7 @@ import { GAME_STATUSES, GAME_STATUS_LABELS } from '@shared/library';
 import type { Game, GameStatus } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
+import { plural, t } from '@shared/i18n';
 
 /**
  * N° 40 : suivi personnel d'un jeu sur sa fiche (statut À jouer / En cours / Terminé / 100 % /
@@ -37,19 +38,19 @@ export function GameTrackerCard({ game }: { game: Game }) {
 
   return (
     <aside
-      aria-label="Mon suivi"
+      aria-label={t('Mon suivi')}
       className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 font-display text-2xl font-extrabold">Mon suivi</h2>
-        <div className="flex items-center gap-0.5" role="group" aria-label="Note personnelle">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Mon suivi')}</h2>
+        <div className="flex items-center gap-0.5" role="group" aria-label={t('Note personnelle')}>
           {[1, 2, 3, 4, 5].map((n) => {
             const filled = (rating ?? 0) >= n;
             return (
               <button
                 key={n}
                 type="button"
-                aria-label={`${n} étoile${n > 1 ? 's' : ''}`}
+                aria-label={plural(n, '{n} étoile', '{n} étoiles')}
                 aria-pressed={rating === n}
                 onClick={() => toggleRating(n)}
                 className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110 ${
@@ -63,7 +64,7 @@ export function GameTrackerCard({ game }: { game: Game }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Statut du jeu">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Statut du jeu')}>
         {GAME_STATUSES.map((st) => {
           const active = status === st;
           return (

@@ -21,6 +21,7 @@ import { gamePath, useFriendLinks, useLibrary, useSetFriendLinks } from '../hook
 import { emitToast } from '../toast';
 import { PlatformIcon } from './PlatformBadge';
 import { MUTED, ProfileCard } from './ProfileCard';
+import { t } from '@shared/i18n';
 
 /**
  * Amis multi-plateformes (spec 2026-12-06-amis-multiplateformes §5.2) : « Ses comptes » (identifiants à copier,
@@ -36,7 +37,7 @@ const what = (a: FriendAccount) => `${accountRule(a.platform).label} ${a.id}`;
 export function copyId(id: string): void {
   void Promise.resolve()
     .then(() => navigator.clipboard.writeText(id))
-    .then(() => emitToast('Identifiant copié'))
+    .then(() => emitToast(t('Identifiant copié')))
     .catch(() => emitToast('Copie impossible'));
 }
 
@@ -63,18 +64,18 @@ function AccountRow({ account, onRemove }: { account: FriendAccount; onRemove?: 
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-4 text-xs font-semibold">
-        <button type="button" aria-label={`Copier ${what(account)}`} onClick={() => copyId(account.id)} className="cursor-pointer text-accent hover:underline">
-          Copier
+        <button type="button" aria-label={t('Copier {what}', { what: what(account) })} onClick={() => copyId(account.id)} className="cursor-pointer text-accent hover:underline">
+          {t('Copier')}
         </button>
         {url && (
-          <a href={url} target="_blank" rel="noreferrer" aria-label={`Voir le profil ${what(account)}`} className="inline-flex items-center gap-1 text-accent hover:underline">
-            Voir le profil
+          <a href={url} target="_blank" rel="noreferrer" aria-label={t('Voir le profil {what}', { what: what(account) })} className="inline-flex items-center gap-1 text-accent hover:underline">
+            {t('Voir le profil')}
             <ExternalLink size={12} aria-hidden />
           </a>
         )}
         {onRemove && (
-          <button type="button" aria-label={`Retirer ${what(account)}`} onClick={onRemove} className="cursor-pointer text-subtle hover:text-text hover:underline">
-            Retirer
+          <button type="button" aria-label={t('Retirer {what}', { what: what(account) })} onClick={onRemove} className="cursor-pointer text-subtle hover:text-text hover:underline">
+            {t('Retirer')}
           </button>
         )}
       </span>
@@ -134,7 +135,7 @@ export function AccountForm({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (withName && !name.trim()) {
-      setError('Donne-lui un nom.');
+      setError(t('Donne-lui un nom.'));
       return;
     }
     const checked = checkAccount(platform, value);
@@ -154,14 +155,14 @@ export function AccountForm({
       <div className="flex flex-wrap items-end gap-3">
         {withName && (
           <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs font-semibold text-subtle">
-            Nom
+            {t('Nom')}
             <input
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 setError(null);
               }}
-              placeholder="Son prénom ou son pseudo"
+              placeholder={t('Son prénom ou son pseudo')}
               maxLength={MAX_NAME}
               autoComplete="off"
               autoFocus
@@ -170,7 +171,7 @@ export function AccountForm({
           </label>
         )}
         <label className="flex flex-col gap-1 text-xs font-semibold text-subtle">
-          Plateforme
+          {t('Plateforme')}
           <select
             value={platform}
             onChange={(e) => {
@@ -206,7 +207,7 @@ export function AccountForm({
           {submitLabel}
         </button>
         <button type="button" onClick={onCancel} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
-          Annuler
+          {t('Annuler')}
         </button>
       </div>
       <p id={hintId} className="m-0 text-xs text-subtle">
@@ -238,14 +239,14 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
 
   const add = async (a: FriendAccount): Promise<string | null> => {
     const owner = accountOwner(links, a);
-    if (owner && owner.id === person?.id) return 'Ce compte est déjà sur sa fiche.';
-    if (owner) return `Ce compte est déjà associé à ${owner.name}.`;
+    if (owner && owner.id === person?.id) return t('Ce compte est déjà sur sa fiche.');
+    if (owner) return t('Ce compte est déjà associé à {name}.', { name: owner.name });
     const target = person ? { personId: person.id } : steam ? { steamId: steam.steamId, name: steam.name } : null;
-    if (!target) return 'Fiche introuvable.';
+    if (!target) return t('Fiche introuvable.');
     try {
       await save((cur) => addAccount(cur, target, a, new Date()));
     } catch {
-      return 'Impossible d’enregistrer ce compte. Réessaie.';
+      return t('Impossible d’enregistrer ce compte. Réessaie.');
     }
     setAdding(false);
     return null;
@@ -254,23 +255,23 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
   const remove = (a: FriendAccount) => {
     if (!person) return;
     const id = person.id;
-    save((cur) => removeAccount(cur, id, a)).catch(() => emitToast('Impossible de retirer ce compte. Réessaie.'));
+    save((cur) => removeAccount(cur, id, a)).catch(() => emitToast(t('Impossible de retirer ce compte. Réessaie.')));
   };
 
   return (
     <ProfileCard
-      title="Ses comptes"
+      title={t('Ses comptes')}
       aside={
         !adding && !full ? (
           <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
             <Plus size={15} aria-hidden />
-            Associer un compte
+            {t('Associer un compte')}
           </button>
         ) : undefined
       }
     >
       {accounts.length === 0 ? (
-        <p className={MUTED}>Aucun compte associé.</p>
+        <p className={MUTED}>{t('Aucun compte associé.')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {accounts.map((a) => (
@@ -278,10 +279,10 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
           ))}
         </ul>
       )}
-      {full && <p className={MUTED}>{MAX_ACCOUNTS} comptes au plus par ami.</p>}
-      {adding && <AccountForm taken={accounts.map((a) => a.platform)} submitLabel="Associer" onSubmit={add} onCancel={() => setAdding(false)} />}
+      {full && <p className={MUTED}>{t('{MAX_ACCOUNTS} comptes au plus par ami.', { MAX_ACCOUNTS })}</p>}
+      {adding && <AccountForm taken={accounts.map((a) => a.platform)} submitLabel={t('Associer')} onSubmit={add} onCancel={() => setAdding(false)} />}
       {!adding && accounts.length <= 1 && (
-        <p className={MUTED}>Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.</p>
+        <p className={MUTED}>{t('Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.')}</p>
       )}
     </ProfileCard>
   );
@@ -295,16 +296,16 @@ export function TogetherCard({ name, accounts, steamFriend }: { name: string; ac
   const games = useMemo(() => playTogether(myGames, shared), [myGames, shared]);
 
   return (
-    <ProfileCard title="Ensemble">
+    <ProfileCard title={t('Ensemble')}>
       {!library ? (
-        <p className={MUTED}>Chargement de ta bibliothèque…</p>
+        <p className={MUTED}>{t('Chargement de ta bibliothèque…')}</p>
       ) : shared.length === 0 ? (
-        <p className={MUTED}>Pas encore de plateforme en commun avec {name} : associe ses comptes pour voir où jouer ensemble.</p>
+        <p className={MUTED}>{t('Pas encore de plateforme en commun avec {name} : associe ses comptes pour voir où jouer ensemble.', { name })}</p>
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <p className="m-0 text-sm font-semibold text-text">Vous êtes tous les deux sur</p>
-            <ul aria-label="Plateformes en commun" className="m-0 flex list-none flex-wrap gap-2 p-0">
+            <p className="m-0 text-sm font-semibold text-text">{t('Vous êtes tous les deux sur')}</p>
+            <ul aria-label={t('Plateformes en commun')} className="m-0 flex list-none flex-wrap gap-2 p-0">
               {shared.map((p) => (
                 <li key={p} className="inline-flex items-center gap-2 rounded-full bg-fg/[.06] py-1 pl-1 pr-3 text-sm font-semibold text-text">
                   <PlatformTile platform={p} />
@@ -315,21 +316,21 @@ export function TogetherCard({ name, accounts, steamFriend }: { name: string; ac
           </div>
           {games.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <p className="m-0 text-sm font-semibold text-text">À lancer ensemble</p>
-              <ul aria-label="À lancer ensemble" className="m-0 flex list-none flex-col p-0">
+              <p className="m-0 text-sm font-semibold text-text">{t('À lancer ensemble')}</p>
+              <ul aria-label={t('À lancer ensemble')} className="m-0 flex list-none flex-col p-0">
                 {games.map((g) => (
                   <li key={g.id} className="flex items-center gap-3 border-t border-fg/[.06] py-2 first:border-t-0">
                     <PlatformTile platform={g.platform} />
                     <Link to={gamePath(g.id)} className="min-w-0 flex-1 truncate font-semibold text-text hover:underline">
                       {g.title}
                     </Link>
-                    <span className="shrink-0 text-xs text-subtle">{g.installed ? 'Installé' : 'Pas installé'}</span>
+                    <span className="shrink-0 text-xs text-subtle">{g.installed ? t('Installé') : t('Pas installé')}</span>
                   </li>
                 ))}
               </ul>
             </div>
           ) : (
-            <p className={MUTED}>Associe ses comptes des autres plateformes pour trouver des jeux à lancer ensemble.</p>
+            <p className={MUTED}>{t('Associe ses comptes des autres plateformes pour trouver des jeux à lancer ensemble.')}</p>
           )}
         </>
       )}

@@ -1,10 +1,11 @@
 import { formatBytes, formatLastPlayed, formatPlaytime } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
+import { locale, t } from '@shared/i18n';
 
 function shortLastPlayed(iso: string | null, playtime: number | null): string {
   const full = formatLastPlayed(iso, playtime);
-  if (full.startsWith('Joué ')) {
+  if (full.startsWith(t('Joué '))) {
     const rest = full.slice(5);
     return rest.charAt(0).toUpperCase() + rest.slice(1);
   }
@@ -36,38 +37,38 @@ export function StatTiles({ game }: { game: Game }) {
 
   // N° 19 : pour Epic, on n'affiche que les tuiles utiles (état, taille, version, note, temps si connu).
   if (!isSteam) {
-    const statusLabel = hasUpdate(game) ? 'Mise à jour' : game.installed ? 'Installé' : 'Non installé';
+    const statusLabel = hasUpdate(game) ? t('Mise à jour') : game.installed ? t('Installé') : t('Non installé');
     return (
       <div className="flex flex-wrap divide-x divide-fg/[.07] overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
         <div className={tileCls}>
-          <span className={labelCls}>ÉTAT</span>
+          <span className={labelCls}>{t('ÉTAT')}</span>
           <span className="text-lg font-bold text-text">{statusLabel}</span>
         </div>
 
         {game.sizeOnDisk != null && (
           <div className={tileCls}>
-            <span className={labelCls}>TAILLE</span>
+            <span className={labelCls}>{t('TAILLE')}</span>
             <span className="text-lg font-bold text-text">{formatBytes(game.sizeOnDisk)}</span>
           </div>
         )}
 
         {game.playtimeMinutes !== null && (
           <div className={tileCls}>
-            <span className={labelCls}>TEMPS DE JEU</span>
+            <span className={labelCls}>{t('TEMPS DE JEU')}</span>
             <span className="text-lg font-bold text-text">{playtime}</span>
           </div>
         )}
 
         {game.lastPlayed && (
           <div className={tileCls}>
-            <span className={labelCls}>DERNIÈRE SESSION</span>
+            <span className={labelCls}>{t('DERNIÈRE SESSION')}</span>
             <span className="text-lg font-bold text-text">{last}</span>
           </div>
         )}
 
         {game.version && (
           <div className={tileCls}>
-            <span className={labelCls}>VERSION</span>
+            <span className={labelCls}>{t('VERSION')}</span>
             <span className="max-w-[160px] truncate text-lg font-bold text-text" title={game.version}>
               {game.version}
             </span>
@@ -76,7 +77,7 @@ export function StatTiles({ game }: { game: Game }) {
 
         {critic != null && (
           <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
-            <span className={labelCls}>NOTE CRITIQUE</span>
+            <span className={labelCls}>{t('NOTE CRITIQUE')}</span>
             <span className="flex items-center gap-2 text-lg font-bold">
               <span
                 className="rounded-lg px-2 py-[1px] font-display font-extrabold"
@@ -95,17 +96,17 @@ export function StatTiles({ game }: { game: Game }) {
   return (
     <div className="flex flex-wrap divide-x divide-fg/[.07] overflow-hidden rounded-[18px] border border-fg/[.08] bg-surface/72 backdrop-blur-md">
       <div className={tileCls}>
-        <span className={labelCls}>DERNIÈRE SESSION</span>
+        <span className={labelCls}>{t('DERNIÈRE SESSION')}</span>
         <span className="text-lg font-bold text-text">{last}</span>
       </div>
 
       <div className={tileCls}>
-        <span className={labelCls}>TEMPS DE JEU</span>
+        <span className={labelCls}>{t('TEMPS DE JEU')}</span>
         <span className="text-lg font-bold text-text">{playtime}</span>
       </div>
 
       <div data-testid="stat-achievements" className={tileCls}>
-        <span className={labelCls}>SUCCÈS</span>
+        <span className={labelCls}>{t('SUCCÈS')}</span>
         {ach ? (
           <div className="flex items-center gap-3">
             <span className="text-lg font-bold text-text">
@@ -126,9 +127,9 @@ export function StatTiles({ game }: { game: Game }) {
       {game.meta?.steamReviews && (
         <div
           className={tileCls}
-          title={`${game.meta.steamReviews.total.toLocaleString('fr-FR')} avis sur Steam`}
+          title={t('{toLocaleString} avis sur Steam', { toLocaleString: game.meta.steamReviews.total.toLocaleString(locale()) })}
         >
-          <span className={labelCls}>AVIS STEAM</span>
+          <span className={labelCls}>{t('AVIS STEAM')}</span>
           <span className="flex items-center gap-2 text-lg font-bold">
             <span
               className="rounded-lg px-2 py-[1px] font-display font-extrabold"
@@ -143,7 +144,7 @@ export function StatTiles({ game }: { game: Game }) {
 
       {(critic != null || !game.meta?.steamReviews) && (
         <div className={tileCls} title={criticSource ? `Source : ${criticSource}` : undefined}>
-          <span className={labelCls}>NOTE CRITIQUE</span>
+          <span className={labelCls}>{t('NOTE CRITIQUE')}</span>
           {critic != null ? (
             <span className="flex items-center gap-2 text-lg font-bold">
               <span

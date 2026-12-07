@@ -1,3 +1,5 @@
+import { DEMO_EN } from './demo-en';
+import { getLanguage } from './i18n';
 import type { FriendEvent, FriendGameEntry, FriendOwnedGame, FriendPresence, FriendProfile, FriendProfileExtras, FriendsOverview, GameFriends, LinkedFriend } from './types';
 
 /** Amis factices du mode démo : tous les cas d'affichage (en jeu, en ligne, occupé, hors ligne, privé). */
@@ -125,7 +127,7 @@ export function demoFriendProfileExtras(id: string, myAppIds: readonly string[])
   if (!lib) return out;
   const mine = new Set(myAppIds);
   const played = [...lib.rows].filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]);
-  for (const [appId] of played.filter((r) => !mine.has(r[0])).slice(0, 15)) if (GENRES[appId]) out.genres[appId] = GENRES[appId];
+  for (const [appId] of played.filter((r) => !mine.has(r[0])).slice(0, 15)) if (GENRES[appId]) out.genres[appId] = getLanguage() === 'en' ? GENRES[appId].map((g) => DEMO_EN[g] ?? g) : GENRES[appId];
   for (const [appId, , , ach] of played.slice(0, 8)) out.achievements[appId] = ach ? { unlocked: ach[0], total: ach[1] } : null;
   return out;
 }

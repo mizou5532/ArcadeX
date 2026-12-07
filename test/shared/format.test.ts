@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLanguage } from '@shared/i18n';
 import { formatBytes, formatLastPlayed, formatPlaytime, isRecentlyPlayed } from '@shared/format';
 import { formatRefreshedAt, formatUpcomingFreeDate } from '@shared/format';
 
@@ -70,5 +71,27 @@ describe('formatUpcomingFreeDate (n° 84)', () => {
     expect(formatUpcomingFreeDate('2026-11-29T16:00:00', ref)).toBe('Gratuit dès demain');
     expect(formatUpcomingFreeDate('2026-12-03T16:00:00', ref)).toBe('Gratuit dès jeudi');
     expect(formatUpcomingFreeDate('2026-12-10T16:00:00', ref)).toBe('Gratuit dès le 10 décembre');
+  });
+});
+
+describe('formats en anglais', () => {
+  const now = new Date(2026, 11, 6, 15, 0);
+  afterEach(() => setLanguage('fr'));
+  it('écrit durées, tailles et dates relatives en anglais', () => {
+    setLanguage('en');
+    expect(formatPlaytime(35)).toBe('35 min');
+    expect(formatPlaytime(2406).replace(/\s/g, ' ')).toBe('40.1 h');
+    expect(formatBytes(1536 * 1024 * 1024).replace(/\s/g, ' ')).toBe('1.5 GB');
+    expect(formatLastPlayed(null, 0, now)).toBe('Never played');
+    expect(formatLastPlayed(new Date(2026, 11, 6, 9).toISOString(), 10, now)).toBe('Played today');
+    expect(formatLastPlayed(new Date(2026, 11, 5, 9).toISOString(), 10, now)).toBe('Played yesterday');
+    expect(formatLastPlayed(new Date(2026, 11, 3, 9).toISOString(), 10, now)).toBe('Played 3 days ago');
+    expect(formatLastPlayed(new Date(2026, 2, 3, 9).toISOString(), 10, now)).toBe('Played in March');
+    expect(formatLastPlayed(new Date(2025, 2, 3, 9).toISOString(), 10, now)).toBe('Played in March 2025');
+    expect(formatRefreshedAt(null, now)).toBe('Never refreshed');
+    expect(formatRefreshedAt(new Date(2026, 11, 6, 14, 57).toISOString(), now)).toBe('Refreshed 3 min ago');
+    expect(formatRefreshedAt(new Date(2026, 11, 1, 14).toISOString(), now)).toBe('Refreshed on December 1');
+    expect(formatUpcomingFreeDate(new Date(2026, 11, 7, 17).toISOString(), now)).toBe('Free from tomorrow');
+    expect(formatUpcomingFreeDate(new Date(2026, 11, 20, 17).toISOString(), now)).toBe('Free from December 20');
   });
 });

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from '@shared/i18n';
 
 /**
  * N° 57 : blocs de la page Stats : affichés ou masqués, dans l'ordre choisi. `wide` = toute la
@@ -12,22 +13,22 @@ export interface StatsBlockInfo { id: StatsBlockId; label: string; wide: boolean
 
 /** Ordre par défaut. Les blocs des n° 58 à 66 s'ajoutent ici au fur et à mesure. */
 export const STATS_BLOCKS: StatsBlockInfo[] = [
-  { id: 'kpis', label: 'Chiffres clés', wide: true },
-  { id: 'calendar', label: 'Calendrier d’activité', wide: true },
-  { id: 'habits', label: 'Tes habitudes', wide: true },
-  { id: 'compare', label: 'Comparer deux périodes', wide: true },
-  { id: 'platforms', label: 'Heures par plateforme', wide: false },
-  { id: 'genres', label: 'Heures par genre', wide: false },
-  { id: 'top', label: 'Tes 10 jeux les plus joués', wide: false },
-  { id: 'years', label: 'Jeux par année de dernière session', wide: false },
-  { id: 'library', label: 'Ta bibliothèque en chiffres', wide: true },
-  { id: 'achievements', label: 'Succès', wide: true },
-  { id: 'backlog', label: 'Backlog', wide: false },
-  { id: 'money', label: 'Argent', wide: false },
-  { id: 'fun', label: 'Stats loufoques', wide: true },
+  { id: 'kpis', get label() { return t('Chiffres clés'); }, wide: true },
+  { id: 'calendar', get label() { return t('Calendrier d’activité'); }, wide: true },
+  { id: 'habits', get label() { return t('Tes habitudes'); }, wide: true },
+  { id: 'compare', get label() { return t('Comparer deux périodes'); }, wide: true },
+  { id: 'platforms', get label() { return t('Heures par plateforme'); }, wide: false },
+  { id: 'genres', get label() { return t('Heures par genre'); }, wide: false },
+  { id: 'top', get label() { return t('Tes 10 jeux les plus joués'); }, wide: false },
+  { id: 'years', get label() { return t('Jeux par année de dernière session'); }, wide: false },
+  { id: 'library', get label() { return t('Ta bibliothèque en chiffres'); }, wide: true },
+  { id: 'achievements', get label() { return t('Succès'); }, wide: true },
+  { id: 'backlog', get label() { return t('Backlog'); }, wide: false },
+  { id: 'money', get label() { return t('Argent'); }, wide: false },
+  { id: 'fun', get label() { return t('Stats loufoques'); }, wide: true },
   { id: 'badges', label: 'Badges ArcadeX', wide: true },
-  { id: 'scatter', label: 'Note critique vs temps de jeu', wide: true },
-  { id: 'storage', label: 'Stockage', wide: true },
+  { id: 'scatter', get label() { return t('Note critique vs temps de jeu'); }, wide: true },
+  { id: 'storage', get label() { return t('Stockage'); }, wide: true },
 ];
 
 export interface StatsBlockPref { id: StatsBlockId; visible: boolean }

@@ -7,6 +7,7 @@ import { api } from '../bridge';
 import { openArtEditor } from '../art-editor';
 import { gamePath, useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
+import { t } from '@shared/i18n';
 
 export interface GameMenuProps {
   game: Game;
@@ -86,7 +87,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
     <div
       ref={menuRef}
       role="menu"
-      aria-label={`Options pour ${game.title}`}
+      aria-label={t('Options pour {title}', { title: game.title })}
       style={{ left, top }}
       className="fixed z-50 w-[248px] rounded-[16px] border border-fg/10 bg-popover/97 p-1.5 shadow-[0_24px_64px_rgba(0,0,0,.65)] backdrop-blur-xl"
     >
@@ -101,7 +102,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           className={btnCls}
         >
           <BookOpen size={15} className="text-subtle" aria-hidden />
-          Ouvrir la fiche
+          {t('Ouvrir la fiche')}
         </button>
       )}
 
@@ -111,7 +112,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           className={game.favorite ? 'fill-accent text-accent' : 'text-subtle'}
           aria-hidden
         />
-        {game.favorite ? 'Retirer des favoris' : 'Favori'}
+        {game.favorite ? t('Retirer des favoris') : t('Favori')}
       </button>
 
       <button type="button" role="menuitem" onClick={toggleHidden} className={btnCls}>
@@ -120,7 +121,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
         ) : (
           <EyeOff size={15} className="text-subtle" aria-hidden />
         )}
-        {game.hidden ? 'Afficher à nouveau' : 'Masquer ce jeu'}
+        {game.hidden ? t('Afficher à nouveau') : t('Masquer ce jeu')}
       </button>
 
       <button
@@ -133,13 +134,13 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
         className={btnCls}
       >
         <ImageIcon size={15} className="text-subtle" aria-hidden />
-        Personnaliser les images…
+        {t('Personnaliser les images…')}
       </button>
 
       <div className="my-1.5 h-px bg-fg/[.08]" />
 
       <div className="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-muted">
-        Collections
+        {t('Collections')}
       </div>
 
       {allCollections.map((name) => {
@@ -166,15 +167,15 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           <input
             ref={inputRef}
             type="text"
-            aria-label="Nom de la collection"
-            placeholder="Nom…"
+            aria-label={t('Nom de la collection')}
+            placeholder={t('Nom…')}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-bg px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
           />
           <button
             type="submit"
-            aria-label="Créer la collection"
+            aria-label={t('Créer la collection')}
             className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-accent text-on-accent"
           >
             <Plus size={16} aria-hidden />
@@ -183,7 +184,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
       ) : (
         <button type="button" role="menuitem" onClick={() => setCreating(true)} className={btnCls}>
           <FolderPlus size={15} className="text-subtle" aria-hidden />
-          Nouvelle collection…
+          {t('Nouvelle collection…')}
         </button>
       )}
 
@@ -200,7 +201,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           className={btnCls}
         >
           <FolderOpen size={15} className="text-subtle" aria-hidden />
-          Ouvrir le dossier
+          {t('Ouvrir le dossier')}
         </button>
       )}
 
@@ -215,7 +216,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           className={btnCls}
         >
           <ExternalLink size={15} className="text-subtle" aria-hidden />
-          Voir sur la boutique
+          {t('Voir sur la boutique')}
         </button>
       )}
 
@@ -235,7 +236,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
           className={btnCls}
         >
           <Trash2 size={15} className={confirmRemove ? 'text-red-400' : 'text-subtle'} aria-hidden />
-          {confirmRemove ? 'Confirmer le retrait' : 'Retirer de la bibliothèque'}
+          {confirmRemove ? t('Confirmer le retrait') : t('Retirer de la bibliothèque')}
         </button>
       )}
     </div>

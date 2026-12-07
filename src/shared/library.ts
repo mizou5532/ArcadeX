@@ -1,5 +1,6 @@
 import { comparePlatforms, PLATFORMS, platformName } from './platforms';
 import type { CollectionInfo, CollectionStyles, Game, Platform } from './types';
+import { t } from './i18n';
 
 export type SortKey = 'recent' | 'playtime' | 'name' | 'critic' | 'reviews' | 'release' | 'achievements' | 'size' | 'friends';
 /** Amis Steam (spec friends-hub §1.3) : popularité de chaque jeu chez les amis (id du jeu → score, > 0). */
@@ -300,15 +301,15 @@ export function paletteSearch(games: Game[], q: string, max = 12): PaletteMatch[
     if (seen.has(game.id)) continue;
     const m = game.meta;
     let reason: string | undefined;
-    if (hit(m?.developer)) reason = `Studio : ${m!.developer}`;
-    else if (hit(m?.publisher)) reason = `Éditeur : ${m!.publisher}`;
+    if (hit(m?.developer)) reason = t('Studio : {developer}', { developer: m!.developer ?? '' });
+    else if (hit(m?.publisher)) reason = t('Éditeur : {publisher}', { publisher: m!.publisher ?? '' });
     else {
       const genre = m?.genres.find(hit);
       const tag = genre ? undefined : m?.tags.find(hit);
       const col = genre || tag ? undefined : game.collections.find(hit);
-      if (genre) reason = `Genre : ${genre}`;
-      else if (tag) reason = `Catégorie : ${tag}`;
-      else if (col) reason = `Collection : ${col}`;
+      if (genre) reason = t('Genre : {genre}', { genre });
+      else if (tag) reason = t('Catégorie : {tag}', { tag });
+      else if (col) reason = t('Collection : {col}', { col });
     }
     if (reason) {
       out.push({ game, reason });
@@ -324,11 +325,11 @@ export function paletteSearch(games: Game[], q: string, max = 12): PaletteMatch[
  */
 export const GAME_STATUSES = ['backlog', 'playing', 'completed', '100%', 'abandoned'] as const;
 export const GAME_STATUS_LABELS: Record<(typeof GAME_STATUSES)[number], string> = {
-  backlog: 'À jouer',
-  playing: 'En cours',
-  completed: 'Terminé',
+  get backlog() { return t('À jouer'); },
+  get playing() { return t('En cours'); },
+  get completed() { return t('Terminé'); },
   '100%': '100 %',
-  abandoned: 'Abandonné',
+  get abandoned() { return t('Abandonné'); },
 };
 
 export type GameState = 'installed' | 'notInstalled' | 'favorites' | 'updates' | 'neverPlayed' | 'friendsPlayed' | 'macCompatible' | 'localCoop' | (typeof GAME_STATUSES)[number];
@@ -488,9 +489,9 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
 
   if (by === 'status') {
     for (const g of games) {
-      if (hasUpdate(g)) push('updates', 'Mises à jour disponibles', g);
-      else if (g.installed) push('installed', 'Installés', g);
-      else push('notInstalled', 'Non installés', g);
+      if (hasUpdate(g)) push('updates', t('Mises à jour disponibles'), g);
+      else if (g.installed) push('installed', t('Installés'), g);
+      else push('notInstalled', t('Non installés'), g);
     }
     return ['updates', 'installed', 'notInstalled']
       .filter((k) => map.has(k))
@@ -500,7 +501,7 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
   if (by === 'genre') {
     for (const g of games) {
       const genre = g.meta?.genres[0];
-      push(genre ?? '__none__', genre ?? 'Sans genre', g);
+      push(genre ?? '__none__', genre ?? t('Sans genre'), g);
     }
     return [...map.entries()]
       .sort(([ka, a], [kb, b]) => {
@@ -514,7 +515,7 @@ export function groupGames(games: Game[], by: GroupBy): GameGroup[] {
   if (by === 'year') {
     for (const g of games) {
       const y = g.meta?.releaseYear;
-      push(y ? String(y) : '__none__', y ? String(y) : 'Année inconnue', g);
+      push(y ? String(y) : '__none__', y ? String(y) : t('Année inconnue'), g);
     }
     return [...map.entries()]
       .sort(([ka], [kb]) => {

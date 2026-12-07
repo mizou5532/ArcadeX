@@ -1,4 +1,5 @@
 import type { FriendGameEntry, FriendPresence, FriendStatus, PresenceGroup } from './types';
+import { t } from './i18n';
 
 /** Champs utiles d'un joueur renvoyé par `ISteamUser/GetPlayerSummaries/v2`. */
 export interface RawSummary {
@@ -71,9 +72,9 @@ export function groupFriends(list: readonly FriendPresence[]): Record<PresenceGr
 /** Libellé du bouton Amis : « 3 en jeu », sinon « 5 en ligne », sinon null (icône seule). */
 export function friendsPillLabel(list: readonly FriendPresence[]): string | null {
   const inGame = list.filter((f) => f.status === 'ingame').length;
-  if (inGame > 0) return `${inGame} en jeu`;
+  if (inGame > 0) return t('{inGame} en jeu', { inGame });
   const online = list.filter((f) => f.status !== 'offline').length;
-  return online > 0 ? `${online} en ligne` : null;
+  return online > 0 ? t('{online} en ligne', { online }) : null;
 }
 
 function minutesSince(iso: string | undefined, now: Date): number | null {
@@ -85,18 +86,18 @@ function minutesSince(iso: string | undefined, now: Date): number | null {
 export function formatSeenAgo(iso: string | undefined, now: Date = new Date()): string {
   const min = minutesSince(iso, now);
   if (min === null) return '';
-  if (min < 1) return "Vu à l'instant";
-  if (min < 60) return `Vu il y a ${min} min`;
+  if (min < 1) return t("Vu à l'instant");
+  if (min < 60) return t('Vu il y a {min} min', { min });
   const h = Math.floor(min / 60);
-  if (h < 24) return `Vu il y a ${h} h`;
-  return `Vu il y a ${Math.floor(h / 24)} j`;
+  if (h < 24) return t('Vu il y a {h} h', { h });
+  return t('Vu il y a {d} j', { d: Math.floor(h / 24) });
 }
 
 export function formatInGameFor(iso: string | undefined, now: Date = new Date()): string {
   const min = minutesSince(iso, now);
   if (min === null) return '';
-  if (min < 60) return `depuis ${min} min`;
-  return `depuis ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+  if (min < 60) return t('depuis {min} min', { min });
+  return t('depuis {h} h {mm}', { h: Math.floor(min / 60), mm: String(min % 60).padStart(2, '0') });
 }
 
 /** Amis qui ont un jeu : temps de jeu décroissant, jamais lancé à la fin, puis par nom. */

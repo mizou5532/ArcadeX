@@ -4,6 +4,7 @@ import {
   type GroupPreferences,
   type GroupPriority,
 } from '@shared/game-groups';
+import { t } from '@shared/i18n';
 
 /**
  * Préférences réactives du regroupement des doublons et éditions (localStorage).
@@ -12,10 +13,10 @@ import {
 export const GAME_GROUPING_KEY = 'steammm.gameGrouping';
 
 export const GROUP_PRIORITIES: { id: GroupPriority; label: string; hint: string }[] = [
-  { id: 'mostPlayed', label: 'La plus jouée', hint: 'Met en avant la plateforme / version où tu as le plus d’heures' },
-  { id: 'installed', label: 'Installée', hint: 'Privilégie la version déjà installée sur ce PC' },
-  { id: 'steam', label: 'Steam', hint: 'Privilégie Steam quand le jeu est sur plusieurs plateformes' },
-  { id: 'epic', label: 'Epic Games', hint: 'Privilégie Epic Games quand le jeu est sur plusieurs plateformes' },
+  { id: 'mostPlayed', get label() { return t('La plus jouée'); }, get hint() { return t('Met en avant la plateforme / version où tu as le plus d’heures'); } },
+  { id: 'installed', get label() { return t('Installée'); }, get hint() { return t('Privilégie la version déjà installée sur ce PC'); } },
+  { id: 'steam', label: 'Steam', get hint() { return t('Privilégie Steam quand le jeu est sur plusieurs plateformes'); } },
+  { id: 'epic', label: 'Epic Games', get hint() { return t('Privilégie Epic Games quand le jeu est sur plusieurs plateformes'); } },
 ];
 
 const PRIORITIES: readonly GroupPriority[] = ['mostPlayed', 'installed', 'steam', 'epic'];

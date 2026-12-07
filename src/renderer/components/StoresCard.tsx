@@ -7,6 +7,7 @@ import { api } from '../bridge';
 import { useStoreStatus, useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
 import { PlatformIcon } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 const BTN = 'ghost inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-fg/15 px-4 text-sm font-semibold text-text disabled:opacity-60';
 const PRIMARY = 'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent disabled:opacity-60';
@@ -17,11 +18,11 @@ const MAX_TITLE = 200;
 
 /** Ligne d'état d'une plateforme : nombre de jeux, ou pourquoi il n'y en a pas. */
 export function storeStatusText(s: StoreStatus, computer: string): string {
-  if (!s.enabled) return 'Désactivé';
+  if (!s.enabled) return t('Désactivé');
   if (s.error) return s.error;
-  if (s.games > 0) return s.games === 1 ? '1 jeu' : `${s.games} jeux`;
-  if (s.platform === 'manual') return 'Aucun jeu ajouté';
-  return s.detected ? 'Aucun jeu installé' : `Non détecté sur ${computer}`;
+  if (s.games > 0) return s.games === 1 ? t('1 jeu') : t('{games} jeux', { games: s.games });
+  if (s.platform === 'manual') return t('Aucun jeu ajouté');
+  return s.detected ? t('Aucun jeu installé') : t('Non détecté sur {computer}', { computer });
 }
 
 /**
@@ -37,7 +38,7 @@ export function StoresCard() {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState<{ path: string; title: string } | null>(null);
   const isMac = api.platform() === 'darwin';
-  const computer = isMac ? 'ce Mac' : 'ce PC';
+  const computer = isMac ? t('ce Mac') : t('ce PC');
 
   const toggle = async (s: StoreStatus) => {
     // Une plateforme à la fois : chaque changement relit la bibliothèque.
@@ -71,7 +72,7 @@ export function StoresCard() {
     try {
       await api.addManualGame({ title, path: form.path });
       setForm(null);
-      toast(`« ${title} » a été ajouté à ta bibliothèque.`);
+      toast(t('« {title} » a été ajouté à ta bibliothèque.', { title }));
       void client.invalidateQueries({ queryKey: ['stores'] });
     } catch (err) {
       toast(actionErrorMessage(err));
@@ -84,16 +85,15 @@ export function StoresCard() {
     <section aria-labelledby="stores-title" className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
       <div className="flex flex-col gap-1">
         <h2 id="stores-title" className="m-0 font-display text-xl font-extrabold">
-          Autres plateformes
+          {t('Autres plateformes')}
         </h2>
         <p className="m-0 text-xs leading-relaxed text-subtle">
-          Les jeux installés par les autres lanceurs sont trouvés sur {computer}, sans connexion à un compte. Coupe une plateforme pour masquer ses jeux de la
-          bibliothèque.
+          {t('Les jeux installés par les autres lanceurs sont trouvés sur {computer}, sans connexion à un compte. Coupe une plateforme pour masquer ses jeux de la bibliothèque.', { computer })}
         </p>
       </div>
 
       {!status ? (
-        <span className="text-sm text-subtle">Recherche des jeux sur {computer}…</span>
+        <span className="text-sm text-subtle">{t('Recherche des jeux sur {computer}…', { computer })}</span>
       ) : (
         <ul className="m-0 flex list-none flex-col divide-y divide-fg/[.06] p-0">
           {STORE_PLATFORMS.map((platform) => {
@@ -131,7 +131,7 @@ export function StoresCard() {
       {form ? (
         <form onSubmit={(e) => void add(e)} className="flex flex-col gap-2.5 rounded-[16px] bg-bg/60 p-4">
           <label htmlFor="manual-title" className="text-sm font-semibold text-text">
-            Nom du jeu
+            {t('Nom du jeu')}
           </label>
           <input
             id="manual-title"
@@ -147,21 +147,21 @@ export function StoresCard() {
           </span>
           <div className="flex flex-wrap gap-2.5">
             <button type="submit" disabled={adding || !form.title.trim()} className={PRIMARY}>
-              Ajouter
+              {t('Ajouter')}
             </button>
             <button type="button" disabled={adding} onClick={() => setForm(null)} className={BTN}>
-              Annuler
+              {t('Annuler')}
             </button>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs text-subtle">
-            Un jeu sans lanceur, d’un autre site ou un émulateur ? Choisis {isMac ? 'son application' : 'son programme ou son raccourci'}.
+            {t('Un jeu sans lanceur, d’un autre site ou un émulateur ? Choisis')}{' '} {isMac ? t('son application') : t('son programme ou son raccourci')}.
           </span>
           <button type="button" disabled={choosing} onClick={() => void choose()} className={BTN}>
             <FilePlus2 size={16} aria-hidden />
-            Ajouter un jeu…
+            {t('Ajouter un jeu…')}
           </button>
         </div>
       )}

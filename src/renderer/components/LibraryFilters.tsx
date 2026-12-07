@@ -7,6 +7,7 @@ import type { CollectionInfo, Platform } from '@shared/types';
 import { CollectionDot } from './CollectionsManager';
 import { loadPinnedCategories, loadViews, savePinnedCategories, saveViews, type SavedView } from '../library-query';
 import { Chip } from './Chip';
+import { t } from '@shared/i18n';
 
 const toggle = <T,>(list: T[], v: T): T[] => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -122,7 +123,7 @@ export function LibraryFilters({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2.5" role="toolbar" aria-label="Filtres">
+      <div className="flex flex-wrap items-center gap-2.5" role="toolbar" aria-label={t('Filtres')}>
         <Chip
           active={!showHidden && isEmptyQuery(query)}
           onClick={() => {
@@ -130,23 +131,23 @@ export function LibraryFilters({
             onChange({ ...EMPTY_QUERY });
           }}
         >
-          Tous
+          {t('Tous')}
         </Chip>
-        <Chip {...state('installed')}>Installés</Chip>
-        {(api.platform() === 'darwin' || query.states.includes('macCompatible')) && <Chip {...state('macCompatible')}>Jouable sur ce Mac</Chip>}
+        <Chip {...state('installed')}>{t('Installés')}</Chip>
+        {(api.platform() === 'darwin' || query.states.includes('macCompatible')) && <Chip {...state('macCompatible')}>{t('Jouable sur ce Mac')}</Chip>}
         {PLATFORMS.filter((p) => platforms.includes(p) || query.platforms.includes(p)).map((p) => (
           <Chip key={p} {...platform(p)}>
             {PLATFORM_INFO[p].short}
           </Chip>
         ))}
-        <Chip {...state('favorites')}>Favoris</Chip>
-        <Chip {...state('neverPlayed')}>Jamais lancés</Chip>
-        <Chip {...state('localCoop')}>Soirée entre amis</Chip>
-        {(friendsAvailable || query.states.includes('friendsPlayed')) && <Chip {...state('friendsPlayed')}>Joué par tes amis</Chip>}
-        {updatesCount > 0 && <Chip {...state('updates')}>Mises à jour ({updatesCount})</Chip>}
+        <Chip {...state('favorites')}>{t('Favoris')}</Chip>
+        <Chip {...state('neverPlayed')}>{t('Jamais lancés')}</Chip>
+        <Chip {...state('localCoop')}>{t('Soirée entre amis')}</Chip>
+        {(friendsAvailable || query.states.includes('friendsPlayed')) && <Chip {...state('friendsPlayed')}>{t('Joué par tes amis')}</Chip>}
+        {updatesCount > 0 && <Chip {...state('updates')}>{t('Mises à jour ({updatesCount})', { updatesCount })}</Chip>}
         {hiddenCount > 0 && onToggleHidden && (
           <Chip active={showHidden} onClick={onToggleHidden}>
-            Masqués ({hiddenCount})
+            {t('Masqués ({hiddenCount})', { hiddenCount })}
           </Chip>
         )}
         {visiblePinned.map((c) => (
@@ -160,7 +161,7 @@ export function LibraryFilters({
         ))}
         <span aria-hidden className="mx-1 h-6 w-px bg-fg/12" />
         <Dropdown
-          label="Suivi"
+          label={t('Suivi')}
           count={query.states.filter((s) => (GAME_STATUSES as readonly string[]).includes(s)).length}
         >
           {() =>
@@ -174,7 +175,7 @@ export function LibraryFilters({
             ))
           }
         </Dropdown>
-        <Dropdown label="Genres" count={query.categories.length}>
+        <Dropdown label={t('Genres')} count={query.categories.length}>
           {() =>
             categories.length ? (
               categories.map((c) => {
@@ -186,8 +187,8 @@ export function LibraryFilters({
                     </div>
                     <button
                       type="button"
-                      aria-label={isPinned ? `Désépingler ${c}` : `Épingler ${c}`}
-                      title={isPinned ? 'Retirer de la barre' : 'Épingler dans la barre'}
+                      aria-label={isPinned ? t('Désépingler {c}', { c }) : t('Épingler {c}', { c })}
+                      title={isPinned ? t('Retirer de la barre') : t('Épingler dans la barre')}
                       onClick={() => togglePin(c)}
                       className={`ghost flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors ${
                         isPinned ? 'text-accent' : 'text-subtle hover:text-text'
@@ -199,11 +200,11 @@ export function LibraryFilters({
                 );
               })
             ) : (
-              <p className="m-0 px-3 py-2 text-sm text-subtle">Aucun genre connu pour l'instant.</p>
+              <p className="m-0 px-3 py-2 text-sm text-subtle">{t("Aucun genre connu pour l'instant.")}</p>
             )
           }
         </Dropdown>
-        <Dropdown label="Collections" count={query.collections.length}>
+        <Dropdown label={t('Collections')} count={query.collections.length}>
           {(close) => (
             <>
               {collections.length ? (
@@ -217,7 +218,7 @@ export function LibraryFilters({
                   />
                 ))
               ) : (
-                <p className="m-0 px-3 py-2 text-sm text-subtle">Crée une collection depuis le menu « … » d'une jaquette ou avec « Sélectionner ».</p>
+                <p className="m-0 px-3 py-2 text-sm text-subtle">{t("Crée une collection depuis le menu « … » d'une jaquette ou avec « Sélectionner ».")}</p>
               )}
               <div className="my-1.5 h-px bg-fg/[.08]" />
               <button
@@ -229,12 +230,12 @@ export function LibraryFilters({
                 }}
                 className={ITEM}
               >
-                Gérer les collections…
+                {t('Gérer les collections…')}
               </button>
             </>
           )}
         </Dropdown>
-        <Dropdown label="Vues" count={0}>
+        <Dropdown label={t('Vues')} count={0}>
           {(close) => (
             <>
               {views.map((v) => (
@@ -253,7 +254,7 @@ export function LibraryFilters({
                   </button>
                   <button
                     type="button"
-                    aria-label={`Supprimer la vue ${v.name}`}
+                    aria-label={t('Supprimer la vue {name}', { name: v.name })}
                     onClick={() => storeViews(views.filter((x) => x.name !== v.name))}
                     className="ghost flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-subtle"
                   >
@@ -277,8 +278,8 @@ export function LibraryFilters({
                 >
                   <input
                     autoFocus
-                    aria-label="Nom de la vue"
-                    placeholder="Nom de la vue…"
+                    aria-label={t('Nom de la vue')}
+                    placeholder={t('Nom de la vue…')}
                     value={viewName}
                     onChange={(e) => setViewName(e.target.value)}
                     className="min-w-0 flex-1 rounded-lg border border-fg/15 bg-bg px-2.5 py-1.5 text-sm text-text outline-none focus:border-accent"
@@ -287,7 +288,7 @@ export function LibraryFilters({
               ) : (
                 <button type="button" role="menuitem" onClick={() => setNaming(true)} className={ITEM}>
                   <Bookmark size={14} className="text-accent" aria-hidden />
-                  Enregistrer cette vue…
+                  {t('Enregistrer cette vue…')}
                 </button>
               )}
             </>
@@ -297,8 +298,8 @@ export function LibraryFilters({
           <Search size={15} aria-hidden />
           <input
             type="search"
-            aria-label="Filtrer la bibliothèque"
-            placeholder="Filtrer…"
+            aria-label={t('Filtrer la bibliothèque')}
+            placeholder={t('Filtrer…')}
             value={query.text}
             onChange={(e) => set({ text: e.target.value })}
             className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted"
@@ -312,7 +313,7 @@ export function LibraryFilters({
               {c}
               <button
                 type="button"
-                aria-label={`Retirer le filtre ${c}`}
+                aria-label={t('Retirer le filtre {c}', { c })}
                 onClick={() => set({ [kind]: query[kind].filter((x) => x !== c) })}
                 className="ghost flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
               >

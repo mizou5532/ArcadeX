@@ -1,4 +1,5 @@
 import type { FriendsOverview, Game } from './types';
+import { t } from './i18n';
 
 /**
  * N° 78 : recommandations personnalisées sur l'Accueil (« Parce que tu as aimé … »).
@@ -34,7 +35,7 @@ export function buildRecommendations(
   limit = 10,
 ): RecommendationsResult {
   const visible = games.filter((g) => !g.hidden);
-  if (visible.length === 0) return { headline: 'Recommandé pour toi', items: [] };
+  if (visible.length === 0) return { headline: t('Recommandé pour toi'), items: [] };
 
   // 1. Jeux aimés (note 4-5★, favoris, ou très joués) pour le titre d'ancre et les genres favoris
   const ratedHigh = visible
@@ -92,9 +93,9 @@ export function buildRecommendations(
 
     let reason: string;
     if (anchor && sharedWithAnchor.length > 0) {
-      reason = `Proche de ${anchor.title} (${sharedWithAnchor.slice(0, 2).join(', ')})`;
+      reason = t('Proche de {title} ({join})', { title: anchor.title, join: sharedWithAnchor.slice(0, 2).join(', ') });
     } else {
-      reason = `Dans ton genre favori : ${matchedTop[0].label}`;
+      reason = t('Dans ton genre favori : {label}', { label: matchedTop[0].label });
     }
 
     out.push({
@@ -163,8 +164,8 @@ export function buildRecommendations(
       if (names.length === 0) continue;
       const reason =
         names.length === 1
-          ? `Joué par ${names[0]}`
-          : `Joué par ${names.length} amis (${names.slice(0, 2).join(', ')})`;
+          ? t('Joué par {names}', { names: names[0] })
+          : t('Joué par {length} amis ({join})', { length: names.length, join: names.slice(0, 2).join(', ') });
       const score = 45 + names.length * 30 + Math.min(30, Math.round(info.totalMinutes / 120));
       out.push({
         id: `friend:${appId}`,
@@ -181,6 +182,6 @@ export function buildRecommendations(
 
   out.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title, 'fr'));
   const items = out.slice(0, limit);
-  const headline = anchor ? `Parce que tu as aimé ${anchor.title}` : 'Recommandé pour toi';
+  const headline = anchor ? t('Parce que tu as aimé {title}', { title: anchor.title }) : t('Recommandé pour toi');
   return { headline, items };
 }

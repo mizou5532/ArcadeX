@@ -1,4 +1,5 @@
 import type { Game, Platform, StorePlatform, StoreStatus } from './types';
+import { t } from './i18n';
 
 /**
  * Registre partagé des plateformes (connecteurs) : un seul endroit pour les noms, couleurs,
@@ -25,27 +26,27 @@ export const PLATFORMS: readonly Platform[] = ['steam', 'epic', 'xbox', 'riot', 
 /** Plateformes lues sur ce PC (activables une à une dans les réglages). */
 export const STORE_PLATFORMS: readonly StorePlatform[] = ['xbox', 'riot', 'battlenet', 'ubisoft', 'ea', 'gog', 'amazon', 'rockstar', 'manual'];
 
-const local = (name: string, launcher: string | null, idLabel: string, p: StorePlatform): PlatformInfo => ({
-  name,
-  short: name,
+const local = (name: string | (() => string), launcher: string | null, idLabel: () => string, p: StorePlatform): PlatformInfo => ({
+  get name() { return typeof name === 'string' ? name : name(); },
+  get short() { return this.name; },
   launcher,
-  idLabel,
+  get idLabel() { return idLabel(); },
   color: `var(--${p})`,
   source: 'local',
 });
 
 export const PLATFORM_INFO: Readonly<Record<Platform, PlatformInfo>> = {
-  steam: { name: 'Steam', short: 'Steam', launcher: 'Steam', idLabel: 'AppID Steam', color: 'var(--steam)', source: 'account' },
-  epic: { name: 'Epic Games', short: 'Epic', launcher: 'Epic Games Launcher', idLabel: 'ID Epic', color: 'var(--epic)', source: 'account' },
-  xbox: local('Xbox', 'l’appli Xbox', 'Paquet Xbox', 'xbox'),
-  riot: local('Riot Games', 'Riot Client', 'Produit Riot', 'riot'),
-  battlenet: local('Battle.net', 'Battle.net', 'Code Battle.net', 'battlenet'),
-  ubisoft: local('Ubisoft Connect', 'Ubisoft Connect', 'ID Ubisoft', 'ubisoft'),
-  ea: local('EA app', 'EA app', 'ID EA', 'ea'),
-  gog: local('GOG', 'GOG Galaxy', 'ID GOG', 'gog'),
-  amazon: local('Amazon Games', 'Amazon Games', 'ID Amazon', 'amazon'),
-  rockstar: local('Rockstar Games', 'Rockstar Games Launcher', 'ID Rockstar', 'rockstar'),
-  manual: local('Ajout manuel', null, 'ID local', 'manual'),
+  steam: { name: 'Steam', short: 'Steam', launcher: 'Steam', get idLabel() { return t('AppID Steam'); }, color: 'var(--steam)', source: 'account' },
+  epic: { name: 'Epic Games', short: 'Epic', launcher: 'Epic Games Launcher', get idLabel() { return t('ID Epic'); }, color: 'var(--epic)', source: 'account' },
+  xbox: { ...local('Xbox', null, () => t('Paquet Xbox'), 'xbox'), get launcher() { return t('l’appli Xbox'); } },
+  riot: local('Riot Games', 'Riot Client', () => t('Produit Riot'), 'riot'),
+  battlenet: local('Battle.net', 'Battle.net', () => t('Code Battle.net'), 'battlenet'),
+  ubisoft: local('Ubisoft Connect', 'Ubisoft Connect', () => t('ID Ubisoft'), 'ubisoft'),
+  ea: local('EA app', 'EA app', () => t('ID EA'), 'ea'),
+  gog: local('GOG', 'GOG Galaxy', () => t('ID GOG'), 'gog'),
+  amazon: local('Amazon Games', 'Amazon Games', () => t('ID Amazon'), 'amazon'),
+  rockstar: local('Rockstar Games', 'Rockstar Games Launcher', () => t('ID Rockstar'), 'rockstar'),
+  manual: local(() => t('Ajout manuel'), null, () => t('ID local'), 'manual'),
 };
 
 export function isPlatform(v: unknown): v is Platform {
@@ -58,7 +59,7 @@ export function isStorePlatform(v: unknown): v is StorePlatform {
 
 /** Nom affiché ; « Autre » pour une valeur inconnue (cache abîmé ou plus ancien). */
 export function platformName(p: Platform): string {
-  return isPlatform(p) ? PLATFORM_INFO[p].name : 'Autre';
+  return isPlatform(p) ? PLATFORM_INFO[p].name : t('Autre');
 }
 
 export function platformColor(p: Platform): string {
@@ -73,17 +74,18 @@ export function platformRank(p: Platform): number {
 
 /** Bouton qui ouvre le lanceur du jeu (installation, page du jeu) ; null pour un jeu ajouté à la main. */
 export function openLauncherLabel(p: Platform): string | null {
-  if (p === 'epic') return 'Ouvrir le lanceur Epic';
+  if (p === 'epic') return t('Ouvrir le lanceur Epic');
   const launcher = isPlatform(p) ? PLATFORM_INFO[p].launcher : null;
-  return launcher ? `Ouvrir ${launcher}` : null;
+  return launcher ? t('Ouvrir {launcher}', { launcher }) : null;
 }
 
 /** Phrase de la fenêtre « Installer » quand l'installation passe par le lanceur de la plateforme. */
 export function installHint(p: Platform): string {
-  if (p === 'steam') return 'Steam est introuvable ici : la fenêtre d’installation de Steam va s’ouvrir.';
-  if (p === 'epic') return 'Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.';
-  const launcher = (isPlatform(p) && PLATFORM_INFO[p].launcher) || 'Le lanceur';
-  return `${launcher.charAt(0).toUpperCase()}${launcher.slice(1)} va s’ouvrir pour installer le jeu.`;
+  if (p === 'steam') return t('Steam est introuvable ici : la fenêtre d’installation de Steam va s’ouvrir.');
+  if (p === 'epic') return t('Le lanceur Epic va s’ouvrir pour choisir le dossier et lancer le téléchargement.');
+  const launcher = (isPlatform(p) && PLATFORM_INFO[p].launcher) || t('Le lanceur');
+  const s = t('{launcher} va s’ouvrir pour installer le jeu.', { launcher });
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 /** Comparateur stable et symétrique entre deux plateformes. */

@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoreStatus } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
 import { StoresCard } from '../../src/renderer/components/StoresCard';
-import { DEMO_MESSAGE, onToast } from '../../src/renderer/toast';
+import { demoMessage, onToast } from '../../src/renderer/toast';
 
 const STATUS: StoreStatus[] = [
   { platform: 'xbox', enabled: true, detected: true, games: 2 },
@@ -96,7 +96,7 @@ describe('Réglages › Autres plateformes', () => {
     setup();
     vi.spyOn(api, 'setStoreEnabled').mockRejectedValue(new Error('demo'));
     await userEvent.click(await screen.findByRole('switch', { name: 'Riot Games' }));
-    await waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+    await waitFor(() => expect(toasts).toEqual([demoMessage()]));
     expect(screen.getByRole('switch', { name: 'Riot Games' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch', { name: 'Riot Games' })).toBeEnabled();
   });
@@ -155,6 +155,6 @@ describe('Réglages › Autres plateformes', () => {
     setup();
     vi.spyOn(api, 'chooseManualGame').mockRejectedValue(new Error('demo'));
     await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un jeu…' }));
-    await waitFor(() => expect(toasts).toEqual([DEMO_MESSAGE]));
+    await waitFor(() => expect(toasts).toEqual([demoMessage()]));
   });
 });

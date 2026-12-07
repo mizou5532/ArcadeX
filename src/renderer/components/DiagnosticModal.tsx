@@ -19,21 +19,22 @@ import type {
 } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
+import { dateFormat, t } from '@shared/i18n';
 
 const CATEGORIES: { id: DiagnosticCategory; label: string }[] = [
   { id: 'lag', label: 'Lag / saccades' },
-  { id: 'controller', label: 'Manette / latence' },
+  { id: 'controller', get label() { return t('Manette / latence'); } },
   { id: 'display_audio', label: 'Image / audio' },
-  { id: 'launch', label: 'Jeu ne se lance pas' },
-  { id: 'network', label: 'Réseau / Sunshine' },
-  { id: 'other', label: 'Autre' },
+  { id: 'launch', get label() { return t('Jeu ne se lance pas'); } },
+  { id: 'network', get label() { return t('Réseau / Sunshine'); } },
+  { id: 'other', get label() { return t('Autre'); } },
 ];
 
 const CATEGORY_LABEL: Record<DiagnosticCategory, string> = Object.fromEntries(
   CATEGORIES.map((c) => [c.id, c.label]),
 ) as Record<DiagnosticCategory, string>;
 
-const dateFmt = new Intl.DateTimeFormat('fr-CA', {
+const dateFmt = () => dateFormat({
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
@@ -116,7 +117,7 @@ export function DiagnosticModal({
       const sample = getCurrentSample?.();
       const next = await api.startDiagnosticRecording(category, sample);
       onRecordingStateChange(next);
-      toast('Enregistrement du problème démarré — reproduis le souci puis arrête pour sauvegarder.');
+      toast(t('Enregistrement du problème démarré — reproduis le souci puis arrête pour sauvegarder.'));
       onClose();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
@@ -133,7 +134,7 @@ export function DiagnosticModal({
       setNote('');
       setLastSaved(report);
       setReports((prev) => [report, ...prev.filter((r) => r.id !== report.id)]);
-      toast('Rapport de diagnostic enregistré');
+      toast(t('Rapport de diagnostic enregistré'));
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     } finally {
@@ -152,7 +153,7 @@ export function DiagnosticModal({
       setNote('');
       setLastSaved(report);
       setReports((prev) => [report, ...prev.filter((r) => r.id !== report.id)]);
-      toast('Rapport instantané enregistré');
+      toast(t('Rapport instantané enregistré'));
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     } finally {
@@ -164,17 +165,17 @@ export function DiagnosticModal({
     try {
       await navigator.clipboard.writeText(report.summaryText);
       setCopiedId(report.id);
-      toast('Résumé du rapport copié (prêt à coller pour déboguer)');
+      toast(t('Résumé du rapport copié (prêt à coller pour déboguer)'));
       window.setTimeout(() => setCopiedId((cur) => (cur === report.id ? null : cur)), 2500);
     } catch {
-      toast('Impossible de copier dans le presse-papiers.');
+      toast(t('Impossible de copier dans le presse-papiers.'));
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       setReports(await api.deleteDiagnosticReport(id));
-      toast('Rapport supprimé');
+      toast(t('Rapport supprimé'));
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     }
@@ -188,7 +189,7 @@ export function DiagnosticModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Signaler un problème et diagnostics"
+      aria-label={t('Signaler un problème et diagnostics')}
       className="fixed inset-0 z-50 flex items-center justify-center bg-bg/85 p-6 backdrop-blur-md"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -204,16 +205,16 @@ export function DiagnosticModal({
               <AlertTriangle size={24} aria-hidden />
             </span>
             <div>
-              <h2 className="m-0 font-display text-2xl font-extrabold">Signaler un problème</h2>
+              <h2 className="m-0 font-display text-2xl font-extrabold">{t('Signaler un problème')}</h2>
               <p className="m-0 text-sm text-subtle">
-                Enregistre FPS, latence, résolution, CPU/GPU, manettes et journal Sunshine (sans aucun mot de passe ni clé API).
+                {t('Enregistre FPS, latence, résolution, CPU/GPU, manettes et journal Sunshine (sans aucun mot de passe ni clé API).')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={t('Fermer')}
             className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface-2 text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
           >
             <X size={20} />
@@ -225,15 +226,15 @@ export function DiagnosticModal({
           <div className="flex items-center gap-3 rounded-2xl border border-recent/40 bg-recent/15 px-4 py-3 text-sm font-semibold text-recent">
             <CheckCircle2 size={18} className="shrink-0" aria-hidden />
             <span>
-              Rapport sauvegardé ({lastSaved.fileName} · {lastSaved.durationSec > 0 ? `${lastSaved.durationSec} s` : 'instantané'}).
-              {tvMode && ' Tu pourras le copier sur le PC dans Réglages › Diagnostic & manette.'}
+              {t('Rapport sauvegardé ({fileName} ·', { fileName: lastSaved.fileName })}{' '} {lastSaved.durationSec > 0 ? `${lastSaved.durationSec} s` : t('instantané')}).
+              {tvMode && t(' Tu pourras le copier sur le PC dans Réglages › Diagnostic & manette.')}
             </span>
           </div>
         )}
 
         {/* Catégorie du problème */}
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-subtle">Type de problème</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-subtle">{t('Type de problème')}</span>
           <div className="flex flex-wrap gap-2.5">
             {CATEGORIES.map((c) => {
               const active = category === c.id;
@@ -262,14 +263,14 @@ export function DiagnosticModal({
         {!tvMode && (
           <div className="flex flex-col gap-1.5">
             <label htmlFor="diag-note" className="text-xs font-bold uppercase tracking-wider text-subtle">
-              Description rapide (facultatif)
+              {t('Description rapide (facultatif)')}
             </label>
             <input
               id="diag-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Ex. : micro-saccades sur la télé quand je lance un jeu…"
+              placeholder={t('Ex. : micro-saccades sur la télé quand je lance un jeu…')}
               className="h-11 w-full rounded-xl border border-fg/12 bg-bg px-3.5 text-sm text-text outline-none placeholder:text-muted focus:border-accent"
             />
           </div>
@@ -287,7 +288,7 @@ export function DiagnosticModal({
               className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full bg-red-500 px-6 text-base font-extrabold text-on-danger outline-none transition-opacity hover:opacity-90 focus:ring-4 focus:ring-fg disabled:opacity-50"
             >
               <Square size={16} fill="currentColor" aria-hidden />
-              Arrêter et sauvegarder le rapport ({recordingState.sampleCount} relevés)
+              {t('Arrêter et sauvegarder le rapport ({sampleCount} relevés)', { sampleCount: recordingState.sampleCount })}
             </button>
           ) : (
             <>
@@ -300,7 +301,7 @@ export function DiagnosticModal({
                 className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full bg-accent px-6 text-base font-extrabold text-on-accent outline-none transition-transform hover:scale-[1.02] focus:ring-4 focus:ring-fg disabled:opacity-50"
               >
                 <Circle size={15} fill="currentColor" aria-hidden />
-                Démarrer l&apos;enregistrement
+                {t("Démarrer l'enregistrement")}
               </button>
               <button
                 type="button"
@@ -309,7 +310,7 @@ export function DiagnosticModal({
                 className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface-2/80 px-5 text-sm font-bold text-text outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent disabled:opacity-50"
               >
                 <Camera size={17} aria-hidden />
-                Capture instantanée
+                {t('Capture instantanée')}
               </button>
             </>
           )}
@@ -319,31 +320,31 @@ export function DiagnosticModal({
               onClick={onClose}
               className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface-2/60 px-5 text-sm font-bold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
             >
-              Fermer (○)
+              {t('Fermer (○)')}
             </button>
           )}
         </div>
 
         {/* Astuce Moonlight en jeu */}
         <div className="rounded-2xl border border-fg/10 bg-surface-2/50 px-4 py-3 text-xs leading-relaxed text-soft">
-          <strong className="text-text">Astuce pendant un jeu plein écran sur la télé :</strong> appuie sur{' '}
-          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> à la manette (ou{' '}
-          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">Ctrl + Alt + Maj + S</code> au clavier) pour afficher les stats réseau et décodage de <strong>Moonlight</strong> par-dessus le jeu.
+          <strong className="text-text">{t('Astuce pendant un jeu plein écran sur la télé :')}</strong> {' '}{t('appuie sur')}{' '}
+          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> {' '}{t('à la manette (ou')}{' '}
+          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">Ctrl + Alt + Maj + S</code> {' '}{t('au clavier) pour afficher les stats réseau et décodage de')}{' '} <strong>Moonlight</strong> {t('par-dessus le jeu.')}
         </div>
 
         {/* Historique des rapports : résumé TV ou gestion complète PC */}
         {tvMode ? (
           <div className="flex items-center justify-between gap-3 border-t border-fg/10 pt-3 text-sm text-subtle">
             <span>
-              <strong className="text-text">{reports.length}</strong> rapport{reports.length > 1 ? 's' : ''} sauvegardé{reports.length > 1 ? 's' : ''} sur le PC
+              <strong className="text-text">{reports.length}</strong> rapport{reports.length > 1 ? 's' : ''} {' '}{t('sauvegardé')}{reports.length > 1 ? 's' : ''} {' '}{t('sur le PC')}
             </span>
-            <span>Consultable sur PC dans Réglages › Diagnostic &amp; manette</span>
+            <span>{t('Consultable sur PC dans Réglages › Diagnostic & manette')}</span>
           </div>
         ) : (
           <div className="flex flex-col gap-2.5 border-t border-fg/10 pt-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-subtle">
-                Rapports enregistrés ({reports.length})
+                {t('Rapports enregistrés ({length})', { length: reports.length })}
               </span>
               <button
                 type="button"
@@ -351,12 +352,12 @@ export function DiagnosticModal({
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/12 px-3 py-1.5 text-xs font-semibold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
               >
                 <FolderOpen size={13} aria-hidden />
-                Ouvrir le dossier
+                {t('Ouvrir le dossier')}
               </button>
             </div>
 
             {reports.length === 0 ? (
-              <p className="m-0 py-3 text-sm text-subtle">Aucun rapport enregistré pour le moment.</p>
+              <p className="m-0 py-3 text-sm text-subtle">{t('Aucun rapport enregistré pour le moment.')}</p>
             ) : (
               <ul className="m-0 flex max-h-[240px] list-none flex-col gap-2 overflow-y-auto p-0 pr-1">
                 {reports.map((r) => (
@@ -368,7 +369,7 @@ export function DiagnosticModal({
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-text">
                         <span>{CATEGORY_LABEL[r.category] ?? r.category}</span>
                         <span className="text-xs font-medium text-subtle tabular-nums">
-                          {dateFmt.format(new Date(r.createdAt))} · {r.durationSec > 0 ? `${r.durationSec} s` : 'Instantané'}
+                          {dateFmt().format(new Date(r.createdAt))} · {r.durationSec > 0 ? `${r.durationSec} s` : t('Instantané')}
                         </span>
                       </div>
                       {r.note && <div className="truncate text-xs text-soft">{r.note}</div>}
@@ -380,11 +381,11 @@ export function DiagnosticModal({
                         className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full border border-fg/12 bg-surface px-3 text-xs font-semibold text-text outline-none hover:border-accent focus:ring-4 focus:ring-accent"
                       >
                         {copiedId === r.id ? <Check size={12} className="text-recent" /> : <Copy size={12} />}
-                        {copiedId === r.id ? 'Copié' : 'Copier'}
+                        {copiedId === r.id ? t('Copié') : t('Copier')}
                       </button>
                       <button
                         type="button"
-                        aria-label="Supprimer ce rapport"
+                        aria-label={t('Supprimer ce rapport')}
                         onClick={() => void handleDelete(r.id)}
                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-fg/12 bg-surface text-subtle outline-none hover:border-red-400/50 hover:text-red-400 focus:ring-4 focus:ring-accent"
                       >

@@ -6,18 +6,19 @@ import type { Game } from '@shared/types';
 import { ArtImage, titleGradient } from './ArtImage';
 import { primaryGameAction, type GameAction } from './GameCover';
 import { PlatformBadge } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 /** Colonnes du tableau en vue Liste (n° 17) : grille partagée entre l'en-tête et chaque ligne. */
 export const LIST_GRID_COLS =
   'grid-cols-[minmax(220px,1fr)_100px_150px_92px_72px_104px_136px]';
 
 const COLUMNS: { key: SortKey; label: string; align?: 'right' }[] = [
-  { key: 'name', label: 'Jeu' },
-  { key: 'playtime', label: 'Temps', align: 'right' },
-  { key: 'recent', label: 'Dernière session' },
-  { key: 'size', label: 'Taille', align: 'right' },
-  { key: 'critic', label: 'Note', align: 'right' },
-  { key: 'achievements', label: 'Succès', align: 'right' },
+  { key: 'name', get label() { return t('Jeu'); } },
+  { key: 'playtime', get label() { return t('Temps'); }, align: 'right' },
+  { key: 'recent', get label() { return t('Dernière session'); } },
+  { key: 'size', get label() { return t('Taille'); }, align: 'right' },
+  { key: 'critic', get label() { return t('Note'); }, align: 'right' },
+  { key: 'achievements', get label() { return t('Succès'); }, align: 'right' },
 ];
 
 function scoreStyle(score: number): { background: string; color: string } {
@@ -63,7 +64,7 @@ export function LibraryListHeader({
         );
       })}
       <div role="columnheader" className="text-right">
-        Action
+        {t('Action')}
       </div>
     </div>
   );
@@ -138,13 +139,13 @@ export function LibraryListRow({
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate font-semibold text-text">{game.title}</span>
-            {game.favorite && <Heart size={12} className="shrink-0 fill-accent text-accent" aria-label="Favori" />}
+            {game.favorite && <Heart size={12} className="shrink-0 fill-accent text-accent" aria-label={t('Favori')} />}
           </div>
           <div className="flex items-center gap-2 text-xs text-subtle">
             <PlatformBadge platform={game.platform} />
             {hasUpdate(game) && (
               <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
-                Mise à jour
+                {t('Mise à jour')}
               </span>
             )}
           </div>

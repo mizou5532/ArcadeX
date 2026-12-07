@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from '@shared/i18n';
 
 /**
  * N° 50 : disposition de la fiche de jeu. Chaque section peut être affichée ou masquée, déplacée
@@ -15,23 +16,23 @@ export interface DetailSectionInfo {
 }
 
 export const DETAIL_SECTIONS: DetailSectionInfo[] = [
-  { id: 'about', label: 'À propos', column: 'main' },
-  { id: 'history', label: 'Ton historique', column: 'main' },
-  { id: 'journal', label: 'Journal de partie', column: 'main' },
-  { id: 'my-screenshots', label: 'Tes captures', column: 'main' },
-  { id: 'screenshots', label: 'Médias (captures, bande-annonce)', column: 'main' },
-  { id: 'news', label: 'Actus', column: 'main' },
-  { id: 'achievements', label: 'Succès', column: 'side' },
-  { id: 'friends', label: 'Tes amis', column: 'side' },
+  { id: 'about', get label() { return t('À propos'); }, column: 'main' },
+  { id: 'history', get label() { return t('Ton historique'); }, column: 'main' },
+  { id: 'journal', get label() { return t('Journal de partie'); }, column: 'main' },
+  { id: 'my-screenshots', get label() { return t('Tes captures'); }, column: 'main' },
+  { id: 'screenshots', get label() { return t('Médias (captures, bande-annonce)'); }, column: 'main' },
+  { id: 'news', get label() { return t('Actus'); }, column: 'main' },
+  { id: 'achievements', get label() { return t('Succès'); }, column: 'side' },
+  { id: 'friends', get label() { return t('Tes amis'); }, column: 'side' },
   { id: 'tracker', label: 'Mon suivi', column: 'side' },
-  { id: 'todos', label: 'À faire', column: 'side' },
-  { id: 'duration', label: 'Durée pour finir', column: 'side' },
-  { id: 'dlc', label: 'Prix et DLC', column: 'side' },
+  { id: 'todos', get label() { return t('À faire'); }, column: 'side' },
+  { id: 'duration', get label() { return t('Durée pour finir'); }, column: 'side' },
+  { id: 'dlc', get label() { return t('Prix et DLC'); }, column: 'side' },
   { id: 'workshop', label: 'Mods Workshop', column: 'side' },
-  { id: 'saves', label: 'Sauvegardes', column: 'side' },
-  { id: 'info', label: 'Infos', column: 'side' },
-  { id: 'links', label: 'Liens', column: 'side' },
-  { id: 'similar', label: 'Dans ta bibliothèque aussi', column: 'bottom' },
+  { id: 'saves', get label() { return t('Sauvegardes'); }, column: 'side' },
+  { id: 'info', get label() { return t('Infos'); }, column: 'side' },
+  { id: 'links', get label() { return t('Liens'); }, column: 'side' },
+  { id: 'similar', get label() { return t('Dans ta bibliothèque aussi'); }, column: 'bottom' },
 ];
 
 export interface DetailSectionPref { id: DetailSectionId; visible: boolean; collapsed: boolean }

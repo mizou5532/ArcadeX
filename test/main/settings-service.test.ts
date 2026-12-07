@@ -159,7 +159,7 @@ describe('SettingsService', () => {
 
     const { storage, library, settings } = setup();
     expect((await settings.setDemo(true)).demo).toBe(true);
-    expect((await library.snapshot()).games).toBe(DEMO_GAMES);
+    expect((await library.snapshot()).games).toEqual(DEMO_GAMES);
     expect((await storage.readUserData()).demo).toBe(true);
     expect((await settings.setDemo(false)).demo).toBe(false);
     await library.idle();

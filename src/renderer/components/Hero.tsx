@@ -7,6 +7,7 @@ import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
 import { useAppearance, useReducedMotionPref } from '../appearance';
 import { AMBIENT_GLOW, ambientStyle, useAmbientColor } from '../ambient';
+import { t } from '@shared/i18n';
 
 /** Fond de page à `pct` % d'opacité : fond la bannière dans la page, quel que soit le thème. */
 const fadeBg = (pct: number) => `color-mix(in srgb, var(--bg) ${pct}%, transparent)`;
@@ -173,7 +174,7 @@ export function Hero({
           <div className="flex items-center gap-2.5 text-[13px] font-bold tracking-[0.12em] text-text">
             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
             <span>
-              REPRENDRE{lastPlayedLabel !== '—' ? ` · ${lastPlayedLabel.toUpperCase()}` : ''}
+              {t('REPRENDRE')}{lastPlayedLabel !== '—' ? ` · ${lastPlayedLabel.toUpperCase()}` : ''}
             </span>
           </div>
         )}
@@ -197,10 +198,10 @@ export function Hero({
           <div className="flex flex-wrap items-center gap-3 text-[15px] text-soft">
             <span>
               <strong className="text-fg">{playtimeLabel}</strong>
-              {playtimeLabel !== '—' ? ' au total' : ''}
+              {playtimeLabel !== '—' ? t(' au total') : ''}
             </span>
             <span aria-hidden>•</span>
-            <span>{game.installed ? 'Installé' : 'Non installé'}</span>
+            <span>{game.installed ? t('Installé') : t('Non installé')}</span>
             <span aria-hidden>•</span>
             <PlatformBadge platform={game.platform} />
           </div>
@@ -227,14 +228,14 @@ export function Hero({
               onClick={() => onOpenDetail(game)}
               className="ghost inline-flex h-[56px] cursor-pointer items-center rounded-full border border-fg/18 bg-surface/45 px-[26px] text-base font-semibold text-text backdrop-blur-md"
             >
-              Fiche du jeu
+              {t('Fiche du jeu')}
             </button>
           )}
 
           {onOpenMenu && (
             <button
               type="button"
-              aria-label="Options"
+              aria-label={t('Options')}
               onClick={(e) => onOpenMenu(e, game)}
               className={`ghost flex cursor-pointer items-center justify-center rounded-full border border-fg/18 bg-surface/45 text-text backdrop-blur-md ${
                 isDetail ? 'h-[60px] w-[60px]' : 'h-[56px] w-[56px]'
@@ -252,8 +253,8 @@ export function Hero({
         <div className="absolute bottom-5 right-8 z-10 flex items-center gap-1.5 rounded-full border border-fg/15 bg-surface/65 p-1 backdrop-blur-md">
           <button
             type="button"
-            aria-label={trailerActive ? 'Mettre en pause la bande-annonce' : 'Lire la bande-annonce'}
-            title={trailerActive ? 'Mettre en pause la bande-annonce' : 'Lire la bande-annonce'}
+            aria-label={trailerActive ? t('Mettre en pause la bande-annonce') : t('Lire la bande-annonce')}
+            title={trailerActive ? t('Mettre en pause la bande-annonce') : t('Lire la bande-annonce')}
             onClick={() => {
               setTrailerReady(false);
               setTrailerActive((v) => !v);
@@ -265,8 +266,8 @@ export function Hero({
           {trailerActive && (
             <button
               type="button"
-              aria-label={trailerMuted ? 'Activer le son de la bande-annonce' : 'Couper le son de la bande-annonce'}
-              title={trailerMuted ? 'Activer le son' : 'Couper le son'}
+              aria-label={trailerMuted ? t('Activer le son de la bande-annonce') : t('Couper le son de la bande-annonce')}
+              title={trailerMuted ? t('Activer le son') : t('Couper le son')}
               onClick={() => setTrailerMuted((m) => !m)}
               className="ghost flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-text"
             >

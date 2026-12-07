@@ -1,4 +1,5 @@
 import type { FriendEvent, FriendPresence, FriendsOverview, Game } from './types';
+import { t } from './i18n';
 
 /**
  * Page « Tes amis » (spec 2026-11-29-friends-hub-design) : événements tirés de deux relevés
@@ -26,7 +27,7 @@ export function diffFriendGames(
   if (!prev) return { events: [], next };
   const events: FriendEvent[] = [];
   for (const g of games) {
-    const name = g.name ?? `App ${g.appId}`;
+    const name = g.name ?? t('App {appId}', { appId: g.appId });
     const before = prev[g.appId];
     if (before === undefined) {
       events.push({ friendId, kind: 'new-game', appId: g.appId, name, at: atIso });
@@ -93,23 +94,23 @@ export function buildLeaderboards(overview: FriendsOverview, myGames: readonly G
   const recentRows = overview.friends.filter((f) => Array.isArray(f.recent)).map((f) => row(f.presence, (f.recent as { minutes2Weeks: number }[]).reduce((s, r) => s + r.minutes2Weeks, 0)));
 
   return [
-    { id: 'recent', title: 'Heures sur 2 semaines', unit: 'minutes', rows: sort([...recentRows, meRow(myRecent)]) },
+    { id: 'recent', title: t('Heures sur 2 semaines'), unit: 'minutes', rows: sort([...recentRows, meRow(myRecent)]) },
     {
       id: 'total',
-      title: 'Heures au total',
+      title: t('Heures au total'),
       unit: 'minutes',
       rows: sort([...known.map((f) => row(f.presence, games(f).reduce((s, [, m]) => s + m, 0))), meRow(mySteam.reduce((s, g) => s + (g.playtimeMinutes ?? 0), 0))]),
     },
-    { id: 'owned', title: 'Jeux possédés', unit: 'count', rows: sort([...known.map((f) => row(f.presence, games(f).length)), meRow(mySteam.length)]) },
+    { id: 'owned', title: t('Jeux possédés'), unit: 'count', rows: sort([...known.map((f) => row(f.presence, games(f).length)), meRow(mySteam.length)]) },
     {
       id: 'played',
-      title: 'Jeux lancés',
+      title: t('Jeux lancés'),
       unit: 'count',
       rows: sort([...known.map((f) => row(f.presence, games(f).filter(([, m]) => m > 0).length)), meRow(mySteam.filter((g) => (g.playtimeMinutes ?? 0) > 0).length)]),
     },
     {
       id: 'affinity',
-      title: 'Affinité avec toi',
+      title: t('Affinité avec toi'),
       unit: 'percent',
       rows: sort(
         known.map((f) => {

@@ -5,6 +5,7 @@ import { isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } 
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
+import { t } from '@shared/i18n';
 
 /**
  * Colonne latérale douce du thème « Brume du Matin » :
@@ -34,10 +35,10 @@ export function BrumeSidebar() {
     (pathname.startsWith('/library') && !favoritesActive) || pathname.startsWith('/game/');
 
   const syncLabel = data?.demo
-    ? 'Mode démo'
+    ? t('Mode démo')
     : [settings?.steam.configured ? 'Steam' : null, settings?.epic.loggedIn ? 'Epic' : null]
         .filter(Boolean)
-        .join(' & ') || 'Aucun compte';
+        .join(' & ') || t('Aucun compte');
 
   const itemCls = (active: boolean) =>
     `no-drag flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
@@ -48,7 +49,7 @@ export function BrumeSidebar() {
 
   return (
     <aside
-      aria-label="Barre latérale"
+      aria-label={t('Barre latérale')}
       data-testid="brume-sidebar"
       className={`drag z-20 flex w-[224px] shrink-0 flex-col justify-between border-r border-fg/[.08] bg-popover px-4 pb-4 ${api.platform() === 'darwin' ? 'pt-12' : 'pt-5'}`}
     >
@@ -62,10 +63,10 @@ export function BrumeSidebar() {
           <span className="font-display text-base font-bold tracking-tight text-text">ArcadeX</span>
         </button>
 
-        <nav aria-label="Navigation" className="flex flex-col gap-1">
+        <nav aria-label={t('Navigation')} className="flex flex-col gap-1">
           <NavLink to="/" end className={({ isActive }) => itemCls(isActive)}>
             <Home size={16} aria-hidden />
-            <span>Accueil</span>
+            <span>{t('Accueil')}</span>
           </NavLink>
           <NavLink
             to="/library"
@@ -73,7 +74,7 @@ export function BrumeSidebar() {
             className={itemCls(libraryActive)}
           >
             <Library size={16} aria-hidden />
-            <span>Mes jeux</span>
+            <span>{t('Mes jeux')}</span>
           </NavLink>
           <NavLink
             to="/library"
@@ -81,21 +82,21 @@ export function BrumeSidebar() {
             className={itemCls(favoritesActive)}
           >
             <Heart size={16} aria-hidden />
-            <span>Favoris</span>
+            <span>{t('Favoris')}</span>
           </NavLink>
           <NavLink to="/stats" className={({ isActive }) => itemCls(isActive)}>
             <BarChart3 size={16} aria-hidden />
-            <span>Statistiques</span>
+            <span>{t('Statistiques')}</span>
           </NavLink>
           {friendsOn && (
             <NavLink to="/friends" className={itemCls(isFriendsPath(pathname))}>
               <Users size={16} aria-hidden />
-              <span>Amis</span>
+              <span>{t('Amis')}</span>
             </NavLink>
           )}
           <NavLink to="/wishlist" className={({ isActive }) => itemCls(isActive)}>
             <Tag size={16} aria-hidden />
-            <span className="flex-1">Souhaits</span>
+            <span className="flex-1">{t('Souhaits')}</span>
             {wishlistAlerts > 0 && (
               <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-bold text-on-accent tabular-nums">
                 {wishlistAlerts}
@@ -104,11 +105,11 @@ export function BrumeSidebar() {
           </NavLink>
           <NavLink to="/salon" className={({ isActive }) => itemCls(isActive)}>
             <Tv size={16} aria-hidden />
-            <span>Mode salon</span>
+            <span>{t('Mode salon')}</span>
           </NavLink>
           <NavLink to="/settings" className={({ isActive }) => itemCls(isActive)}>
             <Settings size={16} aria-hidden />
-            <span>Réglages</span>
+            <span>{t('Réglages')}</span>
           </NavLink>
         </nav>
       </div>
@@ -123,7 +124,7 @@ export function BrumeSidebar() {
 
         <button
           type="button"
-          aria-label="Réglages"
+          aria-label={t('Réglages')}
           onClick={() => navigate('/settings')}
           className="ghost flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left text-xs font-semibold text-text"
         >

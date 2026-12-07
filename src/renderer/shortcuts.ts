@@ -3,22 +3,23 @@ import { useNavigate } from 'react-router-dom';
 import { ZOOMS, getAppearance, setAppearance } from './appearance';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
+import { t } from '@shared/i18n';
 
 /** N° 11 : liste affichée par l'aide « ? » (components/ShortcutsHelp.tsx). */
 export const SHORTCUTS: { keys: string; label: string }[] = [
-  { keys: 'Ctrl K', label: 'Rechercher un jeu' },
-  { keys: 'Ctrl 1 · Ctrl 2 · Ctrl 3', label: 'Accueil · Bibliothèque · Stats' },
-  { keys: 'Ctrl ,', label: 'Réglages' },
-  { keys: 'Alt ← · Alt →', label: 'Page précédente · suivante (ou boutons latéraux de la souris)' },
-  { keys: 'F5', label: 'Actualiser la bibliothèque' },
-  { keys: 'F11', label: 'Basculer le plein écran' },
-  { keys: 'Ctrl + · Ctrl − · Ctrl 0', label: "Agrandir · réduire · taille normale de l'interface" },
-  { keys: '← ↑ → ↓', label: 'Se déplacer partout (jaquettes, boutons, menus) ; la 1re flèche sélectionne' },
-  { keys: 'Page préc. · Page suiv.', label: 'Fiche précédente · suivante (sur une fiche)' },
-  { keys: 'Entrée · Ctrl Entrée', label: 'Ouvrir / valider · Jouer (ou installer)' },
-  { keys: 'Échap', label: 'Fermer un menu ou une fenêtre, sinon revenir en arrière' },
-  { keys: 'Manette', label: 'Croix ou stick : se déplacer · A : valider · B : retour · LB / RB : fiche précédente / suivante · Menu : rechercher' },
-  { keys: '?', label: 'Afficher cette aide' },
+  { keys: 'Ctrl K', get label() { return t('Rechercher un jeu'); } },
+  { keys: 'Ctrl 1 · Ctrl 2 · Ctrl 3', get label() { return t('Accueil · Bibliothèque · Stats'); } },
+  { keys: 'Ctrl ,', get label() { return t('Réglages'); } },
+  { keys: 'Alt ← · Alt →', get label() { return t('Page précédente · suivante (ou boutons latéraux de la souris)'); } },
+  { keys: 'F5', get label() { return t('Actualiser la bibliothèque'); } },
+  { keys: 'F11', get label() { return t('Basculer le plein écran'); } },
+  { keys: 'Ctrl + · Ctrl − · Ctrl 0', get label() { return t("Agrandir · réduire · taille normale de l'interface"); } },
+  { keys: '← ↑ → ↓', get label() { return t('Se déplacer partout (jaquettes, boutons, menus) ; la 1re flèche sélectionne'); } },
+  { get keys() { return t('Page préc. · Page suiv.'); }, get label() { return t('Fiche précédente · suivante (sur une fiche)'); } },
+  { get keys() { return t('Entrée · Ctrl Entrée'); }, get label() { return t('Ouvrir / valider · Jouer (ou installer)'); } },
+  { get keys() { return t('Échap'); }, get label() { return t('Fermer un menu ou une fenêtre, sinon revenir en arrière'); } },
+  { get keys() { return t('Manette'); }, get label() { return t('Croix ou stick : se déplacer · A : valider · B : retour · LB / RB : fiche précédente / suivante · Menu : rechercher'); } },
+  { keys: '?', get label() { return t('Afficher cette aide'); } },
 ];
 
 const isTyping = (t: EventTarget | null) =>

@@ -12,6 +12,7 @@ import { actionErrorMessage, emitToast } from '../toast';
 import { CoverArt } from './ArtImage';
 import { formatCoverMeta, primaryGameAction } from './GameCover';
 import { PlatformBadge } from './PlatformBadge';
+import { t } from '@shared/i18n';
 
 const MAX_GAMES = 8;
 const MAX_RECENT = 6;
@@ -46,23 +47,23 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
 
   const commands = useMemo<Command[]>(
     () => [
-      { id: 'home', label: "Aller à l'accueil", keywords: 'accueil maison reprendre', run: () => navigate('/') },
-      { id: 'library', label: 'Aller à la bibliothèque', keywords: 'bibliotheque jeux grille', run: () => navigate('/library') },
-      { id: 'random', label: 'Me proposer un jeu (au hasard)', keywords: 'hasard aleatoire random de quoi jouer tirage', run: () => navigate('/library', { state: { random: true } }) },
-      { id: 'stats', label: 'Aller aux Stats', keywords: 'statistiques graphiques heures', run: () => navigate('/stats') },
-      { id: 'settings', label: 'Ouvrir les réglages', keywords: 'reglages parametres options apparence comptes', run: () => navigate('/settings') },
+      { id: 'home', label: t("Aller à l'accueil"), keywords: t('accueil maison reprendre'), run: () => navigate('/') },
+      { id: 'library', label: t('Aller à la bibliothèque'), keywords: t('bibliotheque jeux grille'), run: () => navigate('/library') },
+      { id: 'random', label: t('Me proposer un jeu (au hasard)'), keywords: t('hasard aleatoire random de quoi jouer tirage'), run: () => navigate('/library', { state: { random: true } }) },
+      { id: 'stats', label: t('Aller aux Stats'), keywords: t('statistiques graphiques heures'), run: () => navigate('/stats') },
+      { id: 'settings', label: t('Ouvrir les réglages'), keywords: t('reglages parametres options apparence comptes'), run: () => navigate('/settings') },
       {
         id: 'refresh',
-        label: 'Actualiser la bibliothèque',
-        keywords: 'actualiser rafraichir recharger f5',
+        label: t('Actualiser la bibliothèque'),
+        keywords: t('actualiser rafraichir recharger f5'),
         run: () => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e))),
       },
-      ...(onOpenHelp ? [{ id: 'help', label: 'Afficher les raccourcis clavier', keywords: 'aide raccourcis clavier touches', run: onOpenHelp }] : []),
-      ...THEMES.map((t) => ({
-        id: `theme-${t.id}`,
-        label: `Thème : ${t.label}`,
-        keywords: `theme apparence couleur ${t.description}`,
-        run: () => setAppearance({ ...getAppearance(), theme: t.id }),
+      ...(onOpenHelp ? [{ id: 'help', label: t('Afficher les raccourcis clavier'), keywords: t('aide raccourcis clavier touches'), run: onOpenHelp }] : []),
+      ...THEMES.map((th) => ({
+        id: `theme-${th.id}`,
+        label: t('Thème : {label}', { label: th.label }),
+        keywords: t('theme apparence couleur {description}', { description: th.description }),
+        run: () => setAppearance({ ...getAppearance(), theme: th.id }),
       })),
     ],
     [navigate, onOpenHelp],
@@ -125,7 +126,7 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
     >
       <div
         role="dialog"
-        aria-label="Recherche"
+        aria-label={t('Recherche')}
         aria-modal="true"
         onKeyDown={onKeyDown}
         className="w-full max-w-xl overflow-hidden rounded-[22px] border border-fg/10 bg-popover/96 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
@@ -137,8 +138,8 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
             role="combobox"
             aria-expanded={items.length > 0}
             aria-controls="palette-results"
-            aria-label="Rechercher un jeu"
-            placeholder="Un jeu, un studio, un genre, une commande…"
+            aria-label={t('Rechercher un jeu')}
+            placeholder={t('Un jeu, un studio, un genre, une commande…')}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -146,28 +147,28 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
             }}
             className="flex-1 bg-transparent text-base text-text outline-none placeholder:text-muted"
           />
-          <kbd className="rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">Échap</kbd>
+          <kbd className="rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs">{t('Échap')}</kbd>
         </div>
-        <ul id="palette-results" role="listbox" aria-label="Résultats" className="m-0 max-h-[440px] list-none overflow-y-auto p-2">
-          {!q && items.length > 0 && groupLabel('Joués récemment')}
+        <ul id="palette-results" role="listbox" aria-label={t('Résultats')} className="m-0 max-h-[440px] list-none overflow-y-auto p-2">
+          {!q && items.length > 0 && groupLabel(t('Joués récemment'))}
           {items.map((item, i) => (
             <PaletteRow
               key={item.kind === 'game' ? item.game.id : item.command.id}
               item={item}
               active={i === active}
-              header={i === firstCommand ? groupLabel('Commandes') : null}
+              header={i === firstCommand ? groupLabel(t('Commandes')) : null}
               onHover={() => setActive(i)}
               onPick={() => run(i)}
             />
           ))}
-          {q && items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Aucun résultat</li>}
+          {q && items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{t('Aucun résultat')}</li>}
         </ul>
         <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1">
             <CornerDownLeft size={12} aria-hidden /> ouvrir
           </span>
-          <span>Ctrl + Entrée : jouer</span>
-          <span>↑ ↓ : choisir</span>
+          <span>{t('Ctrl + Entrée : jouer')}</span>
+          <span>{t('↑ ↓ : choisir')}</span>
         </div>
       </div>
     </div>
@@ -211,7 +212,7 @@ function PaletteRow({
         <span className="truncate text-sm font-semibold">{game.title}</span>
         <span className="truncate text-xs text-subtle">
           {formatCoverMeta(game)}
-          {game.installed ? ' · Installé' : ''}
+          {game.installed ? t(' · Installé') : ''}
         </span>
         {reason && <span className="truncate text-xs font-medium text-accent">{reason}</span>}
       </div>

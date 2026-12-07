@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { imageSrc } from '../image-src';
+import { t } from '@shared/i18n';
 
 export function Carousel({ screenshots, title }: { screenshots: string[]; title: string }) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -66,12 +67,12 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
             onClick={() => {
               if (!dragRef.current.moved) setLightboxIndex(i);
             }}
-            aria-label={`Agrandir la capture ${i + 1} de ${title}`}
+            aria-label={t('Agrandir la capture {n} de {title}', { n: i + 1, title })}
             className="w-[calc((100%-28px)/3)] min-w-[240px] shrink-0 cursor-pointer overflow-hidden rounded-[14px] bg-surface p-0 transition-transform duration-200 hover:scale-[1.02]"
           >
             <img
               src={imageSrc(src)}
-              alt={`Capture d'écran ${i + 1}`}
+              alt={t('Capture d’écran {n}', { n: i + 1 })}
               loading="lazy"
               draggable={false}
               className="block aspect-video w-full object-cover"
@@ -84,7 +85,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
         <>
           <button
             type="button"
-            aria-label="Captures précédentes"
+            aria-label={t('Captures précédentes')}
             onClick={() => scrollBy(-1)}
             className="glass ghost absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-fg/15 text-text"
           >
@@ -92,7 +93,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
           </button>
           <button
             type="button"
-            aria-label="Captures suivantes"
+            aria-label={t('Captures suivantes')}
             onClick={() => scrollBy(1)}
             className="glass ghost absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-fg/15 text-text"
           >
@@ -104,14 +105,14 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
       {lightboxIndex !== null && (
         <div
           role="dialog"
-          aria-label="Capture d'écran"
+          aria-label={t("Capture d'écran")}
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-8 backdrop-blur-md"
           onMouseDown={(e) => e.target === e.currentTarget && setLightboxIndex(null)}
         >
           <button
             type="button"
-            aria-label="Fermer"
+            aria-label={t('Fermer')}
             onClick={() => setLightboxIndex(null)}
             className="ghost absolute right-6 top-6 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
           >
@@ -121,7 +122,7 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
           {screenshots.length > 1 && (
             <button
               type="button"
-              aria-label="Capture précédente"
+              aria-label={t('Capture précédente')}
               onClick={() => setLightboxIndex((lightboxIndex - 1 + screenshots.length) % screenshots.length)}
               className="ghost absolute left-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
             >
@@ -131,14 +132,14 @@ export function Carousel({ screenshots, title }: { screenshots: string[]; title:
 
           <img
             src={imageSrc(screenshots[lightboxIndex])}
-            alt={`Capture d'écran ${lightboxIndex + 1}`}
+            alt={t('Capture d’écran {n}', { n: lightboxIndex + 1 })}
             className="max-h-[84vh] max-w-[88vw] rounded-[18px] object-contain shadow-[0_30px_90px_rgba(0,0,0,.8)]"
           />
 
           {screenshots.length > 1 && (
             <button
               type="button"
-              aria-label="Capture suivante"
+              aria-label={t('Capture suivante')}
               onClick={() => setLightboxIndex((lightboxIndex + 1) % screenshots.length)}
               className="ghost absolute right-6 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/80 text-text"
             >

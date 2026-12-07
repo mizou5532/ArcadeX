@@ -11,6 +11,7 @@ import { PLATFORM_NAME, PlatformIcon } from './PlatformBadge';
 import { platformColor as colorOf } from '@shared/platforms';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { recordCoverTransition } from '../cover-transition';
+import { plural, t } from '@shared/i18n';
 
 /** N° 33 : inclinaison maximale (degrés) de l'effet 3D. */
 const TILT_DEG = 12;
@@ -39,7 +40,7 @@ export function primaryGameAction(game: Game): { action: GameAction; label: stri
   if (!game.installed && game.update && ['downloading', 'queued', 'paused'].includes(game.update.status)) return { action: 'install', label: 'Installation…' };
   if (!game.installed) return { action: 'install', label: 'Installer' };
   if (hasUpdate(game)) {
-    return { action: 'update', label: game.platform === 'epic' ? 'Mettre à jour et jouer' : 'Mettre à jour' };
+    return { action: 'update', label: game.platform === 'epic' ? t('Mettre à jour et jouer') : t('Mettre à jour') };
   }
   return { action: 'play', label: 'Jouer' };
 }
@@ -167,7 +168,7 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
           <span className="sr-only">{platformTitle}</span>
         </span>
         {api.platform() === 'darwin' && isMacCompatible(game) === true && (
-          <span className="absolute bottom-2 left-2 rounded-full bg-bg/75 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm" title="Jouable sur ce Mac">
+          <span className="absolute bottom-2 left-2 rounded-full bg-bg/75 px-2 py-[2px] text-[10px] font-bold text-text backdrop-blur-sm" title={t('Jouable sur ce Mac')}>
             Mac
           </span>
         )}
@@ -184,9 +185,9 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
         {friends && friends.length > 0 && (
           <span
             className="absolute left-9 top-2 flex items-center rounded-full bg-bg/75 p-[3px] pr-1.5 backdrop-blur-sm"
-            title={`Joué par ${friends.map((f) => f.name).join(', ')}`}
+            title={t('Joué par {names}', { names: friends.map((f) => f.name).join(', ') })}
           >
-            <span className="sr-only">{`Joué par ${friends.length} ami${friends.length > 1 ? 's' : ''}`}</span>
+            <span className="sr-only">{plural(friends.length, 'Joué par {n} ami', 'Joué par {n} amis')}</span>
             {friends.slice(0, 3).map((f, i) => (
               <span key={f.steamId} className={`flex h-[18px] w-[18px] items-center justify-center overflow-hidden rounded-full bg-surface-3 text-[9px] font-bold text-soft ring-1 ring-bg ${i ? '-ml-1.5' : ''}`} aria-hidden>
                 {f.avatarUrl ? <img src={imageSrc(f.avatarUrl)} alt="" className="h-full w-full object-cover" /> : f.name.charAt(0).toUpperCase()}
@@ -198,18 +199,18 @@ export function GameCover({ game, index, onOpen, onAction, onMenu, selection, fr
 
         {updatable ? (
           <span className="absolute right-2 top-2 rounded-full bg-accent px-2 py-[3px] text-[11px] font-bold text-on-accent shadow">
-            Mise à jour
+            {t('Mise à jour')}
           </span>
         ) : game.isNew ? (
           <span className="absolute right-2 top-2 rounded-full bg-recent px-2 py-[3px] text-[11px] font-bold text-on-accent shadow">
-            Nouveau
+            {t('Nouveau')}
           </span>
         ) : null}
 
         {onMenu && !selection && (
           <button
             type="button"
-            aria-label={`Options pour ${game.title}`}
+            aria-label={t('Options pour {title}', { title: game.title })}
             onClick={(e) => {
               e.stopPropagation();
               onMenu(e, game);

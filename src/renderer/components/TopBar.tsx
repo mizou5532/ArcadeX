@@ -13,6 +13,7 @@ import { FriendsButton, hasSteamFriendsButton } from './FriendsButton';
 import { UpdatesPanel } from './UpdatesPanel';
 import { WindowControls } from './WindowControls';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
+import { plural, t } from '@shared/i18n';
 
 const ICON_BTN =
   'ghost no-drag relative flex h-11 w-11 items-center justify-center rounded-full border border-border text-text cursor-pointer';
@@ -91,7 +92,7 @@ export function TopBar({
   const refreshing = data?.refreshing ?? false;
   // N° 10 : depuis quand et, pendant la récupération des infos des jeux, où elle en est.
   const enrichment = data?.enrichment ?? null;
-  const progressText = enrichment ? `Infos des jeux : ${enrichment.done} / ${enrichment.total}` : '';
+  const progressText = enrichment ? t('Infos des jeux : {done} / {total}', { done: enrichment.done, total: enrichment.total }) : '';
   const refreshTitle = [formatRefreshedAt(data?.refreshedAt ?? null), progressText].filter(Boolean).join(' · ');
   const glass = overlay ? 'glass' : 'bg-surface';
   // L'accueil a son propre bouton : « Bibliothèque » n'y est pas sélectionnée (n° 6).
@@ -124,13 +125,13 @@ export function TopBar({
     >
       {api.platform() === 'darwin' && !minimal && <div aria-hidden data-testid="mac-traffic-lights-space" className="w-[64px] shrink-0 self-stretch" />}
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" aria-label="Retour" className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
+        <button type="button" aria-label={t('Retour')} className={`${ICON_BTN} ${glass}`} onClick={() => navigate(-1)}>
           <ArrowLeft size={18} />
         </button>
         {!minimal && (
           <button
             type="button"
-            aria-label="Accueil"
+            aria-label={t('Accueil')}
             className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent' : ''}`}
             onClick={() => navigate('/')}
           >
@@ -139,11 +140,11 @@ export function TopBar({
         )}
       </div>
       {!minimal && (
-        <nav aria-label="Navigation" className={`no-drag flex shrink-0 gap-1 rounded-full border border-border p-1 ${glass}`}>
-          <NavLink to="/library" className={pill(libraryActive)}>Bibliothèque</NavLink>
-          <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>Stats</NavLink>
+        <nav aria-label={t('Navigation')} className={`no-drag flex shrink-0 gap-1 rounded-full border border-border p-1 ${glass}`}>
+          <NavLink to="/library" className={pill(libraryActive)}>{t('Bibliothèque')}</NavLink>
+          <NavLink to="/stats" className={({ isActive }) => pill(isActive)}>{t('Stats')}</NavLink>
           {friendsOn && (
-            <NavLink to="/friends" className={`${pill(friendsActive)} ${friendsPillNarrow}`}>Amis</NavLink>
+            <NavLink to="/friends" className={`${pill(friendsActive)} ${friendsPillNarrow}`}>{t('Amis')}</NavLink>
           )}
         </nav>
       )}
@@ -153,7 +154,7 @@ export function TopBar({
         className={`@container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[560px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">Rechercher parmi tes {count} jeux</span>
+        <span className="min-w-0 flex-1 truncate text-left">{t('Rechercher parmi tes {count} jeux', { count })}</span>
         {/* Barre étroite (fenêtre de 1 100 px) : le raccourci se cache au lieu de déborder sur le bouton voisin. */}
         <kbd className="hidden shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs @min-[13rem]:inline-block">Ctrl K</kbd>
       </button>
@@ -162,12 +163,12 @@ export function TopBar({
           <button
             type="button"
             onClick={() => navigate(gamePath(activeGame.id))}
-            title={`En jeu sur ${activeGame.title}`}
+            title={t('En jeu sur {title}', { title: activeGame.title })}
             className={`no-drag inline-flex h-10 max-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-recent/35 bg-recent/15 px-3.5 text-xs font-semibold text-text ${glass}`}
           >
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-recent" aria-hidden />
             <span className="truncate">
-              En jeu · {activeGame.title} ·{' '}
+              {t('En jeu · {title} ·', { title: activeGame.title })}{' '}
               {formatPlaytime(Math.max(1, Math.round((Date.now() - Date.parse(activeSession.startedAt)) / 60_000)))}
             </span>
           </button>
@@ -177,8 +178,8 @@ export function TopBar({
         {!minimal && (
           <button
             type="button"
-            aria-label={wishlistAlerts > 0 ? `Liste de souhaits : ${wishlistAlerts} alerte${wishlistAlerts > 1 ? 's' : ''} rabais` : 'Liste de souhaits'}
-            title={wishlistAlerts > 0 ? `Liste de souhaits · ${wishlistAlerts} alerte${wishlistAlerts > 1 ? 's' : ''} rabais` : 'Liste de souhaits'}
+            aria-label={wishlistAlerts > 0 ? plural(wishlistAlerts, 'Liste de souhaits : {n} alerte rabais', 'Liste de souhaits : {n} alertes rabais') : t('Liste de souhaits')}
+            title={wishlistAlerts > 0 ? plural(wishlistAlerts, 'Liste de souhaits · {n} alerte rabais', 'Liste de souhaits · {n} alertes rabais') : t('Liste de souhaits')}
             className={`${ICON_BTN} ${glass} ${pathname === '/wishlist' ? 'text-accent' : ''}`}
             onClick={() => navigate('/wishlist')}
           >
@@ -193,8 +194,8 @@ export function TopBar({
         {!minimal && (
           <button
             type="button"
-            aria-label="Mode salon (TV)"
-            title="Mode salon (interface TV & manette)"
+            aria-label={t('Mode salon (TV)')}
+            title={t('Mode salon (interface TV & manette)')}
             className={`${ICON_BTN} ${glass}`}
             onClick={() => navigate('/salon')}
           >
@@ -203,9 +204,9 @@ export function TopBar({
         )}
         <button
           type="button"
-          aria-label={fullScreen ? 'Quitter le plein écran' : 'Plein écran'}
+          aria-label={fullScreen ? t('Quitter le plein écran') : t('Plein écran')}
           aria-pressed={fullScreen}
-          title={fullScreen ? 'Quitter le plein écran (F11)' : 'Plein écran (F11)'}
+          title={fullScreen ? t('Quitter le plein écran (F11)') : t('Plein écran (F11)')}
           className={`${ICON_BTN} ${glass} ${fullScreen ? 'text-accent' : ''}`}
           onClick={toggleFullScreen}
         >
@@ -214,7 +215,7 @@ export function TopBar({
         <div ref={updatesWrapRef} className="relative">
           <button
             type="button"
-            aria-label={`Mises à jour : ${updates}`}
+            aria-label={t('Mises à jour : {updates}', { updates })}
             aria-expanded={updatesOpen}
             aria-haspopup="dialog"
             className={`${ICON_BTN} ${glass}`}
@@ -235,7 +236,7 @@ export function TopBar({
         </div>
         <button
           type="button"
-          aria-label={progressText ? `Actualiser · ${progressText}` : 'Actualiser'}
+          aria-label={progressText ? t('Actualiser · {progressText}', { progressText }) : t('Actualiser')}
           title={refreshTitle}
           className={`${ICON_BTN} ${glass}`}
           onClick={() => void api.refresh().catch((e: unknown) => emitToast(actionErrorMessage(e)))}
@@ -250,7 +251,7 @@ export function TopBar({
         {!minimal && (
           <button
             type="button"
-            aria-label="Réglages"
+            aria-label={t('Réglages')}
             onClick={() => navigate('/settings')}
             className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
           >

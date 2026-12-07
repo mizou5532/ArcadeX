@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { SHORTCUTS } from '../shortcuts';
+import { t } from '@shared/i18n';
 
 /** N° 11 : aide des raccourcis, ouverte avec « ? ». */
 export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
@@ -19,12 +20,12 @@ export function ShortcutsHelp({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Raccourcis clavier"
+        aria-label={t('Raccourcis clavier')}
         className="w-full max-w-lg rounded-[22px] border border-fg/10 bg-popover/96 p-6 shadow-[0_30px_80px_rgba(0,0,0,.6)]"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="m-0 font-display text-xl font-extrabold">Raccourcis clavier</h2>
-          <button type="button" aria-label="Fermer" onClick={onClose} className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border text-text">
+          <h2 className="m-0 font-display text-xl font-extrabold">{t('Raccourcis clavier')}</h2>
+          <button type="button" aria-label={t('Fermer')} onClick={onClose} className="ghost flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border text-text">
             <X size={18} />
           </button>
         </div>

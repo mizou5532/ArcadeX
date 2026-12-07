@@ -381,10 +381,10 @@ describe('LibraryService — demo', () => {
     const { storage, deps, service } = setup();
     await storage.writeUserData({ favorites: [], hidden: [], collections: {}, demo: true, collectionOrder: [], collectionStyles: {} });
     const s = await service.snapshot();
-    expect(s.games).toBe(DEMO_GAMES);
+    expect(s.games).toEqual(DEMO_GAMES);
     expect(s.demo).toBe(true);
     const r = await service.refresh();
-    expect(r.games).toBe(DEMO_GAMES);
+    expect(r.games).toEqual(DEMO_GAMES);
     expect(deps.loadSteam).not.toHaveBeenCalled();
     expect(deps.loadEpic).not.toHaveBeenCalled();
     const d = await service.details('steam:1030300');

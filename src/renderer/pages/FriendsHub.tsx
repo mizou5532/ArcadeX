@@ -14,6 +14,7 @@ import { FriendAvatar } from '../components/FriendsButton';
 import { PlatformIcon } from '../components/PlatformBadge';
 import { friendPath, personPath, useFriendLinks, useFriends, useFriendsOverview, useLibrary, useSetFriendLinks, useSettings } from '../hooks';
 import { emitToast } from '../toast';
+import { numberFormat, t } from '@shared/i18n';
 
 /**
  * Page « Tes amis » (spec 2026-11-29-friends-hub-design) : classements, fil d'activité, tous les amis Steam ;
@@ -41,7 +42,7 @@ const MEDALS = ['bg-accent text-on-accent', 'bg-fg/25 text-text', 'bg-accent/35 
 function formatValue(b: Leaderboard, v: number): string {
   if (b.unit === 'minutes') return formatPlaytime(v);
   if (b.unit === 'percent') return `${Math.round(v * 100)} %`;
-  return new Intl.NumberFormat('fr-FR').format(v);
+  return numberFormat().format(v);
 }
 
 function Board({ board }: { board: Leaderboard }) {
@@ -82,11 +83,11 @@ function FriendCard({ entry, others }: { entry: FriendOverviewEntry; others: rea
   const now = new Date();
   const status =
     p.status === 'ingame'
-      ? [`En jeu · ${p.gameName ?? 'un jeu'}`, formatInGameFor(p.inGameSince, now)].filter(Boolean).join(' · ')
+      ? [t('En jeu · {game}', { game: p.gameName ?? t('un jeu') }), formatInGameFor(p.inGameSince, now)].filter(Boolean).join(' · ')
       : p.status === 'online'
-        ? 'En ligne'
+        ? t('En ligne')
         : p.status === 'busy'
-          ? 'Occupé'
+          ? t('Occupé')
           : p.status === 'away'
             ? 'Absent'
             : formatSeenAgo(p.lastSeen, now) || 'Hors ligne';
@@ -108,8 +109,8 @@ function FriendCard({ entry, others }: { entry: FriendOverviewEntry; others: rea
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
-        {games ? <span>{games.length} jeux · {formatPlaytime(games.reduce((s, [, m]) => s + m, 0))}</span> : <span>{entry.games === 'private' ? 'Profil privé' : 'Jeux en cours de chargement'}</span>}
-        {recent && <span>2 semaines : {formatPlaytime(recent.minutes)}{recent.topGame ? `, surtout ${recent.topGame}` : ''}</span>}
+        {games ? <span>{t('{length} jeux ·', { length: games.length })}{' '} {formatPlaytime(games.reduce((s, [, m]) => s + m, 0))}</span> : <span>{entry.games === 'private' ? t('Profil privé') : t('Jeux en cours de chargement')}</span>}
+        {recent && <span>{t('2 semaines : {minutes}', { minutes: formatPlaytime(recent.minutes) })}{recent.topGame ? `, surtout ${recent.topGame}` : ''}</span>}
       </div>
     </Link>
   );
@@ -142,8 +143,8 @@ function PersonTile({ person }: { person: LinkedFriend }) {
 /** « Tes amis par plateforme » : combien d'amis sur chaque plateforme (Steam : liste d'amis et fiches reliées). */
 function PlatformSummary({ counts }: { counts: { platform: FriendAccountPlatform; count: number }[] }) {
   return (
-    <section aria-label="Tes amis par plateforme" className="flex flex-col gap-3">
-      <h2 className="m-0 text-sm font-semibold text-subtle">Tes amis par plateforme</h2>
+    <section aria-label={t('Tes amis par plateforme')} className="flex flex-col gap-3">
+      <h2 className="m-0 text-sm font-semibold text-subtle">{t('Tes amis par plateforme')}</h2>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {counts.map(({ platform, count }) => (
           <li key={platform} className="inline-flex items-center gap-2 rounded-full border border-fg/[.06] bg-surface py-1.5 pl-2.5 pr-3.5 text-sm text-text">
@@ -164,10 +165,10 @@ type Suggestion = { person: LinkedFriend; friend: FriendPresence; key: string };
 /** « Même personne ? » : une fiche hors Steam porte le nom d'un ami Steam ; « Associer » les réunit. */
 function SameNameCard({ suggestions, onLink, onIgnore }: { suggestions: Suggestion[]; onLink: (s: Suggestion) => void; onIgnore: (s: Suggestion) => void }) {
   return (
-    <section aria-label="Même personne ?" className={CARD}>
+    <section aria-label={t('Même personne ?')} className={CARD}>
       <div className="flex flex-col gap-1">
-        <h2 className="m-0 font-display text-xl font-extrabold">Même personne ?</h2>
-        <p className="m-0 text-sm text-subtle">Ces fiches portent le nom d&apos;un de tes amis Steam. Associe-les pour réunir leurs comptes et retrouver son profil Steam.</p>
+        <h2 className="m-0 font-display text-xl font-extrabold">{t('Même personne ?')}</h2>
+        <p className="m-0 text-sm text-subtle">{t("Ces fiches portent le nom d'un de tes amis Steam. Associe-les pour réunir leurs comptes et retrouver son profil Steam.")}</p>
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
         {suggestions.map((s) => (
@@ -177,26 +178,26 @@ function SameNameCard({ suggestions, onLink, onIgnore }: { suggestions: Suggesti
               <span className="inline-flex items-center gap-1.5">
                 <PlatformLogos platforms={platformsOf(s.person)} />
               </span>
-              <span className="text-subtle">et ton ami Steam</span>
+              <span className="text-subtle">{t('et ton ami Steam')}</span>
               <FriendAvatar name={s.friend.name} url={s.friend.avatarUrl} size={22} />
               <span className="font-semibold">{s.friend.name}</span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                aria-label={`Associer ${s.person.name} à ${s.friend.name} sur Steam`}
+                aria-label={t('Associer {name} à {name2} sur Steam', { name: s.person.name, name2: s.friend.name })}
                 onClick={() => onLink(s)}
                 className="h-9 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent"
               >
-                Associer
+                {t('Associer')}
               </button>
               <button
                 type="button"
-                aria-label={`Ignorer la suggestion pour ${s.person.name}`}
+                aria-label={t('Ignorer la suggestion pour {name}', { name: s.person.name })}
                 onClick={() => onIgnore(s)}
                 className="ghost h-9 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
               >
-                Ignorer
+                {t('Ignorer')}
               </button>
             </span>
           </li>
@@ -271,8 +272,8 @@ export default function FriendsHub() {
 
   const linkSuggestion = (s: Suggestion) => {
     save((cur) => linkToSteam(cur, s.person.id, s.friend.steamId, s.friend.name, new Date()))
-      .then(() => emitToast(`Fiche de ${s.person.name} reliée à son compte Steam`))
-      .catch(() => emitToast('Impossible de relier cette fiche. Réessaie.'));
+      .then(() => emitToast(t('Fiche de {name} reliée à son compte Steam', { name: s.person.name })))
+      .catch(() => emitToast(t('Impossible de relier cette fiche. Réessaie.')));
   };
   const ignoreSuggestion = (s: Suggestion) => {
     const next = [...ignored, s.key].slice(-MAX_IGNORED);
@@ -287,8 +288,8 @@ export default function FriendsHub() {
   const header = (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">Tes amis</h1>
-        <span className="text-[15px] text-subtle">Classements, activité et profils de tes amis, sur Steam et ailleurs</span>
+        <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">{t('Tes amis')}</h1>
+        <span className="text-[15px] text-subtle">{t('Classements, activité et profils de tes amis, sur Steam et ailleurs')}</span>
       </div>
       {!adding && (
         <button
@@ -297,18 +298,18 @@ export default function FriendsHub() {
           className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-accent px-5 text-sm font-bold text-on-accent"
         >
           <UserPlus size={16} aria-hidden />
-          Ajouter un ami
+          {t('Ajouter un ami')}
         </button>
       )}
     </div>
   );
 
   const otherPlatforms = (
-    <section aria-label="Sur d’autres plateformes" className="flex flex-col gap-4">
-      <h2 className="m-0 font-display text-2xl font-extrabold">Sur d’autres plateformes ({others.length})</h2>
+    <section aria-label={t('Sur d’autres plateformes')} className="flex flex-col gap-4">
+      <h2 className="m-0 font-display text-2xl font-extrabold">{t('Sur d’autres plateformes ({length})', { length: others.length })}</h2>
       {others.length === 0 ? (
         <p className="m-0 text-sm text-subtle">
-          Ajoute un ami avec son pseudo Riot, Battle.net, Xbox ou d&apos;une autre plateforme pour le retrouver ici et voir où jouer ensemble.
+          {t("Ajoute un ami avec son pseudo Riot, Battle.net, Xbox ou d'une autre plateforme pour le retrouver ici et voir où jouer ensemble.")}
         </p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -334,16 +335,16 @@ export default function FriendsHub() {
       <div className="relative isolate flex flex-col gap-8 px-14 pb-16 pt-9">
         {top}
         {isLoading || !overview ? (
-          <p className="m-0 text-sm text-subtle">Chargement…</p>
+          <p className="m-0 text-sm text-subtle">{t('Chargement…')}</p>
         ) : (
           <div className={CARD}>
             <p className="m-0 text-sm text-soft">
               {overview.status === 'loading'
-                ? 'Chargement de tes amis… Ça prend une minute la première fois.'
-                : "Amis indisponibles : vérifie dans les Réglages que Steam est connecté, que « Afficher mes amis Steam » est activé et que ta liste d'amis Steam est publique."}
+                ? t('Chargement de tes amis… Ça prend une minute la première fois.')
+                : t("Amis indisponibles : vérifie dans les Réglages que Steam est connecté, que « Afficher mes amis Steam » est activé et que ta liste d'amis Steam est publique.")}
             </p>
             <Link to="/settings" className="self-start text-sm font-semibold text-accent hover:underline">
-              Ouvrir les Réglages
+              {t('Ouvrir les Réglages')}
             </Link>
           </div>
         )}
@@ -355,20 +356,20 @@ export default function FriendsHub() {
   return (
     <div className="relative isolate flex flex-col gap-8 px-14 pb-16 pt-9">
       {top}
-      <section aria-label="Classements" className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">Classements</h2>
+      <section aria-label={t('Classements')} className="flex flex-col gap-4">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Classements')}</h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           {boards.map((b) => (
             <Board key={b.id} board={b} />
           ))}
         </div>
       </section>
-      <section aria-label="Activité de tes amis" className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">Activité de tes amis</h2>
+      <section aria-label={t('Activité de tes amis')} className="flex flex-col gap-4">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Activité de tes amis')}</h2>
         <FriendActivityList overview={overview} games={games} />
       </section>
-      <section aria-label="Tous tes amis" className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">Tous tes amis ({ordered.length})</h2>
+      <section aria-label={t('Tous tes amis')} className="flex flex-col gap-4">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Tous tes amis ({length})', { length: ordered.length })}</h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ordered.map((f) => (
             <FriendCard

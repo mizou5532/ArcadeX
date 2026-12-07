@@ -36,3 +36,17 @@ describe('argent (n° 66)', () => {
     expect(m.perHour).toBe(Math.round(3500 / 11));
   });
 });
+
+describe('prix en anglais', () => {
+  it('écrit les prix à l’anglaise et « Free »', async () => {
+    const { setLanguage } = await import('@shared/i18n');
+    setLanguage('en');
+    try {
+      expect(formatPrice({ currency: 'CAD', initial: 1979, final: 1979, discount: 0 })).toBe('$19.79');
+      expect(formatPrice({ currency: 'EUR', initial: 1479, final: 1479, discount: 0 })).toBe('€14.79');
+      expect(formatPrice({ currency: 'CAD', initial: 0, final: 0, discount: 0, free: true })).toBe('Free');
+    } finally {
+      setLanguage('fr');
+    }
+  });
+});

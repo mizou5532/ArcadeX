@@ -22,14 +22,15 @@ import { actionErrorMessage } from '../toast';
 import { PlatformBadge } from './PlatformBadge';
 import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
+import { locale, t } from '@shared/i18n';
 
 const PHASE_LABEL: Record<UpdatePhase, string> = {
-  starting: 'Démarrage',
-  verifying: 'Vérification',
-  preallocating: 'Préparation',
-  downloading: 'Téléchargement',
-  installing: 'Installation',
-  finishing: 'Finalisation',
+  get starting() { return t('Démarrage'); },
+  get verifying() { return t('Vérification'); },
+  get preallocating() { return t('Préparation'); },
+  get downloading() { return t('Téléchargement'); },
+  get installing() { return t('Installation'); },
+  get finishing() { return t('Finalisation'); },
 };
 
 function formatEta(seconds: number): string {
@@ -60,7 +61,7 @@ const FINISHED_VISIBLE_MS = 15 * 60_000;
 /** « à l'instant » / « il y a 3 min ». */
 function finishedAgo(iso: string, now: number): string {
   const min = Math.floor((now - Date.parse(iso)) / 60_000);
-  return min < 1 ? "à l'instant" : `il y a ${min} min`;
+  return min < 1 ? t("à l'instant") : t('il y a {min} min', { min });
 }
 
 /** Formate la date de planification Steam (« Planifiée : 12 déc. 03:26 »). */
@@ -71,10 +72,10 @@ function formatScheduled(iso: string): string | null {
   const now = new Date();
   const sameDay = d.toDateString() === now.toDateString();
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === d.toDateString();
-  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   if (sameDay) return `aujourd'hui ${time}`;
   if (tomorrow) return `demain ${time}`;
-  const day = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const day = d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   return `${day} ${time}`;
 }
 
@@ -101,7 +102,7 @@ function SpeedSparkline({ history }: { history: DownloadSpeedSample[] }) {
   return (
     <svg
       role="img"
-      aria-label="Graphique des débits réseau et disque"
+      aria-label={t('Graphique des débits réseau et disque')}
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
       className="h-11 w-full overflow-visible"
@@ -186,7 +187,7 @@ export function UpdatesPanel({
     setUpdatingAll(true);
     try {
       for (const g of steamAvailable) await api.update(g.id);
-      toast(`${steamAvailable.length} mises à jour lancées : la progression s'affiche ici`);
+      toast(t("{length} mises à jour lancées : la progression s'affiche ici", { length: steamAvailable.length }));
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
@@ -198,8 +199,8 @@ export function UpdatesPanel({
     setEnablingCef(true);
     try {
       const res = await api.setSteamDirectControl(true, true);
-      if (res.connected) toast('Contrôle direct de Steam activé');
-      else toast('Contrôle direct activé : Steam redémarre discrètement…');
+      if (res.connected) toast(t('Contrôle direct de Steam activé'));
+      else toast(t('Contrôle direct activé : Steam redémarre discrètement…'));
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
@@ -223,7 +224,7 @@ export function UpdatesPanel({
   return (
     <motion.div
       role="dialog"
-      aria-label="Mises à jour"
+      aria-label={t('Mises à jour')}
       initial={reduced ? false : { opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
@@ -233,13 +234,13 @@ export function UpdatesPanel({
       {/* En-tête + mode + commandes globales */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="font-display text-lg font-extrabold text-text">Mises à jour</div>
+          <div className="font-display text-lg font-extrabold text-text">{t('Mises à jour')}</div>
           {downloads && (
             <span
               title={
                 isCef
-                  ? 'Contrôle direct Steam connecté : démarrage instantané, pause/priorité et débits exacts'
-                  : 'Mode standard : suivi par le journal Steam'
+                  ? t('Contrôle direct Steam connecté : démarrage instantané, pause/priorité et débits exacts')
+                  : t('Mode standard : suivi par le journal Steam')
               }
               className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
                 isCef
@@ -248,7 +249,7 @@ export function UpdatesPanel({
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${isCef ? 'bg-recent' : 'bg-subtle'}`} aria-hidden />
-              {isCef ? 'Contrôle direct' : 'Standard'}
+              {isCef ? t('Contrôle direct') : t('Standard')}
             </span>
           )}
         </div>
@@ -260,8 +261,8 @@ export function UpdatesPanel({
               aria-pressed={downloads.throttlingSuspended}
               title={
                 downloads.throttlingSuspended
-                  ? 'Limite de bande passante Steam suspendue (cliquer pour rétablir)'
-                  : 'Lever temporairement la limite de bande passante Steam'
+                  ? t('Limite de bande passante Steam suspendue (cliquer pour rétablir)')
+                  : t('Lever temporairement la limite de bande passante Steam')
               }
               onClick={() => void run(api.setDownloadThrottling(!downloads.throttlingSuspended))}
               className={`flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
@@ -271,7 +272,7 @@ export function UpdatesPanel({
               }`}
             >
               <Gauge size={12} aria-hidden />
-              Débrider
+              {t('Débrider')}
             </button>
           )}
           {inProgress.length > 0 && (hasActiveDownload || (!hasPaused && !downloads?.allPaused)) && (
@@ -281,7 +282,7 @@ export function UpdatesPanel({
               className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-fg/10 bg-fg/[.04] px-2.5 text-[11px] font-bold text-soft transition-colors hover:bg-fg/10 hover:text-text"
             >
               <Pause size={11} aria-hidden />
-              Pause tout
+              {t('Pause tout')}
             </button>
           )}
           {inProgress.length > 0 && (hasPaused || downloads?.allPaused) && (
@@ -291,7 +292,7 @@ export function UpdatesPanel({
               className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
             >
               <Play size={11} aria-hidden />
-              Reprendre tout
+              {t('Reprendre tout')}
             </button>
           )}
         </div>
@@ -302,28 +303,28 @@ export function UpdatesPanel({
         <div className="flex flex-col gap-2 rounded-[14px] border border-fg/[.08] bg-fg/[.03] px-3.5 py-3">
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">RÉSEAU</span>
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('RÉSEAU')}</span>
               <span className="tabular-nums text-xs font-extrabold text-accent">{formatRate(downloads.networkBytesPerSecond)}</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">PIC</span>
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('PIC')}</span>
               <span className="tabular-nums text-xs font-bold text-text">{formatRate(downloads.peakNetworkBytesPerSecond)}</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">DISQUE</span>
+              <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('DISQUE')}</span>
               <span className="tabular-nums text-xs font-bold text-recent">{formatRate(downloads.diskBytesPerSecond)}</span>
             </div>
           </div>
           <SpeedSparkline history={downloads.history} />
           {downloads.sessionDownloadedBytes > 0 && (
             <div className="flex items-center justify-between text-[11px] text-subtle">
-              <span>Session : {formatBytes(downloads.sessionDownloadedBytes)}</span>
+              <span>{t('Session : {sessionDownloadedBytes}', { sessionDownloadedBytes: formatBytes(downloads.sessionDownloadedBytes) })}</span>
               <span className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> Réseau
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden /> {' '}{t('Réseau')}
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-recent" aria-hidden /> Disque
+                  <span className="h-1.5 w-1.5 rounded-full bg-recent" aria-hidden /> {' '}{t('Disque')}
                 </span>
               </span>
             </div>
@@ -337,12 +338,12 @@ export function UpdatesPanel({
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-text">
               <Zap size={12} className="shrink-0 text-accent" aria-hidden />
-              {downloads.cefMarkerPresent ? 'Contrôle direct prêt' : 'Contrôle direct Steam'}
+              {downloads.cefMarkerPresent ? t('Contrôle direct prêt') : t('Contrôle direct Steam')}
             </span>
             <span className="text-[11px] leading-snug text-soft">
               {downloads.cefMarkerPresent
-                ? 'Redémarre Steam discrètement pour activer le pilotage direct.'
-                : 'Démarrage instantané, pause/priorité par jeu et débits exacts.'}
+                ? t('Redémarre Steam discrètement pour activer le pilotage direct.')
+                : t('Démarrage instantané, pause/priorité par jeu et débits exacts.')}
             </span>
           </div>
           <button
@@ -351,14 +352,14 @@ export function UpdatesPanel({
             onClick={() => void enableDirectControl()}
             className="h-8 shrink-0 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:opacity-60"
           >
-            {enablingCef ? 'Redémarrage…' : downloads.cefMarkerPresent ? 'Connecter' : 'Activer'}
+            {enablingCef ? t('Redémarrage…') : downloads.cefMarkerPresent ? t('Connecter') : t('Activer')}
           </button>
         </div>
       )}
 
       {updatable.length === 0 && (
         <div className="rounded-[14px] border border-fg/[.06] bg-fg/[.03] px-4 py-6 text-center text-sm font-medium text-soft">
-          Tous tes jeux sont à jour ✓
+          {t('Tous tes jeux sont à jour ✓')}
         </div>
       )}
 
@@ -366,7 +367,7 @@ export function UpdatesPanel({
         <div className="flex max-h-[58vh] flex-col gap-4 overflow-y-auto pr-1">
           {inProgress.length > 0 && (
             <div className="flex flex-col gap-3">
-              <div className="text-xs font-bold tracking-[0.1em] text-subtle">EN COURS</div>
+              <div className="text-xs font-bold tracking-[0.1em] text-subtle">{t('EN COURS')}</div>
               {inProgress.map((g) => {
                 const u = g.update!;
                 const status = u.status;
@@ -377,19 +378,19 @@ export function UpdatesPanel({
                 const bytesText = hasBytes
                   ? `${phase === 'verifying' ? '≈ ' : ''}${formatBytes(u.bytesDone ?? 0)} / ${formatBytes(u.bytesTotal!)}`
                   : (u.bytesDone ?? 0) > 0
-                    ? `${formatBytes(u.bytesDone!)} téléchargés`
+                    ? t('{bytesDone} téléchargés', { bytesDone: formatBytes(u.bytesDone!) })
                     : '';
                 const queueIdx = queuedGames.findIndex((x) => x.id === g.id);
                 const statusText =
                   status === 'downloading'
-                    ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes && phase !== 'starting' ? `${pct} %` : ''}`.replace(/ · $/, '') || 'En cours'
+                    ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes && phase !== 'starting' ? `${pct} %` : ''}`.replace(/ · $/, '') || t('En cours')
                     : status === 'paused'
                       ? hasBytes
-                        ? `En pause · ${pct} %`
-                        : 'En pause'
+                        ? t('En pause · {pct} %', { pct })
+                        : t('En pause')
                       : u.queuePosition !== undefined && u.queuePosition > 0
-                        ? `En file · #${u.queuePosition}`
-                        : "En file d'attente";
+                        ? t('En file · #{queuePosition}', { queuePosition: u.queuePosition })
+                        : t("En file d'attente");
                 const stagePct =
                   u.stageTotal && u.stageTotal > 0 && u.stagedBytes !== undefined
                     ? Math.max(0, Math.min(100, Math.round((u.stagedBytes / u.stageTotal) * 100)))
@@ -412,7 +413,7 @@ export function UpdatesPanel({
                         </div>
                         <div
                           role="progressbar"
-                          aria-label={`Progression de ${g.title}`}
+                          aria-label={t('Progression de {title}', { title: g.title })}
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={indeterminate ? undefined : pct}
@@ -438,7 +439,7 @@ export function UpdatesPanel({
                             <div className="h-1 flex-1 overflow-hidden rounded-full bg-fg/[.08]">
                               <div className="h-full rounded-full bg-recent/80 transition-all duration-300" style={{ width: `${stagePct}%` }} />
                             </div>
-                            <span className="shrink-0 tabular-nums">Disque {stagePct} %</span>
+                            <span className="shrink-0 tabular-nums">{t('Disque {stagePct} %', { stagePct })}</span>
                           </div>
                         )}
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
@@ -446,13 +447,13 @@ export function UpdatesPanel({
                           {bytesText && (
                             <span
                               className="tabular-nums"
-                              title={phase === 'verifying' && hasBytes ? 'Estimation : Steam relit tous les fichiers du jeu' : undefined}
+                              title={phase === 'verifying' && hasBytes ? t('Estimation : Steam relit tous les fichiers du jeu') : undefined}
                             >
                               {bytesText}
                             </span>
                           )}
                           {speedLabel && (
-                            <span className="ml-auto tabular-nums font-medium text-soft" title="Vitesse · temps restant">
+                            <span className="ml-auto tabular-nums font-medium text-soft" title={t('Vitesse · temps restant')}>
                               {speedLabel}
                             </span>
                           )}
@@ -461,10 +462,10 @@ export function UpdatesPanel({
                         {(u.diskBytesPerSecond || u.peakBytesPerSecond || u.lanPeer || u.isShader || u.isWorkshop) && (
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-subtle">
                             {u.diskBytesPerSecond && u.diskBytesPerSecond > 0 ? (
-                              <span className="tabular-nums">Disque : {formatRate(u.diskBytesPerSecond)}</span>
+                              <span className="tabular-nums">{t('Disque : {diskBytesPerSecond}', { diskBytesPerSecond: formatRate(u.diskBytesPerSecond) })}</span>
                             ) : null}
                             {u.peakBytesPerSecond && u.peakBytesPerSecond > 0 ? (
-                              <span className="tabular-nums">· Pic : {formatRate(u.peakBytesPerSecond)}</span>
+                              <span className="tabular-nums">{t('· Pic : {peakBytesPerSecond}', { peakBytesPerSecond: formatRate(u.peakBytesPerSecond) })}</span>
                             ) : null}
                             {u.lanPeer && (
                               <span className="rounded bg-recent/15 px-1.5 py-0.5 text-[10px] font-bold text-recent">
@@ -472,10 +473,10 @@ export function UpdatesPanel({
                               </span>
                             )}
                             {u.isShader && (
-                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">Shaders</span>
+                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">{t('Shaders')}</span>
                             )}
                             {u.isWorkshop && (
-                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">Workshop</span>
+                              <span className="rounded bg-fg/[.08] px-1.5 py-0.5 text-[10px] font-semibold text-soft">{t('Workshop')}</span>
                             )}
                           </div>
                         )}
@@ -495,7 +496,7 @@ export function UpdatesPanel({
                           className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30"
                         >
                           <RefreshCw size={11} aria-hidden />
-                          Réessayer
+                          {t('Réessayer')}
                         </button>
                       </div>
                     )}
@@ -506,8 +507,8 @@ export function UpdatesPanel({
                         <>
                           <button
                             type="button"
-                            aria-label={`Mettre en pause ${g.title}`}
-                            title="Mettre en pause"
+                            aria-label={t('Mettre en pause {title}', { title: g.title })}
+                            title={t('Mettre en pause')}
                             onClick={() => void run(api.pauseUpdate(g.id))}
                             className={ACTION_BTN}
                           >
@@ -516,9 +517,9 @@ export function UpdatesPanel({
                           {isCef && g.platform === 'steam' && (
                             <button
                               type="button"
-                              aria-label={`Lancer ${g.title} à la fin`}
+                              aria-label={t('Lancer {title} à la fin', { title: g.title })}
                               aria-pressed={Boolean(u.launchOnComplete)}
-                              title={u.launchOnComplete ? 'Lancement automatique activé à la fin' : 'Lancer automatiquement à la fin'}
+                              title={u.launchOnComplete ? t('Lancement automatique activé à la fin') : t('Lancer automatiquement à la fin')}
                               onClick={() => void run(api.setLaunchOnUpdateComplete(g.id))}
                               className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent' : ''}`}
                             >
@@ -531,13 +532,13 @@ export function UpdatesPanel({
                               onClick={() => void run(api.cancelUpdate(g.id))}
                               className="cursor-pointer rounded-lg border border-fg/10 bg-fg/[.04] px-2.5 py-1 text-[11px] font-semibold text-subtle hover:bg-fg/10 hover:text-text"
                             >
-                              Annuler
+                              {t('Annuler')}
                             </button>
                           ) : (
                             <button
                               type="button"
-                              aria-label={`Retirer ${g.title} de la file`}
-                              title="Retirer de la file"
+                              aria-label={t('Retirer {title} de la file', { title: g.title })}
+                              title={t('Retirer de la file')}
                               onClick={() => void run(api.removeUpdateFromQueue(g.id))}
                               className={ACTION_BTN}
                             >
@@ -551,19 +552,19 @@ export function UpdatesPanel({
                         <>
                           <button
                             type="button"
-                            aria-label={`Reprendre ${g.title}`}
-                            title="Reprendre"
+                            aria-label={t('Reprendre {title}', { title: g.title })}
+                            title={t('Reprendre')}
                             onClick={() => void run(api.resumeUpdate(g.id))}
                             className="flex h-7 cursor-pointer items-center gap-1 rounded-lg bg-accent px-2.5 text-[11px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
                           >
                             <Play size={11} aria-hidden />
-                            Reprendre
+                            {t('Reprendre')}
                           </button>
                           {hasActiveDownload && g.platform === 'steam' && (
                             <button
                               type="button"
-                              aria-label={`Prioriser ${g.title}`}
-                              title="Passer en tête et lancer maintenant"
+                              aria-label={t('Prioriser {title}', { title: g.title })}
+                              title={t('Passer en tête et lancer maintenant')}
                               onClick={() => void run(api.prioritizeUpdate(g.id))}
                               className={ACTION_BTN}
                             >
@@ -572,8 +573,8 @@ export function UpdatesPanel({
                           )}
                           <button
                             type="button"
-                            aria-label={`Retirer ${g.title} de la file`}
-                            title="Retirer de la file"
+                            aria-label={t('Retirer {title} de la file', { title: g.title })}
+                            title={t('Retirer de la file')}
                             onClick={() => void run(api.removeUpdateFromQueue(g.id))}
                             className={ACTION_BTN}
                           >
@@ -586,20 +587,20 @@ export function UpdatesPanel({
                         <>
                           <button
                             type="button"
-                            aria-label={`Prioriser ${g.title}`}
-                            title="Passer en tête et lancer maintenant"
+                            aria-label={t('Prioriser {title}', { title: g.title })}
+                            title={t('Passer en tête et lancer maintenant')}
                             onClick={() => void run(api.prioritizeUpdate(g.id))}
                             className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
                           >
                             <Zap size={11} aria-hidden />
-                            Lancer maintenant
+                            {t('Lancer maintenant')}
                           </button>
                           {g.platform === 'steam' && (
                             <>
                               <button
                                 type="button"
-                                aria-label={`Monter ${g.title} dans la file`}
-                                title="Monter dans la file"
+                                aria-label={t('Monter {title} dans la file', { title: g.title })}
+                                title={t('Monter dans la file')}
                                 onClick={() => void run(api.moveUpdateInQueue(g.id, 'up'))}
                                 className={ACTION_BTN}
                               >
@@ -607,8 +608,8 @@ export function UpdatesPanel({
                               </button>
                               <button
                                 type="button"
-                                aria-label={`Descendre ${g.title} dans la file`}
-                                title="Descendre dans la file"
+                                aria-label={t('Descendre {title} dans la file', { title: g.title })}
+                                title={t('Descendre dans la file')}
                                 disabled={queueIdx >= queuedGames.length - 1}
                                 onClick={() => void run(api.moveUpdateInQueue(g.id, 'down'))}
                                 className={ACTION_BTN}
@@ -619,8 +620,8 @@ export function UpdatesPanel({
                           )}
                           <button
                             type="button"
-                            aria-label={`Mettre en pause ${g.title}`}
-                            title="Mettre en pause"
+                            aria-label={t('Mettre en pause {title}', { title: g.title })}
+                            title={t('Mettre en pause')}
                             onClick={() => void run(api.pauseUpdate(g.id))}
                             className={ACTION_BTN}
                           >
@@ -628,8 +629,8 @@ export function UpdatesPanel({
                           </button>
                           <button
                             type="button"
-                            aria-label={`Retirer ${g.title} de la file`}
-                            title="Retirer de la file"
+                            aria-label={t('Retirer {title} de la file', { title: g.title })}
+                            title={t('Retirer de la file')}
                             onClick={() => void run(api.removeUpdateFromQueue(g.id))}
                             className={ACTION_BTN}
                           >
@@ -647,7 +648,7 @@ export function UpdatesPanel({
           {available.length > 0 && (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-xs font-bold tracking-[0.1em] text-subtle">DISPONIBLES</div>
+                <div className="text-xs font-bold tracking-[0.1em] text-subtle">{t('DISPONIBLES')}</div>
                 {steamAvailable.length > 1 && (
                   <button
                     type="button"
@@ -655,12 +656,12 @@ export function UpdatesPanel({
                     onClick={() => void updateAll()}
                     className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent transition-colors hover:bg-accent/10 disabled:opacity-60"
                   >
-                    {updatingAll ? 'Lancement…' : `Tout mettre à jour (${steamAvailable.length})`}
+                    {updatingAll ? t('Lancement…') : t('Tout mettre à jour ({length})', { length: steamAvailable.length })}
                   </button>
                 )}
               </div>
               {available.map((g) => {
-                const btnLabel = g.platform === 'epic' && !epicBySteammm ? 'Mettre à jour et jouer' : 'Mettre à jour';
+                const btnLabel = g.platform === 'epic' && !epicBySteammm ? t('Mettre à jour et jouer') : t('Mettre à jour');
                 const sched = g.update?.scheduledAt ? formatScheduled(g.update.scheduledAt) : null;
                 const dlSize = g.update?.bytesTotal && g.update.bytesTotal > 0 ? g.update.bytesTotal : undefined;
                 return (
@@ -672,16 +673,16 @@ export function UpdatesPanel({
                       <span className="truncate text-sm font-semibold text-text">{g.title}</span>
                       <span className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
                         <PlatformBadge platform={g.platform} size={11} />
-                        {dlSize ? `${formatBytes(dlSize)} à télécharger` : g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
+                        {dlSize ? t('{dlSize} à télécharger', { dlSize: formatBytes(dlSize) }) : g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
                       </span>
-                      {sched && <span className="text-[11px] text-subtle">Planifiée : {sched}</span>}
+                      {sched && <span className="text-[11px] text-subtle">{t('Planifiée : {sched}', { sched })}</span>}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {hasActiveDownload && g.platform === 'steam' && (
                         <button
                           type="button"
-                          aria-label={`Prioriser ${g.title}`}
-                          title="Passer en tête et lancer immédiatement"
+                          aria-label={t('Prioriser {title}', { title: g.title })}
+                          title={t('Passer en tête et lancer immédiatement')}
                           onClick={() => void run(api.prioritizeUpdate(g.id))}
                           className={ACTION_BTN}
                         >
@@ -705,14 +706,14 @@ export function UpdatesPanel({
           {finished.length > 0 && (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-bold tracking-[0.1em] text-subtle">TERMINÉES</div>
+                <div className="text-xs font-bold tracking-[0.1em] text-subtle">{t('TERMINÉES')}</div>
                 <button
                   type="button"
                   onClick={() => void run(api.clearFinishedUpdates())}
                   className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-subtle hover:text-text"
                 >
                   <Trash2 size={11} aria-hidden />
-                  Effacer
+                  {t('Effacer')}
                 </button>
               </div>
               {finished.map((g) => (
@@ -731,11 +732,11 @@ export function UpdatesPanel({
                     <div className="flex items-center justify-between gap-2 whitespace-nowrap text-xs text-subtle">
                       <span className="flex items-center gap-1.5">
                         <PlatformBadge platform={g.platform} size={11} />
-                        Terminée · {finishedAgo(g.update!.finishedAt!, now)}
+                        {t('Terminée · {finishedAgo}', { finishedAgo: finishedAgo(g.update!.finishedAt!, now) })}
                       </span>
                       <button
                         type="button"
-                        aria-label={`Jouer à ${g.title}`}
+                        aria-label={t('Jouer à {title}', { title: g.title })}
                         onClick={() => {
                           void run(api.play(g.id));
                           onClose();
@@ -743,7 +744,7 @@ export function UpdatesPanel({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-recent/15 px-2.5 py-0.5 text-[11px] font-bold text-recent hover:bg-recent/25"
                       >
                         <Play size={10} aria-hidden />
-                        Jouer
+                        {t('Jouer')}
                       </button>
                     </div>
                   </div>
@@ -762,7 +763,7 @@ export function UpdatesPanel({
         }}
         className="ghost h-10 cursor-pointer rounded-xl border border-fg/10 bg-transparent text-[13px] font-semibold text-soft"
       >
-        Ouvrir les téléchargements Steam
+        {t('Ouvrir les téléchargements Steam')}
       </button>
     </motion.div>
   );

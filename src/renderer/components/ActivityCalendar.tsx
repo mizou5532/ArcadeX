@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildActivityCalendar, type CalendarCell } from '@shared/activity';
 import { formatPlaytime } from '@shared/format';
 import type { ActivityDay, Game } from '@shared/types';
+import { dateFormat, plural, t } from '@shared/i18n';
 
 const CELL_STYLES: Record<CalendarCell['level'], string> = {
   0: 'color-mix(in srgb, var(--fg) 7%, transparent)',
@@ -11,14 +12,14 @@ const CELL_STYLES: Record<CalendarCell['level'], string> = {
   4: 'var(--accent)',
 };
 
-const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dateFmt = () => dateFormat({ day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function cellTitle(c: CalendarCell): string {
-  const label = dateFmt.format(new Date(`${c.date}T12:00:00Z`));
-  if (c.level === 0) return `${label} · aucune session enregistrée`;
+  const label = dateFmt().format(new Date(`${c.date}T12:00:00Z`));
+  if (c.level === 0) return t('{label} · aucune session enregistrée', { label });
   const parts: string[] = [label];
   if (c.minutes > 0) parts.push(formatPlaytime(c.minutes));
-  if (c.gameCount > 0) parts.push(`${c.gameCount} jeu${c.gameCount > 1 ? 'x' : ''}`);
+  if (c.gameCount > 0) parts.push(plural(c.gameCount, '{n} jeu', '{n} jeux'));
   return parts.join(' · ');
 }
 
@@ -30,8 +31,8 @@ const COLUMN_PX = 20;
 export const weeksForWidth = (width: number): number => Math.max(26, Math.min(53, Math.floor((width + 6) / COLUMN_PX)));
 
 function periodLabel(weeks: number): string {
-  if (weeks >= 52) return 'Dernière année';
-  return `${Math.max(6, Math.round(weeks / 4.35))} derniers mois`;
+  if (weeks >= 52) return t('Dernière année');
+  return t('{n} derniers mois', { n: Math.max(6, Math.round(weeks / 4.35)) });
 }
 
 export function ActivityCalendar({ games, activity }: { games: Game[]; activity: ActivityDay[] }) {
@@ -57,14 +58,14 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
 
   return (
     <section
-      aria-label="Calendrier d'activité"
+      aria-label={t("Calendrier d'activité")}
       className="flex flex-col gap-5 rounded-[22px] border border-fg/[.07] bg-surface/85 p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
-          <h2 className="m-0 font-display text-xl font-extrabold text-text">Calendrier d'activité</h2>
+          <h2 className="m-0 font-display text-xl font-extrabold text-text">{t("Calendrier d'activité")}</h2>
           <p className="m-0 mt-1 text-xs text-subtle">
-            {periodLabel(weekCount)} (sessions enregistrées, dernières parties et succès débloqués)
+            {t('{periodLabel} (sessions enregistrées, dernières parties et succès débloqués)', { periodLabel: periodLabel(weekCount) })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -73,19 +74,19 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
           </span>
           {cal.currentStreak > 0 && (
             <span className="text-soft">
-              Série : <strong className="font-display font-extrabold text-accent">{cal.currentStreak} j</strong>
+              {t('Série :')}{' '} <strong className="font-display font-extrabold text-accent">{cal.currentStreak} j</strong>
             </span>
           )}
           {cal.bestStreak > 1 && (
             <span className="text-soft">
-              Record : <strong className="font-display font-extrabold text-text">{cal.bestStreak} j</strong>
+              {t('Record :')}{' '} <strong className="font-display font-extrabold text-text">{cal.bestStreak} j</strong>
             </span>
           )}
         </div>
       </div>
 
       <div ref={gridRef} className="w-full overflow-x-auto pb-1">
-        <div className="flex w-full min-w-max justify-between gap-1.5" role="grid" aria-label="Jours d'activité">
+        <div className="flex w-full min-w-max justify-between gap-1.5" role="grid" aria-label={t("Jours d'activité")}>
           {weeks.map((week, wi) => (
             <div key={week[0]?.date ?? wi} className="flex flex-col gap-1.5" role="row">
               {week.map((cell) => (
@@ -104,7 +105,7 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
       </div>
 
       <div className="flex items-center justify-end gap-1.5 text-[11px] text-subtle">
-        <span>Moins</span>
+        <span>{t('Moins')}</span>
         {([0, 1, 2, 3, 4] as const).map((lvl) => (
           <span
             key={lvl}
@@ -113,7 +114,7 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
             className="h-3 w-3 rounded-[3px]"
           />
         ))}
-        <span>Plus</span>
+        <span>{t('Plus')}</span>
       </div>
     </section>
   );

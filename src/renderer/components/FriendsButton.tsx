@@ -9,6 +9,7 @@ import { useReducedMotionPref } from '../appearance';
 import { api } from '../bridge';
 import { friendPath, gamePath, useFriends, useLibrary } from '../hooks';
 import { imageSrc } from '../image-src';
+import { t } from '@shared/i18n';
 
 /** Avatar rond d'un ami (initiale si l'image manque). */
 export function FriendAvatar({ name, url, size = 32 }: { name: string; url?: string; size?: number }) {
@@ -25,7 +26,7 @@ export function FriendAvatar({ name, url, size = 32 }: { name: string; url?: str
   );
 }
 
-const GROUP_TITLES: Record<PresenceGroup, string> = { ingame: 'En jeu', online: 'En ligne', away: 'Absent / Occupé', offline: 'Hors ligne' };
+const GROUP_TITLES: Record<PresenceGroup, string> = { get ingame() { return t('En jeu'); }, get online() { return t('En ligne'); }, get away() { return t('Absent / Occupé'); }, offline: 'Hors ligne' };
 const DOT: Record<PresenceGroup, string> = { ingame: 'bg-recent', online: 'bg-steam', away: 'bg-accent', offline: 'bg-fg/25' };
 
 function statusLine(f: FriendPresence, now: Date): string {
@@ -33,13 +34,13 @@ function statusLine(f: FriendPresence, now: Date): string {
     case 'ingame':
       return '';
     case 'online':
-      return 'En ligne';
+      return t('En ligne');
     case 'busy':
-      return 'Occupé';
+      return t('Occupé');
     case 'away':
       return 'Absent';
     default:
-      return f.private ? [formatSeenAgo(f.lastSeen, now), 'Profil privé'].filter(Boolean).join(' · ') : formatSeenAgo(f.lastSeen, now) || 'Hors ligne';
+      return f.private ? [formatSeenAgo(f.lastSeen, now), t('Profil privé')].filter(Boolean).join(' · ') : formatSeenAgo(f.lastSeen, now) || 'Hors ligne';
   }
 }
 
@@ -49,7 +50,7 @@ function FriendRow({ f, group, ownedIds, onOpenGame, onOpenProfile }: { f: Frien
   const since = formatInGameFor(f.inGameSince, now);
   return (
     <li className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-fg/[.05]">
-      <button type="button" onClick={() => onOpenProfile(f.steamId)} aria-label={`Profil de ${f.name}`} className="relative cursor-pointer">
+      <button type="button" onClick={() => onOpenProfile(f.steamId)} aria-label={t('Profil de {name}', { name: f.name })} className="relative cursor-pointer">
         <FriendAvatar name={f.name} url={f.avatarUrl} />
         <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-popover ${DOT[group]}`} aria-hidden />
       </button>
@@ -65,10 +66,10 @@ function FriendRow({ f, group, ownedIds, onOpenGame, onOpenProfile }: { f: Frien
           <span className="flex min-w-0 items-center gap-1 text-xs text-recent">
             {ownedId && ownedIds.has(ownedId) ? (
               <button type="button" onClick={() => onOpenGame(ownedId)} className="cursor-pointer truncate font-semibold text-recent underline-offset-2 hover:underline">
-                {f.gameName ?? 'Un jeu'}
+                {f.gameName ?? t('Un jeu')}
               </button>
             ) : (
-              <span className="truncate font-semibold">{f.gameName ?? 'Un jeu'}</span>
+              <span className="truncate font-semibold">{f.gameName ?? t('Un jeu')}</span>
             )}
             {since && <span className="shrink-0 text-subtle">· {since}</span>}
           </span>
@@ -105,22 +106,22 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
   if (snap.state === 'private-list') {
     body = (
       <p className="m-0 text-sm leading-relaxed text-soft">
-        Ta liste d&apos;amis Steam est privée. Rends-la publique dans Steam › Profil › Modifier › Confidentialité pour voir tes amis ici.
+        {t("Ta liste d'amis Steam est privée. Rends-la publique dans Steam › Profil › Modifier › Confidentialité pour voir tes amis ici.")}
       </p>
     );
   } else if (snap.state === 'error') {
     body = (
       <div className="flex flex-col items-start gap-3">
-        <p className="m-0 text-sm text-soft">Impossible de charger tes amis pour l&apos;instant.</p>
+        <p className="m-0 text-sm text-soft">{t("Impossible de charger tes amis pour l'instant.")}</p>
         <button type="button" disabled={retrying} onClick={retry} className="h-9 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-60">
-          Réessayer
+          {t('Réessayer')}
         </button>
       </div>
     );
   } else if (snap.state === 'loading') {
-    body = <p className="m-0 text-sm text-subtle">Chargement de tes amis…</p>;
+    body = <p className="m-0 text-sm text-subtle">{t('Chargement de tes amis…')}</p>;
   } else if (snap.friends.length === 0) {
-    body = <p className="m-0 text-sm text-subtle">Aucun ami Steam pour l&apos;instant.</p>;
+    body = <p className="m-0 text-sm text-subtle">{t("Aucun ami Steam pour l'instant.")}</p>;
   } else {
     body = (
       <div className="-mx-2 flex max-h-[min(60vh,520px)] flex-col gap-3 overflow-y-auto">
@@ -146,7 +147,7 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
               onClick={() => setOfflineOpen((o) => !o)}
               className="flex w-full cursor-pointer items-center gap-1 px-2 text-[11px] font-bold uppercase tracking-wider text-subtle hover:text-soft"
             >
-              Hors ligne ({groups.offline.length})
+              {t('Hors ligne ({length})', { length: groups.offline.length })}
               <ChevronDown size={14} className={`transition-transform ${offlineOpen ? 'rotate-180' : ''}`} aria-hidden />
             </button>
             {offlineOpen && (
@@ -165,14 +166,14 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
   return (
     <motion.div
       role="dialog"
-      aria-label="Amis Steam"
+      aria-label={t('Amis Steam')}
       initial={reduced ? false : { opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={reduced ? undefined : { opacity: 0, y: -6, scale: 0.98 }}
       transition={{ duration: reduced ? 0 : 0.16 }}
       className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[320px] max-w-[90vw] flex-col gap-3 rounded-[20px] border border-fg/10 bg-popover/96 p-4 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
-      <div className="font-display text-lg font-extrabold text-text">Amis Steam</div>
+      <div className="font-display text-lg font-extrabold text-text">{t('Amis Steam')}</div>
       {body}
       {snap.state === 'ok' && (
         <button
@@ -183,11 +184,11 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
           }}
           className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
         >
-          Tout voir : classements et activité
+          {t('Tout voir : classements et activité')}
         </button>
       )}
       {snap.updatedAt && !snap.demo && (
-        <div className="text-[11px] text-subtle">{formatRefreshedAt(snap.updatedAt).replace('Actualisée', 'Mis à jour')}</div>
+        <div className="text-[11px] text-subtle">{formatRefreshedAt(snap.updatedAt).replace(t('Actualisée'), t('Mis à jour'))}</div>
       )}
     </motion.div>
   );
@@ -237,10 +238,10 @@ export function FriendsButton({ className = '' }: { className?: string }) {
     <div ref={wrapRef} className="relative">
       <button
         type="button"
-        aria-label={label ? `Amis Steam : ${label}` : 'Amis Steam'}
+        aria-label={label ? t('Amis Steam : {label}', { label }) : t('Amis Steam')}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title="Amis Steam"
+        title={t('Amis Steam')}
         onClick={toggle}
         className={`ghost no-drag relative flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border text-sm font-semibold text-text ${label ? 'px-3.5' : 'w-11 justify-center'} ${className}`}
       >

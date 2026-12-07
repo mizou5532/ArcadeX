@@ -1,6 +1,7 @@
 import { isLocalMultiplayer } from './library';
 import { isPlatform, platformName } from './platforms';
 import type { CollectionInfo, CollectionStyles, Game, GameStatus, SmartCollection, SmartCollectionRules } from './types';
+import { t } from './i18n';
 
 /**
  * N° 88 : moteur pur des collections intelligentes.
@@ -9,11 +10,11 @@ import type { CollectionInfo, CollectionStyles, Game, GameStatus, SmartCollectio
  */
 
 const STATUS_LABELS: Record<GameStatus, string> = {
-  backlog: 'À jouer',
-  playing: 'En cours',
-  completed: 'Terminé',
+  get backlog() { return t('À jouer'); },
+  get playing() { return t('En cours'); },
+  get completed() { return t('Terminé'); },
   '100%': '100 %',
-  abandoned: 'Abandonné',
+  get abandoned() { return t('Abandonné'); },
 };
 
 export interface SmartCollectionPreset {
@@ -24,23 +25,23 @@ export interface SmartCollectionPreset {
 
 export const SMART_COLLECTION_PRESETS: SmartCollectionPreset[] = [
   {
-    label: 'Courts jamais lancés (≤ 10 h)',
-    name: 'Courts à découvrir',
+    get label() { return t('Courts jamais lancés (≤ 10 h)'); },
+    get name() { return t('Courts à découvrir'); },
     rules: { neverPlayed: true, maxHoursToBeat: 10 },
   },
   {
-    label: 'Coups de cœur (4–5★)',
-    name: 'Coups de cœur',
+    get label() { return t('Coups de cœur (4–5★)'); },
+    get name() { return t('Coups de cœur'); },
     rules: { minRating: 4 },
   },
   {
-    label: 'Terminés à 100 %',
-    name: 'Succès 100 %',
+    get label() { return t('Terminés à 100 %'); },
+    get name() { return t('Succès 100 %'); },
     rules: { completedAchievements: true },
   },
   {
-    label: 'Soirée entre amis installés',
-    name: 'Soirée installés',
+    get label() { return t('Soirée entre amis installés'); },
+    get name() { return t('Soirée installés'); },
     rules: { localCoop: true, installed: true },
   },
 ];
@@ -91,8 +92,8 @@ export function describeSmartRules(rules: SmartCollectionRules): string {
   const parts: string[] = [];
   if (rules.platform) parts.push(platformName(rules.platform));
   if (rules.genre?.trim()) parts.push(rules.genre.trim());
-  if (rules.installed) parts.push('Installé');
-  if (rules.neverPlayed) parts.push('Jamais lancé');
+  if (rules.installed) parts.push(t('Installé'));
+  if (rules.neverPlayed) parts.push(t('Jamais lancé'));
   if (typeof rules.maxHoursToBeat === 'number' && rules.maxHoursToBeat > 0) {
     parts.push(`≤ ${rules.maxHoursToBeat} h`);
   }
@@ -100,9 +101,9 @@ export function describeSmartRules(rules: SmartCollectionRules): string {
   if (typeof rules.minRating === 'number' && rules.minRating >= 1) {
     parts.push(`Note ≥ ${rules.minRating}★`);
   }
-  if (rules.localCoop) parts.push('Soirée entre amis');
-  if (rules.completedAchievements) parts.push('Succès 100 %');
-  return parts.join(' · ') || 'Aucune règle';
+  if (rules.localCoop) parts.push(t('Soirée entre amis'));
+  if (rules.completedAchievements) parts.push(t('Succès 100 %'));
+  return parts.join(' · ') || t('Aucune règle');
 }
 
 /** Ajoute les noms des collections intelligentes correspondantes à chaque jeu (sans doublon). */

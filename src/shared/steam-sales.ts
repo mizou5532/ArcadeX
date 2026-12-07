@@ -1,5 +1,6 @@
+import { dateFormat, plural, t } from './i18n';
 const DAY_MS = 86_400_000;
-const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+const dayMonth = () => dateFormat({ day: 'numeric', month: 'long' });
 
 export interface SteamSale {
   id: string;
@@ -20,24 +21,24 @@ export type SteamSaleStatus =
  * Pour les années au-delà de 2027, des dates saisonnières approximatives sont générées.
  */
 const KNOWN_SALES: SteamSale[] = [
-  { id: '2025-spring', name: 'Soldes de printemps Steam', start: '2025-03-13', end: '2025-03-20' },
-  { id: '2025-summer', name: "Soldes d'été Steam", start: '2025-06-26', end: '2025-07-10' },
+  { id: '2025-spring', get name() { return t('Soldes de printemps Steam'); }, start: '2025-03-13', end: '2025-03-20' },
+  { id: '2025-summer', get name() { return t("Soldes d'été Steam"); }, start: '2025-06-26', end: '2025-07-10' },
   { id: '2025-autumn', name: "Soldes d'automne Steam", start: '2025-09-29', end: '2025-10-06' },
   { id: '2025-winter', name: "Soldes d'hiver Steam", start: '2025-12-18', end: '2026-01-05' },
-  { id: '2026-spring', name: 'Soldes de printemps Steam', start: '2026-03-19', end: '2026-03-26' },
-  { id: '2026-summer', name: "Soldes d'été Steam", start: '2026-06-25', end: '2026-07-09' },
+  { id: '2026-spring', get name() { return t('Soldes de printemps Steam'); }, start: '2026-03-19', end: '2026-03-26' },
+  { id: '2026-summer', get name() { return t("Soldes d'été Steam"); }, start: '2026-06-25', end: '2026-07-09' },
   { id: '2026-autumn', name: "Soldes d'automne Steam", start: '2026-10-01', end: '2026-10-08' },
   { id: '2026-winter', name: "Soldes d'hiver Steam", start: '2026-12-17', end: '2027-01-04' },
-  { id: '2027-spring', name: 'Soldes de printemps Steam', start: '2027-03-18', end: '2027-03-25' },
-  { id: '2027-summer', name: "Soldes d'été Steam", start: '2027-06-24', end: '2027-07-08' },
+  { id: '2027-spring', get name() { return t('Soldes de printemps Steam'); }, start: '2027-03-18', end: '2027-03-25' },
+  { id: '2027-summer', get name() { return t("Soldes d'été Steam"); }, start: '2027-06-24', end: '2027-07-08' },
   { id: '2027-autumn', name: "Soldes d'automne Steam", start: '2027-09-30', end: '2027-10-07' },
   { id: '2027-winter', name: "Soldes d'hiver Steam", start: '2027-12-16', end: '2028-01-03' },
 ];
 
 function fallbackSalesForYear(year: number): SteamSale[] {
   return [
-    { id: `${year}-spring`, name: 'Soldes de printemps Steam', start: `${year}-03-18`, end: `${year}-03-25` },
-    { id: `${year}-summer`, name: "Soldes d'été Steam", start: `${year}-06-25`, end: `${year}-07-09` },
+    { id: `${year}-spring`, name: t('Soldes de printemps Steam'), start: `${year}-03-18`, end: `${year}-03-25` },
+    { id: `${year}-summer`, name: t("Soldes d'été Steam"), start: `${year}-06-25`, end: `${year}-07-09` },
     { id: `${year}-autumn`, name: "Soldes d'automne Steam", start: `${year}-10-01`, end: `${year}-10-08` },
     { id: `${year}-winter`, name: "Soldes d'hiver Steam", start: `${year}-12-17`, end: `${year + 1}-01-04` },
   ];
@@ -89,17 +90,17 @@ export function getSteamSaleStatus(now: Date = new Date()): SteamSaleStatus {
 export function formatSteamSaleRange(sale: SteamSale): string {
   const s = new Date(parseYmdLocal(sale.start));
   const e = new Date(parseYmdLocal(sale.end));
-  return `${dayMonth.format(s)} – ${dayMonth.format(e)}`;
+  return `${dayMonth().format(s)} – ${dayMonth().format(e)}`;
 }
 
 /** Texte principal affiché dans le bandeau compte à rebours (n° 87). */
 export function formatSteamSaleHeadline(status: SteamSaleStatus): string {
   if (status.state === 'active') {
-    if (status.daysLeft === 0) return `${status.sale.name} en cours · dernier jour`;
-    return `${status.sale.name} en cours · encore ${status.daysLeft} jour${status.daysLeft > 1 ? 's' : ''}`;
+    if (status.daysLeft === 0) return t('{name} en cours · dernier jour', { name: status.sale.name });
+    return plural(status.daysLeft, '{name} en cours · encore {n} jour', '{name} en cours · encore {n} jours', { name: status.sale.name });
   }
-  if (status.daysUntil === 1) return `${status.sale.name} dès demain`;
-  return `Prochaine grosse solde Steam : ${status.sale.name} dans ${status.daysUntil} jours`;
+  if (status.daysUntil === 1) return t('{name} dès demain', { name: status.sale.name });
+  return t('Prochaine grosse solde Steam : {name} dans {daysUntil} jours', { name: status.sale.name, daysUntil: status.daysUntil });
 }
 
 /** N° 87 + 72/83 : indique s'il vaut mieux attendre une grosse solde imminente (≤ 21 jours). */

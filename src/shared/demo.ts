@@ -1,3 +1,5 @@
+import { DEMO_EN } from './demo-en';
+import { getLanguage } from './i18n';
 import type { GameHistory, GameLaunch, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, Platform, UpdateState } from './types';
 
 // Demo dataset: real Steam appids (art from the Steam CDN), dates relative to 2026-11-28.
@@ -122,6 +124,32 @@ const ACHIEVEMENT_NAMES = [
   'Fortuné', 'Stratège', 'Intrépide', 'Éclaireur', 'Artisan', 'Gardien', 'Conquérant',
 ];
 
+/** Texte de démo dans la langue de l'appli (le français est la langue des données). */
+function demoText(fr: string): string {
+  return getLanguage() === 'en' ? (DEMO_EN[fr] ?? fr) : fr;
+}
+
+/** Nom de succès de démo, éventuellement suivi d'un numéro (« Légende 2 »). */
+function achievementName(name: string): string {
+  const m = /^(.*?)( \d+)?$/.exec(name)!;
+  return demoText(m[1]) + (m[2] ?? '');
+}
+
+/** Jeu de démo dans la langue de l'appli : description, genres, tags, avis et succès récents. */
+export function localizeDemoGame(g: Game): Game {
+  if (getLanguage() !== 'en' || !g.meta) return g;
+  const meta = { ...g.meta, description: g.meta.description && demoText(g.meta.description), genres: g.meta.genres.map(demoText), tags: g.meta.tags.map(demoText) };
+  if (meta.steamReviews) meta.steamReviews = { ...meta.steamReviews, label: demoText(meta.steamReviews.label) };
+  const achievements = g.achievements && { ...g.achievements, recent: g.achievements.recent.map(localizeAchievement) };
+  return { ...g, meta, achievements };
+}
+
+function localizeAchievement(a: Achievement): Achievement {
+  if (getLanguage() !== 'en') return a;
+  const n = /^Succès n° (\d+) de (.*)\.$/.exec(a.description ?? '');
+  return { ...a, name: achievementName(a.name), ...(n ? { description: `Achievement #${n[1]} of ${n[2]}.` } : {}) };
+}
+
 function art(appId: string | null): Game['art'] {
   if (!appId) return {};
   return {
@@ -234,6 +262,7 @@ function toGame(r: Row): Game {
 export const DEMO_GAMES: Game[] = ROWS.map(toGame);
 
 function demoNews(g: Game): NewsItem[] {
+  if (getLanguage() === 'en') return demoNewsEn(g);
   const url = `https://store.steampowered.com/news/app/${g.platformId}`;
   const image = g.art.header;
   return [
@@ -243,6 +272,19 @@ function demoNews(g: Game): NewsItem[] {
       excerpt: `L’équipe de ${g.title} dévoile ses projets pour les prochains mois : nouveaux contenus, options d’accessibilité et surprises.` },
     { id: `${g.platformId}-1`, title: 'La communauté à l’honneur', url, date: '2026-10-30T12:00:00.000Z', kind: 'news', image,
       excerpt: `Fan arts, speedruns et créations : retour sur un mois de partages autour de ${g.title}.` },
+  ];
+}
+
+function demoNewsEn(g: Game): NewsItem[] {
+  const url = `https://store.steampowered.com/news/app/${g.platformId}`;
+  const image = g.art.header;
+  return [
+    { id: `${g.platformId}-3`, title: 'Patch 1.0.3: fixes and balancing', url, date: '2026-11-26T17:00:00.000Z', kind: 'patch', image,
+      excerpt: `This ${g.title} update fixes several crashes, improves performance and rebalances some fights.` },
+    { id: `${g.platformId}-2`, title: 'Winter roadmap', url, date: '2026-11-12T15:00:00.000Z', kind: 'news', image,
+      excerpt: `The ${g.title} team shares its plans for the coming months: new content, accessibility options and surprises.` },
+    { id: `${g.platformId}-1`, title: 'Community spotlight', url, date: '2026-10-30T12:00:00.000Z', kind: 'news', image,
+      excerpt: `Fan art, speedruns and creations: a look back at a month of sharing around ${g.title}.` },
   ];
 }
 
@@ -291,10 +333,10 @@ export function demoActivity(): { date: string; minutes: number; games: string[]
 export function demoDetails(id: string): GameDetails {
   const i = DEMO_GAMES.findIndex((g) => g.id === id);
   if (i < 0) throw new Error(`Jeu introuvable : ${id}`);
-  const game = DEMO_GAMES[i];
+  const game = localizeDemoGame(DEMO_GAMES[i]);
   const history = demoHistory(game);
   if (game.platform !== 'steam') return { game, achievements: null, news: null, ...(history ? { history } : {}) };
-  const details: GameDetails = { game, achievements: achievementList(ROWS[i]), news: demoNews(game), ...(history ? { history } : {}) };
+  const details: GameDetails = { game, achievements: achievementList(ROWS[i])?.map(localizeAchievement) ?? null, news: demoNews(game), ...(history ? { history } : {}) };
   // N° 66 : DLC d'exemple.
   details.dlc = game.id === 'steam:367520'
     ? [
@@ -308,8 +350,8 @@ export function demoDetails(id: string): GameDetails {
   if (game.id === 'steam:367520') {
     details.workshopMods = [
       { id: '2980142101', title: 'Custom Knight (Textures HD)', size: 48_200_000, updatedAt: '2026-10-12T18:00:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142101' },
-      { id: '2980142102', title: 'Benchwarp & Raccourcis', size: 3_400_000, updatedAt: '2026-09-25T14:30:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142102' },
-      { id: '2980142103', title: 'Pack Musiques Orchestrales', size: 142_000_000, updatedAt: '2026-08-03T09:15:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142103' },
+      { id: '2980142102', title: demoText('Benchwarp & Raccourcis'), size: 3_400_000, updatedAt: '2026-09-25T14:30:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142102' },
+      { id: '2980142103', title: demoText('Pack Musiques Orchestrales'), size: 142_000_000, updatedAt: '2026-08-03T09:15:00Z', url: 'https://steamcommunity.com/sharedfiles/filedetails/?id=2980142103' },
     ];
   }
   return details;

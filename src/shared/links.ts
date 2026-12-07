@@ -1,4 +1,5 @@
 import type { GameLink, Platform } from './types';
+import { t } from './i18n';
 
 export const MAX_LINKS = 20;
 
@@ -40,7 +41,7 @@ export function usefulLinks(g: { platform: Platform; platformId: string; title: 
     return [
       { title: 'Guides', url: `https://steamcommunity.com/app/${id}/guides/` },
       { title: 'Discussions', url: `https://steamcommunity.com/app/${id}/discussions/` },
-      { title: 'Communauté', url: `https://steamcommunity.com/app/${id}` },
+      { title: t('Communauté'), url: `https://steamcommunity.com/app/${id}` },
       { title: 'DLC', url: `https://store.steampowered.com/dlc/${id}` },
       { title: 'PCGamingWiki', url: `https://www.pcgamingwiki.com/api/appid.php?appid=${id}` },
       { title: 'SteamDB', url: `https://steamdb.info/app/${id}/` },

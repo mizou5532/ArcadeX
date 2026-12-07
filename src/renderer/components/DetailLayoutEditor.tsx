@@ -3,11 +3,12 @@ import { ArrowDown, ArrowUp, RotateCcw, X } from 'lucide-react';
 import {
   DEFAULT_DETAIL_LAYOUT, DETAIL_SECTIONS, moveSection, setDetailLayout, useDetailLayout, type DetailSectionInfo,
 } from '../detail-layout';
+import { t } from '@shared/i18n';
 
 const COLUMNS: { id: DetailSectionInfo['column']; label: string }[] = [
   { id: 'main', label: 'Colonne principale' },
-  { id: 'side', label: 'Colonne de droite' },
-  { id: 'bottom', label: 'En bas' },
+  { id: 'side', get label() { return t('Colonne de droite'); } },
+  { id: 'bottom', get label() { return t('En bas'); } },
 ];
 
 /** N° 50 : choisir les sections de la fiche de jeu, leur ordre et celles repliées par défaut. */
@@ -33,15 +34,15 @@ export function DetailLayoutEditor({ onClose }: { onClose: () => void }) {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Personnaliser la fiche"
+        aria-label={t('Personnaliser la fiche')}
         className="flex max-h-[88vh] w-full max-w-xl flex-col gap-5 overflow-y-auto rounded-[22px] border border-fg/10 bg-popover/96 p-6 shadow-[0_30px_80px_rgba(0,0,0,.6)]"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="m-0 font-display text-xl font-extrabold">Personnaliser la fiche</h2>
-            <p className="m-0 text-xs text-subtle">Pour toutes les fiches de jeu. Une section repliée n’affiche que son titre.</p>
+            <h2 className="m-0 font-display text-xl font-extrabold">{t('Personnaliser la fiche')}</h2>
+            <p className="m-0 text-xs text-subtle">{t('Pour toutes les fiches de jeu. Une section repliée n’affiche que son titre.')}</p>
           </div>
-          <button type="button" aria-label="Fermer" onClick={onClose} className="ghost flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-text">
+          <button type="button" aria-label={t('Fermer')} onClick={onClose} className="ghost flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-text">
             <X size={18} />
           </button>
         </div>
@@ -66,10 +67,10 @@ export function DetailLayoutEditor({ onClose }: { onClose: () => void }) {
                           checked={p.collapsed}
                           disabled={!p.visible}
                           onChange={(e) => update(p.id, { collapsed: e.target.checked })}
-                          aria-label={`Replier par défaut : ${label}`}
+                          aria-label={t('Replier par défaut : {label}', { label })}
                           className="h-3.5 w-3.5 accent-accent"
                         />
-                        Replié
+                        {t('Replié')}
                       </label>
                       <div className="flex shrink-0 gap-1">
                         <button type="button" aria-label={`Monter : ${label}`} disabled={i === 0} onClick={() => setDetailLayout(moveSection(layout, p.id, -1))} className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:cursor-default disabled:opacity-30">
@@ -93,7 +94,7 @@ export function DetailLayoutEditor({ onClose }: { onClose: () => void }) {
           className="ghost inline-flex h-10 cursor-pointer items-center justify-center gap-2 self-start rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
         >
           <RotateCcw size={15} aria-hidden />
-          Réinitialiser
+          {t('Réinitialiser')}
         </button>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { dayKey } from './activity';
 import { PLATFORMS } from './platforms';
 import type { ActivityDay, Game, Platform, PlaySession } from './types';
+import { dateFormat, getLanguage, numberFormat, t } from './i18n';
 
 /**
  * N° 58 à 63 : statistiques avancées de la page Stats, calculées à partir de la bibliothèque,
@@ -205,18 +206,18 @@ export function computeAchievementInsights(games: Game[]): AchievementInsights {
 
 export interface FunFact { id: string; emoji: string; title: string; text: string }
 
-const nf = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
-const ni = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+const nf = () => numberFormat({ maximumFractionDigits: 1 });
+const ni = () => numberFormat({ maximumFractionDigits: 0 });
 
 export function computeFunFacts(games: Game[], activity: ActivityDay[], sessions: Session[], hourOf: (iso: string) => [number, number] = localHour): FunFact[] {
   const minutes = games.reduce((s, g) => s + playtime(g), 0);
   const hours = minutes / 60;
   const facts: FunFact[] = [];
   if (hours > 0) {
-    facts.push({ id: 'world', emoji: '✈️', title: 'Tours du monde en avion', text: `Avec ${ni.format(hours)} h de jeu, tu aurais pu faire ${nf.format(hours / 45)} fois le tour de la Terre en avion de ligne.` });
-    facts.push({ id: 'movies', emoji: '🎬', title: 'Soirées cinéma', text: `C'est l'équivalent de ${ni.format(hours / 2)} films de 2 h, popcorn compris.` });
-    facts.push({ id: 'marathon', emoji: '🏃', title: 'Marathons', text: `Ou ${ni.format(hours / 4.5)} marathons courus à un rythme tranquille.` });
-    facts.push({ id: 'vacation', emoji: '🏖️', title: 'Jours de vacances', text: `Soit ${nf.format(hours / 24)} jours complets sans dormir, ou ${ni.format(hours / 8)} journées de travail.` });
+    facts.push({ id: 'world', emoji: '✈️', title: t('Tours du monde en avion'), text: t('Avec {hours} h de jeu, tu aurais pu faire {laps} fois le tour de la Terre en avion de ligne.', { hours: ni().format(hours), laps: nf().format(hours / 45) }) });
+    facts.push({ id: 'movies', emoji: '🎬', title: t('Soirées cinéma'), text: t('C’est l’équivalent de {movies} films de 2 h, popcorn compris.', { movies: ni().format(hours / 2) }) });
+    facts.push({ id: 'marathon', emoji: '🏃', title: t('Marathons'), text: t('Ou {marathons} marathons courus à un rythme tranquille.', { marathons: ni().format(hours / 4.5) }) });
+    facts.push({ id: 'vacation', emoji: '🏖️', title: t('Jours de vacances'), text: t('Soit {days} jours complets sans dormir, ou {workdays} journées de travail.', { days: nf().format(hours / 24), workdays: ni().format(hours / 8) }) });
   }
   // Jeu doudou : celui joué le plus de jours différents (sinon le plus joué).
   const daysPerGame = new Map<string, number>();
@@ -225,9 +226,9 @@ export function computeFunFacts(games: Game[], activity: ActivityDay[], sessions
   const doudou = [...daysPerGame].filter(([id]) => byId.has(id)).sort((a, b) => b[1] - a[1])[0];
   const mostPlayed = [...games].sort((a, b) => playtime(b) - playtime(a))[0];
   if (doudou && doudou[1] > 1) {
-    facts.push({ id: 'doudou', emoji: '🧸', title: 'Ton jeu doudou', text: `${byId.get(doudou[0])!.title} : tu y es revenu ${doudou[1]} jours différents.` });
+    facts.push({ id: 'doudou', emoji: '🧸', title: t('Ton jeu doudou'), text: t('{title} : tu y es revenu {days} jours différents.', { title: byId.get(doudou[0])!.title, days: doudou[1] }) });
   } else if (mostPlayed && playtime(mostPlayed) > 0) {
-    facts.push({ id: 'doudou', emoji: '🧸', title: 'Ton jeu doudou', text: `${mostPlayed.title}, avec ${ni.format(playtime(mostPlayed) / 60)} h au compteur.` });
+    facts.push({ id: 'doudou', emoji: '🧸', title: t('Ton jeu doudou'), text: t('{title}, avec {hours} h au compteur.', { title: mostPlayed.title, hours: ni().format(playtime(mostPlayed) / 60) }) });
   }
   // Lettre préférée (titres des jeux lancés).
   const letters = new Map<string, number>();
@@ -237,7 +238,7 @@ export function computeFunFacts(games: Game[], activity: ActivityDay[], sessions
     if (l) letters.set(l, (letters.get(l) ?? 0) + 1);
   }
   const letter = [...letters].sort((a, b) => b[1] - a[1])[0];
-  if (letter) facts.push({ id: 'letter', emoji: '🔤', title: 'Ta lettre préférée', text: `« ${letter[0]} » : ${letter[1]} des jeux auxquels tu as joué commencent par elle.` });
+  if (letter) facts.push({ id: 'letter', emoji: '🔤', title: t('Ta lettre préférée'), text: t('« {letter} » : {count} des jeux auxquels tu as joué commencent par elle.', { letter: letter[0], count: letter[1] }) });
   // Jeu le plus abandonné : statut Abandonné le plus joué, sinon le plus joué jamais relancé depuis 1 an.
   const abandoned = games.filter((g) => g.status === 'abandoned').sort((a, b) => playtime(b) - playtime(a))[0];
   const yearAgo = Date.now() - 365 * DAY;
@@ -245,23 +246,23 @@ export function computeFunFacts(games: Game[], activity: ActivityDay[], sessions
     .filter((g) => playtime(g) >= 120 && !isFinished(g) && g.lastPlayed && Date.parse(g.lastPlayed) < yearAgo)
     .sort((a, b) => playtime(b) - playtime(a))[0];
   const ghost = abandoned ?? forgotten;
-  if (ghost) facts.push({ id: 'ghost', emoji: '👻', title: 'Le grand oublié', text: `${ghost.title} : ${ni.format(playtime(ghost) / 60)} h investies… puis plus rien.` });
+  if (ghost) facts.push({ id: 'ghost', emoji: '👻', title: t('Le grand oublié'), text: t('{title} : {hours} h investies… puis plus rien.', { title: ghost.title, hours: ni().format(playtime(ghost) / 60) }) });
   // Stockage installé en disquettes et en DVD.
   const bytes = games.reduce((s, g) => s + (g.installed ? g.sizeOnDisk ?? 0 : 0), 0);
-  if (bytes > 0) facts.push({ id: 'floppy', emoji: '💾', title: 'En disquettes', text: `Tes jeux installés tiendraient sur ${ni.format(bytes / 1_474_560)} disquettes (ou ${ni.format(Math.ceil(bytes / 4.7e9))} DVD).` });
+  if (bytes > 0) facts.push({ id: 'floppy', emoji: '💾', title: t('En disquettes'), text: t('Tes jeux installés tiendraient sur {floppies} disquettes (ou {dvds} DVD).', { floppies: ni().format(bytes / 1_474_560), dvds: ni().format(Math.ceil(bytes / 4.7e9)) }) });
   // Titre le plus long.
   const longest = [...games].sort((a, b) => b.title.length - a.title.length)[0];
-  if (longest) facts.push({ id: 'longname', emoji: '📜', title: 'Le titre à rallonge', text: `${longest.title} (${longest.title.length} caractères).` });
+  if (longest) facts.push({ id: 'longname', emoji: '📜', title: t('Le titre à rallonge'), text: t('{title} ({length} caractères).', { title: longest.title, length: longest.title.length }) });
   // Plus vieux jeu joué.
   const oldest = games.filter((g) => playtime(g) > 0 && g.meta?.releaseYear).sort((a, b) => a.meta!.releaseYear! - b.meta!.releaseYear!)[0];
-  if (oldest) facts.push({ id: 'oldest', emoji: '🦕', title: 'Ton plus vieux jeu joué', text: `${oldest.title}, sorti en ${oldest.meta!.releaseYear} : ${new Date().getFullYear() - oldest.meta!.releaseYear!} ans et toujours là.` });
+  if (oldest) facts.push({ id: 'oldest', emoji: '🦕', title: t('Ton plus vieux jeu joué'), text: t('{title}, sorti en {year} : {age} ans et toujours là.', { title: oldest.title, year: oldest.meta!.releaseYear!, age: new Date().getFullYear() - oldest.meta!.releaseYear! }) });
   // Heure la plus tardive.
   const late = computeHabits(activity, sessions, new Date(), hourOf).latestSession;
   if (late) {
     const end = new Date(Date.parse(late.start) + late.minutes * 60_000).toISOString();
     const [h, m] = hourOf(end);
     if (h < 5 || h >= 23) {
-      facts.push({ id: 'night', emoji: '🦉', title: 'Oiseau de nuit', text: `Ta session la plus tardive s'est finie à ${h} h ${String(m).padStart(2, '0')} sur ${byId.get(late.gameId)?.title ?? 'un jeu'}.` });
+      facts.push({ id: 'night', emoji: '🦉', title: t('Oiseau de nuit'), text: t('Ta session la plus tardive s’est finie à {time} sur {game}.', { time: getLanguage() === 'fr' ? `${h} h ${String(m).padStart(2, '0')}` : dateFormat({ hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h, m)), game: byId.get(late.gameId)?.title ?? t('un jeu') }) });
     }
   }
   return facts;
@@ -296,20 +297,20 @@ export function computeBadges(games: Game[], activity: ActivityDay[], sessions: 
     id, emoji, label, description, unlocked: value >= goal, progress: { value: Math.min(value, goal), goal },
   });
   return [
-    b('centurion', '💯', 'Centurion', '100 heures sur un seul jeu', Math.floor(maxGame), 100),
-    b('marathon', '⏳', 'Marathonien', '1 000 heures de jeu au total', Math.floor(total), 1000),
-    b('collector', '📚', 'Collectionneur', '500 jeux dans ta bibliothèque', games.length, 500),
-    b('finisher', '🏁', 'Finisseur', '10 jeux marqués Terminé ou 100 %', finished, 10),
-    b('perfectionist', '🏆', 'Perfectionniste', 'Tous les succès d’un jeu', perfect, 1),
-    b('hunter', '🎯', 'Chasseur de succès', '1 000 succès débloqués', achievements, 1000),
-    b('streak', '🔥', 'En feu', '7 jours de jeu d’affilée', streak, 7),
-    b('binge', '🍿', 'Journée marathon', '8 heures de jeu le même jour', Math.floor(bestDay), 8),
-    b('loyal', '💞', 'Fidèle', 'Jouer au même jeu 30 jours différents', loyal, 30),
-    b('night', '🌙', 'Insomniaque', 'Jouer entre minuit et 5 h du matin', night ? 1 : 0, 1),
-    b('explorer', '🧭', 'Explorateur', 'Jouer à 10 genres différents', genres, 10),
-    b('writer', '✍️', 'Chroniqueur', '10 entrées dans tes journaux de partie', journal, 10),
-    b('curator', '🗂️', 'Conservateur', 'Créer 5 collections', collections, 5),
-    b('epic', '🎁', 'Chasseur de cadeaux', '50 jeux Epic dans ta bibliothèque', epic, 50),
+    b('centurion', '💯', 'Centurion', t('100 heures sur un seul jeu'), Math.floor(maxGame), 100),
+    b('marathon', '⏳', 'Marathonien', t('1 000 heures de jeu au total'), Math.floor(total), 1000),
+    b('collector', '📚', 'Collectionneur', t('500 jeux dans ta bibliothèque'), games.length, 500),
+    b('finisher', '🏁', 'Finisseur', t('10 jeux marqués Terminé ou 100 %'), finished, 10),
+    b('perfectionist', '🏆', 'Perfectionniste', t('Tous les succès d’un jeu'), perfect, 1),
+    b('hunter', '🎯', t('Chasseur de succès'), t('1 000 succès débloqués'), achievements, 1000),
+    b('streak', '🔥', t('En feu'), t('7 jours de jeu d’affilée'), streak, 7),
+    b('binge', '🍿', t('Journée marathon'), t('8 heures de jeu le même jour'), Math.floor(bestDay), 8),
+    b('loyal', '💞', t('Fidèle'), t('Jouer au même jeu 30 jours différents'), loyal, 30),
+    b('night', '🌙', 'Insomniaque', t('Jouer entre minuit et 5 h du matin'), night ? 1 : 0, 1),
+    b('explorer', '🧭', 'Explorateur', t('Jouer à 10 genres différents'), genres, 10),
+    b('writer', '✍️', 'Chroniqueur', t('10 entrées dans tes journaux de partie'), journal, 10),
+    b('curator', '🗂️', 'Conservateur', t('Créer 5 collections'), collections, 5),
+    b('epic', '🎁', t('Chasseur de cadeaux'), t('50 jeux Epic dans ta bibliothèque'), epic, 50),
   ];
 }
 

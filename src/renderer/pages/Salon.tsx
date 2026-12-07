@@ -35,19 +35,20 @@ import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { platformColor as colorOf } from '@shared/platforms';
 import { SalonHud, collectClientMetricsSample, useFpsMonitor } from '../components/SalonHud';
 import { useAction, useLibrary, useToast } from '../hooks';
+import { locale, t } from '@shared/i18n';
 
 type SalonTab = 'recent' | 'installed' | 'favorites' | 'party' | 'all';
 
 const TABS: { id: SalonTab; label: string }[] = [
-  { id: 'recent', label: 'Récents' },
-  { id: 'installed', label: 'Installés' },
-  { id: 'favorites', label: 'Favoris' },
-  { id: 'party', label: 'Soirée' },
-  { id: 'all', label: 'Tous' },
+  { id: 'recent', get label() { return t('Récents'); } },
+  { id: 'installed', get label() { return t('Installés'); } },
+  { id: 'favorites', get label() { return t('Favoris'); } },
+  { id: 'party', get label() { return t('Soirée'); } },
+  { id: 'all', get label() { return t('Tous'); } },
 ];
 
 function formatClock(d: Date): string {
-  return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 /** N° 77 : Mode salon plein écran 100 % pilotable à la manette pour la télé (Sunshine + Moonlight). */
@@ -310,8 +311,8 @@ export default function Salon() {
       setGameBarStatus(next);
       toast(
         next.disabled
-          ? 'Xbox Game Bar désactivée sur le bouton PS / Xbox'
-          : 'Xbox Game Bar réactivée sur le bouton PS / Xbox',
+          ? t('Xbox Game Bar désactivée sur le bouton PS / Xbox')
+          : t('Xbox Game Bar réactivée sur le bouton PS / Xbox'),
       );
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
@@ -501,10 +502,10 @@ export default function Salon() {
     try {
       await navigator.clipboard.writeText(cmd);
       setCopied(true);
-      toast('Commande copiée pour Sunshine');
+      toast(t('Commande copiée pour Sunshine'));
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      toast('Impossible de copier automatiquement.');
+      toast(t('Impossible de copier automatiquement.'));
     }
   };
 
@@ -544,11 +545,11 @@ export default function Salon() {
             </span>
             <div className="flex flex-col">
               <span className="font-display text-xl font-extrabold leading-tight tracking-tight">ArcadeX</span>
-              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Mode salon</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t('Mode salon')}</span>
             </div>
           </div>
 
-          <nav aria-label="Catégories du mode salon" className="flex flex-wrap items-center gap-2">
+          <nav aria-label={t('Catégories du mode salon')} className="flex flex-wrap items-center gap-2">
             {TABS.map((t) => {
               const active = tab === t.id;
               return (
@@ -585,7 +586,7 @@ export default function Salon() {
               className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-red-400/60 bg-red-500/20 px-4 py-2.5 text-sm font-extrabold text-red-400 outline-none focus:ring-4 focus:ring-accent"
             >
               <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-400" aria-hidden />
-              REC · Arrêter
+              {t('REC · Arrêter')}
             </button>
           )}
           <span className="rounded-full bg-surface/75 px-4 py-2 font-display text-lg font-bold tabular-nums text-text">
@@ -594,12 +595,12 @@ export default function Salon() {
           <button
             ref={menuBtnRef}
             type="button"
-            aria-label="Ouvrir le menu salon"
+            aria-label={t('Ouvrir le menu salon')}
             onClick={openQuickMenu}
             className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface/85 px-5 py-2.5 text-base font-extrabold text-text outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
           >
             <MenuIcon size={18} aria-hidden />
-            Menu
+            {t('Menu')}
           </button>
         </div>
       </header>
@@ -618,7 +619,7 @@ export default function Salon() {
               </span>
               {current.installed && (
                 <span className="rounded-full bg-recent/20 px-3.5 py-1.5 text-sm font-bold text-recent">
-                  Installé
+                  {t('Installé')}
                 </span>
               )}
               {currentGroup && currentGroup.versions.length > 1 && (
@@ -669,22 +670,22 @@ export default function Salon() {
                 className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent"
               >
                 <Info size={19} aria-hidden />
-                Détails (△)
+                {t('Détails (△)')}
               </button>
             </div>
           </div>
         ) : (
           <div className="flex max-w-xl flex-col gap-3">
-            <h1 className="m-0 font-display text-4xl font-extrabold">Aucun jeu dans cette catégorie</h1>
+            <h1 className="m-0 font-display text-4xl font-extrabold">{t('Aucun jeu dans cette catégorie')}</h1>
             <p className="m-0 text-lg text-subtle">
-              Change de catégorie avec L1 / R1 ou sélectionne « Tous » en haut de l’écran.
+              {t('Change de catégorie avec L1 / R1 ou sélectionne « Tous » en haut de l’écran.')}
             </p>
           </div>
         )}
       </section>
 
       {/* Carrousel géant en bas */}
-      <section data-salon-carousel aria-label="Jeux du mode salon" className="relative z-10 px-12 pb-3">
+      <section data-salon-carousel aria-label={t('Jeux du mode salon')} className="relative z-10 px-12 pb-3">
         <div className="relative">
           <div className="-mx-6 flex items-end gap-6 overflow-x-auto px-6 pt-8 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {list.map((g, i) => {
@@ -740,13 +741,13 @@ export default function Salon() {
         <div className="flex flex-wrap items-center gap-5">
           <span className="inline-flex items-center gap-2 font-semibold text-text">
             <Gamepad2 size={16} className="text-accent" aria-hidden />
-            Manette prête
+            {t('Manette prête')}
           </span>
-          <span><strong className="text-text">✕ / A</strong> Jouer</span>
-          <span><strong className="text-text">△ / Y</strong> Détails</span>
-          <span><strong className="text-text">← →</strong> Choisir un jeu</span>
-          <span><strong className="text-text">L1 / R1</strong> Catégories</span>
-          <span><strong className="text-text">PS / Options / ○</strong> Menu salon</span>
+          <span><strong className="text-text">✕ / A</strong> {' '}{t('Jouer')}</span>
+          <span><strong className="text-text">△ / Y</strong> {' '}{t('Détails')}</span>
+          <span><strong className="text-text">← →</strong> {' '}{t('Choisir un jeu')}</span>
+          <span><strong className="text-text">L1 / R1</strong> {' '}{t('Catégories')}</span>
+          <span><strong className="text-text">{t('PS / Options / ○')}</strong> {' '}{t('Menu salon')}</span>
         </div>
         <span className="text-xs text-muted">
           {list.length} jeu{list.length > 1 ? 'x' : ''}
@@ -768,7 +769,7 @@ export default function Salon() {
             ref={menuPanelRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Menu rapide Salon"
+            aria-label={t('Menu rapide Salon')}
             className="flex max-h-[92vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3">
@@ -777,13 +778,13 @@ export default function Salon() {
                   <Tv size={22} aria-hidden />
                 </span>
                 <div>
-                  <h2 className="m-0 font-display text-2xl font-extrabold">Menu salon</h2>
-                  <p className="m-0 text-xs text-subtle">↑ ↓ Naviguer · ✕ Choisir · ○ Fermer</p>
+                  <h2 className="m-0 font-display text-2xl font-extrabold">{t('Menu salon')}</h2>
+                  <p className="m-0 text-xs text-subtle">{t('↑ ↓ Naviguer · ✕ Choisir · ○ Fermer')}</p>
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Fermer le menu salon"
+                aria-label={t('Fermer le menu salon')}
                 onClick={() => {
                   setMenuOpen(false);
                   setConfirmExit(false);
@@ -797,9 +798,9 @@ export default function Salon() {
             {confirmExit ? (
               <div className="flex flex-col gap-4 rounded-2xl border border-fg/12 bg-surface p-5">
                 <div className="flex flex-col gap-1">
-                  <span className="text-lg font-extrabold text-text">Quitter le Mode salon ?</span>
+                  <span className="text-lg font-extrabold text-text">{t('Quitter le Mode salon ?')}</span>
                   <span className="text-sm text-subtle">
-                    ArcadeX repassera en mode bureau PC fenêtré.
+                    {t('ArcadeX repassera en mode bureau PC fenêtré.')}
                   </span>
                 </div>
                 <div className="flex flex-col gap-2.5">
@@ -809,14 +810,14 @@ export default function Salon() {
                     className="inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-red-500 px-5 text-base font-extrabold text-on-danger outline-none focus:ring-4 focus:ring-fg"
                   >
                     <LogOut size={18} aria-hidden />
-                    Confirmer (retour au bureau PC)
+                    {t('Confirmer (retour au bureau PC)')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmExit(false)}
                     className="inline-flex h-13 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-fg/15 bg-surface-2 px-5 text-base font-bold text-text outline-none focus:ring-4 focus:ring-accent"
                   >
-                    Rester en Mode salon
+                    {t('Rester en Mode salon')}
                   </button>
                 </div>
               </div>
@@ -831,8 +832,8 @@ export default function Salon() {
                   <span className="flex items-center gap-3">
                     <Activity size={20} className="text-accent" aria-hidden />
                     <span className="flex flex-col">
-                      <span className="text-base font-extrabold text-text">Stats TV en direct</span>
-                      <span className="text-xs text-subtle">FPS, latence, résolution, CPU/GPU</span>
+                      <span className="text-base font-extrabold text-text">{t('Stats TV en direct')}</span>
+                      <span className="text-xs text-subtle">{t('FPS, latence, résolution, CPU/GPU')}</span>
                     </span>
                   </span>
                   <span
@@ -840,7 +841,7 @@ export default function Salon() {
                       hudOpen ? 'bg-accent text-on-accent' : 'bg-fg/10 text-subtle'
                     }`}
                   >
-                    {hudOpen ? 'Activé' : 'Désactivé'}
+                    {hudOpen ? t('Activé') : t('Désactivé')}
                   </span>
                 </button>
 
@@ -855,8 +856,8 @@ export default function Salon() {
                   <span className="flex items-center gap-3">
                     <Gamepad2 size={20} className="text-accent" aria-hidden />
                     <span className="flex flex-col">
-                      <span className="text-base font-extrabold text-text">Test manette &amp; latence</span>
-                      <span className="text-xs text-subtle">Sticks, gâchettes, vibrations et réactivité</span>
+                      <span className="text-base font-extrabold text-text">{t('Test manette & latence')}</span>
+                      <span className="text-xs text-subtle">{t('Sticks, gâchettes, vibrations et réactivité')}</span>
                     </span>
                   </span>
                 </button>
@@ -881,9 +882,9 @@ export default function Salon() {
                     )}
                     <span className="flex flex-col">
                       <span className="text-base font-extrabold text-text">
-                        {recordingState.recording ? 'Arrêter l’enregistrement ● REC' : 'Signaler un problème'}
+                        {recordingState.recording ? t('Arrêter l’enregistrement ● REC') : t('Signaler un problème')}
                       </span>
-                      <span className="text-xs text-subtle">Enregistrer un rapport détaillé pour déboguer</span>
+                      <span className="text-xs text-subtle">{t('Enregistrer un rapport détaillé pour déboguer')}</span>
                     </span>
                   </span>
                 </button>
@@ -898,8 +899,8 @@ export default function Salon() {
                     <span className="flex items-center gap-3">
                       <ShieldCheck size={20} className="text-accent" aria-hidden />
                       <span className="flex flex-col">
-                        <span className="text-base font-extrabold text-text">Bouton PS : bloquer Game Bar</span>
-                        <span className="text-xs text-subtle">Empêche Xbox Game Bar d’apparaître en jeu</span>
+                        <span className="text-base font-extrabold text-text">{t('Bouton PS : bloquer Game Bar')}</span>
+                        <span className="text-xs text-subtle">{t('Empêche Xbox Game Bar d’apparaître en jeu')}</span>
                       </span>
                     </span>
                     <span
@@ -907,7 +908,7 @@ export default function Salon() {
                         gameBarStatus.disabled ? 'bg-recent/20 text-recent' : 'bg-fg/10 text-subtle'
                       }`}
                     >
-                      {gameBarStatus.disabled ? 'Bloqué ✓' : 'Actif'}
+                      {gameBarStatus.disabled ? t('Bloqué ✓') : t('Actif')}
                     </span>
                   </button>
                 )}
@@ -923,8 +924,8 @@ export default function Salon() {
                   <span className="flex items-center gap-3">
                     <Tv size={20} className="text-accent" aria-hidden />
                     <span className="flex flex-col">
-                      <span className="text-base font-extrabold text-text">Guide TV &amp; raccourcis</span>
-                      <span className="text-xs text-subtle">Sunshine, Moonlight et réglages manette</span>
+                      <span className="text-base font-extrabold text-text">{t('Guide TV & raccourcis')}</span>
+                      <span className="text-xs text-subtle">{t('Sunshine, Moonlight et réglages manette')}</span>
                     </span>
                   </span>
                 </button>
@@ -938,8 +939,8 @@ export default function Salon() {
                 >
                   <LogOut size={20} aria-hidden />
                   <span className="flex flex-col">
-                    <span className="text-base font-extrabold">Quitter le Mode salon</span>
-                    <span className="text-xs text-subtle">Revenir à l’interface bureau PC</span>
+                    <span className="text-base font-extrabold">{t('Quitter le Mode salon')}</span>
+                    <span className="text-xs text-subtle">{t('Revenir à l’interface bureau PC')}</span>
                   </span>
                 </button>
               </div>
@@ -947,7 +948,7 @@ export default function Salon() {
 
             {gameBarStatus?.supported && !confirmExit && (
               <p className="m-0 rounded-xl border border-fg/10 bg-surface-2/60 px-3.5 py-2.5 text-xs leading-relaxed text-subtle">
-                <strong className="text-text">Astuce bouton PS dans un jeu Steam :</strong> si le menu Steam s’ouvre encore, désactive « Le bouton Guide active Steam » dans Steam › Paramètres › Contrôleur.
+                <strong className="text-text">{t('Astuce bouton PS dans un jeu Steam :')}</strong> {' '}{t('si le menu Steam s’ouvre encore, désactive « Le bouton Guide active Steam » dans Steam › Paramètres › Contrôleur.')}
               </p>
             )}
           </div>
@@ -966,7 +967,7 @@ export default function Salon() {
             ref={detailsPanelRef}
             role="dialog"
             aria-modal="true"
-            aria-label={`Détails de ${detailGame.title}`}
+            aria-label={t('Détails de {title}', { title: detailGame.title })}
             className="flex max-h-[88vh] w-full max-w-3xl flex-col gap-6 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
           >
             <div className="flex flex-col gap-6 sm:flex-row">
@@ -985,7 +986,7 @@ export default function Salon() {
                       {PLATFORM_NAME[detailGame.platform]}
                     </span>
                     {detailGame.installed && (
-                      <span className="rounded-full bg-recent/20 px-3 py-1 text-xs font-bold text-recent">Installé</span>
+                      <span className="rounded-full bg-recent/20 px-3 py-1 text-xs font-bold text-recent">{t('Installé')}</span>
                     )}
                     {(detailGame.playtimeMinutes ?? 0) > 0 && (
                       <span className="rounded-full bg-surface px-3 py-1 text-xs font-semibold text-soft tabular-nums">
@@ -995,7 +996,7 @@ export default function Salon() {
                   </div>
                   <button
                     type="button"
-                    aria-label="Fermer les détails du jeu"
+                    aria-label={t('Fermer les détails du jeu')}
                     onClick={() => setDetailsOpen(false)}
                     className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
                   >
@@ -1025,7 +1026,7 @@ export default function Salon() {
             {currentGroup && currentGroup.versions.length > 1 && (
               <div className="flex flex-col gap-2 rounded-2xl border border-fg/10 bg-surface p-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-subtle">
-                  Versions disponibles ({currentGroup.versions.length})
+                  {t('Versions disponibles ({length})', { length: currentGroup.versions.length })}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {currentGroup.versions.map((ver) => {
@@ -1080,7 +1081,7 @@ export default function Salon() {
                   const nextFav = !detailGame.favorite;
                   void api
                     .setFavorite(detailGame.id, nextFav)
-                    .then(() => toast(nextFav ? 'Ajouté aux favoris' : 'Retiré des favoris'))
+                    .then(() => toast(nextFav ? t('Ajouté aux favoris') : t('Retiré des favoris')))
                     .catch((e) => toast(e instanceof Error ? e.message : String(e)));
                 }}
                 className={`inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border px-6 text-base font-bold outline-none focus:ring-4 focus:ring-accent ${
@@ -1090,14 +1091,14 @@ export default function Salon() {
                 }`}
               >
                 <Heart size={18} fill={detailGame.favorite ? 'currentColor' : 'none'} aria-hidden />
-                {detailGame.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                {detailGame.favorite ? t('Retirer des favoris') : t('Ajouter aux favoris')}
               </button>
               <button
                 type="button"
                 onClick={() => setDetailsOpen(false)}
                 className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface px-6 text-base font-bold text-soft outline-none hover:text-text focus:ring-4 focus:ring-accent"
               >
-                Fermer (○)
+                {t('Fermer (○)')}
               </button>
             </div>
           </div>
@@ -1114,7 +1115,7 @@ export default function Salon() {
             ref={guidePanelRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Guide TV et raccourcis (Sunshine + Moonlight)"
+            aria-label={t('Guide TV et raccourcis (Sunshine + Moonlight)')}
             className="flex max-h-[88vh] w-full max-w-2xl flex-col gap-5 overflow-y-auto rounded-[28px] border border-fg/15 bg-popover p-7 shadow-2xl"
           >
             <div className="flex items-center justify-between gap-3">
@@ -1123,13 +1124,13 @@ export default function Salon() {
                   <Tv size={22} aria-hidden />
                 </span>
                 <div>
-                  <h2 className="m-0 font-display text-2xl font-extrabold">Guide TV (Sunshine + Moonlight)</h2>
-                  <p className="m-0 text-sm text-subtle">Tout piloter depuis le canapé à la manette</p>
+                  <h2 className="m-0 font-display text-2xl font-extrabold">{t('Guide TV (Sunshine + Moonlight)')}</h2>
+                  <p className="m-0 text-sm text-subtle">{t('Tout piloter depuis le canapé à la manette')}</p>
                 </div>
               </div>
               <button
                 type="button"
-                aria-label="Fermer le guide TV"
+                aria-label={t('Fermer le guide TV')}
                 onClick={() => setGuideOpen(false)}
                 className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface text-text outline-none hover:bg-fg/15 focus:ring-4 focus:ring-accent"
               >
@@ -1146,19 +1147,19 @@ export default function Salon() {
                 />
                 <span className="text-sm font-semibold text-text">
                   {salonInfo?.sunshineInstalled
-                    ? 'Sunshine détecté — bascule automatique en Mode salon activée'
-                    : 'Sunshine non détecté sur cet ordinateur'}
+                    ? t('Sunshine détecté — bascule automatique en Mode salon activée')
+                    : t('Sunshine non détecté sur cet ordinateur')}
                 </span>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                Commande directe pour Sunshine (Applications › Ajouter)
+                {t('Commande directe pour Sunshine (Applications › Ajouter)')}
               </span>
               <div className="flex items-center gap-2 rounded-xl border border-fg/12 bg-bg px-3.5 py-2.5">
                 <code className="min-w-0 flex-1 truncate font-mono text-xs text-text">
-                  {salonInfo?.launchCommand ?? '"ArcadeX.exe" --salon'}
+                  {salonInfo?.launchCommand ?? t('"ArcadeX.exe" --salon')}
                 </code>
                 <button
                   type="button"
@@ -1166,16 +1167,16 @@ export default function Salon() {
                   className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface px-4 py-2 text-xs font-bold text-text outline-none hover:bg-accent hover:text-on-accent focus:ring-4 focus:ring-accent"
                 >
                   {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-                  {copied ? 'Copié' : 'Copier'}
+                  {copied ? t('Copié') : t('Copier')}
                 </button>
               </div>
             </div>
 
             <ol className="m-0 flex list-decimal flex-col gap-2.5 pl-5 text-sm leading-relaxed text-soft">
-              <li><strong className="text-text">Ouverture automatique</strong> : dès que Moonlight se connecte, ArcadeX bascule automatiquement en plein écran Mode salon.</li>
-              <li><strong className="text-text">Bouton PS / Xbox en jeu</strong> : active « Bloquer Game Bar » dans le Menu salon pour éviter qu’un menu Windows bloque ta manette.</li>
-              <li><strong className="text-text">Stats Moonlight en jeu</strong> : maintiens <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> pour voir les FPS et la latence réseau en jeu.</li>
-              <li><strong className="text-text">Retour fluide</strong> : quand tu fermes un jeu, ArcadeX reprend automatiquement le premier plan plein écran.</li>
+              <li><strong className="text-text">{t('Ouverture automatique')}</strong> {' '}{t(': dès que Moonlight se connecte, ArcadeX bascule automatiquement en plein écran Mode salon.')}</li>
+              <li><strong className="text-text">{t('Bouton PS / Xbox en jeu')}</strong> {' '}{t(': active « Bloquer Game Bar » dans le Menu salon pour éviter qu’un menu Windows bloque ta manette.')}</li>
+              <li><strong className="text-text">{t('Stats Moonlight en jeu')}</strong> {' '}{t(': maintiens')}{' '} <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> {' '}{t('pour voir les FPS et la latence réseau en jeu.')}</li>
+              <li><strong className="text-text">{t('Retour fluide')}</strong> {' '}{t(': quand tu fermes un jeu, ArcadeX reprend automatiquement le premier plan plein écran.')}</li>
             </ol>
 
             <div className="flex justify-end">
@@ -1185,7 +1186,7 @@ export default function Salon() {
                 onClick={() => setGuideOpen(false)}
                 className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-full bg-accent px-6 text-sm font-extrabold text-on-accent outline-none focus:ring-4 focus:ring-fg"
               >
-                Fermer (○)
+                {t('Fermer (○)')}
               </button>
             </div>
           </div>

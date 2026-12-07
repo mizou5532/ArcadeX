@@ -52,9 +52,8 @@ export function t(key: MsgKey, params?: Params): string {
 /** Pluriel selon les règles de la langue (`Intl.PluralRules`) ; `{n}` vaut le nombre. */
 export function plural(n: number, one: MsgKey, other: MsgKey, params?: Params): string {
   const cat = pluralRules().select(n);
-  // En français, le nombre reste écrit tel quel (« 1685 jeux »), comme avant la traduction.
-  const shown = current === 'fr' ? String(n) : numberFormat().format(n);
-  return t(cat === 'one' ? one : other, { ...params, n: shown });
+  // Nombre écrit selon la langue (« 1,685 games » ; « 1685 jeux », « 12 345 jeux » en français).
+  return t(cat === 'one' ? one : other, { ...params, n: numberFormat().format(n) });
 }
 
 /** Code de langue pour `Intl` et `toLocale…String`. */

@@ -13,12 +13,13 @@ import { AXIS, BAR_CURSOR, TOOLTIP_PROPS } from '../chart-theme';
 import { gamePath, useToast } from '../hooks';
 import { useReducedMotionPref } from '../appearance';
 import { CoverArt } from './ArtImage';
+import { dateFormat, numberFormat, plural, t } from '@shared/i18n';
 
 /** N° 58 à 63 : blocs avancés de la page Stats. */
 
-const intFmt = new Intl.NumberFormat('fr-FR');
-const monthFmt = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
-const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
+const intFmt = () => numberFormat();
+const monthFmt = () => dateFormat({ month: 'long', year: 'numeric' });
+const dayFmt = () => dateFormat({ day: 'numeric', month: 'long' });
 const pt = (m: number | null) => (m ? formatPlaytime(m) : '0 min');
 
 function Card({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) {
@@ -53,20 +54,20 @@ const Empty = ({ children }: { children: ReactNode }) => <p className="m-0 text-
 export function HabitsBlock({ activity, sessions }: { activity: ActivityDay[]; sessions: Session[] }) {
   const h = useMemo(() => computeHabits(activity, sessions, new Date()), [activity, sessions]);
   if (h.activeDays === 0 && sessions.length === 0) {
-    return <Card title="Tes habitudes"><Empty>ArcadeX apprend tes habitudes au fil de tes parties : reviens après quelques sessions.</Empty></Card>;
+    return <Card title={t('Tes habitudes')}><Empty>{t('ArcadeX apprend tes habitudes au fil de tes parties : reviens après quelques sessions.')}</Empty></Card>;
   }
   const late = h.latestSession ? new Date(Date.parse(h.latestSession.start) + h.latestSession.minutes * 60_000) : null;
   return (
-    <Card title="Tes habitudes" subtitle={`D’après ${intFmt.format(h.activeDays)} jours de jeu enregistrés`}>
+    <Card title={t('Tes habitudes')} subtitle={t('D’après {activeDays} jours de jeu enregistrés', { activeDays: intFmt().format(h.activeDays) })}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Jour préféré" value={h.favoriteWeekday ? h.favoriteWeekday.day : '—'} hint={h.favoriteWeekday ? `${pt(h.favoriteWeekday.minutes)} au total` : undefined} />
-        <Tile label="Plus longue série" value={h.longestStreak ? `${h.longestStreak.days} jour${h.longestStreak.days > 1 ? 's' : ''}` : '—'} hint={h.longestStreak ? `du ${dayFmt.format(new Date(`${h.longestStreak.from}T12:00:00Z`))} au ${dayFmt.format(new Date(`${h.longestStreak.to}T12:00:00Z`))}` : undefined} />
-        <Tile label="Série en cours" value={`${h.currentStreak} jour${h.currentStreak > 1 ? 's' : ''}`} hint={h.currentStreak > 0 ? 'Ne la casse pas !' : 'Lance un jeu pour en démarrer une'} />
-        <Tile label="Session moyenne" value={h.averageSession !== null ? formatPlaytime(h.averageSession) : '—'} />
-        <Tile label="Mois record" value={h.recordMonth ? monthFmt.format(new Date(`${h.recordMonth.month}-15T12:00:00Z`)) : '—'} hint={h.recordMonth ? pt(h.recordMonth.minutes) : undefined} />
-        <Tile label="Heure habituelle" value={h.usualHour !== null ? `vers ${h.usualHour} h` : '—'} />
-        <Tile label="Fin la plus tardive" value={late ? `${late.getHours()} h ${String(late.getMinutes()).padStart(2, '0')}` : '—'} />
-        <Tile label="Jours joués" value={intFmt.format(h.activeDays)} />
+        <Tile label={t('Jour préféré')} value={h.favoriteWeekday ? h.favoriteWeekday.day : '—'} hint={h.favoriteWeekday ? t('{pt} au total', { pt: pt(h.favoriteWeekday.minutes) }) : undefined} />
+        <Tile label={t('Plus longue série')} value={h.longestStreak ? plural(h.longestStreak.days, '{n} jour', '{n} jours') : '—'} hint={h.longestStreak ? t('du {from} au {to}', { from: dayFmt().format(new Date(`${h.longestStreak.from}T12:00:00Z`)), to: dayFmt().format(new Date(`${h.longestStreak.to}T12:00:00Z`)) }) : undefined} />
+        <Tile label={t('Série en cours')} value={plural(h.currentStreak, '{n} jour', '{n} jours')} hint={h.currentStreak > 0 ? t('Ne la casse pas !') : t('Lance un jeu pour en démarrer une')} />
+        <Tile label={t('Session moyenne')} value={h.averageSession !== null ? formatPlaytime(h.averageSession) : '—'} />
+        <Tile label={t('Mois record')} value={h.recordMonth ? monthFmt().format(new Date(`${h.recordMonth.month}-15T12:00:00Z`)) : '—'} hint={h.recordMonth ? pt(h.recordMonth.minutes) : undefined} />
+        <Tile label={t('Heure habituelle')} value={h.usualHour !== null ? `vers ${h.usualHour} h` : '—'} />
+        <Tile label={t('Fin la plus tardive')} value={late ? `${late.getHours()} h ${String(late.getMinutes()).padStart(2, '0')}` : '—'} />
+        <Tile label={t('Jours joués')} value={intFmt().format(h.activeDays)} />
       </div>
     </Card>
   );
@@ -75,9 +76,9 @@ export function HabitsBlock({ activity, sessions }: { activity: ActivityDay[]; s
 // ---- n° 63 ------------------------------------------------------------------------------------
 
 const PRESETS: { id: PeriodPreset; label: string; cur: string; prev: string }[] = [
-  { id: 'week', label: 'Semaine', cur: 'Cette semaine', prev: 'La semaine dernière' },
-  { id: 'month', label: 'Mois', cur: 'Ce mois-ci', prev: 'Le mois dernier' },
-  { id: 'year', label: 'Année', cur: 'Cette année', prev: 'L’an dernier' },
+  { id: 'week', get label() { return t('Semaine'); }, get cur() { return t('Cette semaine'); }, get prev() { return t('La semaine dernière'); } },
+  { id: 'month', get label() { return t('Mois'); }, get cur() { return t('Ce mois-ci'); }, get prev() { return t('Le mois dernier'); } },
+  { id: 'year', get label() { return t('Année'); }, get cur() { return t('Cette année'); }, get prev() { return t('L’an dernier'); } },
 ];
 
 export function CompareBlock({ games, activity, sessions }: { games: Game[]; activity: ActivityDay[]; sessions: Session[] }) {
@@ -88,18 +89,18 @@ export function CompareBlock({ games, activity, sessions }: { games: Game[]; act
     return [periodStats(cur, games, activity, sessions), periodStats(prev, games, activity, sessions)];
   }, [preset, games, activity, sessions]);
   const rows: [string, number, number, (n: number) => string][] = [
-    ['Temps de jeu', a.minutes, b.minutes, (n) => pt(n)],
-    ['Jours joués', a.activeDays, b.activeDays, (n) => intFmt.format(n)],
-    ['Jeux lancés', a.games, b.games, (n) => intFmt.format(n)],
-    ['Sessions', a.sessions, b.sessions, (n) => intFmt.format(n)],
-    ['Nouveaux jeux', a.newGames, b.newGames, (n) => intFmt.format(n)],
-    ['Succès récents', a.achievements, b.achievements, (n) => intFmt.format(n)],
+    [t('Temps de jeu'), a.minutes, b.minutes, (n) => pt(n)],
+    [t('Jours joués'), a.activeDays, b.activeDays, (n) => intFmt().format(n)],
+    [t('Jeux lancés'), a.games, b.games, (n) => intFmt().format(n)],
+    ['Sessions', a.sessions, b.sessions, (n) => intFmt().format(n)],
+    [t('Nouveaux jeux'), a.newGames, b.newGames, (n) => intFmt().format(n)],
+    [t('Succès récents'), a.achievements, b.achievements, (n) => intFmt().format(n)],
   ];
   return (
     <Card
-      title="Comparer deux périodes"
+      title={t('Comparer deux périodes')}
       actions={
-        <div role="radiogroup" aria-label="Période" className="flex gap-1.5">
+        <div role="radiogroup" aria-label={t('Période')} className="flex gap-1.5">
           {PRESETS.map((p) => (
             <button key={p.id} type="button" role="radio" aria-checked={preset === p.id} onClick={() => setPreset(p.id)} className={`h-8 cursor-pointer rounded-full px-3 text-xs font-semibold ${preset === p.id ? 'bg-text text-on-light' : 'border border-fg/10 text-soft hover:bg-fg/10'}`}>
               {p.label}
@@ -114,7 +115,7 @@ export function CompareBlock({ games, activity, sessions }: { games: Game[]; act
             <th className="pb-2 font-bold" />
             <th className="pb-2 text-right font-bold">{info.cur}</th>
             <th className="pb-2 text-right font-bold">{info.prev}</th>
-            <th className="pb-2 text-right font-bold">Écart</th>
+            <th className="pb-2 text-right font-bold">{t('Écart')}</th>
           </tr>
         </thead>
         <tbody>
@@ -130,7 +131,7 @@ export function CompareBlock({ games, activity, sessions }: { games: Game[]; act
                   className={`py-2.5 text-right text-xs font-bold tabular-nums ${diff > 0 ? 'text-recent' : diff === 0 ? 'text-muted' : ''}`}
                   style={diff < 0 ? { color: 'var(--score-low)' } : undefined}
                 >
-                  {diff === 0 ? '=' : `${diff > 0 ? '▲' : '▼'} ${pct !== null ? `${Math.abs(pct)} %` : 'nouveau'}`}
+                  {diff === 0 ? '=' : `${diff > 0 ? '▲' : '▼'} ${pct !== null ? `${Math.abs(pct)} %` : t('nouveau')}`}
                 </td>
               </tr>
             );
@@ -152,7 +153,7 @@ export function LibraryBlock({ games }: { games: Game[] }) {
     <div className="flex flex-col gap-2">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{title}</span>
       {list.length === 0 ? (
-        <Empty>Pas encore renseigné.</Empty>
+        <Empty>{t('Pas encore renseigné.')}</Empty>
       ) : (
         <ol className="m-0 flex list-none flex-col gap-1 p-0">
           {list.map((d, i) => (
@@ -166,24 +167,24 @@ export function LibraryBlock({ games }: { games: Game[] }) {
     </div>
   );
   return (
-    <Card title="Ta bibliothèque en chiffres">
+    <Card title={t('Ta bibliothèque en chiffres')}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Tile label="Jamais lancés" value={intFmt.format(l.neverPlayed)} hint={games.length ? `${Math.round((l.neverPlayed / games.length) * 100)} % de la bibliothèque` : undefined} />
-        <Tile label="Terminés" value={intFmt.format(l.finished)} hint={l.completionRate !== null ? `taux de finition : ${l.completionRate} %` : 'renseigne tes statuts'} />
-        <Tile label="Abandonnés" value={intFmt.format(l.abandoned)} />
-        <Tile label="Steam / Epic" value={`${intFmt.format(l.steam)} / ${intFmt.format(l.epic)}`} hint={others > 0 ? `+ ${intFmt.format(others)} sur d’autres plateformes` : undefined} />
-        <Tile label="Installés" value={intFmt.format(l.installed)} hint={games.length ? `sur ${intFmt.format(games.length)}` : undefined} />
+        <Tile label={t('Jamais lancés')} value={intFmt().format(l.neverPlayed)} hint={games.length ? t('{pct} % de la bibliothèque', { pct: Math.round((l.neverPlayed / games.length) * 100) }) : undefined} />
+        <Tile label={t('Terminés')} value={intFmt().format(l.finished)} hint={l.completionRate !== null ? t('taux de finition : {completionRate} %', { completionRate: l.completionRate }) : t('renseigne tes statuts')} />
+        <Tile label={t('Abandonnés')} value={intFmt().format(l.abandoned)} />
+        <Tile label="Steam / Epic" value={`${intFmt().format(l.steam)} / ${intFmt().format(l.epic)}`} hint={others > 0 ? t('+ {others} sur d’autres plateformes', { others: intFmt().format(others) }) : undefined} />
+        <Tile label={t('Installés')} value={intFmt().format(l.installed)} hint={games.length ? t('sur {length}', { length: intFmt().format(games.length) }) : undefined} />
       </div>
       {l.byReleaseYear.length > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Jeux par année de sortie</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Jeux par année de sortie')}</span>
           <div className="h-[170px] w-full">
             <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 800, height: 170 }}>
               <BarChart data={l.byReleaseYear} margin={{ top: 8, right: 6, bottom: 0, left: -20 }}>
                 <CartesianGrid stroke={AXIS.grid} vertical={false} />
                 <XAxis dataKey="year" stroke={AXIS.muted} fontSize={11} tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} stroke={AXIS.muted} fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip cursor={BAR_CURSOR} {...TOOLTIP_PROPS} formatter={(v) => [`${v} jeu${Number(v) > 1 ? 'x' : ''}`, 'Sortis']} />
+                <Tooltip cursor={BAR_CURSOR} {...TOOLTIP_PROPS} formatter={(v) => [plural(Number(v), '{n} jeu', '{n} jeux'), t('Sortis')]} />
                 <Bar dataKey="games" fill="var(--accent)" radius={[6, 6, 0, 0]} isAnimationActive={!reduced} />
               </BarChart>
             </ResponsiveContainer>
@@ -191,8 +192,8 @@ export function LibraryBlock({ games }: { games: Game[] }) {
         </div>
       )}
       <div className="grid gap-6 md:grid-cols-2">
-        {ranking('Studios', l.topDevelopers)}
-        {ranking('Éditeurs', l.topPublishers)}
+        {ranking(t('Studios'), l.topDevelopers)}
+        {ranking(t('Éditeurs'), l.topPublishers)}
       </div>
     </Card>
   );
@@ -202,18 +203,18 @@ export function LibraryBlock({ games }: { games: Game[] }) {
 
 export function AchievementsBlock({ games }: { games: Game[] }) {
   const a = useMemo(() => computeAchievementInsights(games), [games]);
-  if (a.total === 0) return <Card title="Succès"><Empty>Aucun succès chargé pour le moment (ils se chargent en arrière-plan pour tes jeux Steam).</Empty></Card>;
+  if (a.total === 0) return <Card title={t('Succès')}><Empty>{t('Aucun succès chargé pour le moment (ils se chargent en arrière-plan pour tes jeux Steam).')}</Empty></Card>;
   return (
-    <Card title="Succès" subtitle="Pour les jeux dont les succès sont chargés">
+    <Card title={t('Succès')} subtitle={t('Pour les jeux dont les succès sont chargés')}>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="Débloqués" value={intFmt.format(a.unlocked)} hint={`sur ${intFmt.format(a.total)}`} />
-        <Tile label="Moyenne par jeu" value={a.averagePct !== null ? `${a.averagePct} %` : '—'} hint="jeux commencés" />
-        <Tile label="Jeux à 100 %" value={intFmt.format(a.perfect.length)} />
-        <Tile label="Le plus rare" value={a.rarest ? `${String(a.rarest.percent).replace('.', ',')} %` : '—'} hint={a.rarest ? `${a.rarest.name} (${a.rarest.game.title})` : undefined} />
+        <Tile label={t('Débloqués')} value={intFmt().format(a.unlocked)} hint={t('sur {total}', { total: intFmt().format(a.total) })} />
+        <Tile label={t('Moyenne par jeu')} value={a.averagePct !== null ? `${a.averagePct} %` : '—'} hint={t('jeux commencés')} />
+        <Tile label={t('Jeux à 100 %')} value={intFmt().format(a.perfect.length)} />
+        <Tile label={t('Le plus rare')} value={a.rarest ? `${String(a.rarest.percent).replace('.', ',')} %` : '—'} hint={a.rarest ? `${a.rarest.name} (${a.rarest.game.title})` : undefined} />
       </div>
       {a.nearlyDone.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Presque finis</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Presque finis')}</span>
           <div className="grid gap-2 md:grid-cols-2">
             {a.nearlyDone.map(({ game, pct, left }) => (
               <Link key={game.id} to={gamePath(game.id)} className="flex items-center gap-3 rounded-[12px] px-2 py-1.5 hover:bg-fg/[.04]">
@@ -230,7 +231,7 @@ export function AchievementsBlock({ games }: { games: Game[] }) {
       )}
       {a.perfect.length > 0 && (
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Tes 100 %</span>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Tes 100 %')}</span>
           <div className="flex flex-wrap gap-2">
             {a.perfect.slice(0, 12).map((g) => (
               <Link key={g.id} to={gamePath(g.id)} title={g.title} className="h-[60px] w-[40px] overflow-hidden rounded-md ring-2 ring-accent/70"><CoverArt game={g} compact /></Link>
@@ -246,9 +247,9 @@ export function AchievementsBlock({ games }: { games: Game[] }) {
 
 export function FunBlock({ games, activity, sessions }: { games: Game[]; activity: ActivityDay[]; sessions: Session[] }) {
   const facts = useMemo(() => computeFunFacts(games, activity, sessions), [games, activity, sessions]);
-  if (facts.length === 0) return <Card title="Stats loufoques"><Empty>Joue un peu, on en reparle.</Empty></Card>;
+  if (facts.length === 0) return <Card title={t('Stats loufoques')}><Empty>{t('Joue un peu, on en reparle.')}</Empty></Card>;
   return (
-    <Card title="Stats loufoques" subtitle="Parce que les chiffres sérieux, c’est surfait">
+    <Card title={t('Stats loufoques')} subtitle={t('Parce que les chiffres sérieux, c’est surfait')}>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {facts.map((f) => (
           <div key={f.id} className="flex gap-3 rounded-[16px] border border-fg/[.06] bg-bg/40 p-4">
@@ -267,7 +268,7 @@ export function FunBlock({ games, activity, sessions }: { games: Game[]; activit
 // ---- n° 62 ------------------------------------------------------------------------------------
 
 export const BADGES_KEY = 'steammm.badges';
-const dateFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const dateFmt = () => dateFormat({ day: 'numeric', month: 'long', year: 'numeric' });
 
 function loadBadgeDates(): Record<string, string> {
   try {
@@ -297,11 +298,11 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
     }
     setDates(next);
     // Au tout premier affichage, pas d'avalanche de notifications pour les badges déjà mérités.
-    if (!first) fresh.forEach((b) => toast(`${b.emoji} Badge débloqué : ${b.label}`));
+    if (!first) fresh.forEach((b) => toast(t('{emoji} Badge débloqué : {label}', { emoji: b.emoji, label: b.label })));
   }, [badges, toast]);
   const unlocked = badges.filter((b) => b.unlocked).length;
   return (
-    <Card title="Badges ArcadeX" subtitle={`${unlocked} sur ${badges.length} débloqués`}>
+    <Card title={t('Badges ArcadeX')} subtitle={t('{unlocked} sur {length} débloqués', { unlocked, length: badges.length })}>
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
         {badges.map((b) => (
           <li key={b.id} className={`flex gap-3 rounded-[16px] border p-3.5 ${b.unlocked ? 'border-accent/40 bg-accent/[.07]' : 'border-fg/[.06] bg-bg/40'}`}>
@@ -310,11 +311,11 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
               <span className="text-sm font-bold text-text">{b.label}</span>
               <span className="text-xs text-subtle">{b.description}</span>
               {b.unlocked ? (
-                <span className="text-[11px] font-semibold text-accent">Débloqué{dates[b.id] ? ` le ${dateFmt.format(new Date(dates[b.id]))}` : ''}</span>
+                <span className="text-[11px] font-semibold text-accent">{dates[b.id] ? t('Débloqué le {date}', { date: dateFmt().format(new Date(dates[b.id])) }) : t('Débloqué')}</span>
               ) : (
-                <div className="mt-0.5 flex items-center gap-2" aria-label={`${b.progress.value} sur ${b.progress.goal}`}>
+                <div className="mt-0.5 flex items-center gap-2" aria-label={t('{value} sur {goal}', { value: b.progress.value, goal: b.progress.goal })}>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/10"><div className="h-full rounded-full bg-subtle" style={{ width: `${(b.progress.value / b.progress.goal) * 100}%` }} /></div>
-                  <span className="shrink-0 text-[11px] tabular-nums text-muted">{intFmt.format(b.progress.value)}/{intFmt.format(b.progress.goal)}</span>
+                  <span className="shrink-0 text-[11px] tabular-nums text-muted">{intFmt().format(b.progress.value)}/{intFmt().format(b.progress.goal)}</span>
                 </div>
               )}
             </div>
@@ -329,23 +330,23 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
 
 export function BacklogBlock({ games, activity }: { games: Game[]; activity: ActivityDay[] }) {
   const b = useMemo(() => computeBacklog(games, activity, new Date()), [games, activity]);
-  const fullDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const fullDate = dateFormat({ day: 'numeric', month: 'long', year: 'numeric' });
   return (
-    <Card title="Backlog" subtitle={`${intFmt.format(b.games)} jeux pas encore finis · durée connue pour ${intFmt.format(b.withDuration)}`}>
+    <Card title={t('Backlog')} subtitle={t('{games} jeux pas encore finis · durée connue pour {withDuration}', { games: intFmt().format(b.games), withDuration: intFmt().format(b.withDuration) })}>
       {b.withDuration === 0 ? (
-        <Empty>Connecte IGDB dans les Réglages : ArcadeX connaîtra la durée de tes jeux et calculera le temps pour tout finir.</Empty>
+        <Empty>{t('Connecte IGDB dans les Réglages : ArcadeX connaîtra la durée de tes jeux et calculera le temps pour tout finir.')}</Empty>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Tile label="Pour tout finir" value={formatPlaytime(b.remainingMinutes)} hint={`soit ${intFmt.format(Math.round(b.remainingMinutes / 60 / 24))} jours non-stop`} />
+            <Tile label={t('Pour tout finir')} value={formatPlaytime(b.remainingMinutes)} hint={t('soit {days} jours non-stop', { days: intFmt().format(Math.round(b.remainingMinutes / 60 / 24)) })} />
             <Tile
-              label="Fin estimée"
+              label={t('Fin estimée')}
               value={b.finishDate ? fullDate.format(new Date(`${b.finishDate}T12:00:00Z`)) : '—'}
-              hint={b.dailyPace ? `à ton rythme (${formatPlaytime(Math.round(b.dailyPace))} par jour)` : 'joue un peu pour estimer ton rythme'}
+              hint={b.dailyPace ? t('à ton rythme ({round} par jour)', { round: formatPlaytime(Math.round(b.dailyPace)) }) : t('joue un peu pour estimer ton rythme')}
             />
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">Les plus courts à finir</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{t('Les plus courts à finir')}</span>
             {b.shortest.map(({ game, remaining }) => (
               <Link key={game.id} to={gamePath(game.id)} className="flex items-center gap-3 rounded-[12px] px-2 py-1.5 hover:bg-fg/[.04]">
                 <div className="h-[42px] w-[28px] shrink-0 overflow-hidden rounded-md bg-surface-2"><CoverArt game={game} compact /></div>
@@ -365,7 +366,7 @@ export function BacklogBlock({ games, activity }: { games: Game[]; activity: Act
 export function MoneyBlock({ games }: { games: Game[] }) {
   const m = useMemo(() => computeMoney(games), [games]);
   const eur = (cents: number) => formatPrice({ currency: m.currency, initial: cents, final: cents, discount: 0 });
-  if (m.priced === 0) return <Card title="Argent"><Empty>Les prix de tes jeux Steam se chargent en arrière-plan : reviens dans un instant.</Empty></Card>;
+  if (m.priced === 0) return <Card title={t('Argent')}><Empty>{t('Les prix de tes jeux Steam se chargent en arrière-plan : reviens dans un instant.')}</Empty></Card>;
   const list = (title: string, rows: { game: Game; perHour: number }[]) => (
     <div className="flex flex-col gap-1.5">
       <span className="text-[11px] font-bold uppercase tracking-wider text-muted">{title}</span>
@@ -379,26 +380,26 @@ export function MoneyBlock({ games }: { games: Game[] }) {
   );
   const subtitle =
     m.customPaidCount > 0
-      ? `Coût par heure calculé sur tes ${intFmt.format(m.customPaidCount)} prix payés saisis (prix boutique pour le reste)`
-      : 'Au prix actuel de la boutique Steam (saisis tes prix payés sur chaque fiche)';
+      ? t('Coût par heure calculé sur tes {customPaidCount} prix payés saisis (prix boutique pour le reste)', { customPaidCount: intFmt().format(m.customPaidCount) })
+      : t('Au prix actuel de la boutique Steam (saisis tes prix payés sur chaque fiche)');
   return (
-    <Card title="Argent" subtitle={subtitle}>
+    <Card title={t('Argent')} subtitle={subtitle}>
       <div className="grid grid-cols-2 gap-3">
         <Tile
-          label={m.customPaidCount > 0 ? 'Total réellement dépensé' : 'Valeur de la bibliothèque'}
+          label={m.customPaidCount > 0 ? t('Total réellement dépensé') : t('Valeur de la bibliothèque')}
           value={eur(m.customPaidCount > 0 ? m.spent : m.value)}
           hint={
             m.customPaidCount > 0
               ? `Valeur actuelle : ${eur(m.value)}`
-              : `${intFmt.format(m.priced)} jeux payants · ${intFmt.format(m.free)} gratuits`
+              : t('{priced} jeux payants · {free} gratuits', { priced: intFmt().format(m.priced), free: intFmt().format(m.free) })
           }
         />
-        <Tile label="Coût par heure jouée" value={m.perHour !== null ? eur(m.perHour) : '—'} />
-        <Tile label="Qui dort sur l’étagère" value={eur(m.sleeping)} hint="jeux jamais lancés" />
-        <Tile label="Sans prix connu" value={intFmt.format(m.unknown)} hint="Epic, retirés de la vente…" />
+        <Tile label={t('Coût par heure jouée')} value={m.perHour !== null ? eur(m.perHour) : '—'} />
+        <Tile label={t('Qui dort sur l’étagère')} value={eur(m.sleeping)} hint={t('jeux jamais lancés')} />
+        <Tile label={t('Sans prix connu')} value={intFmt().format(m.unknown)} hint={t('Epic, retirés de la vente…')} />
       </div>
-      {m.best.length > 0 && list('Meilleurs investissements', m.best)}
-      {m.worst.length > 0 && list('Les plus chers à l’heure', m.worst)}
+      {m.best.length > 0 && list(t('Meilleurs investissements'), m.best)}
+      {m.worst.length > 0 && list(t('Les plus chers à l’heure'), m.worst)}
     </Card>
   );
 }

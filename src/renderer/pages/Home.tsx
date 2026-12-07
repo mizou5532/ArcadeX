@@ -25,15 +25,16 @@ import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { useGameGrouping } from '../game-grouping';
+import { dateFormat, t } from '@shared/i18n';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
 
 const UPDATE_LABEL: Record<string, string> = {
-  available: 'Mise à jour',
-  queued: 'En file',
-  downloading: 'Téléchargement',
-  paused: 'En pause',
+  get available() { return t('Mise à jour'); },
+  get queued() { return t('En file'); },
+  get downloading() { return t('Téléchargement'); },
+  get paused() { return t('En pause'); },
 };
 
 function LandscapeCard({
@@ -135,17 +136,17 @@ function TerminalSection({
       <table className="w-full border-collapse text-[15px]">
         <thead>
           <tr className="border-b border-dashed border-fg/50 text-left text-subtle">
-            <th scope="col" className="px-3 py-2 font-normal">TITRE</th>
-            <th scope="col" className="w-[140px] px-3 py-2 font-normal">TEMPS</th>
-            <th scope="col" className="w-[120px] px-3 py-2 font-normal">PLATEF.</th>
-            <th scope="col" className="w-[150px] px-3 py-2 font-normal">ÉTAT</th>
-            <th scope="col" className="w-[150px] px-3 py-2 font-normal"><span className="sr-only">Action</span></th>
+            <th scope="col" className="px-3 py-2 font-normal">{t('TITRE')}</th>
+            <th scope="col" className="w-[140px] px-3 py-2 font-normal">{t('TEMPS')}</th>
+            <th scope="col" className="w-[120px] px-3 py-2 font-normal">{t('PLATEF.')}</th>
+            <th scope="col" className="w-[150px] px-3 py-2 font-normal">{t('ÉTAT')}</th>
+            <th scope="col" className="w-[150px] px-3 py-2 font-normal"><span className="sr-only">{t('Action')}</span></th>
           </tr>
         </thead>
         <tbody>
           {games.map((g) => {
             const { action, label } = primaryGameAction(g);
-            const state = hasUpdate(g) ? UPDATE_LABEL[g.update!.status].toLowerCase() : g.installed ? 'installé' : '—';
+            const state = hasUpdate(g) ? UPDATE_LABEL[g.update!.status].toLowerCase() : g.installed ? t('installé') : '—';
             return (
               <tr key={g.id} className="group cursor-pointer hover:bg-fg hover:text-on-accent" onClick={() => onOpen(g)}>
                 <td className="px-3 py-1.5">
@@ -282,7 +283,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
         {canLeft && (
           <button
             type="button"
-            aria-label={`Faire défiler « ${title} » vers la gauche`}
+            aria-label={t('Faire défiler « {title} » vers la gauche', { title })}
             onClick={() => scrollBy(-1)}
             className={`${arrowCls} left-2`}
           >
@@ -292,7 +293,7 @@ function RowSection({ title, right, children }: { title: string; right?: ReactNo
         {canRight && (
           <button
             type="button"
-            aria-label={`Faire défiler « ${title} » vers la droite`}
+            aria-label={t('Faire défiler « {title} » vers la droite', { title })}
             onClick={() => scrollBy(1)}
             className={`${arrowCls} right-2`}
           >
@@ -438,16 +439,16 @@ export default function Home() {
       <div className="flex min-h-[70vh] items-center justify-center px-6 pt-28">
         <div className="flex max-w-lg flex-col items-center gap-5 rounded-[22px] border border-border bg-surface p-10 text-center">
           <h1 className="m-0 font-display text-3xl font-extrabold">
-            {unconfigured ? 'Connecte Steam ou essaie le mode démo' : 'Ta bibliothèque est vide'}
+            {unconfigured ? t('Connecte Steam ou essaie le mode démo') : t('Ta bibliothèque est vide')}
           </h1>
           <p className="m-0 text-sm leading-relaxed text-subtle">
-            Configure ton compte Steam ou Epic dans les réglages, ou active le mode démo pour explorer ArcadeX immédiatement.
+            {t('Configure ton compte Steam ou Epic dans les réglages, ou active le mode démo pour explorer ArcadeX immédiatement.')}
           </p>
           <Link
             to="/settings"
             className="inline-flex h-12 items-center rounded-full bg-accent px-6 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03]"
           >
-            Ouvrir les réglages
+            {t('Ouvrir les réglages')}
           </Link>
         </div>
       </div>
@@ -460,7 +461,7 @@ export default function Home() {
         <div className="inline-flex items-center gap-1 rounded-full border border-fg/12 bg-surface/65 p-1 text-xs font-semibold text-text backdrop-blur-md">
           <button
             type="button"
-            aria-label="Jeu précédent à la une"
+            aria-label={t('Jeu précédent à la une')}
             onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
             className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text"
           >
@@ -471,7 +472,7 @@ export default function Home() {
           </span>
           <button
             type="button"
-            aria-label="Jeu suivant à la une"
+            aria-label={t('Jeu suivant à la une')}
             onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
             className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-text"
           >
@@ -489,10 +490,10 @@ export default function Home() {
         className="ghost inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-fg/10 bg-surface px-3.5 py-1.5 text-xs font-semibold text-text transition-colors hover:border-accent/50"
       >
         <Dices size={14} aria-hidden />
-        Au hasard
+        {t('Au hasard')}
       </button>
       <Link to="/library" className="text-[15px] font-semibold text-soft hover:text-fg">
-        Tous les {games.length} jeux →
+        {t('Tous les {length} jeux →', { length: games.length })}
       </Link>
     </div>
   );
@@ -512,9 +513,9 @@ export default function Home() {
       </div>
 
       {resume.length > 0 && (terminal ? (
-        <TerminalSection title="Reprendre" right={resumeRight} games={resume} onOpen={openGame} onAction={handleAction} />
+        <TerminalSection title={t('Reprendre')} right={resumeRight} games={resume} onOpen={openGame} onAction={handleAction} />
       ) : (
-        <RowSection title="Reprendre" right={resumeRight}>
+        <RowSection title={t('Reprendre')} right={resumeRight}>
           {resume.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
@@ -522,11 +523,11 @@ export default function Home() {
       ))}
 
       {friendsOverview?.status === 'ok' && friendsOverview.events.length > 0 && (
-        <section aria-label="Activité de tes amis" className="flex flex-col gap-4 px-14 pt-10">
+        <section aria-label={t('Activité de tes amis')} className="flex flex-col gap-4 px-14 pt-10">
           <div className="flex items-end justify-between gap-4">
-            <h2 className="m-0 font-display text-[26px] font-extrabold">Activité de tes amis</h2>
+            <h2 className="m-0 font-display text-[26px] font-extrabold">{t('Activité de tes amis')}</h2>
             <Link to="/friends" className="text-sm font-semibold text-subtle hover:text-text">
-              Tout voir →
+              {t('Tout voir →')}
             </Link>
           </div>
           <FriendActivityList overview={friendsOverview} games={library?.games ?? []} limit={6} compact />
@@ -534,9 +535,9 @@ export default function Home() {
       )}
 
       {playing.length > 0 && (terminal ? (
-        <TerminalSection title="En cours" right={playingRight} games={playing} onOpen={openGame} onAction={handleAction} />
+        <TerminalSection title={t('En cours')} right={playingRight} games={playing} onOpen={openGame} onAction={handleAction} />
       ) : (
-        <RowSection title="En cours" right={playingRight}>
+        <RowSection title={t('En cours')} right={playingRight}>
           {playing.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
           ))}
@@ -545,8 +546,8 @@ export default function Home() {
 
       {updates.length > 0 && (
         <RowSection
-          title="Mises à jour disponibles"
-          right={<span className="text-sm text-subtle">{updates.length} en attente</span>}
+          title={t('Mises à jour disponibles')}
+          right={<span className="text-sm text-subtle">{t('{length} en attente', { length: updates.length })}</span>}
         >
           {updates.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
@@ -556,7 +557,7 @@ export default function Home() {
 
       {topUnplayed.length > 0 && (
         <RowSection
-          title="Mieux notés, jamais lancés"
+          title={t('Mieux notés, jamais lancés')}
           right={
             topUnplayedTotal > topUnplayed.length ? (
               <Link
@@ -564,10 +565,10 @@ export default function Home() {
                 state={{ sort: 'critic' }}
                 className="text-[15px] font-semibold text-soft hover:text-fg"
               >
-                Tout voir ({topUnplayedTotal}) →
+                {t('Tout voir ({topUnplayedTotal}) →', { topUnplayedTotal })}
               </Link>
             ) : (
-              <span className="text-sm text-subtle">Note de la critique ≥ 80</span>
+              <span className="text-sm text-subtle">{t('Note de la critique ≥ 80')}</span>
             )
           }
         >
@@ -605,7 +606,7 @@ export default function Home() {
           right={
             <span className="inline-flex items-center gap-1.5 text-sm text-subtle">
               <Sparkles size={14} aria-hidden />
-              Suggestions personnalisées
+              {t('Suggestions personnalisées')}
             </span>
           }
         >
@@ -630,7 +631,7 @@ export default function Home() {
                     className="block h-full w-full object-cover"
                   />
                   <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-bg/80 px-2.5 py-[3px] text-[11px] font-semibold text-text backdrop-blur-sm">
-                    {rec.kind === 'library' ? 'Dans ta bibliothèque' : 'Boutique Steam'}
+                    {rec.kind === 'library' ? t('Dans ta bibliothèque') : t('Boutique Steam')}
                   </span>
                 </div>
                 <div className="flex min-w-0 flex-col gap-1 px-1">
@@ -677,10 +678,10 @@ export default function Home() {
 
       {memories.length > 0 && (
         <RowSection
-          title="Souvenirs"
+          title={t('Souvenirs')}
           right={
             <Link to="/stats" className="text-sm font-semibold text-soft hover:text-fg">
-              Voir les stats →
+              {t('Voir les stats →')}
             </Link>
           }
         >
@@ -711,8 +712,8 @@ export default function Home() {
 
       {almostDone.length > 0 && (
         <RowSection
-          title="Presque terminés"
-          right={<span className="text-sm text-subtle">70 à 99 % des succès</span>}
+          title={t('Presque terminés')}
+          right={<span className="text-sm text-subtle">{t('70 à 99 % des succès')}</span>}
         >
           {almostDone.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
@@ -722,8 +723,8 @@ export default function Home() {
 
       {dusty.length > 0 && (
         <RowSection
-          title="Pas lancé depuis longtemps"
-          right={<span className="text-sm text-subtle">Plus de 2 mois</span>}
+          title={t('Pas lancé depuis longtemps')}
+          right={<span className="text-sm text-subtle">{t('Plus de 2 mois')}</span>}
         >
           {dusty.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
@@ -733,7 +734,7 @@ export default function Home() {
 
       {favorites.length > 0 && (
         <RowSection
-          title="Favoris"
+          title={t('Favoris')}
           right={<span className="text-sm text-subtle">{favorites.length} jeu{favorites.length > 1 ? 'x' : ''}</span>}
         >
           {favorites.map((g, i) => (
@@ -744,10 +745,10 @@ export default function Home() {
 
       {installed.length > 0 && (
         <RowSection
-          title="Installés"
+          title={t('Installés')}
           right={
             <Link to="/library" className="text-sm font-semibold text-soft hover:text-fg">
-              Voir dans la bibliothèque →
+              {t('Voir dans la bibliothèque →')}
             </Link>
           }
         >
@@ -761,7 +762,7 @@ export default function Home() {
         const steamSale = getSteamSaleStatus();
         const isActive = steamSale.state === 'active';
         return (
-          <section aria-label="Calendrier des soldes Steam" className="px-14 pt-10">
+          <section aria-label={t('Calendrier des soldes Steam')} className="px-14 pt-10">
             <button
               type="button"
               onClick={() =>
@@ -785,12 +786,12 @@ export default function Home() {
                   </span>
                   <span className="truncate text-xs text-subtle">
                     {formatSteamSaleRange(steamSale.sale)}
-                    {!isActive && steamSale.soon ? ' · Pense à attendre avant d’acheter plein tarif' : ''}
+                    {!isActive && steamSale.soon ? t(' · Pense à attendre avant d’acheter plein tarif') : ''}
                   </span>
                 </div>
               </div>
               <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-soft group-hover:text-fg">
-                Boutique Steam
+                {t('Boutique Steam')}
                 <ExternalLink size={13} aria-hidden />
               </span>
             </button>
@@ -800,10 +801,10 @@ export default function Home() {
 
       {wishlistDeals.length > 0 && (
         <RowSection
-          title="Ta wishlist en promo"
+          title={t('Ta wishlist en promo')}
           right={
             <Link to="/wishlist" className="text-sm font-semibold text-soft hover:text-fg">
-              Voir toute la wishlist →
+              {t('Voir toute la wishlist →')}
             </Link>
           }
         >
@@ -846,7 +847,7 @@ export default function Home() {
                   {isLow && (
                     <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-recent/40 bg-bg/85 px-2.5 py-[3px] text-[11px] font-bold text-recent backdrop-blur-sm">
                       <TrendingDown size={12} aria-hidden />
-                      Plus bas historique
+                      {t('Plus bas historique')}
                     </span>
                   )}
                 </div>
@@ -872,7 +873,7 @@ export default function Home() {
 
       {freeEpicGames.length > 0 && (
         <RowSection
-          title="Gratuit sur Epic cette semaine"
+          title={t('Gratuit sur Epic cette semaine')}
           right={
             <button
               type="button"
@@ -883,7 +884,7 @@ export default function Home() {
               }
               className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-soft hover:text-fg"
             >
-              Ouvrir l'Epic Store
+              {t("Ouvrir l'Epic Store")}
               <ExternalLink size={14} aria-hidden />
             </button>
           }
@@ -892,8 +893,8 @@ export default function Home() {
             const subLabel = item.upcoming
               ? formatUpcomingFreeDate(item.startsAt)
               : item.endsAt
-                ? `Jusqu'au ${new Date(item.endsAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`
-                : 'Offre limitée';
+                ? t('Jusqu’au {date}', { date: dateFormat({ day: 'numeric', month: 'long' }).format(new Date(item.endsAt)) })
+                : t('Offre limitée');
             return (
               <button
                 key={item.id}
@@ -921,12 +922,12 @@ export default function Home() {
                   {item.upcoming ? (
                     <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-fg/20 bg-bg/80 px-2.5 py-[3px] text-[11px] font-bold text-text backdrop-blur-sm">
                       <Calendar size={12} aria-hidden />
-                      À venir
+                      {t('À venir')}
                     </span>
                   ) : (
                     <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-[3px] text-[11px] font-bold text-on-accent">
                       <Gift size={12} aria-hidden />
-                      Gratuit
+                      {t('Gratuit')}
                     </span>
                   )}
                 </div>
@@ -942,7 +943,7 @@ export default function Home() {
 
       {discountedDlcs.length > 0 && (
         <RowSection
-          title="DLC de tes jeux en promo"
+          title={t('DLC de tes jeux en promo')}
           right={
             <span className="text-sm text-subtle">
               {discountedDlcs.length} offre{discountedDlcs.length > 1 ? 's' : ''}
@@ -997,7 +998,7 @@ export default function Home() {
 
         {steamSpecials.length > 0 && (
           <RowSection
-            title="Meilleures offres du moment"
+            title={t('Meilleures offres du moment')}
             right={
               <div className="flex items-center gap-1.5">
                 {([50, 75, 80] as const).map((pct) => (
@@ -1052,7 +1053,7 @@ export default function Home() {
                     {isLow && (
                       <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-recent/40 bg-bg/85 px-2.5 py-[3px] text-[11px] font-bold text-recent backdrop-blur-sm">
                         <TrendingDown size={12} aria-hidden />
-                        Plus bas historique
+                        {t('Plus bas historique')}
                       </span>
                     )}
                   </div>
@@ -1070,7 +1071,7 @@ export default function Home() {
               })
             ) : (
               <p className="m-0 py-4 text-sm text-subtle">
-                Aucune offre Steam en ce moment à −{specialsMinDiscount} % et plus.
+                {t('Aucune offre Steam en ce moment à −{specialsMinDiscount} % et plus.', { specialsMinDiscount })}
               </p>
             )}
           </RowSection>

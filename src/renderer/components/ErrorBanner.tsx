@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLibrary } from '../hooks';
+import { t } from '@shared/i18n';
 
 /**
  * `overlay` : la barre du haut flotte en `absolute` (accueil, fiche) ; le bandeau se place alors
@@ -20,7 +21,7 @@ export function ErrorBanner({ overlay = false }: { overlay?: boolean }) {
           <AlertTriangle size={16} className="shrink-0 text-accent" aria-hidden />
           <span className="flex-1">{e.message}</span>
           <Link to="/settings" className="font-semibold text-accent underline-offset-2 hover:underline">
-            Ouvrir les réglages
+            {t('Ouvrir les réglages')}
           </Link>
         </div>
       ))}
