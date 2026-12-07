@@ -61,6 +61,7 @@ function FriendRow({ f, group, ownedIds, onOpenGame, onOpenProfile }: { f: Frien
           className={`max-w-full cursor-pointer truncate text-left text-sm font-semibold hover:underline ${group === 'offline' ? 'text-soft' : 'text-text'}`}
         >
           {f.name}
+          {f.personaName && <span className="font-normal text-subtle"> · {f.personaName}</span>}
         </button>
         {f.status === 'ingame' ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-recent">

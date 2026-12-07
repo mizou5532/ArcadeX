@@ -6,6 +6,7 @@ import {
   accountRule,
   accountUrl,
   addAccount,
+  addPerson,
   checkAccount,
   FRIEND_PLATFORMS,
   MAX_ACCOUNTS,
@@ -14,6 +15,7 @@ import {
   platformsInCommon,
   playTogether,
   removeAccount,
+  renamePerson,
 } from '@shared/friend-links';
 import { platformColor, platformName } from '@shared/platforms';
 import type { FriendAccount, FriendAccountPlatform, LinkedFriend, Platform } from '@shared/types';
@@ -226,6 +228,75 @@ export function AccountForm({
  * Carte « Ses comptes ». `person` : sa fiche (absente tant qu'aucun compte n'est associé à un ami Steam) ;
  * `steam` : l'ami Steam dont c'est le profil (son compte Steam est l'identité de la page : il ne se retire pas ici).
  */
+/**
+ * « Renommer » (spec 2026-12-06 §8.2) : le nom donné dans ArcadeX, valable pour toutes les plateformes
+ * et synchronisé avec la fiche ; 40 caractères au plus, un nom vide est refusé.
+ */
+export function RenameButton({ current, onRename }: { current: string; onRename: (name: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(current);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inputId = useId();
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setValue(current);
+          setError(null);
+          setEditing(true);
+        }}
+        className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+      >
+        {t('Renommer')}
+      </button>
+    );
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!value.trim()) {
+      setError(t('Donne-lui un nom.'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await onRename(value);
+      setEditing(false);
+    } catch {
+      setError(t('Impossible de renommer cet ami. Réessaie.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={(e) => void submit(e)} className="flex flex-wrap items-center gap-2">
+      <label htmlFor={inputId} className="sr-only">
+        {t('Nouveau nom')}
+      </label>
+      <input
+        id={inputId}
+        value={value}
+        maxLength={MAX_NAME}
+        autoFocus
+        onChange={(e) => setValue(e.target.value)}
+        className="h-10 min-w-0 rounded-full border border-fg/15 bg-bg px-4 text-sm text-text"
+      />
+      <button type="submit" disabled={busy} className="h-10 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent disabled:opacity-60">
+        {t('Enregistrer')}
+      </button>
+      <button type="button" onClick={() => setEditing(false)} className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text">
+        {t('Annuler')}
+      </button>
+      {error && (
+        <p role="alert" className="m-0 w-full text-sm text-[color:var(--score-low)]">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 export function FriendAccountsCard({ person: given, steam }: { person: LinkedFriend | undefined; steam?: { steamId: string; name: string } }) {
   const { data } = useFriendLinks();
   const links = useMemo(() => data ?? [], [data]);
@@ -283,6 +354,20 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
       {adding && <AccountForm taken={accounts.map((a) => a.platform)} submitLabel={t('Associer')} onSubmit={add} onCancel={() => setAdding(false)} />}
       {!adding && accounts.length <= 1 && (
         <p className={MUTED}>{t('Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.')}</p>
+      )}
+      {steam && (
+        <div className="flex flex-col gap-1.5">
+          <p className={MUTED}>{t('Le nom que tu lui donnes ici remplace son surnom Steam dans ArcadeX.')}</p>
+          <RenameButton
+            current={person?.name ?? steam.name}
+            onRename={async (name) => {
+              const owner = person?.id;
+              await save((cur) =>
+                owner ? renamePerson(cur, owner, name) : addPerson(cur, name, { platform: 'steam', id: steam.steamId }, new Date()).links,
+              );
+            }}
+          />
+        </div>
       )}
     </ProfileCard>
   );

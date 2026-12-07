@@ -197,6 +197,13 @@ export function removePerson(links: readonly LinkedFriend[], personId: string): 
   return links.filter((p) => p.id !== personId);
 }
 
+/** Renomme une fiche (nom nettoyé, 40 caractères au plus) ; un nom vide ou une fiche inconnue ne changent rien. */
+export function renamePerson(links: readonly LinkedFriend[], personId: string, name: string): LinkedFriend[] {
+  const clean = cleanName(name);
+  if (!clean || !links.some((p) => p.id === personId)) return [...links];
+  return links.map((p) => (p.id === personId ? { ...p, name: clean } : p));
+}
+
 /** Nouvelle fiche hors Steam avec son premier compte (qui quitte son ancienne fiche). */
 export function addPerson(links: readonly LinkedFriend[], name: string, a: FriendAccount, now: Date, rand: () => number = Math.random): { links: LinkedFriend[]; id: string } {
   const id = freshId(links, rand);
@@ -223,13 +230,16 @@ export function linkToSteam(links: readonly LinkedFriend[], personId: string, st
 
 const nameKey = (s: string) => normalize(s).replace(/\s+/g, ' ');
 
-/** « Même personne ? » : fiche hors Steam dont le nom (ou un pseudo avant #) est celui d'un ami Steam. */
-export function sameNameSuggestions(links: readonly LinkedFriend[], steamFriends: readonly { steamId: string; name: string }[]): { personId: string; steamId: string }[] {
+/**
+ * « Même personne ? » : fiche hors Steam dont le nom (ou un pseudo avant #) est celui d'un ami Steam,
+ * tel qu'affiché (surnom compris) ou son pseudo Steam.
+ */
+export function sameNameSuggestions(links: readonly LinkedFriend[], steamFriends: readonly { steamId: string; name: string; personaName?: string }[]): { personId: string; steamId: string }[] {
   const out: { personId: string; steamId: string }[] = [];
   for (const p of links) {
     if (p.accounts.some((a) => a.platform === 'steam')) continue;
     const keys = new Set([p.name, ...p.accounts.map((a) => a.id.split('#')[0])].map(nameKey).filter((k) => chars(k) >= 3));
-    for (const f of steamFriends) if (keys.has(nameKey(f.name))) out.push({ personId: p.id, steamId: f.steamId });
+    for (const f of steamFriends) if (keys.has(nameKey(f.name)) || (f.personaName !== undefined && keys.has(nameKey(f.personaName)))) out.push({ personId: p.id, steamId: f.steamId });
   }
   return out;
 }

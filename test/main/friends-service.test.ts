@@ -332,3 +332,40 @@ describe('FriendsService activity history and overview', () => {
     expect(ov.events.filter((e) => e.minutes === 5000 - 780)).toEqual([]);
   });
 });
+
+describe('FriendsService — surnoms et noms donnés', () => {
+  it('affiche le surnom Steam avec le pseudo à côté', async () => {
+    const { service } = setup({ names: () => ({ nicknames: new Map([['a', 'Kiki']]), cards: new Map() }) });
+    await service.tick();
+    const a = service.snapshot().friends.find((f) => f.steamId === 'a')!;
+    expect(a).toMatchObject({ name: 'Kiki', personaName: 'A' });
+    expect(service.snapshot().friends.find((f) => f.steamId === 'b')).not.toHaveProperty('personaName');
+  });
+
+  it('préfère le nom donné dans ArcadeX, sauf s’il est le pseudo actuel', async () => {
+    const cards = new Map([['a', 'Karim'], ['b', 'B']]);
+    const { service } = setup({ names: () => ({ nicknames: new Map([['a', 'Kiki'], ['b', 'Bibi']]), cards }) });
+    await service.tick();
+    const byId = new Map(service.snapshot().friends.map((f) => [f.steamId, f]));
+    expect(byId.get('a')!.name).toBe('Karim');
+    expect(byId.get('b')!.name).toBe('Bibi');
+  });
+
+  it('refait les noms quand un surnom ou une fiche change, sans appel à Steam', async () => {
+    let nick = new Map<string, string>();
+    const { service, api } = setup({ names: () => ({ nicknames: nick, cards: new Map() }) });
+    await service.tick();
+    const changed = vi.fn();
+    service.on('changed', changed);
+    nick = new Map([['c', 'Cece']]);
+    service.renamed();
+    expect(service.snapshot().friends.find((f) => f.steamId === 'c')).toMatchObject({ name: 'Cece', personaName: 'C' });
+    expect(changed).toHaveBeenCalledTimes(1);
+    nick = new Map();
+    service.renamed();
+    expect(service.snapshot().friends.find((f) => f.steamId === 'c')).toMatchObject({ name: 'C' });
+    expect(service.snapshot().friends.find((f) => f.steamId === 'c')).not.toHaveProperty('personaName');
+    expect(api.getPlayerSummaries).toHaveBeenCalledTimes(1);
+  });
+
+});

@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
 import { diffFriendGames, mergeEvents, type GamesMap } from '@shared/friends-hub';
 import { sortOwners, toPresence, type RawSummary } from '@shared/friends';
+import { friendName } from '@shared/steam-nicknames';
 import type { Achievement, FriendEvent, FriendGameEntry, FriendPresence, FriendRecentGame, FriendsOverview, FriendsSnapshot, GameFriends } from '@shared/types';
 
 /**
@@ -41,6 +42,8 @@ export interface FriendsDeps {
     /** Jeux des 2 dernières semaines (fil d'activité, classements). */
     getRecentlyPlayed?(apiKey: string, steamId: string): Promise<FriendRecentGame[] | 'private'>;
   };
+  /** Surnoms Steam (Contrôle direct ou dernier relevé) et noms donnés aux fiches d'amis Steam, par SteamID. */
+  names?(): { nicknames: ReadonlyMap<string, string>; cards: ReadonlyMap<string, string>; found?: number | null };
   readCache(): Promise<unknown>;
   writeCache(v: FriendsCache): Promise<void>;
   readHistory?(): Promise<unknown>;
@@ -245,9 +248,9 @@ export class FriendsService extends EventEmitter {
         const raws = await this.deps.api.getPlayerSummaries(steam.apiKey, this.ids);
         const prev = new Map(this.state.friends.map((f) => [f.steamId, f]));
         const iso = new Date(now).toISOString();
-        const friends = raws.map((r) => toPresence(r, prev.get(r.steamid), iso));
+        const friends = raws.map((r) => this.named(toPresence(r, prev.get(r.steamid), iso)));
         this.presenceAt = now;
-        this.set(this.withGamesAt({ state: 'ok', friends, updatedAt: iso }));
+        this.set(this.withNames(this.withGamesAt({ state: 'ok', friends, updatedAt: iso })));
       }
     } catch {
       // Steam injoignable : on garde le dernier état connu ; erreur seulement sans données.
@@ -261,6 +264,12 @@ export class FriendsService extends EventEmitter {
   private stopOwnedLoop(): void {
     this.generation++;
     this.ownedRun = null;
+  }
+
+  private withNames(s: FriendsSnapshot): FriendsSnapshot {
+    const found = this.deps.names?.().found;
+    const { nicknamesFound: _old, ...base } = s;
+    return typeof found === 'number' ? { ...base, nicknamesFound: found } : base;
   }
 
   private withGamesAt(s: FriendsSnapshot): FriendsSnapshot {
@@ -421,7 +430,7 @@ export class FriendsService extends EventEmitter {
       const g = e.games.find((x) => x.appId === appId);
       if (!g) continue;
       const p = presence.get(id);
-      const out: FriendGameEntry = { steamId: id, name: p?.name ?? id, playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed, inGame: p?.status === 'ingame' && p.gameAppId === appId };
+      const out: FriendGameEntry = { steamId: id, name: p?.name ?? id, ...(p?.personaName ? { personaName: p.personaName } : {}), playtimeMinutes: g.playtimeMinutes, lastPlayed: g.lastPlayed, inGame: p?.status === 'ingame' && p.gameAppId === appId };
       if (p?.avatarUrl) out.avatarUrl = p.avatarUrl;
       owners.push(out);
     }
@@ -453,6 +462,21 @@ export class FriendsService extends EventEmitter {
   private markGamesChanged(): void {
     this.gamesAt = new Date(this.now()).toISOString();
     if (this.state.state === 'ok' && !this.state.demo) this.set(this.withGamesAt(this.state));
+  }
+
+  /** Nom affiché : nom donné dans ArcadeX > surnom Steam > pseudo ; le pseudo reste à côté. */
+  named(f: FriendPresence): FriendPresence {
+    const persona = f.personaName ?? f.name;
+    const names = this.deps.names?.();
+    const name = friendName({ persona, nickname: names?.nicknames.get(f.steamId), card: names?.cards.get(f.steamId) });
+    const { personaName: _old, ...base } = f;
+    return name === persona ? { ...base, name: persona } : { ...base, name, personaName: persona };
+  }
+
+  /** Un surnom Steam ou le nom d'une fiche a changé : noms refaits, sans appel à Steam. */
+  renamed(): void {
+    if (this.state.state !== 'ok' || this.state.demo) return;
+    this.set(this.withNames({ ...this.state, friends: this.state.friends.map((f) => this.named(f)) }));
   }
 
   private set(next: FriendsSnapshot): void {

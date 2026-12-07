@@ -527,7 +527,10 @@ export type FriendStatus = 'ingame' | 'online' | 'busy' | 'away' | 'offline';
 /** Groupes de la liste : `away` réunit absent et occupé. */
 export type PresenceGroup = 'ingame' | 'online' | 'away' | 'offline';
 export interface FriendPresence {
+  /** `name` : nom affiché (nom donné dans ArcadeX, sinon surnom Steam, sinon pseudo). */
   steamId: string; name: string; avatarUrl?: string; status: FriendStatus;
+  /** Pseudo Steam, seulement quand `name` est un surnom ou un nom donné (affiché en petit à côté). */
+  personaName?: string;
   gameName?: string; gameAppId?: string;
   /** Début de la partie, seulement si l'appli l'a vu commencer. */
   inGameSince?: string;
@@ -541,9 +544,13 @@ export interface FriendsSnapshot {
   friends: FriendPresence[]; updatedAt: string | null; demo?: boolean;
   /** Dernière fois que des jeux d'amis ont été chargés : la fiche se met alors à jour. */
   gamesAt?: string;
+  /** Surnoms Steam trouvés au dernier relevé (absent : jamais lus, Contrôle direct inactif). */
+  nicknamesFound?: number;
 }
 export interface FriendGameEntry {
   steamId: string; name: string; avatarUrl?: string; playtimeMinutes: number; lastPlayed: string | null; inGame: boolean;
+  /** Pseudo Steam quand `name` est un surnom ou un nom donné. */
+  personaName?: string;
   /** Absent = non demandé ; null = inconnu ou privé. */
   achievements?: { unlocked: number; total: number } | null;
 }

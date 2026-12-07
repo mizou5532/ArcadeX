@@ -113,3 +113,38 @@ describe('profil Steam introuvable', () => {
     expect(await screen.findByRole('link', { name: 'Voir la fiche de Ancien' })).toHaveAttribute('href', '/ami/ami%3A00000000a11e');
   });
 });
+
+describe('renommer une fiche d’ami', () => {
+  it('renomme la fiche (nom nettoyé, vide refusé)', async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(api, 'setFriendLinks');
+    renderAt(personPath(idOf('Mehdi')));
+    await user.click(await screen.findByRole('button', { name: 'Renommer' }));
+    const input = screen.getByRole('textbox', { name: 'Nouveau nom' });
+    expect(input).toHaveAttribute('maxLength', '40');
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Donne-lui un nom.')).toBeInTheDocument();
+    expect(spy).not.toHaveBeenCalled();
+    await user.type(input, '  Mehdi le boss  ');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mehdi le boss' })).toBeInTheDocument();
+    expect(saved(spy).find((p) => p.id === idOf('Mehdi'))!.name).toBe('Mehdi le boss');
+  });
+
+  it('donne un nom à un ami Steam depuis « Ses comptes », même sans fiche', async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(api, 'setFriendLinks');
+    renderAt('/friend/demo-lucas');
+    const card = await screen.findByRole('region', { name: 'Ses comptes' });
+    await user.click(within(card).getByRole('button', { name: 'Renommer' }));
+    const field = within(card).getByRole('textbox', { name: 'Nouveau nom' });
+    expect(field).toHaveValue('Lucas');
+    await user.clear(field);
+    await user.type(field, 'Lulu');
+    await user.click(within(card).getByRole('button', { name: 'Enregistrer' }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    const card2 = saved(spy).find((p) => p.accounts.some((a) => a.platform === 'steam' && a.id === 'demo-lucas'));
+    expect(card2?.name).toBe('Lulu');
+  });
+});

@@ -1961,6 +1961,12 @@ export class LibraryService extends EventEmitter {
 
   // ---- amis multi-plateformes (spec 2026-12-06-amis-multiplateformes) -----------------------
 
+  /** Surnoms des amis lus dans le client Steam (Contrôle direct actif) ; null sinon. */
+  async readSteamNicknames(): Promise<Map<string, string> | null> {
+    if (this.isDemo || !this.steamCef?.readNicknames) return null;
+    return this.steamCef.readNicknames();
+  }
+
   /** Fiches d'amis (une par personne, avec ses comptes). */
   async friendLinks(): Promise<LinkedFriend[]> {
     await this.init();

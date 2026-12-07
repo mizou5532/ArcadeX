@@ -1529,7 +1529,6 @@ export const en = {
   "Ami introuvable": "Friend not found",
   "Cette fiche n'existe plus : elle a été retirée, ici ou sur ton autre ordinateur.": "This card no longer exists: it was removed, here or on your other computer.",
   "Impossible de retirer cet ami. Réessaie.": "Couldn’t remove this friend. Try again.",
-  "Ami sur {length} plateforme": "Friend on {length} platform",
   "Confirmer le retrait de {name}": "Confirm removing {name}",
   "Retirer cet ami": "Remove this friend",
   "Impossible de relier cette fiche. Réessaie.": "Couldn’t link this card. Try again.",
@@ -1751,4 +1750,17 @@ export const en = {
   "Identifiant de sauvegarde invalide.": "Invalid backup ID.",
   "Aucun dossier de sauvegarde global configuré.": "No global backup folder set.",
   "Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.": "Choose the game’s save folder first to restore.",
+  // src/renderer/components/FriendAccounts.tsx
+  "Renommer": "Rename",
+  "Impossible de renommer cet ami. Réessaie.": "Couldn’t rename this friend. Try again.",
+  "Nouveau nom": "New name",
+  "Le nom que tu lui donnes ici remplace son surnom Steam dans ArcadeX.": "The name you give them here replaces their Steam nickname in ArcadeX.",
+  // src/renderer/pages/FriendProfile.tsx
+  "Pseudo Steam : {name}": "Steam name: {name}",
+  // src/renderer/pages/PersonProfile.tsx
+  "Ami sur {n} plateforme": "Friend on {n} platform",
+  "Ami sur {n} plateformes": "Friend on {n} platforms",
+  // src/renderer/pages/Settings.tsx
+  "Surnoms d’amis Steam importés : {n}": "Steam friend nicknames imported: {n}",
+  "Sert aussi à importer les surnoms que tu donnes à tes amis dans Steam.": "Also imports the nicknames you give your friends in Steam.",
 } satisfies Record<string, string>;

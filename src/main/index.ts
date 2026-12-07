@@ -29,6 +29,7 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { FriendsService } from './friends-service';
+import { SteamNicknameStore } from './steam-nicknames-store';
 import { SyncService } from './sync-service';
 import { hostname } from 'node:os';
 import { FriendProfileService } from './friend-profile-service';
@@ -337,7 +338,20 @@ else app.whenReady().then(async () => {
   // Amis Steam : présence (2 min, fenêtre visible), jeux des amis (24 h, cache disque), succès à la demande.
   const friendsCacheFile = join(app.getPath('userData'), 'cache', 'friends.json');
   const friendsHistoryFile = join(app.getPath('userData'), 'cache', 'friends-history.json');
+  // Surnoms Steam (Contrôle direct) et noms donnés aux fiches d'amis Steam : nom affiché des amis.
+  const nicknamesFile = join(app.getPath('userData'), 'cache', 'steam-nicknames.json');
+  const nicknames = new SteamNicknameStore({
+    read: () => service.readSteamNicknames(),
+    readCache: async () => JSON.parse(await readFile(nicknamesFile, 'utf8')) as unknown,
+    writeCache: async (v) => {
+      await mkdir(dirname(nicknamesFile), { recursive: true });
+      await writeFile(`${nicknamesFile}.tmp`, JSON.stringify(v));
+      await rename(`${nicknamesFile}.tmp`, nicknamesFile);
+    },
+  });
+  let steamCards: ReadonlyMap<string, string> = new Map();
   const friends = new FriendsService({
+    names: () => ({ nicknames: nicknames.map(), cards: steamCards, found: nicknames.found() }),
     getSteam: async () => {
       const s = await storage.readSecrets();
       return s.steam ? { apiKey: s.steam.apiKey, steamId: s.steam.steamId } : null;
@@ -655,7 +669,27 @@ else app.whenReady().then(async () => {
     void service.pollRunningGame();
   }, 10_000);
   setInterval(() => void service.pollDownloads(), 5_000);
-  void friends.tick();
+  // Noms des amis : fiches (à chaque changement de la bibliothèque, synchro comprise) et surnoms Steam
+  // (dernier relevé au démarrage, puis relus dans Steam toutes les 10 min).
+  const cardsKey = (m: ReadonlyMap<string, string>) => JSON.stringify([...m]);
+  const refreshCards = async () => {
+    const links = await service.friendLinks().catch(() => []);
+    const next = new Map<string, string>();
+    for (const p of links) {
+      const steam = p.accounts.find((a) => a.platform === 'steam');
+      if (steam) next.set(steam.id, p.name);
+    }
+    if (cardsKey(next) === cardsKey(steamCards)) return;
+    steamCards = next;
+    friends.renamed();
+  };
+  service.on('changed', () => void refreshCards());
+  const refreshNicknames = async () => {
+    if (await nicknames.refresh()) friends.renamed();
+  };
+  void nicknames.load().then(refreshCards).then(() => friends.tick());
+  setTimeout(() => void refreshNicknames(), 20_000);
+  setInterval(() => void refreshNicknames(), 10 * 60_000);
   setInterval(() => void friends.tick(), 30_000);
   setInterval(() => void service.tickSteamUpdates(), 1_500);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);

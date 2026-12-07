@@ -22,7 +22,7 @@ export interface FriendProfileDeps {
   getSteam(): Promise<{ apiKey: string; steamId: string } | null>;
   enabled(): boolean;
   isDemo(): Promise<boolean>;
-  friends: Pick<FriendsService, 'currentAccount' | 'isFriend' | 'friendIds' | 'presenceOf' | 'friendSinceOf' | 'ownedEntry' | 'storeOwned' | 'achievementsOf' | 'refresh'>;
+  friends: Pick<FriendsService, 'currentAccount' | 'isFriend' | 'friendIds' | 'presenceOf' | 'friendSinceOf' | 'ownedEntry' | 'storeOwned' | 'achievementsOf' | 'refresh'> & Partial<Pick<FriendsService, 'named'>>;
   api: {
     getPlayerSummaries(apiKey: string, ids: readonly string[]): Promise<RawSummary[]>;
     getSteamLevel(apiKey: string, steamId: string): Promise<number | null>;
@@ -77,7 +77,9 @@ export class FriendProfileService {
 
     const raw = summaries?.find((s) => s.steamid === id);
     const prev = friends.presenceOf(id);
-    const presence: FriendPresence = raw ? toPresence(raw, prev, new Date(this.now()).toISOString()) : prev ?? { steamId: id, name: id, status: 'offline', private: true };
+    const fresh = raw ? toPresence(raw, prev, new Date(this.now()).toISOString()) : null;
+    // Nom affiché (surnom Steam, nom donné dans ArcadeX) comme sur la page Amis.
+    const presence: FriendPresence = fresh ? (friends.named?.(fresh) ?? fresh) : prev ?? { steamId: id, name: id, status: 'offline', private: true };
     // Les champs privés de Steam ne sont envoyés que pour un profil public.
     const publicProfile = raw?.communityvisibilitystate === 3;
     const mine = new Set(friends.friendIds());

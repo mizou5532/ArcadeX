@@ -101,6 +101,7 @@ function Header({ profile, stats }: { profile: FriendProfile; stats: ProfileStat
       <FriendAvatar name={p.name} url={profile.avatarFull ?? p.avatarUrl} size={120} />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <h1 className="m-0 truncate font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">{p.name}</h1>
+        {p.personaName && <p className="m-0 text-sm text-subtle">{t('Pseudo Steam : {name}', { name: p.personaName })}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${pill.cls}`}>{pill.text}</span>
           {p.private && <span className="rounded-full bg-fg/10 px-3 py-1 text-sm font-semibold text-soft">{t('Profil privé')}</span>}

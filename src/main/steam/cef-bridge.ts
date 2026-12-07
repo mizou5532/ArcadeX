@@ -1,3 +1,4 @@
+import { parseNicknames } from '@shared/steam-nicknames';
 import { access, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -102,6 +103,8 @@ export interface SteamCefBridgeLike {
   setAllPaused(paused: boolean): Promise<boolean>;
   setThrottlingSuspended(suspended: boolean): Promise<boolean>;
   setLaunchOnComplete(appId: string): Promise<boolean>;
+  /** Surnoms donnés aux amis dans Steam (SteamID64 → surnom) ; null si illisibles. Lecture seule. */
+  readNicknames?(): Promise<Map<string, string> | null>;
   dispose(): void;
 }
 
@@ -193,6 +196,39 @@ const POLL_EXPRESSION = `(async () => {
   const st = window.__arcadexDl;
   const methods = Object.keys(dl).filter((k) => typeof dl[k] === 'function');
   return { ready: true, overview: st.overview, items: st.items, methods };
+})()`;
+
+/**
+ * Surnoms des amis dans la liste d'amis du client Steam (spec 2026-12-06 §8.1). La forme exacte des
+ * objets du client n'est pas documentée : plusieurs noms de champs connus sont essayés, et rien n'est
+ * écrit. `null` si la liste d'amis est introuvable ; paires `[SteamID64, surnom]` sinon.
+ */
+const NICKNAMES_EXPRESSION = `(() => {
+  const app = globalThis.g_FriendsUIApp;
+  const store = app && (app.FriendStore || app.m_FriendStore);
+  if (!store) return null;
+  const out = [];
+  const seen = new Set();
+  const idOf = (p) => {
+    const s = p && ((p.persona && p.persona.m_steamid) || p.m_steamid || p.steamid);
+    if (s && typeof s.ConvertTo64BitString === 'function') return String(s.ConvertTo64BitString());
+    if (typeof s === 'string') return s;
+    const acc = p && (p.m_unAccountID ?? p.accountid ?? (p.persona && p.persona.m_unAccountID));
+    if (typeof acc === 'number' && acc > 0) return (76561197960265728n + BigInt(acc)).toString();
+    return null;
+  };
+  const nickOf = (p) => p && (p.m_strNickname ?? p.nickname ?? (p.persona && p.persona.m_strNickname));
+  const visit = (p) => {
+    try {
+      const id = idOf(p);
+      const n = nickOf(p);
+      if (id && typeof n === 'string' && n && !seen.has(id)) { seen.add(id); out.push([id, n]); }
+    } catch (e) {}
+  };
+  for (const src of [store.m_mapPlayerCache, store.m_mapPlayers, store.m_mapFriends, store.m_rgFriends]) {
+    if (src && typeof src.forEach === 'function') src.forEach((v) => visit(v));
+  }
+  return out;
 })()`;
 
 export class SteamCefBridge implements SteamCefBridgeLike {
@@ -394,6 +430,14 @@ export class SteamCefBridge implements SteamCefBridgeLike {
         items: Array.isArray(res.items) ? res.items : [],
         methods: Array.isArray(res.methods) ? res.methods : [],
       };
+    } catch {
+      return null;
+    }
+  }
+
+  async readNicknames(): Promise<Map<string, string> | null> {
+    try {
+      return parseNicknames(await this.evaluate<unknown>(NICKNAMES_EXPRESSION));
     } catch {
       return null;
     }

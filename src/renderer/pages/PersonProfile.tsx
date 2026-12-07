@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { linkToSteam, removePerson, sameNameSuggestions } from '@shared/friend-links';
+import { linkToSteam, removePerson, renamePerson, sameNameSuggestions } from '@shared/friend-links';
 import type { FriendPresence, LinkedFriend } from '@shared/types';
-import { FriendAccountsCard, PersonInitial, PlatformLogos, TogetherCard } from '../components/FriendAccounts';
+import { FriendAccountsCard, PersonInitial, PlatformLogos, RenameButton, TogetherCard } from '../components/FriendAccounts';
 import { CARD, H2, MUTED, ProfileCard } from '../components/ProfileCard';
 import { friendPath, useFriendLinks, useFriends, useSetFriendLinks } from '../hooks';
 import { emitToast } from '../toast';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 /**
  * Fiche d'un ami hors Steam (spec 2026-12-06-amis-multiplateformes §5.2) : ses comptes, « Ensemble », et
@@ -103,11 +103,10 @@ function PersonHeader({ person }: { person: LinkedFriend }) {
         <h1 className="m-0 truncate font-display text-3xl font-extrabold">{person.name}</h1>
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-subtle">
           <PlatformLogos platforms={platforms} size={15} />
-          <span>
-            {t('Ami sur {length} plateforme', { length: platforms.length })}{platforms.length > 1 ? 's' : ''}
-          </span>
+          <span>{plural(platforms.length, 'Ami sur {n} plateforme', 'Ami sur {n} plateformes')}</span>
         </p>
       </div>
+      {!confirming && <RenameButton current={person.name} onRename={(name) => save((cur) => renamePerson(cur, person.id, name)).then(() => undefined)} />}
       {confirming ? (
         <span className="flex items-center gap-2">
           <button type="button" onClick={remove} className="h-10 cursor-pointer rounded-full bg-accent px-4 text-sm font-bold text-on-accent">

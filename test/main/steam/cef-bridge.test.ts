@@ -213,3 +213,52 @@ describe('SteamCefBridge', () => {
     expect(bridge.isConnected).toBe(false);
   });
 });
+
+describe('SteamCefBridge — surnoms des amis', () => {
+  const bridgeWith = (onEval: (expr: string) => unknown) => {
+    let sock!: FakeSocket;
+    const bridge = new SteamCefBridge({
+      fetchJson: async () => [{ title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/shared' }],
+      createWebSocket: () => {
+        sock = new FakeSocket(onEval);
+        queueMicrotask(() => sock.open());
+        return sock;
+      },
+    });
+    return bridge;
+  };
+
+  it('lit les surnoms et ignore ce qui est invalide', async () => {
+    const bridge = bridgeWith(() => [['76561198000000001', 'Kiki'], ['42', 'X']]);
+    expect(await bridge.readNicknames()).toEqual(new Map([['76561198000000001', 'Kiki']]));
+    bridge.dispose();
+  });
+
+  it('rend null si Steam ne répond pas comme prévu', async () => {
+    const bridge = bridgeWith(() => ({ unexpected: true }));
+    expect(await bridge.readNicknames()).toBeNull();
+    bridge.dispose();
+  });
+
+  it('trouve les surnoms dans la liste d’amis du client, sans rien modifier', async () => {
+    let expression = '';
+    const bridge = bridgeWith((expr) => {
+      expression = expr;
+      return [];
+    });
+    await bridge.readNicknames();
+    bridge.dispose();
+    const sid = (s: string) => ({ ConvertTo64BitString: () => s });
+    const players = new Map<number, unknown>([
+      [1, { persona: { m_steamid: sid('76561198000000001') }, m_strNickname: 'Kiki' }],
+      [2, { persona: { m_steamid: sid('76561198000000002') }, m_strNickname: '' }],
+      [3, { m_unAccountID: 39_734_275, nickname: 'Momo' }],
+    ]);
+    const g_FriendsUIApp = { FriendStore: { m_mapPlayerCache: players } };
+    const { runInNewContext } = await import('node:vm');
+    const out = runInNewContext(expression, { g_FriendsUIApp, globalThis: { g_FriendsUIApp } });
+    expect(out).toEqual([['76561198000000001', 'Kiki'], [String(76561197960265728n + 39_734_275n), 'Momo']]);
+    expect(runInNewContext(expression, { globalThis: {} })).toBeNull();
+    expect(expression).not.toMatch(/\bSet[A-Z]\w*\(|\.m_strNickname\s*=/);
+  });
+});

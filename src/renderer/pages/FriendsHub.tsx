@@ -98,7 +98,10 @@ function FriendCard({ entry, others }: { entry: FriendOverviewEntry; others: rea
         <FriendAvatar name={p.name} url={p.avatarUrl} size={44} />
         <div className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate font-semibold text-text">{p.name}</span>
+            <span className="truncate font-semibold text-text">
+              {p.name}
+              {p.personaName && <span className="font-normal text-subtle"> · {p.personaName}</span>}
+            </span>
             {others.length > 0 && (
               <span className="flex shrink-0 items-center gap-1.5">
                 <PlatformLogos platforms={others} size={13} />

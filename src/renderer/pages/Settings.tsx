@@ -11,7 +11,7 @@ import { LanguagePicker } from '../components/LanguagePicker';
 import { DiagnosticModal } from '../components/DiagnosticModal';
 import { FriendAvatar } from '../components/FriendsButton';
 import { GamepadTesterModal } from '../components/GamepadTesterModal';
-import { useAppUpdate, useLibrary, useSettings, useToast } from '../hooks';
+import { useAppUpdate, useFriends, useLibrary, useSettings, useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
 import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
@@ -77,6 +77,7 @@ export default function Settings() {
   const toast = useToast();
   const { data: settings } = useSettings();
   const { data: library } = useLibrary();
+  const nicknamesFound = useFriends().data?.nicknamesFound;
   const { data: appUpdate } = useAppUpdate();
   const [cefBusy, setCefBusy] = useState(false);
 
@@ -1101,6 +1102,11 @@ export default function Settings() {
               </div>
               <span className="text-xs text-subtle">
                 {t('Crée le marqueur local')}{' '} <code>.cef-enable-remote-debugging</code> {' '}{t('pour piloter la file Steam instantanément (pause par jeu, priorité, réorganisation, débits réseau & disque exacts).')}
+              </span>
+              <span className="text-xs text-subtle" data-testid="steam-nicknames">
+                {typeof nicknamesFound === 'number'
+                  ? t('Surnoms d’amis Steam importés : {n}', { n: nicknamesFound })
+                  : t('Sert aussi à importer les surnoms que tu donnes à tes amis dans Steam.')}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
