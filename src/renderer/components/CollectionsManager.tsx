@@ -17,7 +17,7 @@ import type {
 import { ACCENTS } from '../appearance';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 /** Couleurs proposées pour une collection : les couleurs d'accent (pastilles via [data-accent]). */
 const COLORS = ACCENTS.filter((a) => a.id !== 'theme' && a.id !== 'auto');
@@ -332,7 +332,7 @@ export function CollectionsManager({
                       )}
                     </div>
                   )}
-                  <span className="shrink-0 text-xs text-subtle">{c.count} {c.count > 1 ? 'jeux' : 'jeu'}</span>
+                  <span className="shrink-0 text-xs text-subtle">{plural(c.count, '{n} jeu', '{n} jeux')}</span>
                   <button type="button" aria-label={t('Monter {name}', { name: c.name })} disabled={i === 0} onClick={() => move(c.name, -1)} className={iconBtn}>
                     <ArrowUp size={14} />
                   </button>

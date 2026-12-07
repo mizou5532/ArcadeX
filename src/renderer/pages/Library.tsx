@@ -605,7 +605,7 @@ export default function Library() {
                     <div key={row.key} style={style} className="flex items-end justify-between pb-2 pt-4">
                       <h2 className="m-0 font-display text-xl font-extrabold text-text">{row.label}</h2>
                       <span className="text-xs font-semibold text-subtle">
-                        {row.count} {row.count > 1 ? 'jeux' : 'jeu'}
+                        {plural(row.count, '{n} jeu', '{n} jeux')}
                       </span>
                     </div>
                   );
@@ -650,7 +650,7 @@ export default function Library() {
                   >
                     <h2 className="m-0 font-display text-xl font-extrabold text-text">{row.label}</h2>
                     <span className="text-xs font-semibold text-subtle">
-                      {row.count} {row.count > 1 ? 'jeux' : 'jeu'}
+                      {plural(row.count, '{n} jeu', '{n} jeux')}
                     </span>
                   </div>
                 );

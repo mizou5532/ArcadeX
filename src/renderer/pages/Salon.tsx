@@ -35,7 +35,7 @@ import { PLATFORM_NAME, PlatformIcon } from '../components/PlatformBadge';
 import { platformColor as colorOf } from '@shared/platforms';
 import { SalonHud, collectClientMetricsSample, useFpsMonitor } from '../components/SalonHud';
 import { useAction, useLibrary, useToast } from '../hooks';
-import { locale, t } from '@shared/i18n';
+import { locale, plural, t } from '@shared/i18n';
 
 type SalonTab = 'recent' | 'installed' | 'favorites' | 'party' | 'all';
 
@@ -625,7 +625,7 @@ export default function Salon() {
               {currentGroup && currentGroup.versions.length > 1 && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3.5 py-1.5 text-sm font-bold text-accent">
                   <Layers size={14} aria-hidden />
-                  {currentGroup.versions.length} versions
+                  {plural(currentGroup.versions.length, '{n} version', '{n} versions')}
                 </span>
               )}
               {(current.playtimeMinutes ?? 0) > 0 && (
@@ -750,7 +750,7 @@ export default function Salon() {
           <span><strong className="text-text">{t('PS / Options / ○')}</strong> {' '}{t('Menu salon')}</span>
         </div>
         <span className="text-xs text-muted">
-          {list.length} jeu{list.length > 1 ? 'x' : ''}
+          {plural(list.length, '{n} jeu', '{n} jeux')}
         </span>
       </footer>
 

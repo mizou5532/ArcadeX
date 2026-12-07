@@ -25,7 +25,7 @@ import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { useGameGrouping } from '../game-grouping';
-import { dateFormat, t } from '@shared/i18n';
+import { dateFormat, plural, t } from '@shared/i18n';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
@@ -497,7 +497,7 @@ export default function Home() {
       </Link>
     </div>
   );
-  const playingRight = <span className="text-sm text-subtle">{playing.length} jeu{playing.length > 1 ? 'x' : ''}</span>;
+  const playingRight = <span className="text-sm text-subtle">{plural(playing.length, '{n} jeu', '{n} jeux')}</span>;
 
   return (
     <div className="pb-16">
@@ -735,7 +735,7 @@ export default function Home() {
       {favorites.length > 0 && (
         <RowSection
           title={t('Favoris')}
-          right={<span className="text-sm text-subtle">{favorites.length} jeu{favorites.length > 1 ? 'x' : ''}</span>}
+          right={<span className="text-sm text-subtle">{plural(favorites.length, '{n} jeu', '{n} jeux')}</span>}
         >
           {favorites.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />
@@ -946,7 +946,7 @@ export default function Home() {
           title={t('DLC de tes jeux en promo')}
           right={
             <span className="text-sm text-subtle">
-              {discountedDlcs.length} offre{discountedDlcs.length > 1 ? 's' : ''}
+              {plural(discountedDlcs.length, '{n} offre', '{n} offres')}
             </span>
           }
         >

@@ -159,7 +159,7 @@ export function LibraryBlock({ games }: { games: Game[] }) {
           {list.map((d, i) => (
             <li key={d.name} className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate text-soft"><span className="mr-2 text-muted">{i + 1}.</span>{d.name}</span>
-              <span className="shrink-0 tabular-nums text-subtle">{d.games} jeu{d.games > 1 ? 'x' : ''} · {pt(d.minutes)}</span>
+              <span className="shrink-0 tabular-nums text-subtle">{plural(d.games, '{n} jeu', '{n} jeux')} · {pt(d.minutes)}</span>
             </li>
           ))}
         </ol>
@@ -223,7 +223,7 @@ export function AchievementsBlock({ games }: { games: Game[] }) {
                   <span className="truncate text-sm font-semibold text-text">{game.title}</span>
                   <div className="h-1.5 overflow-hidden rounded-full bg-fg/10"><div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
                 </div>
-                <span className="shrink-0 text-xs text-subtle">{left} restant{left > 1 ? 's' : ''}</span>
+                <span className="shrink-0 text-xs text-subtle">{plural(left, '{n} restant', '{n} restants')}</span>
               </Link>
             ))}
           </div>

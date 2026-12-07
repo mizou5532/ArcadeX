@@ -618,7 +618,7 @@ export default function GameDetail() {
                       </h2>
                       {mods.length > 0 && (
                         <span className="text-xs font-semibold text-subtle tabular-nums">
-                          {mods.length} mod{mods.length > 1 ? 's' : ''}
+                          {plural(mods.length, '{n} mod', '{n} mods')}
                           {totalSize > 0 ? ` · ${formatBytes(totalSize)}` : ''}
                         </span>
                       )}
@@ -677,7 +677,7 @@ export default function GameDetail() {
                   title={t('Tes captures')}
                   collapsedByDefault={collapsed}
                   resetKey={rk}
-                  actions={<span className="text-xs font-semibold text-subtle">{localScreenshots.length} capture{localScreenshots.length > 1 ? 's' : ''}</span>}
+                  actions={<span className="text-xs font-semibold text-subtle">{plural(localScreenshots.length, '{n} capture', '{n} captures')}</span>}
                 >
                   <Carousel key={`${game.id}-mine`} screenshots={localScreenshots} title={game.title} />
                 </DetailSection>

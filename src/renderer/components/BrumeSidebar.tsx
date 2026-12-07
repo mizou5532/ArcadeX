@@ -5,7 +5,7 @@ import { isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } 
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 /**
  * Colonne latérale douce du thème « Brume du Matin » :
@@ -117,7 +117,7 @@ export function BrumeSidebar() {
       <div className="no-drag flex flex-col gap-2.5">
         <div className="rounded-2xl bg-surface-2/75 px-3.5 py-3">
           <div className="text-xs font-semibold text-text">
-            {count} jeu{count > 1 ? 'x' : ''}
+            {plural(count, '{n} jeu', '{n} jeux')}
           </div>
           <div className="mt-0.5 text-[11px] text-subtle">{syncLabel}</div>
         </div>

@@ -667,7 +667,7 @@ export default function Settings() {
                   setSteamProfileDirty(true);
                   setSteamProfileErr(null);
                 }}
-                placeholder="https://steamcommunity.com/id/… ou 7656119…"
+                placeholder={t('https://steamcommunity.com/id/… ou 7656119…')}
                 className={INPUT_CLS}
               />
               {steamProfileErr && (

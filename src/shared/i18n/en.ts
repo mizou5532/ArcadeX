@@ -1634,4 +1634,50 @@ export const en = {
   "ID local": "Local ID",
   // src/renderer/components/StatsInsights.tsx
   "nouveau": "new",
+  // src/renderer/pages/FriendProfile.tsx
+  "jeu à 100 %": "game at 100%",
+  "jeux à 100 %": "games at 100%",
+  // src/renderer/pages/Settings.tsx
+  "https://steamcommunity.com/id/… ou 7656119…": "https://steamcommunity.com/id/… or 7656119…",
+  // src/renderer/components/StatsInsights.tsx
+  "{n} restant": "{n} left",
+  "{n} restants": "{n} left",
+  // src/renderer/components/StoragePanel.tsx
+  "{n} jeu installé": "{n} game installed",
+  "{n} jeux installés": "{n} games installed",
+  // src/renderer/components/GameSavesCard.tsx
+  "{n} copie": "{n} copy",
+  "{n} copies": "{n} copies",
+  "{n} fichier": "{n} file",
+  "{n} fichiers": "{n} files",
+  // src/renderer/components/ActivityCalendar.tsx
+  "jour actif": "active day",
+  "jours actifs": "active days",
+  // src/renderer/components/DiagnosticModal.tsx
+  "Ctrl + Alt + Maj + S": "Ctrl + Alt + Shift + S",
+  "rapport sauvegardé sur le PC": "report saved on this PC",
+  "rapports sauvegardés sur le PC": "reports saved on this PC",
+  // src/renderer/components/SearchPalette.tsx
+  "ouvrir": "open",
+  // src/renderer/components/RandomGameModal.tsx
+  "{n} jeu dans le tirage": "{n} game in the draw",
+  "{n} jeux dans le tirage": "{n} games in the draw",
+  // src/renderer/pages/GameDetail.tsx
+  "{n} mod": "{n} mod",
+  "{n} mods": "{n} mods",
+  "{n} capture": "{n} screenshot",
+  "{n} captures": "{n} screenshots",
+  // src/renderer/pages/Home.tsx
+  "{n} offre": "{n} deal",
+  "{n} offres": "{n} deals",
+  // src/renderer/pages/Wishlist.tsx
+  "{n} jeu suivi": "{n} game tracked",
+  "{n} jeux suivis": "{n} games tracked",
+  "{n} alerte": "{n} alert",
+  "{n} alertes": "{n} alerts",
+  // src/renderer/pages/Salon.tsx
+  "{n} version": "{n} version",
+  "{n} versions": "{n} versions",
+  // src/renderer/pages/Stats.tsx
+  "Note critique": "Critic score",
 } satisfies Record<string, string>;

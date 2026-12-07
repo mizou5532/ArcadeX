@@ -19,7 +19,7 @@ import type {
 } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
-import { dateFormat, t } from '@shared/i18n';
+import { dateFormat, plural, t } from '@shared/i18n';
 
 const CATEGORIES: { id: DiagnosticCategory; label: string }[] = [
   { id: 'lag', label: 'Lag / saccades' },
@@ -329,14 +329,14 @@ export function DiagnosticModal({
         <div className="rounded-2xl border border-fg/10 bg-surface-2/50 px-4 py-3 text-xs leading-relaxed text-soft">
           <strong className="text-text">{t('Astuce pendant un jeu plein écran sur la télé :')}</strong> {' '}{t('appuie sur')}{' '}
           <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">L1 + R1 + Create + Options</code> {' '}{t('à la manette (ou')}{' '}
-          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">Ctrl + Alt + Maj + S</code> {' '}{t('au clavier) pour afficher les stats réseau et décodage de')}{' '} <strong>Moonlight</strong> {t('par-dessus le jeu.')}
+          <code className="rounded bg-fg/10 px-1.5 py-0.5 text-text">{t('Ctrl + Alt + Maj + S')}</code> {' '}{t('au clavier) pour afficher les stats réseau et décodage de')}{' '} <strong>Moonlight</strong> {t('par-dessus le jeu.')}
         </div>
 
         {/* Historique des rapports : résumé TV ou gestion complète PC */}
         {tvMode ? (
           <div className="flex items-center justify-between gap-3 border-t border-fg/10 pt-3 text-sm text-subtle">
             <span>
-              <strong className="text-text">{reports.length}</strong> rapport{reports.length > 1 ? 's' : ''} {' '}{t('sauvegardé')}{reports.length > 1 ? 's' : ''} {' '}{t('sur le PC')}
+              <strong className="text-text">{reports.length}</strong> {plural(reports.length, 'rapport sauvegardé sur le PC', 'rapports sauvegardés sur le PC')}
             </span>
             <span>{t('Consultable sur PC dans Réglages › Diagnostic & manette')}</span>
           </div>

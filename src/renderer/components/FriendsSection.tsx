@@ -150,7 +150,7 @@ export function FriendsSection({ game }: { game: Game }) {
           <ul className="-mx-2 m-0 flex list-none flex-col gap-0.5 p-0">
             <Row
               me
-              name="Toi"
+              name={t('Toi')}
               avatarUrl={settings?.steam.avatarUrl}
               playtime={game.playtimeMinutes}
               lastPlayed={game.lastPlayed}

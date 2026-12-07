@@ -16,7 +16,7 @@ import { Chip } from '../components/Chip';
 import { useHistoricalLows, useWishlist } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 import { markWishlistAlertsSeen } from '../wishlist-seen';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 type FilterMode = 'all' | 'deals' | 'alerts';
 const THRESHOLDS = [25, 50, 75] as const;
@@ -186,8 +186,8 @@ export default function Wishlist() {
             {t('Liste de souhaits')}
           </h1>
           <p className="m-0 text-sm text-subtle">
-            {items.length} jeu{items.length > 1 ? 'x' : ''} suivi{items.length > 1 ? 's' : ''} {' '}{t('· {dealsCount} en rabais', { dealsCount })}
-            {alertCount > 0 ? ` · ${alertCount} alerte${alertCount > 1 ? 's' : ''}` : ''}
+            {plural(items.length, '{n} jeu suivi', '{n} jeux suivis')} {t('· {dealsCount} en rabais', { dealsCount })}
+            {alertCount > 0 ? ` · ${plural(alertCount, '{n} alerte', '{n} alertes')}` : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">

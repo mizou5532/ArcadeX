@@ -236,7 +236,7 @@ export function AchievementRing({
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="font-display text-[34px] font-extrabold leading-none">{summary.unlocked}</span>
-              <span className="text-xs text-subtle">sur {summary.total}</span>
+              <span className="text-xs text-subtle">{t('sur {total}', { total: summary.total })}</span>
             </div>
           </div>
 

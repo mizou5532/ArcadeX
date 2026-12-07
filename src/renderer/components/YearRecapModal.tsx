@@ -6,7 +6,7 @@ import { buildYearRecap } from '@shared/recap';
 import type { ActivityDay, Game } from '@shared/types';
 import { gamePath } from '../hooks';
 import { CoverArt } from './ArtImage';
-import { numberFormat, t } from '@shared/i18n';
+import { numberFormat, plural, t } from '@shared/i18n';
 
 const intFmt = () => numberFormat();
 
@@ -134,7 +134,7 @@ export function YearRecapModal({
                       <div className="truncate font-display text-base font-extrabold text-text">
                         {recap.favoriteGenre.genre}{' '}
                         <span className="text-xs font-normal text-subtle">
-                          ({recap.favoriteGenre.count} jeu{recap.favoriteGenre.count > 1 ? 'x' : ''})
+                          ({plural(recap.favoriteGenre.count, '{n} jeu', '{n} jeux')})
                         </span>
                       </div>
                     </div>
@@ -148,7 +148,7 @@ export function YearRecapModal({
                       <div className="truncate font-display text-base font-extrabold capitalize text-text">
                         {recap.mostActiveMonth.label}{' '}
                         <span className="text-xs font-normal normal-case text-subtle">
-                          ({recap.mostActiveMonth.days} jour{recap.mostActiveMonth.days > 1 ? 's' : ''})
+                          ({plural(recap.mostActiveMonth.days, '{n} jour', '{n} jours')})
                         </span>
                       </div>
                     </div>

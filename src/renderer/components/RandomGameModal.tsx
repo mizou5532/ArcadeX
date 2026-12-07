@@ -8,7 +8,7 @@ import { gamePath, useAction } from '../hooks';
 import { CoverArt } from './ArtImage';
 import { formatCoverMeta, primaryGameAction } from './GameCover';
 import { PlatformBadge } from './PlatformBadge';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 export interface RandomFilter {
   installed: boolean;
@@ -143,7 +143,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
             <div>
               <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Je ne sais pas à quoi jouer')}</h2>
               <p className="m-0 text-xs text-subtle">
-                {candidates.length} jeu{candidates.length > 1 ? 'x' : ''} {' '}{t('dans le tirage')}
+                {plural(candidates.length, '{n} jeu dans le tirage', '{n} jeux dans le tirage')}
               </p>
             </div>
           </div>

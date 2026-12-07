@@ -4,7 +4,7 @@ import { formatBytes } from '@shared/format';
 import type { Game, GameSaveInfo } from '@shared/types';
 import { api } from '../bridge';
 import { useToast } from '../hooks';
-import { dateFormat, t } from '@shared/i18n';
+import { dateFormat, plural, t } from '@shared/i18n';
 
 const dateTimeFmt = () => dateFormat({
   day: 'numeric',
@@ -83,7 +83,7 @@ export function GameSavesCard({ game }: { game: Game }) {
         </h2>
         {info && info.backups.length > 0 && (
           <span className="text-xs font-semibold text-subtle tabular-nums">
-            {info.backups.length} copie{info.backups.length > 1 ? 's' : ''}
+            {plural(info.backups.length, '{n} copie', '{n} copies')}
           </span>
         )}
       </div>
@@ -211,7 +211,7 @@ export function GameSavesCard({ game }: { game: Game }) {
                   <div className="flex min-w-0 flex-col">
                     <span className="truncate text-xs font-semibold text-text">{label}</span>
                     <span className="text-[11px] text-subtle tabular-nums">
-                      {formatBytes(b.sizeBytes)} · {b.fileCount} fichier{b.fileCount > 1 ? 's' : ''}
+                      {formatBytes(b.sizeBytes)} · {plural(b.fileCount, '{n} fichier', '{n} fichiers')}
                       {b.note ? ` · ${b.note}` : ''}
                     </span>
                   </div>

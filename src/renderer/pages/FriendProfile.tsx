@@ -125,7 +125,7 @@ function Header({ profile, stats }: { profile: FriendProfile; stats: ProfileStat
 function Tiles({ stats, extrasLoading }: { stats: ProfileStats; extrasLoading: boolean }) {
   const tiles: [string, string][] = [
     [t('HEURES DE JEU'), formatPlaytime(stats.totalMinutes)],
-    ['JEUX', `${stats.gameCount}`],
+    [t('JEUX'), `${stats.gameCount}`],
     [t('EN COMMUN'), `${stats.common.length}`],
     [t('AFFINITÉ'), pct(stats.affinity)],
     [t('2 DERNIÈRES SEMAINES'), stats.minutes2Weeks === null ? '—' : formatPlaytime(stats.minutes2Weeks)],
@@ -170,7 +170,7 @@ function VersusCard({ stats, name }: { stats: ProfileStats; name: string }) {
             <span className="text-sm font-semibold text-text">{stats.affinityLabel}</span>
           </div>
           <p className={MUTED}>
-            {stats.common.length} jeu{stats.common.length > 1 ? 'x' : ''} {' '}{t('en commun : {pct} de sa bibliothèque, {pct2} de la tienne.', { pct: pct(stats.commonShareOfHis), pct2: pct(stats.commonShareOfMine) })}
+            {plural(stats.common.length, '{n} jeu', '{n} jeux')} {t('en commun : {pct} de sa bibliothèque, {pct2} de la tienne.', { pct: pct(stats.commonShareOfHis), pct2: pct(stats.commonShareOfMine) })}
           </p>
           <p className={MUTED}>
             {stats.commonGenres.length ? t('Genres que vous aimez tous les deux : {join}.', { join: stats.commonGenres.join(', ') }) : t('Pas encore de genre préféré en commun.')}
@@ -323,7 +323,7 @@ function AchievementsCard({ stats, loading, name }: { stats: ProfileStats; loadi
             </div>
             <div>
               <div className="font-display text-3xl font-extrabold text-recent">{a.perfect}</div>
-              <div className="text-xs text-subtle">jeu{a.perfect > 1 ? 'x' : ''} à 100 %</div>
+              <div className="text-xs text-subtle">{plural(a.perfect, 'jeu à 100 %', 'jeux à 100 %')}</div>
             </div>
           </div>
           {stats.achievementsCompared.length > 0 && (
@@ -363,7 +363,7 @@ function CommonGamesCard({ stats, name }: { stats: ProfileStats; name: string })
   const [all, setAll] = useState(false);
   const rows: CommonGame[] = all ? stats.common : stats.common.slice(0, 10);
   return (
-    <Card title={t('Jeux en commun')} className="xl:col-span-2" aside={<span className="text-xs text-subtle">{stats.common.length} jeux</span>}>
+    <Card title={t('Jeux en commun')} className="xl:col-span-2" aside={<span className="text-xs text-subtle">{plural(stats.common.length, '{n} jeu', '{n} jeux')}</span>}>
       {stats.common.length === 0 ? (
         <p className={MUTED}>{t('Aucun jeu en commun.')}</p>
       ) : (

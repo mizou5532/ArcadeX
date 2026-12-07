@@ -9,7 +9,7 @@ import { gamePath } from '../hooks';
 import { actionErrorMessage, emitToast } from '../toast';
 import { CoverArt } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
-import { t } from '@shared/i18n';
+import { plural, t } from '@shared/i18n';
 
 const SIX_MONTHS_MS = 180 * 86_400_000;
 const INITIAL_LIMIT = 8;
@@ -82,7 +82,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
           <div>
             <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Gestion du stockage')}</h2>
             <p className="m-0 text-xs text-subtle">
-              {installed.length} jeu{installed.length > 1 ? 'x' : ''} {' '}{t('installé')}{installed.length > 1 ? 's' : ''}
+              {plural(installed.length, '{n} jeu installé', '{n} jeux installés')}
               {totalBytes > 0 ? ` · ${formatBytes(totalBytes)}` : ''}
               {dusty.length > 0 && dustyBytes > 0
                 ? t(' · {dustyBytes} récupérables ({length} non lancés depuis 6 mois)', { dustyBytes: formatBytes(dustyBytes), length: dusty.length })

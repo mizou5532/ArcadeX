@@ -70,7 +70,7 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <span className="text-soft">
-            <strong className="font-display font-extrabold text-text">{cal.activeDays}</strong> jour{cal.activeDays > 1 ? 's' : ''} actif{cal.activeDays > 1 ? 's' : ''}
+            <strong className="font-display font-extrabold text-text">{cal.activeDays}</strong> {plural(cal.activeDays, 'jour actif', 'jours actifs')}
           </span>
           {cal.currentStreak > 0 && (
             <span className="text-soft">

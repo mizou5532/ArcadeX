@@ -225,7 +225,7 @@ export default function FriendsHub() {
   const { data: settings } = useSettings();
   const games = useMemo(() => library?.games ?? [], [library]);
   const boards = useMemo(
-    () => (overview?.status === 'ok' ? buildLeaderboards(overview, games, { name: 'Toi', ...(settings?.steam.avatarUrl && !overview.demo ? { avatarUrl: settings.steam.avatarUrl } : {}) }) : []),
+    () => (overview?.status === 'ok' ? buildLeaderboards(overview, games, { name: t('Toi'), ...(settings?.steam.avatarUrl && !overview.demo ? { avatarUrl: settings.steam.avatarUrl } : {}) }) : []),
     [overview, games, settings],
   );
   const ordered = useMemo(() => {

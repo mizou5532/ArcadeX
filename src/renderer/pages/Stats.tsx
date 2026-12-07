@@ -382,7 +382,7 @@ export default function Stats() {
                 <XAxis
                   type="number"
                   dataKey="critic"
-                  name="Note critique"
+                  name={t('Note critique')}
                   domain={[minCriticDomain, 100]}
                   stroke={AXIS.subtle}
                   fontSize={12}
@@ -391,7 +391,7 @@ export default function Stats() {
                 <YAxis
                   type="number"
                   dataKey="hours"
-                  name="Heures"
+                  name={t('Heures')}
                   unit=" h"
                   stroke={AXIS.subtle}
                   fontSize={12}

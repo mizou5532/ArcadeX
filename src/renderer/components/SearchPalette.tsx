@@ -165,7 +165,7 @@ export function SearchPalette({ onClose, onOpenHelp }: { onClose: () => void; on
         </ul>
         <div className="flex items-center gap-4 border-t border-border px-5 py-2.5 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1">
-            <CornerDownLeft size={12} aria-hidden /> ouvrir
+            <CornerDownLeft size={12} aria-hidden /> {t('ouvrir')}
           </span>
           <span>{t('Ctrl + Entrée : jouer')}</span>
           <span>{t('↑ ↓ : choisir')}</span>
