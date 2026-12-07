@@ -1846,4 +1846,12 @@ export const en = {
   "Personnalisée": "Custom",
   "Le Stand": "The Range",
   "Agent inconnu": "Unknown agent",
+  // src/main/xbox/service.ts
+  "Ce compte Microsoft n’a pas de profil Xbox.": "This Microsoft account has no Xbox profile.",
+  "Compte enfant : un adulte doit autoriser l’accès à Xbox Live.": "Child account: an adult must allow access to Xbox Live.",
+  "Reconnecte-toi à Xbox.": "Sign in to Xbox again.",
+  "Xbox ne répond pas pour le moment. Réessaie plus tard.": "Xbox is not responding right now. Try again later.",
+  // src/main/ipc.ts
+  "Connexion à Xbox": "Sign in to Xbox",
+  "Connexion Xbox refusée. Réessaie.": "Xbox sign-in was refused. Try again.",
 } satisfies Record<string, string>;

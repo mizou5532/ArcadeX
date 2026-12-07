@@ -328,3 +328,24 @@ describe('registerIpc — langue', () => {
     }
   });
 });
+
+describe('registerIpc — Xbox', () => {
+  it('profil d’un ami Xbox : identifiant vérifié avant le service', async () => {
+    const friendProfile = vi.fn(async () => null);
+    const xbox = { ready: async () => undefined, status: () => ({ state: 'ok', updatedAt: null }), friends: () => ({ state: 'ok', friends: [], updatedAt: null }), friendProfile };
+    const args = Array<undefined>(10).fill(undefined) as [];
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null, ...args, { xbox } as never);
+    expect(await call('getXboxFriendProfile', 'abc')).toBeNull();
+    expect(await call('getXboxFriendProfile', '1)/x')).toBeNull();
+    expect(friendProfile).not.toHaveBeenCalled();
+    await call('getXboxFriendProfile', '2533274811111111');
+    await call('getXboxFriendProfile', 'demo-x-sarah');
+    expect(friendProfile.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['2533274811111111', 'demo-x-sarah']);
+    expect(await call('getXboxStatus')).toEqual({ state: 'ok', updatedAt: null });
+  });
+  it('sans service Xbox : indisponible', async () => {
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);
+    expect(await call('getXboxStatus')).toEqual({ state: 'unavailable', updatedAt: null });
+    expect(await call('getXboxFriends')).toEqual({ state: 'signed-out', friends: [], updatedAt: null });
+  });
+});
