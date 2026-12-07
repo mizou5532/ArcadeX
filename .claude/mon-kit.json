@@ -1,0 +1,16 @@
+{
+  "version": "1.0.1",
+  "niveau": 2,
+  "nom": "ArcadeX",
+  "journal": "docs/JOURNAL.md",
+  "installe_le": "2026-12-07",
+  "competences": [
+    "demarrage-projet",
+    "ma-securite",
+    "mes-tests",
+    "mon-design",
+    "mon-kit",
+    "passation",
+    "questionnaire"
+  ]
+}
