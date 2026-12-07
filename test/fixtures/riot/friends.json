@@ -1,0 +1,36 @@
+{
+ "friends": [
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000001",
+   "game_name": "Karim",
+   "game_tag": "EUW",
+   "name": "Karim",
+   "pid": "x@eu1.pvp.net"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000002",
+   "game_name": "Mehdi",
+   "game_tag": "7777"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000003",
+   "game_name": "Lina",
+   "game_tag": "0001"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000004",
+   "game_name": "Hors ligne",
+   "game_tag": "FR1"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000004",
+   "game_name": "Hors ligne",
+   "game_tag": "FR1"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000005",
+   "game_name": "",
+   "game_tag": ""
+  }
+ ]
+}

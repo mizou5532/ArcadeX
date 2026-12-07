@@ -1,0 +1,36 @@
+{
+ "presences": [
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000001",
+   "game_name": "Karim",
+   "game_tag": "EUW",
+   "state": "chat",
+   "product": "valorant",
+   "private": "eyJzZXNzaW9uTG9vcFN0YXRlIjoiSU5HQU1FIiwicXVldWVJZCI6ImNvbXBldGl0aXZlIiwibWF0Y2hNYXAiOiIvR2FtZS9NYXBzL0FzY2VudC9Bc2NlbnQiLCJwYXJ0eU93bmVyTWF0Y2hTY29yZUFsbHlUZWFtIjo3LCJwYXJ0eU93bmVyTWF0Y2hTY29yZUVuZW15VGVhbSI6NSwiY29tcGV0aXRpdmVUaWVyIjoxN30="
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000002",
+   "game_name": "Mehdi",
+   "game_tag": "7777",
+   "state": "chat",
+   "product": "valorant",
+   "private": "eyJzZXNzaW9uTG9vcFN0YXRlIjoiTUVOVVMiLCJjb21wZXRpdGl2ZVRpZXIiOjl9"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000003",
+   "game_name": "Lina",
+   "game_tag": "0001",
+   "state": "away",
+   "product": "league_of_legends",
+   "private": "not base64 json"
+  },
+  {
+   "puuid": "aaaaaaaa-0000-0000-0000-000000000099",
+   "game_name": "Moi",
+   "game_tag": "EUW",
+   "state": "chat",
+   "product": "valorant",
+   "private": "eyJtYXRjaFByZXNlbmNlRGF0YSI6eyJzZXNzaW9uTG9vcFN0YXRlIjoiSU5HQU1FIiwicXVldWVJZCI6ImNvbXBldGl0aXZlIiwibWF0Y2hNYXAiOiIvR2FtZS9NYXBzL0FzY2VudC9Bc2NlbnQifSwicGFydHlQcmVzZW5jZURhdGEiOnsicGFydHlPd25lck1hdGNoU2NvcmVBbGx5VGVhbSI6NywicGFydHlPd25lck1hdGNoU2NvcmVFbmVteVRlYW0iOjV9LCJwbGF5ZXJQcmVzZW5jZURhdGEiOnsiY29tcGV0aXRpdmVUaWVyIjoxN319"
+  }
+ ]
+}
