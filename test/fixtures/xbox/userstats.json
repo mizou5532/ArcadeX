@@ -1,0 +1,11 @@
+{
+  "groups": [],
+  "statlistscollection": [
+    { "arrangebyfield": "xuid", "arrangebyfieldid": "2533274800000000",
+      "stats": [
+        { "groupproperties": {}, "xuid": "2533274800000000", "scid": "x", "name": "MinutesPlayed", "type": "Integer", "value": "1250", "titleid": "2030093255" },
+        { "groupproperties": {}, "xuid": "2533274800000000", "scid": "y", "name": "MinutesPlayed", "type": "Integer", "value": "300", "titleid": "1144039928" },
+        { "groupproperties": {}, "xuid": "2533274800000000", "scid": "z", "name": "MinutesPlayed", "type": "Integer", "titleid": "1700000001" }
+      ] }
+  ]
+}
