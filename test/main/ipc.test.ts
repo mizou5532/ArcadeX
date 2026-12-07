@@ -349,3 +349,21 @@ describe('registerIpc — Xbox', () => {
     expect(await call('getXboxFriends')).toEqual({ state: 'signed-out', friends: [], updatedAt: null });
   });
 });
+
+describe('registerIpc — Riot', () => {
+  it('« Lire mes infos Riot » enregistré, Riot relu', async () => {
+    let prefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true };
+    const system = { get: () => prefs, update: vi.fn(async (p: Partial<SystemPrefs>) => (prefs = { ...prefs, ...p })) };
+    const tick = vi.fn(async () => undefined);
+    const riot = { status: () => ({ state: 'off', updatedAt: null }), friends: () => ({ state: 'off', friends: [], updatedAt: null }), valorant: () => null, tick };
+    const args = Array<undefined>(9).fill(undefined) as [];
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null, system, ...args, { riot } as never);
+    await call('setSystemPrefs', { riotRead: false });
+    expect(prefs.riotRead).toBe(false);
+    expect(tick).toHaveBeenCalledTimes(1);
+    await call('setSystemPrefs', { riotRead: 'non' });
+    expect(prefs.riotRead).toBe(false);
+    expect(await call('getRiotStatus')).toEqual({ state: 'off', updatedAt: null });
+    expect(await call('getValorant')).toBeNull();
+  });
+});

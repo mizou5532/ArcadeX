@@ -54,6 +54,10 @@ export interface LibraryDeps {
   runningProcesses?: () => Promise<RunningProcess[]>;
   /** Connecteurs (Xbox, Riot Games…, ajout manuel) ; absent : les jeux de ces plateformes restent tels qu'en cache. */
   loadStores?: () => Promise<StoreLoadResult>;
+  /** Valorant : temps en partie connu (minutes) ; la bibliothèque garde le plus grand avec le chronomètre. */
+  valorantMinutes?: () => number | null;
+  /** Fin d'une session chronométrée (Valorant : relire ses parties). */
+  onSessionEnd?: (gameId: string) => void;
   now?: () => Date;
   /** STEAMMM_DEMO=1: demo mode regardless of the user setting. */
   forceDemo?: boolean;
@@ -479,7 +483,9 @@ export class LibraryService extends EventEmitter {
         return !g.lastPlayed || Date.parse(end) > Date.parse(g.lastPlayed) ? { ...g, lastPlayed: end } : g;
       }
       const days = perGame[g.id];
-      const minutes = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
+      const tracked = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
+      const known = g.id === 'riot:valorant' ? (this.deps.valorantMinutes?.() ?? 0) : 0;
+      const minutes = Math.max(tracked, known);
       if (minutes <= 0) return g;
       const last = sessions[g.id]?.at(-1);
       const lastEnd = last ? new Date(Date.parse(last.start) + last.minutes * 60_000).toISOString() : null;
@@ -496,6 +502,7 @@ export class LibraryService extends EventEmitter {
     if (!today || !Number.isFinite(elapsedMin)) return;
     this.addPlaytime(ended.gameId, today, elapsedMin);
     this.addSession(ended.gameId, { start: ended.startedAt, minutes: elapsedMin, live: true });
+    this.deps.onSessionEnd?.(ended.gameId);
     // Ces minutes reviendront dans le temps de jeu de la plateforme : elles ne seront pas recomptées.
     // Total déjà connu : on l'avance directement ; synchronisé, il évite aussi qu'un autre ordinateur
     // recompte ces minutes quand il verra le nouveau total.

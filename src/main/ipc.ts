@@ -25,6 +25,7 @@ import { storeLaunchCommand } from './stores/launch';
 import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
 import { redirectResult, XBOX_REDIRECT } from './xbox/auth';
 import type { XboxService } from './xbox/service';
+import type { RiotService } from './riot/service';
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
 export interface StoresIpc {
@@ -97,6 +98,7 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 /** Comptes Xbox et Riot (spec 2026-12-07-connexion-xbox-riot) : ce que l'IPC utilise des deux services. */
 export interface PlatformsIpc {
   xbox?: Pick<XboxService, 'ready' | 'status' | 'friends' | 'friendProfile'> & Partial<Pick<XboxService, 'loginUrl' | 'finishLogin' | 'logout'>>;
+  riot?: Pick<RiotService, 'status' | 'friends' | 'valorant' | 'tick'>;
 }
 
 /** xuid Xbox (chiffres) ou ami Xbox du mode démo. */
@@ -168,6 +170,7 @@ export function registerIpc(
   platforms?: PlatformsIpc,
 ): void {
   const xbox = platforms?.xbox;
+  const riot = platforms?.riot;
   const notDemo = async (): Promise<void> => {
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
@@ -530,6 +533,7 @@ export function registerIpc(
       if (typeof p.autoSalonOnMoonlight === 'boolean') clean.autoSalonOnMoonlight = p.autoSalonOnMoonlight;
       if (p.backupFolder === null) clean.backupFolder = null;
       if (isLanguage(p.language)) clean.language = p.language;
+      if (typeof p.riotRead === 'boolean') clean.riotRead = p.riotRead;
       const before = system.get().language;
       const next = await system.update(clean);
       if (clean.language) setLanguage(clean.language);
@@ -538,6 +542,7 @@ export function registerIpc(
       if (clean.showFriends !== undefined) void friends?.refresh(true);
       if (clean.discordRpc !== undefined) onDiscordRpcChange?.();
       if (clean.autoPauseUpdates !== undefined) service.syncAutoPauseUpdates();
+      if (clean.riotRead !== undefined) void riot?.tick();
       return next;
     },
     getAppUpdate: async () => appUpdate.state(),
@@ -591,9 +596,9 @@ export function registerIpc(
       return xbox.friends();
     },
     getXboxFriendProfile: async (xuid: unknown) => (xbox && isXuid(xuid) ? xbox.friendProfile(xuid) : null),
-    getRiotStatus: async () => ({ state: 'off', updatedAt: null }),
-    getRiotFriends: async () => ({ state: 'off', friends: [], updatedAt: null }),
-    getValorant: async () => null,
+    getRiotStatus: async () => riot?.status() ?? { state: 'off', updatedAt: null },
+    getRiotFriends: async () => riot?.friends() ?? { state: 'off', friends: [], updatedAt: null },
+    getValorant: async () => riot?.valorant() ?? null,
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {

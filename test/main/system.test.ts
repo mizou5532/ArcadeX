@@ -70,6 +70,15 @@ describe('intégration système (n° 38)', () => {
     expect((await new SystemPrefsStore(dir, null).load()).language).toBe('en');
   });
 
+  it('reads Riot info by default and remembers turning it off (Riot)', async () => {
+    const store = new SystemPrefsStore(dir, null);
+    expect((await store.load()).riotRead).toBeUndefined();
+    expect((await store.update({ riotRead: false })).riotRead).toBe(false);
+    expect((await new SystemPrefsStore(dir, null).load()).riotRead).toBe(false);
+    expect((await store.update({ riotRead: true })).riotRead).toBe(true);
+    expect((await new SystemPrefsStore(dir, null).load()).riotRead).toBe(true);
+  });
+
   it('shows Steam friends by default and remembers turning them off', async () => {
     const store = new SystemPrefsStore(dir, null);
     expect((await store.load()).showFriends).toBe(true);

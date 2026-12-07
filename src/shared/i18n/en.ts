@@ -1854,4 +1854,6 @@ export const en = {
   // src/main/ipc.ts
   "Connexion à Xbox": "Sign in to Xbox",
   "Connexion Xbox refusée. Réessaie.": "Xbox sign-in was refused. Try again.",
+  // src/main/riot/service.ts
+  "Infos Valorant indisponibles pour le moment (ouvre Valorant une fois, puis réessaie).": "Valorant info is unavailable right now (open Valorant once, then try again).",
 } satisfies Record<string, string>;

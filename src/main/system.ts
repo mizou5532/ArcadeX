@@ -99,6 +99,7 @@ export class SystemPrefsStore {
       const stores = cleanStores(v.stores);
       if (stores) this.prefs.stores = stores;
       if (v.language === 'en' || v.language === 'fr') this.prefs.language = v.language;
+      if (typeof v.riotRead === 'boolean') this.prefs.riotRead = v.riotRead;
     } catch {
       /* valeurs par défaut */
     }
@@ -130,10 +131,11 @@ export class SystemPrefsStore {
     const stores = cleanStores(patch.stores);
     if (stores) this.prefs.stores = { ...this.prefs.stores, ...stores };
     if (patch.language === 'en' || patch.language === 'fr') this.prefs.language = patch.language;
+    if (typeof patch.riotRead === 'boolean') this.prefs.riotRead = patch.riotRead;
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language, ...(this.prefs.riotRead !== undefined ? { riotRead: this.prefs.riotRead } : {}) }));
     await rename(tmp, this.file);
     return this.get();
   }

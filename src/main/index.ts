@@ -49,6 +49,8 @@ import { ManualGamesStore, manualGameToGame } from './stores/manual';
 import { XBOX_CLIENT_ID } from './xbox/client-id';
 import { withXboxAccount } from './xbox/library';
 import { XboxService } from './xbox/service';
+import { lockfilePath } from './riot/lockfile';
+import { RiotService } from './riot/service';
 import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
@@ -284,6 +286,19 @@ else app.whenReady().then(async () => {
     language: () => getLanguage(),
     onChange: () => service.refreshSoon(),
   });
+  const riotLockfile = lockfilePath(process.platform, process.env);
+  const riot = new RiotService({
+    enabled: () => systemPrefs.get().riotRead !== false,
+    isDemo: () => service.demoMode(),
+    readLockfile: async () => (riotLockfile ? readFile(riotLockfile, 'utf8').catch(() => null) : null),
+    // Version du jeu quand Valorant ne tourne pas (en-tête demandé par ses serveurs) : dernière ligne de son journal.
+    readShooterLog: async () =>
+      process.platform === 'win32' && process.env.LOCALAPPDATA
+        ? readFile(join(process.env.LOCALAPPDATA, 'VALORANT', 'Saved', 'Logs', 'ShooterGame.log'), 'utf8').then((s) => s.slice(0, 200_000)).catch(() => null)
+        : null,
+    readCache: readCacheFile,
+    writeCache: writeCacheFile,
+  });
   const loadStores = async () =>
     withXboxAccount(
       await loadStoreGames(createStoreEnv(), {
@@ -312,6 +327,10 @@ else app.whenReady().then(async () => {
     runningSteamAppId: () => detectRunningSteamAppId(),
     runningProcesses: () => runningProcesses(),
     loadStores,
+    valorantMinutes: () => riot.valorantMinutes(),
+    onSessionEnd: (gameId) => {
+      if (gameId === 'riot:valorant') riot.requestValorant();
+    },
     autoPauseUpdates: () => autoPausePref(),
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
@@ -505,7 +524,7 @@ else app.whenReady().then(async () => {
     steamId: async () => (await storage.readSecrets()).steam?.steamId,
   });
   const diagnostics = new DiagnosticsService({
-    platformLines: () => xbox.diagnostics(),
+    platformLines: () => [...xbox.diagnostics(), ...riot.diagnostics()],
     userDataDir: app.getPath('userData'),
     appVersion: app.getVersion(),
     execPath: process.execPath,
@@ -547,7 +566,7 @@ else app.whenReady().then(async () => {
     saves,
     diagnostics,
     { run: runStoreCommand, manual: manualGames, platform: process.platform },
-    { xbox },
+    { xbox, riot },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =
@@ -723,6 +742,9 @@ else app.whenReady().then(async () => {
   setInterval(() => void refreshNicknames(), 10 * 60_000);
   setInterval(() => void friends.tick(), 30_000);
   setInterval(() => void xbox.tick(), 30_000);
+  riot.requestValorant();
+  void riot.tick();
+  setInterval(() => void riot.tick(), 30_000);
   setInterval(() => void service.tickSteamUpdates(), 1_500);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
