@@ -474,8 +474,11 @@ export function registerIpc(
       if (typeof p.autoSalonOnMoonlight === 'boolean') clean.autoSalonOnMoonlight = p.autoSalonOnMoonlight;
       if (p.backupFolder === null) clean.backupFolder = null;
       if (isLanguage(p.language)) clean.language = p.language;
+      const before = system.get().language;
       const next = await system.update(clean);
       if (clean.language) setLanguage(clean.language);
+      // Descriptions, genres, avis… sont refaits dans la nouvelle langue, en arrière-plan.
+      if (clean.language && clean.language !== before) service.retryEnrichment?.();
       if (clean.showFriends !== undefined) void friends?.refresh(true);
       if (clean.discordRpc !== undefined) onDiscordRpcChange?.();
       if (clean.autoPauseUpdates !== undefined) service.syncAutoPauseUpdates();

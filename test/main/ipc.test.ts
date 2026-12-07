@@ -308,3 +308,23 @@ describe('registerIpc — fiches d’amis', () => {
     expect(setFriendLinks).toHaveBeenLastCalledWith([card]);
   });
 });
+
+describe('registerIpc — langue', () => {
+  it('change de langue : les infos des jeux sont refaites dans la nouvelle langue, une seule fois', async () => {
+    const { setLanguage } = await import('@shared/i18n');
+    let prefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true, language: 'fr' };
+    const system = { get: () => prefs, update: vi.fn(async (p: Partial<SystemPrefs>) => (prefs = { ...prefs, ...p })) };
+    const retryEnrichment = vi.fn();
+    const service = { ...fakeService(false), retryEnrichment } as unknown as Service;
+    registerIpc(service, {} as Settings, noUpdates(), () => null, system);
+    try {
+      await call('setSystemPrefs', { language: 'en' });
+      expect(retryEnrichment).toHaveBeenCalledTimes(1);
+      await call('setSystemPrefs', { language: 'en' });
+      await call('setSystemPrefs', { notifications: false });
+      expect(retryEnrichment).toHaveBeenCalledTimes(1);
+    } finally {
+      setLanguage('fr');
+    }
+  });
+});

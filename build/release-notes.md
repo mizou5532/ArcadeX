@@ -6,8 +6,8 @@
 - The tray menu, notifications, error messages and these release notes follow your language too.
 
 ### Your friends’ nicknames
-- **Steam nicknames are imported**: the nicknames you gave your friends on Steam now show up in ArcadeX, next to their username.
-- **Rename a friend** directly in ArcadeX; the name you choose wins over the Steam nickname.
+- **Steam nicknames are imported**: the nicknames you gave your friends on Steam now show up in ArcadeX, with their Steam username next to them. This needs **Steam direct control** (Settings › Windows), which ArcadeX already uses for downloads; Settings shows how many nicknames were found.
+- **Rename a friend** directly in ArcadeX, from their profile (**Their accounts › Rename**); the name you choose wins over the Steam nickname.
 
 ---
 
@@ -21,5 +21,5 @@
 - Le menu de la zone de notification, les notifications, les messages d’erreur et ces notes suivent aussi ta langue.
 
 ### Les surnoms de tes amis
-- **Les surnoms Steam sont importés** : les surnoms que tu as donnés à tes amis sur Steam apparaissent dans ArcadeX, à côté de leur pseudo.
-- **Renomme un ami** directement dans ArcadeX ; le nom que tu choisis passe avant le surnom Steam.
+- **Les surnoms Steam sont importés** : les surnoms que tu as donnés à tes amis sur Steam apparaissent dans ArcadeX, avec leur pseudo Steam à côté. Il faut le **contrôle direct de Steam** (Réglages › Windows), déjà utilisé pour les téléchargements ; les Réglages indiquent combien de surnoms ont été trouvés.
+- **Renomme un ami** directement dans ArcadeX, depuis son profil (**Ses comptes › Renommer**) ; le nom que tu choisis passe avant le surnom Steam.
