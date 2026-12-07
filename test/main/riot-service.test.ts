@@ -183,3 +183,24 @@ describe('RiotService : Valorant', () => {
     expect(text).not.toMatch(/Moi|pw|aaaaaaaa/);
   });
 });
+
+describe('RiotService : mode démo', () => {
+  it('shows the demo Riot account, friends and Valorant matches without reading the client', async () => {
+    const { service, deps } = setup({ isDemo: () => true });
+    await service.ready();
+    expect(service.status()).toMatchObject({ state: 'ok', riotId: 'Nova#ARC', demo: true });
+    expect(service.friends()).toMatchObject({ state: 'ok', demo: true });
+    expect(service.friends().friends.map((f) => f.riotId)).toContain('Karim#EUW');
+    expect(service.valorant()?.matches).toHaveLength(30);
+    await service.tick();
+    expect(deps.readLockfile).not.toHaveBeenCalled();
+  });
+
+  it('respects Riot reading turned off, even in demo mode', async () => {
+    const { service } = setup({ isDemo: () => true, enabled: () => false });
+    await service.ready();
+    expect(service.status().state).toBe('off');
+    expect(service.friends().state).toBe('off');
+    expect(service.valorant()).toBeNull();
+  });
+});

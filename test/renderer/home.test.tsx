@@ -39,7 +39,7 @@ describe('page Accueil', () => {
     const resumeSection = screen.getByRole('region', { name: 'Reprendre' });
     expect(within(resumeSection).queryByText('Hollow Knight: Silksong')).toBeNull();
     expect(within(resumeSection).getByText('Balatro')).toBeInTheDocument();
-    expect(within(resumeSection).getByRole('link', { name: /Tous les 40 jeux/ })).toBeInTheDocument();
+    expect(within(resumeSection).getByRole('link', { name: /Tous les 47 jeux/ })).toBeInTheDocument();
 
     await user.click(within(hero).getByRole('button', { name: 'Fiche du jeu' }));
     expect(await screen.findByTestId('path')).toHaveTextContent('/game/steam:1030300');

@@ -98,7 +98,7 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
 /** Comptes Xbox et Riot (spec 2026-12-07-connexion-xbox-riot) : ce que l'IPC utilise des deux services. */
 export interface PlatformsIpc {
   xbox?: Pick<XboxService, 'ready' | 'status' | 'friends' | 'friendProfile'> & Partial<Pick<XboxService, 'loginUrl' | 'finishLogin' | 'logout'>>;
-  riot?: Pick<RiotService, 'status' | 'friends' | 'valorant' | 'tick'>;
+  riot?: Pick<RiotService, 'ready' | 'status' | 'friends' | 'valorant' | 'tick'>;
 }
 
 /** xuid Xbox (chiffres) ou ami Xbox du mode démo. */
@@ -596,9 +596,21 @@ export function registerIpc(
       return xbox.friends();
     },
     getXboxFriendProfile: async (xuid: unknown) => (xbox && isXuid(xuid) ? xbox.friendProfile(xuid) : null),
-    getRiotStatus: async () => riot?.status() ?? { state: 'off', updatedAt: null },
-    getRiotFriends: async () => riot?.friends() ?? { state: 'off', friends: [], updatedAt: null },
-    getValorant: async () => riot?.valorant() ?? null,
+    getRiotStatus: async () => {
+      if (!riot) return { state: 'off', updatedAt: null };
+      await riot.ready();
+      return riot.status();
+    },
+    getRiotFriends: async () => {
+      if (!riot) return { state: 'off', friends: [], updatedAt: null };
+      await riot.ready();
+      return riot.friends();
+    },
+    getValorant: async () => {
+      if (!riot) return null;
+      await riot.ready();
+      return riot.valorant();
+    },
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {

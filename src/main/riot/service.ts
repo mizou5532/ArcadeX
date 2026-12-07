@@ -1,3 +1,4 @@
+import { DEMO_RIOT_FRIENDS, DEMO_RIOT_STATUS, demoValorant } from '@shared/demo-platforms';
 import { t } from '@shared/i18n';
 import type { RiotFriend, RiotFriendsSnapshot, RiotStatus, ValorantMatch, ValorantSummary } from '@shared/types';
 import { RateLimiter } from '../http';
@@ -54,6 +55,9 @@ export class RiotService {
   private running: Promise<void> | null = null;
   private limiter: RateLimiter;
 
+  /** Mode démo, relu par `ready()` (avant chaque lecture de l'IPC) et à chaque tour. */
+  private demo = false;
+
   constructor(private readonly deps: RiotServiceDeps) {
     this.limiter = new RateLimiter(deps.detailDelayMs ?? 1000);
   }
@@ -68,8 +72,13 @@ export class RiotService {
     this.deps.onChange?.();
   }
 
+  async ready(): Promise<void> {
+    this.demo = await this.deps.isDemo();
+  }
+
   status(): RiotStatus {
     if (!this.deps.enabled()) return { state: 'off', updatedAt: null };
+    if (this.demo) return DEMO_RIOT_STATUS;
     return {
       state: this.state,
       ...(this.riotId ? { riotId: this.riotId } : {}),
@@ -81,12 +90,14 @@ export class RiotService {
 
   friends(): RiotFriendsSnapshot {
     if (!this.deps.enabled()) return { state: 'off', friends: [], updatedAt: null };
+    if (this.demo) return { state: 'ok', friends: DEMO_RIOT_FRIENDS, updatedAt: DEMO_RIOT_STATUS.updatedAt, demo: true };
     const closed = this.state !== 'ok';
     const friends = closed ? this.list.map((f) => ({ puuid: f.puuid, riotId: f.riotId, status: 'offline' as const })) : this.list;
     return { state: this.state, friends, updatedAt: this.listAt ? new Date(this.listAt).toISOString() : null };
   }
 
   valorant(): ValorantSummary | null {
+    if (this.demo) return this.deps.enabled() ? demoValorant(new Date(this.now())) : null;
     return this.summary;
   }
 
@@ -113,7 +124,8 @@ export class RiotService {
       this.state = 'closed';
       return;
     }
-    if (await this.deps.isDemo()) return;
+    await this.ready();
+    if (this.demo) return;
     const now = this.now();
     const localDue = this.lastLocal === null || now - this.lastLocal >= LOCAL_EVERY;
     const valorantDue = this.wantValorant && (this.valorantAt === null || now - this.valorantAt >= VALORANT_GAP);

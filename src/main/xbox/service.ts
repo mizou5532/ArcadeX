@@ -1,3 +1,4 @@
+import { DEMO_XBOX_FRIENDS, DEMO_XBOX_STATUS, demoXboxProfile } from '@shared/demo-platforms';
 import { randomBytes } from 'node:crypto';
 import { t } from '@shared/i18n';
 import type { XboxFriend, XboxFriendGame, XboxFriendProfile, XboxFriendsSnapshot, XboxStatus } from '@shared/types';
@@ -69,6 +70,9 @@ export class XboxService {
   private friendsState: XboxFriendsSnapshot['state'] = 'signed-out';
   private games: Record<string, FriendGames> = {};
   private pending: { state: string; verifier: string } | null = null;
+  /** Mode démo (relu à chaque `ready()`) ; « Se déconnecter » de la démo ne touche pas au vrai compte. */
+  private demo = false;
+  private demoSignedOut = false;
   private api: XboxApi;
 
   constructor(private readonly deps: XboxServiceDeps) {
@@ -83,9 +87,10 @@ export class XboxService {
     return this.deps.auth ?? { exchangeCode, refreshMs, xboxLiveSession };
   }
 
-  ready(): Promise<void> {
+  async ready(): Promise<void> {
     this.loaded ??= this.load();
-    return this.loaded;
+    await this.loaded;
+    this.demo = await this.deps.isDemo();
   }
 
   private async load(): Promise<void> {
@@ -105,6 +110,7 @@ export class XboxService {
   }
 
   status(): XboxStatus {
+    if (this.demo) return this.demoSignedOut ? { state: 'signed-out', updatedAt: null, demo: true } : DEMO_XBOX_STATUS;
     if (this.state === 'unavailable') return { state: 'unavailable', updatedAt: null };
     if (!this.account) return { state: 'signed-out', updatedAt: null };
     return {
@@ -116,7 +122,12 @@ export class XboxService {
     };
   }
 
+  /** Null : pas de fenêtre de connexion (identifiant d'appli absent, ou démo : reconnecte le compte d'exemple). */
   loginUrl(): { url: string; state: string; verifier: string } | null {
+    if (this.demo) {
+      this.demoSignedOut = false;
+      return null;
+    }
     if (!this.deps.clientId) return null;
     const { verifier, challenge } = pkcePair();
     const state = randomBytes(16).toString('base64url');
@@ -156,6 +167,10 @@ export class XboxService {
 
   async logout(): Promise<XboxStatus> {
     await this.ready();
+    if (this.demo) {
+      this.demoSignedOut = true;
+      return this.status();
+    }
     const s = await this.deps.readSecrets();
     const { xbox: _gone, ...rest } = s;
     await this.deps.writeSecrets(rest);
@@ -243,6 +258,7 @@ export class XboxService {
   }
 
   friends(): XboxFriendsSnapshot {
+    if (this.demo) return this.demoSignedOut ? { state: 'signed-out', friends: [], updatedAt: null, demo: true } : { state: 'ok', friends: DEMO_XBOX_FRIENDS, updatedAt: DEMO_XBOX_STATUS.updatedAt, demo: true };
     if (!this.account) return { state: 'signed-out', friends: [], updatedAt: null };
     return { state: this.friendsState, friends: this.people.map((p) => this.withTotals(p)), updatedAt: this.peopleAt ? new Date(this.peopleAt).toISOString() : null };
   }
@@ -296,6 +312,7 @@ export class XboxService {
 
   async friendProfile(xuid: string): Promise<XboxFriendProfile | null> {
     await this.ready();
+    if (this.demo) return this.demoSignedOut ? null : demoXboxProfile(xuid);
     const person = this.people.find((p) => p.xuid === xuid);
     if (!person || !this.account) return null;
     let g = this.games[xuid];

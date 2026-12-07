@@ -177,3 +177,34 @@ describe('XboxService', () => {
     expect(text).not.toMatch(/Moi|999|r0|XBL3/);
   });
 });
+
+describe('XboxService : mode démo', () => {
+  it('shows the demo account and friends without touching the real account', async () => {
+    const { service, api, secrets } = setup({ isDemo: () => true, clientId: '' }, true);
+    await service.ready();
+    expect(service.status()).toMatchObject({ state: 'ok', gamertag: 'NovaArcade', demo: true });
+    expect(service.friends()).toMatchObject({ state: 'ok', demo: true });
+    expect(service.friends().friends).toHaveLength(4);
+    expect((await service.friendProfile('demo-x-noa'))?.friend.gamertag).toBe('Noa');
+    expect(await service.friendProfile('demo-x-inconnu')).toBeNull();
+    await service.tick();
+    expect(api.friends).not.toHaveBeenCalled();
+    expect(service.loginUrl()).toBeNull();
+    expect((await service.logout()).state).toBe('signed-out');
+    expect(service.friends().state).toBe('signed-out');
+    expect(secrets().xbox).toBeDefined();
+    service.loginUrl();
+    expect(service.status().state).toBe('ok');
+  });
+
+  it('goes back to the real account when demo mode is turned off', async () => {
+    let demo = true;
+    const { service } = setup({ isDemo: () => demo }, true);
+    await service.ready();
+    expect(service.status().demo).toBe(true);
+    demo = false;
+    await service.ready();
+    expect(service.status()).toMatchObject({ state: 'ok', gamertag: 'Moi' });
+    expect(service.status().demo).toBeUndefined();
+  });
+});
