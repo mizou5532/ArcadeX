@@ -1,8 +1,9 @@
+import { epicLocale, epicStorePath } from '../content-language';
 import type { EpicFreeGame } from '@shared/types';
 import { fetchJson } from '../http';
 
-const FREE_GAMES_URL =
-  'https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR';
+const freeGamesUrl = () =>
+  `https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=${epicLocale()}&country=FR&allowCountries=FR`;
 
 interface RawPromoOffer {
   startDate?: string;
@@ -50,8 +51,8 @@ function pickSlug(el: RawElement): string | null {
 function buildUrl(el: RawElement): string {
   const slug = pickSlug(el);
   return slug
-    ? `https://store.epicgames.com/fr/p/${encodeURIComponent(slug)}`
-    : 'https://store.epicgames.com/fr/free-games';
+    ? `https://store.epicgames.com/${epicStorePath()}/p/${encodeURIComponent(slug)}`
+    : `https://store.epicgames.com/${epicStorePath()}/free-games`;
 }
 
 /** Parse la réponse publique `freeGamesPromotions` d'Epic : jeux gratuits en ce moment puis prochains gratuits (n° 48 et 84). */
@@ -124,7 +125,7 @@ const CACHE_TTL_MS = 60 * 60_000;
 export async function getEpicFreeGames(nowMs = Date.now()): Promise<EpicFreeGame[]> {
   if (cached && nowMs - cached.at < CACHE_TTL_MS) return cached.games;
   try {
-    const raw = await fetchJson<RawResponse>(FREE_GAMES_URL);
+    const raw = await fetchJson<RawResponse>(freeGamesUrl());
     const games = parseEpicFreeGames(raw, nowMs);
     cached = { at: nowMs, games };
     return games;

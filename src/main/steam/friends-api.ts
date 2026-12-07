@@ -1,3 +1,4 @@
+import { steamLanguage } from '../content-language';
 import type { RawSummary } from '@shared/friends';
 import { fetchJson, HttpError, RateLimiter } from '../http';
 import { storeLimiter } from './api';
@@ -62,7 +63,7 @@ export async function getRecentlyPlayed(apiKey: string, steamId: string): Promis
 export async function getStoreGenres(appId: string, limiter: RateLimiter = storeLimiter): Promise<string[] | null> {
   const r = await limiter.schedule(() =>
     fetchJson<Record<string, { success: boolean; data?: { genres?: { description: string }[] } | unknown[] }>>(
-      `https://store.steampowered.com/api/appdetails?${qs({ appids: appId, filters: 'genres', l: 'french', cc: 'FR' })}`,
+      `https://store.steampowered.com/api/appdetails?${qs({ appids: appId, filters: 'genres', l: steamLanguage(), cc: 'FR' })}`,
     ),
   );
   const e = r[appId];

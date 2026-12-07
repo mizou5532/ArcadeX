@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { isNewerVersion, RELEASES_API } from './github-release';
 import type { UpdateInfoLike, UpdaterLike } from './updater';
+import { t } from '@shared/i18n';
 
 /**
  * Mise à jour intégrée sur Mac, sans certificat Apple (l'installateur d'electron-updater exige une
@@ -36,9 +37,9 @@ export function appBundleFromExe(exe: string): string | null {
 
 /** Peut-on remplacer l'appli là où elle est ? Pas depuis l'image disque ni depuis la « translocation » de macOS. */
 export function installBlocker(bundle: string | null): string | null {
-  if (!bundle) return 'Impossible de trouver ArcadeX sur ce Mac.';
+  if (!bundle) return t('Impossible de trouver ArcadeX sur ce Mac.');
   if (bundle.includes('/AppTranslocation/') || bundle.startsWith('/Volumes/')) {
-    return 'Glisse d’abord ArcadeX dans le dossier Applications (et lance-le depuis là), puis recommence la mise à jour.';
+    return t('Glisse d’abord ArcadeX dans le dossier Applications (et lance-le depuis là), puis recommence la mise à jour.');
   }
   return null;
 }
@@ -117,21 +118,21 @@ export class MacSelfUpdater extends EventEmitter implements UpdaterLike {
     const blocked = installBlocker(bundle);
     if (blocked) throw new MacUpdateError(blocked);
     if (!(await this.deps.canWrite(path.posix.dirname(bundle!)))) {
-      throw new MacUpdateError('ArcadeX ne peut pas se remplacer dans ce dossier : déplace-le dans Applications.');
+      throw new MacUpdateError(t('ArcadeX ne peut pas se remplacer dans ce dossier : déplace-le dans Applications.'));
     }
     const zipName = macZipName(version, this.deps.arch);
     const work = path.posix.join(this.deps.tempDir, `arcadex-update-${version}`);
     await this.deps.mkdirClean(work);
     const zip = path.posix.join(work, zipName);
     const expected = checksumFor(await this.deps.fetchText(`${RELEASE_DOWNLOAD}/v${version}/${macChecksumsName(version)}`), zipName);
-    if (!expected) throw new MacUpdateError('Empreinte de la mise à jour introuvable : téléchargement annulé.');
+    if (!expected) throw new MacUpdateError(t('Empreinte de la mise à jour introuvable : téléchargement annulé.'));
     await this.deps.download(`${RELEASE_DOWNLOAD}/v${version}/${zipName}`, zip, (ratio) => this.emit('download-progress', { percent: Math.round(ratio * 100) }));
     // Archive modifiée ou incomplète : on n'installe rien.
-    if ((await this.deps.sha256(zip)) !== expected) throw new MacUpdateError('La mise à jour téléchargée est abîmée (empreinte différente) : rien n’a été installé.');
+    if ((await this.deps.sha256(zip)) !== expected) throw new MacUpdateError(t('La mise à jour téléchargée est abîmée (empreinte différente) : rien n’a été installé.'));
     const out = path.posix.join(work, 'app');
     await this.deps.unzip(zip, out);
     const app = path.posix.join(out, 'ArcadeX.app');
-    if ((await this.deps.bundleVersion(app)) !== version) throw new MacUpdateError('La mise à jour téléchargée ne correspond pas à la version attendue.');
+    if ((await this.deps.bundleVersion(app)) !== version) throw new MacUpdateError(t('La mise à jour téléchargée ne correspond pas à la version attendue.'));
     this.ready = { version, app };
     this.emit('update-downloaded', { version });
   }

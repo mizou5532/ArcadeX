@@ -38,6 +38,7 @@ import type { loadSteamGames } from './steam/provider';
 import { searchSteamGridDb } from './steamgriddb';
 import type { PlaytimeHistory, Secrets, Storage, UserData } from './storage';
 import type { StoreLoadResult } from './stores/index';
+import { t } from '@shared/i18n';
 
 export interface LibraryDeps {
   storage: Storage;
@@ -108,14 +109,14 @@ export interface LibraryDeps {
 const ENRICH_BATCH = 10;
 
 const ERRORS = {
-  steamNetwork: { source: 'steam', code: 'network', message: 'Impossible de joindre Steam. Réessaie plus tard.' },
-  steamBadKey: { source: 'steam', code: 'bad-key', message: 'Clé API Steam refusée : vérifie ta clé dans les réglages.' },
-  epicNetwork: { source: 'epic', code: 'network', message: 'Impossible de joindre Epic. Réessaie plus tard.' },
-} satisfies Record<string, SourceError>;
+  steamNetwork: (): SourceError => ({ source: 'steam', code: 'network', message: t('Impossible de joindre Steam. Réessaie plus tard.') }),
+  steamBadKey: (): SourceError => ({ source: 'steam', code: 'bad-key', message: t('Clé API Steam refusée : vérifie ta clé dans les réglages.') }),
+  epicNetwork: (): SourceError => ({ source: 'epic', code: 'network', message: t('Impossible de joindre Epic. Réessaie plus tard.') }),
+};
 
 function rejectionError(platform: Platform, e: unknown): SourceError {
-  if (platform === 'steam') return e instanceof HttpError && (e.status === 401 || e.status === 403) ? ERRORS.steamBadKey : ERRORS.steamNetwork;
-  return ERRORS.epicNetwork;
+  if (platform === 'steam') return e instanceof HttpError && (e.status === 401 || e.status === 403) ? ERRORS.steamBadKey() : ERRORS.steamNetwork();
+  return ERRORS.epicNetwork();
 }
 
 function notInstalled(g: Game): Game {
@@ -625,7 +626,7 @@ export class LibraryService extends EventEmitter {
   async game(id: string): Promise<Game> {
     await this.init();
     const g = (this.isDemo ? this.demoGames : this.games).find((x) => x.id === id);
-    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    if (!g) throw new Error(t('Jeu introuvable : {id}', { id }));
     return this.present(g);
   }
 
@@ -1026,7 +1027,7 @@ export class LibraryService extends EventEmitter {
       return { ...d, game: this.present(own ? localizeDemoGame(own) : d.game) };
     }
     const g = this.rawGame(id);
-    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    if (!g) throw new Error(t('Jeu introuvable : {id}', { id }));
     if (g.platform !== 'steam') {
       const history = this.gameHistory(id);
       const localScreenshots = this.deps.readEpicScreenshots
@@ -1287,7 +1288,7 @@ export class LibraryService extends EventEmitter {
   async installOptions(id: string): Promise<InstallOptions> {
     await this.init();
     const g = this.rawGame(id);
-    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    if (!g) throw new Error(t('Jeu introuvable : {id}', { id }));
     const sys: 'windows' | 'mac' = process.platform === 'darwin' ? 'mac' : 'windows';
     let required = g.meta?.diskRequirement?.[sys] ?? null;
     if (required === null && g.platform === 'steam' && !this.isDemo && !this.diskTried.has(g.id)) {
@@ -1322,14 +1323,14 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) throw new Error('demo');
     const g = this.rawGame(id);
-    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error('Jeu Steam introuvable');
+    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error(t('Jeu Steam introuvable'));
     if (g.installed) throw new Error('already-installed');
     const steamPath = await this.steamPath();
     if (!steamPath) throw new Error('steam-missing');
     if (await this.deps.runningSteamAppId?.().catch(() => null)) throw new Error('steam-game-running');
     const folders = await (this.deps.libraryFolders ?? readLibraryFolders)(steamPath);
     const lib = folders.find((f) => path.resolve(f).toLowerCase() === path.resolve(libraryPath).toLowerCase());
-    if (!lib) throw new Error('Bibliothèque Steam inconnue');
+    if (!lib) throw new Error(t('Bibliothèque Steam inconnue'));
     await (this.deps.writeInstallManifest ?? writeInstallManifest)(folders, lib, g.platformId, g.title);
     // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; repli
     // `validate` seulement s'il ne s'est rien passé au bout de 2 minutes.
@@ -2027,7 +2028,7 @@ export class LibraryService extends EventEmitter {
     if (!isArtKind(kind)) throw new Error('Argument invalide');
     const files = this.deps.customArtFiles;
     if (!files) throw new Error('bad-image');
-    if (!this.rawGame(id)) throw new Error(`Jeu introuvable : ${id}`);
+    if (!this.rawGame(id)) throw new Error(t('Jeu introuvable : {id}', { id }));
     const url = await files.save(dataUrl);
     await this.setCustomArt(id, kind, url);
   }
@@ -2070,7 +2071,7 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (!isArtKind(kind)) throw new Error('Argument invalide');
     const g = this.rawGame(id);
-    if (!g) throw new Error(`Jeu introuvable : ${id}`);
+    if (!g) throw new Error(t('Jeu introuvable : {id}', { id }));
     const { steamgriddb } = await this.deps.storage.readSecrets().catch((): Secrets => ({}));
     if (!steamgriddb?.apiKey) return { candidates: [], error: 'no-key' };
     try {
@@ -2153,7 +2154,7 @@ export class LibraryService extends EventEmitter {
     await this.init();
     const id = col.id.trim().slice(0, 80) || `smart:${Date.now()}`;
     const name = col.name.trim().slice(0, 60);
-    if (!name) throw new Error('Nom de collection requis');
+    if (!name) throw new Error(t('Nom de collection requis'));
     const clean: SmartCollection = { id, name, rules: sanitizeSmartRules(col.rules) };
     const prev = this.userData.smartCollections ?? [];
     const idx = prev.findIndex((c) => c.id === id);

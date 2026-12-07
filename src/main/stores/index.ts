@@ -10,6 +10,7 @@ import { detectRiot } from './riot';
 import { detectRockstar } from './rockstar';
 import { detectUbisoft } from './ubisoft';
 import { detectXbox } from './xbox';
+import { t } from '@shared/i18n';
 
 /** Plateformes lues sur le PC (les jeux manuels viennent de leur propre liste). */
 export type DetectedPlatform = Exclude<StorePlatform, 'manual'>;
@@ -41,7 +42,7 @@ export interface StoreLoadResult {
   status: StoreStatus[];
 }
 
-const failure = (p: StorePlatform) => (p === 'manual' ? 'Impossible de lire les jeux ajoutés à la main.' : `Impossible de lire les jeux ${platformName(p)}.`);
+const failure = (p: StorePlatform) => (p === 'manual' ? t('Impossible de lire les jeux ajoutés à la main.') : t('Impossible de lire les jeux {platformName}.', { platformName: platformName(p) }));
 
 /** Lit toutes les plateformes en parallèle ; un connecteur en échec ne touche que lui-même. */
 export async function loadStoreGames(env: StoreEnv, opts: StoreLoadOptions): Promise<StoreLoadResult> {

@@ -102,6 +102,8 @@ export interface GameMeta {
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
   releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
   steamReviews?: SteamReviews;
+  /** Langue dans laquelle ces données ont été récupérées (absente : français, caches d'avant 0.3.63). */
+  lang?: 'en' | 'fr';
   trailerUrl?: string;
   /** N° 64 : durées pour finir (minutes) : histoire, + extras, 100 %. null = cherché, introuvable. */
   timeToBeat?: TimeToBeat | null;

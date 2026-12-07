@@ -1,5 +1,5 @@
 import type { Game, Platform, StorePlatform, StoreStatus } from './types';
-import { t } from './i18n';
+import { getLanguage, t } from './i18n';
 
 /**
  * Registre partagé des plateformes (connecteurs) : un seul endroit pour les noms, couleurs,
@@ -108,7 +108,7 @@ export function storeStatusFromGames(games: readonly Pick<Game, 'platform'>[]): 
  */
 export function storeUrl(g: Pick<Game, 'platform' | 'platformId' | 'title' | 'launch'>): string | null {
   if (g.platform === 'steam') return `https://store.steampowered.com/app/${g.platformId}/`;
-  if (g.platform === 'epic') return `https://store.epicgames.com/fr/browse?q=${encodeURIComponent(g.title)}`;
+  if (g.platform === 'epic') return `https://store.epicgames.com/${getLanguage() === 'en' ? 'en-US' : 'fr'}/browse?q=${encodeURIComponent(g.title)}`;
   const page = g.launch?.store;
   return typeof page === 'string' && /^https:\/\/[^\s"<>]+$/.test(page) && page.length <= 2048 ? page : null;
 }

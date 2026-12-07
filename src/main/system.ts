@@ -3,6 +3,7 @@ import path from 'node:path';
 import { hasUpdate } from '@shared/library';
 import { isStorePlatform, PLATFORMS } from '@shared/platforms';
 import type { Game, StorePlatform, SystemPrefs } from '@shared/types';
+import { t } from '@shared/i18n';
 
 /**
  * N° 38 : intégration au système (Windows) : liste de raccourcis de la barre des tâches (jeux
@@ -57,7 +58,7 @@ export function jumpListTasks(games: readonly Game[], execPath: string, extraArg
     program: execPath,
     arguments: `${prefix}${PLAY_ARG}${g.id}`,
     title: g.title.slice(0, 80),
-    description: `Jouer à ${g.title}`.slice(0, 120),
+    description: t('Jouer à {title}', { title: g.title }).slice(0, 120),
     iconPath: execPath,
     iconIndex: 0,
   }));

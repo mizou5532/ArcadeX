@@ -1680,4 +1680,75 @@ export const en = {
   "{n} versions": "{n} versions",
   // src/renderer/pages/Stats.tsx
   "Note critique": "Critic score",
+  // src/main/wishlist-service.ts
+  "Jeu Steam #{appId}": "Steam game #{appId}",
+  // src/main/stores/index.ts
+  "Impossible de lire les jeux ajoutés à la main.": "Couldn’t read the games added by hand.",
+  "Impossible de lire les jeux {platformName}.": "Couldn’t read {platformName} games.",
+  // src/main/mac-self-update.ts
+  "Impossible de trouver ArcadeX sur ce Mac.": "Couldn’t find ArcadeX on this Mac.",
+  "Glisse d’abord ArcadeX dans le dossier Applications (et lance-le depuis là), puis recommence la mise à jour.": "First drag ArcadeX into the Applications folder (and launch it from there), then try the update again.",
+  "ArcadeX ne peut pas se remplacer dans ce dossier : déplace-le dans Applications.": "ArcadeX can’t replace itself in this folder: move it to Applications.",
+  "Empreinte de la mise à jour introuvable : téléchargement annulé.": "Update fingerprint not found: download cancelled.",
+  "La mise à jour téléchargée est abîmée (empreinte différente) : rien n’a été installé.": "The downloaded update is damaged (fingerprint mismatch): nothing was installed.",
+  "La mise à jour téléchargée ne correspond pas à la version attendue.": "The downloaded update doesn’t match the expected version.",
+  // src/main/launcher.ts
+  "Identifiants Epic manquants pour {id}": "Missing Epic identifiers for {id}",
+  // src/main/steam/api.ts
+  "App {appid}": "App {appid}",
+  // src/main/steam/update-queue.ts
+  "Connexion à Steam interrompue": "Connection to Steam interrupted",
+  "Erreur d’écriture sur le disque": "Disk write error",
+  "Fichiers corrompus détectés": "Corrupted files detected",
+  "Serveurs de contenu Steam injoignables": "Steam content servers unreachable",
+  "Steam n'a pas démarré la mise à jour": "Steam didn’t start the update",
+  // src/main/steam/provider.ts
+  "Clé API Steam refusée : vérifie ta clé dans les réglages.": "Steam API key rejected: check your key in Settings.",
+  "Impossible de joindre Steam. Réessaie plus tard.": "Couldn’t reach Steam. Try again later.",
+  "Ton profil Steam est privé : passe « Détails du jeu » en public pour voir tes jeux.": "Your Steam profile is private: set “Game details” to public to see your games.",
+  // src/main/steam/install.ts
+  "Jeu Steam invalide": "Invalid Steam game",
+  // src/main/index.ts
+  "Ouvrir ArcadeX": "Open ArcadeX",
+  "Mode salon (plein écran)": "Living room mode (full screen)",
+  "Aucun jeu récent": "No recent games",
+  "Quitter": "Quit",
+  "Mise à jour terminée": "Update finished",
+  "{title} est prêt à jouer.": "{title} is ready to play.",
+  "Session Moonlight détectée → bascule automatique en Mode salon": "Moonlight session detected → switching to living room mode automatically",
+  // src/main/epic/provider.ts
+  "Reconnecte-toi à Epic pour voir toute ta bibliothèque.": "Sign in to Epic again to see your whole library.",
+  "Impossible de joindre Epic. Réessaie plus tard.": "Couldn’t reach Epic. Try again later.",
+  "Certains jeux Epic n'ont pas pu être chargés.": "Some Epic games couldn’t be loaded.",
+  // src/main/ipc.ts
+  "Connexion à Epic Games": "Sign in to Epic Games",
+  "Lien non autorisé": "Link not allowed",
+  "La mise à jour de {title} par ArcadeX a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).": "The ArcadeX update of {title} failed. Try again, or use the Epic launcher (Settings › Windows).",
+  "Non pris en charge": "Not supported",
+  "Programmes et raccourcis": "Programs and shortcuts",
+  "Ce jeu n'est pas installé.": "This game isn’t installed.",
+  "Dossier de sauvegarde des parties (disque local, cloud ou serveur maison)": "Game save backup folder (local drive, cloud or home server)",
+  "Dossier de sauvegarde de {title}": "Save folder for {title}",
+  "Dossier de sauvegarde introuvable.": "Save folder not found.",
+  "Dossier de synchronisation (OneDrive, iCloud Drive, Dropbox…)": "Sync folder (OneDrive, iCloud Drive, Dropbox…)",
+  // src/main/updater.ts
+  "Impossible de vérifier les mises à jour. Vérifie ta connexion.": "Couldn’t check for updates. Check your connection.",
+  "Le téléchargement de la mise à jour a échoué.": "The update download failed.",
+  // src/main/sync-service.ts
+  "ArcadeX n'a pas accès au dossier de synchro : autorise-le dans Réglages Système › Confidentialité et sécurité (Fichiers et dossiers), ou choisis un autre dossier.": "ArcadeX can’t access the sync folder: allow it in System Settings › Privacy & Security (Files and Folders), or choose another folder.",
+  "Dossier de synchro introuvable (déconnecté ou supprimé ?).": "Sync folder not found (disconnected or deleted?).",
+  "Le fichier de synchro vient d'une version plus récente d'ArcadeX : mets à jour cette appli.": "The sync file comes from a newer version of ArcadeX: update this app.",
+  "Fichier de synchro illisible : il n’a pas été modifié. Vérifie le dossier ou choisis-en un autre.": "Unreadable sync file: it wasn’t changed. Check the folder or choose another one.",
+  "La synchronisation a échoué. Réessaie.": "Sync failed. Try again.",
+  // src/main/discord-rpc.ts
+  "Sur {platformLabel} · via ArcadeX": "On {platformLabel} · via ArcadeX",
+  // src/main/library-service.ts
+  "Jeu introuvable : {id}": "Game not found: {id}",
+  "Jeu Steam introuvable": "Steam game not found",
+  "Bibliothèque Steam inconnue": "Unknown Steam library",
+  // src/main/saves.ts
+  "Le dossier de sauvegarde est vide : rien à copier.": "The save folder is empty: nothing to copy.",
+  "Identifiant de sauvegarde invalide.": "Invalid backup ID.",
+  "Aucun dossier de sauvegarde global configuré.": "No global backup folder set.",
+  "Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.": "Choose the game’s save folder first to restore.",
 } satisfies Record<string, string>;

@@ -1,3 +1,4 @@
+import { t } from '@shared/i18n';
 import { EventEmitter } from 'node:events';
 import type { AppUpdateState } from '@shared/types';
 
@@ -24,8 +25,8 @@ export interface UpdaterLike {
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
 }
 
-const CHECK_ERROR = 'Impossible de vérifier les mises à jour. Vérifie ta connexion.';
-const DOWNLOAD_ERROR = 'Le téléchargement de la mise à jour a échoué.';
+const checkError = () => t('Impossible de vérifier les mises à jour. Vérifie ta connexion.');
+const downloadError = () => t('Le téléchargement de la mise à jour a échoué.');
 const MAX_NOTES = 300;
 
 const BLOCK_TAG = /<\/?(?:p|div|br|hr|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|pre)\b[^>]*>/gi;
@@ -226,7 +227,7 @@ export class AppUpdateService extends EventEmitter {
     warn(e);
     const before = this.beforeCheck;
     if (before?.version) this.set(before);
-    else this.set({ status: 'error', error: CHECK_ERROR, failedAction: 'check' });
+    else this.set({ status: 'error', error: checkError(), failedAction: 'check' });
   }
 
   private failDownload(e: unknown): void {
@@ -235,7 +236,7 @@ export class AppUpdateService extends EventEmitter {
     const { version, notes } = this.current;
     // Mac : message précis (déplacer l'appli dans Applications, empreinte différente…).
     const precise = e instanceof Error && (e as { userFacing?: boolean }).userFacing === true ? e.message : null;
-    this.set({ status: 'error', version, notes, error: precise ?? DOWNLOAD_ERROR, failedAction: 'download' });
+    this.set({ status: 'error', version, notes, error: precise ?? downloadError(), failedAction: 'download' });
   }
 
   private set(next: Omit<AppUpdateState, 'currentVersion'>): void {

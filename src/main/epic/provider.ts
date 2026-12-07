@@ -3,9 +3,10 @@ import { HttpError } from '../http';
 import { epicArt, getCatalogItems, getLatestVersions, getPlaytime, listLibraryItems, type CatalogItem, type EpicLibraryItem } from './api';
 import { ensureFresh, type EpicSession } from './auth';
 import { readEpicInstalled, type EpicInstalled } from './manifests';
+import { t } from '@shared/i18n';
 
-const AUTH_ERROR: SourceError = { source: 'epic', code: 'auth', message: 'Reconnecte-toi à Epic pour voir toute ta bibliothèque.' };
-const NETWORK_ERROR: SourceError = { source: 'epic', code: 'network', message: 'Impossible de joindre Epic. Réessaie plus tard.' };
+const authError = (): SourceError => ({ source: 'epic', code: 'auth', message: t('Reconnecte-toi à Epic pour voir toute ta bibliothèque.') });
+const networkError = (): SourceError => ({ source: 'epic', code: 'network', message: t('Impossible de joindre Epic. Réessaie plus tard.') });
 const isAuthRefusal = (e: unknown) => e instanceof HttpError && [400, 401, 403].includes(e.status); // token endpoint only
 
 function updateFor(version: string, latest: string | undefined): UpdateState | null {
@@ -31,7 +32,7 @@ export async function loadEpicGames(
       s = fresh;
     } catch (e) {
       // Only a refused refresh means the stored login is lost.
-      if (isAuthRefusal(e)) { errors.push(AUTH_ERROR); s = null; } else errors.push(NETWORK_ERROR);
+      if (isAuthRefusal(e)) { errors.push(authError()); s = null; } else errors.push(networkError());
     }
     if (fresh) {
       try {
@@ -50,7 +51,7 @@ export async function loadEpicGames(
             failedNs.add(ns);
           }
         }
-        if (failedNs.size) errors.push({ source: 'epic', code: 'network', message: "Certains jeux Epic n'ont pas pu être chargés." });
+        if (failedNs.size) errors.push({ source: 'epic', code: 'network', message: t("Certains jeux Epic n'ont pas pu être chargés.") });
         const seen = new Set<string>();
         owned = [];
         for (const item of items) {
@@ -67,11 +68,11 @@ export async function loadEpicGames(
         latest = lv;
       } catch (e) {
         owned = null;
-        if (e instanceof HttpError && e.status === 401) { errors.push(AUTH_ERROR); s = null; } else errors.push(NETWORK_ERROR);
+        if (e instanceof HttpError && e.status === 401) { errors.push(authError()); s = null; } else errors.push(networkError());
       }
     }
   } else {
-    errors.push(AUTH_ERROR);
+    errors.push(authError());
   }
 
   const inst = new Map(installed.map((i) => [i.appName, i]));

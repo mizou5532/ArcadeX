@@ -3,6 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { platformName } from '@shared/platforms';
 import type { LiveSession, Platform } from '@shared/types';
+import { t } from '@shared/i18n';
 
 /**
  * N° 76 : client IPC Discord Rich Presence minimal, sans dépendance externe.
@@ -86,7 +87,7 @@ export function buildDiscordActivity(
   const platformLabel = platformName(game.platform);
   const activity: DiscordActivity = {
     details: game.title.slice(0, 128),
-    state: `Sur ${platformLabel} · via ArcadeX`,
+    state: t('Sur {platformLabel} · via ArcadeX', { platformLabel }),
   };
   const ms = Date.parse(startedAt);
   if (!Number.isNaN(ms)) {

@@ -1,3 +1,4 @@
+import { reviewLabel } from '@shared/reviews';
 import { formatBytes, formatLastPlayed, formatPlaytime } from '@shared/format';
 import { hasUpdate } from '@shared/library';
 import type { Game } from '@shared/types';
@@ -137,7 +138,7 @@ export function StatTiles({ game }: { game: Game }) {
             >
               {game.meta.steamReviews.score} %
             </span>
-            <span className="text-[13px] font-medium text-subtle">{game.meta.steamReviews.label}</span>
+            <span className="text-[13px] font-medium text-subtle">{reviewLabel(game.meta.steamReviews.label)}</span>
           </span>
         </div>
       )}

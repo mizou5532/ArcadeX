@@ -1,3 +1,4 @@
+import { getLanguage } from '@shared/i18n';
 import type { Game, GameMeta } from '@shared/types';
 import { HttpError } from './http';
 import type { IgdbClient } from './igdb/client';
@@ -6,6 +7,8 @@ const WEEK = 7 * 24 * 3600 * 1000;
 
 export function needsEnrichment(g: Game, now: Date = new Date()): boolean {
   if (!g.meta) return true;
+  // Données récupérées dans une autre langue (un cache sans langue est en français) : à refaire.
+  if ((g.meta.lang ?? 'fr') !== getLanguage()) return true;
   const t = Date.parse(g.meta.fetchedAt);
   return !Number.isFinite(t) || now.getTime() - t > WEEK;
 }
@@ -56,7 +59,7 @@ export async function enrichGame(
       if (ig) {
         const { art: igArt, ...igMeta } = ig;
         if (!meta) {
-          meta = { ...igMeta, fetchedAt: now.toISOString() };
+          meta = { ...igMeta, fetchedAt: now.toISOString(), lang: getLanguage() };
         } else {
           const m: GameMeta = { ...meta };
           m.description ??= igMeta.description;
@@ -76,7 +79,7 @@ export async function enrichGame(
       }
     }
     if (!meta) return g;
-    return { ...g, meta: { ...meta, fetchedAt: now.toISOString() }, art };
+    return { ...g, meta: { ...meta, fetchedAt: now.toISOString(), lang: getLanguage() }, art };
   } catch (e) {
     if (e instanceof HttpError) return g;
     throw e;

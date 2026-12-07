@@ -2,6 +2,7 @@ import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Game, GameSaveInfo, SaveBackupEntry } from '@shared/types';
+import { t } from '@shared/i18n';
 
 /**
  * N° 75 : sauvegarde et restauration des parties (backups horodatés).
@@ -382,14 +383,14 @@ export class SaveBackupService {
   async backup(game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>): Promise<GameSaveInfo> {
     const current = await this.getGameSaveInfo(game);
     if (!current.backupRoot) {
-      throw new Error('Choisis d’abord un dossier de sauvegarde global dans les Réglages.');
+      throw new Error(t('Choisis d’abord un dossier de sauvegarde global dans les Réglages.'));
     }
     if (!current.savePath || !current.sourceExists) {
-      throw new Error('Dossier de sauvegarde du jeu introuvable. Sélectionne-le manuellement.');
+      throw new Error(t('Dossier de sauvegarde du jeu introuvable. Sélectionne-le manuellement.'));
     }
     const stats = await dirStats(current.savePath);
     if (stats.fileCount === 0) {
-      throw new Error('Le dossier de sauvegarde est vide : rien à copier.');
+      throw new Error(t('Le dossier de sauvegarde est vide : rien à copier.'));
     }
     await this.createBackupInternal(game, current.backupRoot, current.savePath);
     return this.getGameSaveInfo(game);
@@ -397,16 +398,16 @@ export class SaveBackupService {
 
   async restore(game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>, backupId: string): Promise<GameSaveInfo> {
     if (!SAFE_BACKUP_ID_RE.test(backupId)) {
-      throw new Error('Identifiant de sauvegarde invalide.');
+      throw new Error(t('Identifiant de sauvegarde invalide.'));
     }
     const current = await this.getGameSaveInfo(game);
     if (!current.backupRoot) {
-      throw new Error('Aucun dossier de sauvegarde global configuré.');
+      throw new Error(t('Aucun dossier de sauvegarde global configuré.'));
     }
     const backupDir = path.join(current.backupRoot, sanitizeGameDir(game.id), backupId);
     const filesDir = path.join(backupDir, 'files');
     if (!(await isDir(filesDir))) {
-      throw new Error('Sauvegarde introuvable.');
+      throw new Error(t('Sauvegarde introuvable.'));
     }
     let metaSourcePath: string | undefined;
     try {
@@ -417,7 +418,7 @@ export class SaveBackupService {
     }
     const destination = current.savePath ?? metaSourcePath;
     if (!destination) {
-      throw new Error('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.');
+      throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
     }
     // Filet de sécurité : sauvegarde automatique de l'état actuel avant d'écraser.
     if (await isDir(destination)) {
@@ -437,11 +438,11 @@ export class SaveBackupService {
 
   async remove(game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>, backupId: string): Promise<GameSaveInfo> {
     if (!SAFE_BACKUP_ID_RE.test(backupId)) {
-      throw new Error('Identifiant de sauvegarde invalide.');
+      throw new Error(t('Identifiant de sauvegarde invalide.'));
     }
     const backupRoot = this.deps.getBackupRoot();
     if (!backupRoot) {
-      throw new Error('Aucun dossier de sauvegarde global configuré.');
+      throw new Error(t('Aucun dossier de sauvegarde global configuré.'));
     }
     const target = path.join(backupRoot, sanitizeGameDir(game.id), backupId);
     await rm(target, { recursive: true, force: true });

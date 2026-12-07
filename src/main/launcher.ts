@@ -3,6 +3,7 @@ import path from 'node:path';
 import { macSteamPath } from './steam/local';
 import { execFile } from 'node:child_process';
 import type { Game } from '@shared/types';
+import { t } from '@shared/i18n';
 
 export type LaunchAction = 'play' | 'install' | 'update' | 'uninstall';
 
@@ -20,7 +21,7 @@ export function launchUrl(g: Game, action: LaunchAction, opts: { steamUpdate?: '
     return opts.steamUpdate === 'downloads' ? STEAM_DOWNLOADS_URL : `steam://validate/${g.platformId}`;
   }
   if (action === 'uninstall') return 'com.epicgames.launcher://store/library';
-  if (!g.epic) throw new Error(`Identifiants Epic manquants pour ${g.id}`);
+  if (!g.epic) throw new Error(t('Identifiants Epic manquants pour {id}', { id: g.id }));
   const { namespace, catalogItemId, appName } = g.epic;
   const app = [namespace, catalogItemId, appName].map(encodeURIComponent).join('%3A');
   // Epic applies a pending update before launching ("Mettre à jour et jouer").

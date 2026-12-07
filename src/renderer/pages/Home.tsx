@@ -25,7 +25,7 @@ import { Hero } from '../components/Hero';
 import { RandomGameModal } from '../components/RandomGameModal';
 import { rarityOf, useAppearance, useReducedMotionPref } from '../appearance';
 import { useGameGrouping } from '../game-grouping';
-import { dateFormat, plural, t } from '@shared/i18n';
+import { dateFormat, getLanguage, plural, t } from '@shared/i18n';
 
 /** Au-delà, « Tout voir » ouvre la bibliothèque triée par note (n° 6). */
 const TOP_UNPLAYED_LIMIT = 15;
@@ -879,7 +879,7 @@ export default function Home() {
               type="button"
               onClick={() =>
                 void api
-                  .openExternalUrl('https://store.epicgames.com/fr/free-games')
+                  .openExternalUrl(`https://store.epicgames.com/${getLanguage() === 'en' ? 'en-US' : 'fr'}/free-games`)
                   .catch((e) => emitToast(actionErrorMessage(e)))
               }
               className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-soft hover:text-fg"

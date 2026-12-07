@@ -1,6 +1,9 @@
+import { reviewLabel } from '@shared/reviews';
+import { steamLanguage } from '../content-language';
 import type { Achievement, Dlc, Game, GameMeta, NewsItem, Price } from '@shared/types';
 import { isTechnicalCategory } from '@shared/library';
 import { fetchJson, HttpError, RateLimiter } from '../http';
+import { t } from '@shared/i18n';
 
 const API = 'https://api.steampowered.com';
 const STORE = 'https://store.steampowered.com/api/appdetails';
@@ -74,7 +77,7 @@ export async function getOwnedGames(apiKey: string, steamId: string): Promise<Ow
   return r.response.games.map((g) => {
     const out: OwnedGame = {
       appId: String(g.appid),
-      name: g.name ?? `App ${g.appid}`,
+      name: g.name ?? t('App {appid}', { appid: g.appid }),
       playtimeMinutes: g.playtime_forever ?? 0,
       lastPlayed: g.rtime_last_played ? iso(g.rtime_last_played) : null,
     };
@@ -89,8 +92,8 @@ export async function getAchievements(apiKey: string, steamId: string, appId: st
   type Global = { achievementpercentages?: { achievements?: { name: string; percent: number | string }[] } };
   try {
     const [player, schema, global] = await Promise.all([
-      fetchJson<Player>(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?${qs({ key: apiKey, steamid: steamId, appid: appId, l: 'french' })}`),
-      fetchJson<Schema>(`${API}/ISteamUserStats/GetSchemaForGame/v2/?${qs({ key: apiKey, appid: appId, l: 'french' })}`),
+      fetchJson<Player>(`${API}/ISteamUserStats/GetPlayerAchievements/v1/?${qs({ key: apiKey, steamid: steamId, appid: appId, l: steamLanguage() })}`),
+      fetchJson<Schema>(`${API}/ISteamUserStats/GetSchemaForGame/v2/?${qs({ key: apiKey, appid: appId, l: steamLanguage() })}`),
       fetchJson<Global>(`${API}/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?${qs({ gameid: appId })}`).catch(() => null),
     ]);
     const list = player.playerstats?.achievements;
@@ -135,22 +138,9 @@ export async function getNews(appId: string, count = 10): Promise<NewsItem[]> {
   });
 }
 
-const REVIEW_LABELS_FR: Record<string, string> = {
-  'overwhelmingly positive': 'Extrêmement positives',
-  'very positive': 'Très positives',
-  'mostly positive': 'Plutôt positives',
-  positive: 'Positives',
-  mixed: 'Variables',
-  'mostly negative': 'Plutôt négatives',
-  negative: 'Négatives',
-  'very negative': 'Très négatives',
-  'overwhelmingly negative': 'Extrêmement négatives',
-};
-
-/** N° 23 : traduit le libellé anglais des avis Steam en français. */
+/** N° 23 : libellé des avis Steam dans la langue de l'appli. */
 export function translateReviewDesc(desc: string): string {
-  const key = desc.trim().toLowerCase();
-  return REVIEW_LABELS_FR[key] ?? desc;
+  return reviewLabel(desc);
 }
 
 /** N° 23 : récupère le résumé des avis joueurs Steam (API publique, sans clé). */
@@ -187,7 +177,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     pc_requirements?: Requirements | unknown[]; mac_requirements?: Requirements | unknown[];
   } };
   const [r, reviews] = await Promise.all([
-    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: 'french', cc: STORE_COUNTRY })}`)),
+    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: steamLanguage(), cc: STORE_COUNTRY })}`)),
     getSteamReviews(appId).catch(() => null),
   ]);
   const e = r[appId];
@@ -286,7 +276,7 @@ export async function getPrices(
 /** DLC d'un jeu (nom, image, prix) depuis la boutique Steam. */
 export async function getDlcs(appId: string, fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url)): Promise<Dlc[]> {
   type R = { status?: number; dlc?: { id?: number; name?: string; header_image?: string; price_overview?: PriceOverview; is_free?: boolean; release_date?: { steam?: string } }[] };
-  const r = await fetch<R>(`https://store.steampowered.com/api/dlcforapp/?${qs({ appid: appId, cc: STORE_COUNTRY, l: 'french' })}`);
+  const r = await fetch<R>(`https://store.steampowered.com/api/dlcforapp/?${qs({ appid: appId, cc: STORE_COUNTRY, l: steamLanguage() })}`);
   if (r.status !== 1 || !Array.isArray(r.dlc)) return [];
   return r.dlc
     .filter((d) => typeof d.id === 'number' && typeof d.name === 'string')
@@ -324,7 +314,7 @@ export async function getStoreAssets(
   const ids = [...new Set(appIds.filter((id) => /^\d+$/.test(id)))];
   for (let i = 0; i < ids.length; i += ASSET_BATCH) {
     const batch = ids.slice(i, i + ASSET_BATCH);
-    const input = { ids: batch.map((appid) => ({ appid: Number(appid) })), context: { language: 'french', country_code: STORE_COUNTRY }, data_request: { include_assets: true } };
+    const input = { ids: batch.map((appid) => ({ appid: Number(appid) })), context: { language: steamLanguage(), country_code: STORE_COUNTRY }, data_request: { include_assets: true } };
     let r: StoreItems;
     try {
       r = await fetch<StoreItems>(`${API}/IStoreBrowseService/GetItems/v1?${qs({ input_json: JSON.stringify(input) })}`);

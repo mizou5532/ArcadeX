@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { access, mkdir, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { readLibraryFolders } from './local';
+import { t } from '@shared/i18n';
 
 /**
  * Installation d'un jeu Steam depuis ArcadeX, sans la fenêtre d'installation de Steam.
@@ -89,7 +90,7 @@ export async function writeInstallManifest(
   appId: string,
   name: string,
 ): Promise<string> {
-  if (!/^\d+$/.test(appId)) throw new Error('Jeu Steam invalide');
+  if (!/^\d+$/.test(appId)) throw new Error(t('Jeu Steam invalide'));
   for (const lib of libraries) {
     const exists = await access(path.join(lib, 'steamapps', `appmanifest_${appId}.acf`)).then(
       () => true,

@@ -1,3 +1,4 @@
+import { epicLocale } from '../content-language';
 import type { Game } from '@shared/types';
 import { fetchJson } from '../http';
 import type { EpicSession } from './auth';
@@ -51,7 +52,7 @@ export async function getCatalogItems(s: EpicSession, namespace: string, ids: st
     for (const id of chunk) q.append('id', id);
     q.set('includeMainGameDetails', 'true');
     q.set('country', 'FR');
-    q.set('locale', 'fr');
+    q.set('locale', epicLocale());
     const res = await fetchJson<Record<string, CatalogItem>>(
       `${CATALOG}/${encodeURIComponent(namespace)}/bulk/items?${q}`,
       auth(s),

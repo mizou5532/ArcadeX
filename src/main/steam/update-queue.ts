@@ -1,6 +1,7 @@
 import type { DownloadMonitorState, DownloadSpeedSample, UpdatePhase, UpdateState } from '@shared/types';
 import type { CefDownloadItem, CefDownloadOverview, CefDownloadsSnapshot, SteamCefBridgeLike } from './cef-bridge';
 import { parseContentLogLine } from './content-log';
+import { t } from '@shared/i18n';
 
 /**
  * Suivi et contrôle des mises à jour et installations Steam (double moteur).
@@ -132,10 +133,10 @@ const ACTIVE: ReadonlySet<UpdatePhase> = new Set<UpdatePhase>(['verifying', 'pre
 function formatSteamError(raw: string): string {
   const s = raw.trim();
   if (/disk\s*full|not enough disk/i.test(s)) return 'Espace disque insuffisant';
-  if (/no connection|network|connection/i.test(s)) return 'Connexion à Steam interrompue';
-  if (/disk\s*write|write\s*error|missing file privileges/i.test(s)) return 'Erreur d’écriture sur le disque';
-  if (/corrupt/i.test(s)) return 'Fichiers corrompus détectés';
-  if (/content servers unreachable/i.test(s)) return 'Serveurs de contenu Steam injoignables';
+  if (/no connection|network|connection/i.test(s)) return t('Connexion à Steam interrompue');
+  if (/disk\s*write|write\s*error|missing file privileges/i.test(s)) return t('Erreur d’écriture sur le disque');
+  if (/corrupt/i.test(s)) return t('Fichiers corrompus détectés');
+  if (/content servers unreachable/i.test(s)) return t('Serveurs de contenu Steam injoignables');
   return s || 'Erreur Steam';
 }
 
@@ -1191,10 +1192,10 @@ export class SteamUpdateQueue {
   }
 
   /** Fin éventuelle (manifeste à jour, réessai `validate`, erreur ou abandon). true si le jeu n'est plus suivi ici. */
-  private async checkEnd(c: Tracked, t: number): Promise<boolean> {
-    const quiet = t - c.lastActivity;
-    if (quiet >= QUIET_CHECK_MS && (c.lastUpToDateCheck === undefined || t - c.lastUpToDateCheck >= UP_TO_DATE_EVERY_MS)) {
-      c.lastUpToDateCheck = t;
+  private async checkEnd(c: Tracked, now: number): Promise<boolean> {
+    const quiet = now - c.lastActivity;
+    if (quiet >= QUIET_CHECK_MS && (c.lastUpToDateCheck === undefined || now - c.lastUpToDateCheck >= UP_TO_DATE_EVERY_MS)) {
+      c.lastUpToDateCheck = now;
       if (await this.deps.isUpToDate(c.appId).catch(() => false)) {
         await this.end(c, true);
         return true;
@@ -1211,13 +1212,13 @@ export class SteamUpdateQueue {
         c.retries += 1;
         c.how = 'validate';
         c.grace = RETRY_MS;
-        c.lastActivity = t;
+        c.lastActivity = now;
         this.setPhase(c, 'verifying');
         this.emitTracked(c);
         await this.deps.trigger(c.appId, 'validate').catch(() => undefined);
         return true;
       }
-      await this.end(c, false, "Steam n'a pas démarré la mise à jour");
+      await this.end(c, false, t("Steam n'a pas démarré la mise à jour"));
       return true;
     }
 

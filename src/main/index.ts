@@ -5,7 +5,7 @@ import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'no
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
-import { DEFAULT_LANGUAGE, setLanguage } from '@shared/i18n';
+import { DEFAULT_LANGUAGE, getLanguage, onLanguageChange, setLanguage, t } from '@shared/i18n';
 import { isStorePlatform } from '@shared/platforms';
 import { CustomArtFiles } from './custom-art';
 import { existsSync } from 'node:fs';
@@ -549,20 +549,22 @@ else app.whenReady().then(async () => {
   }
   const extraArgs = app.isPackaged ? [] : [app.getAppPath()];
   let systemKey = '';
+  let menuGames: Game[] = [];
   const updateSystemMenus = (games: Game[]) => {
+    menuGames = games;
     const recent = recentPlayable(games);
-    const key = recent.map((g) => `${g.id}|${g.title}`).join('\n');
+    const key = getLanguage() + '\n' + recent.map((g) => `${g.id}|${g.title}`).join('\n');
     if (key === systemKey) return;
     systemKey = key;
     if (tray) {
       tray.setContextMenu(
         Menu.buildFromTemplate([
-          { label: 'Ouvrir ArcadeX', click: showMainWindow },
-          { label: 'Mode salon (plein écran)', click: enterSalonMode },
+          { label: t('Ouvrir ArcadeX'), click: showMainWindow },
+          { label: t('Mode salon (plein écran)'), click: enterSalonMode },
           { type: 'separator' },
-          ...(recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }]),
+          ...(recent.length ? recent.map((g) => ({ label: t('Jouer à {title}', { title: g.title }).slice(0, 60), click: () => void play(g.id) })) : [{ label: t('Aucun jeu récent'), enabled: false }]),
           { type: 'separator' },
-          { label: 'Quitter', click: () => app.quit() },
+          { label: t('Quitter'), click: () => app.quit() },
         ]),
       );
     }
@@ -571,7 +573,7 @@ else app.whenReady().then(async () => {
       try {
         app.dock.setMenu(
           Menu.buildFromTemplate(
-            recent.length ? recent.map((g) => ({ label: `Jouer à ${g.title}`.slice(0, 60), click: () => void play(g.id) })) : [{ label: 'Aucun jeu récent', enabled: false }],
+            recent.length ? recent.map((g) => ({ label: t('Jouer à {title}', { title: g.title }).slice(0, 60), click: () => void play(g.id) })) : [{ label: t('Aucun jeu récent'), enabled: false }],
           ),
         );
       } catch {
@@ -586,6 +588,8 @@ else app.whenReady().then(async () => {
       }
     }
   };
+  // Menus de la zone de notification, du Dock et liste de raccourcis : refaits dans la nouvelle langue.
+  onLanguageChange(() => updateSystemMenus(menuGames));
   // Notification Windows quand la mise à jour d'un jeu se termine + retour au Mode salon après un jeu.
   let lastGames: Game[] | null = null;
   let wasInGame = false;
@@ -605,7 +609,7 @@ else app.whenReady().then(async () => {
     }
     if (lastGames && systemPrefs.get().notifications && Notification.isSupported()) {
       for (const g of finishedUpdates(lastGames, s.games).slice(0, 3)) {
-        const n = new Notification({ title: 'Mise à jour terminée', body: `${g.title} est prêt à jouer.` });
+        const n = new Notification({ title: t('Mise à jour terminée'), body: t('{title} est prêt à jouer.', { title: g.title }) });
         n.on('click', showMainWindow);
         n.show();
       }
@@ -624,7 +628,7 @@ else app.whenReady().then(async () => {
           .isSunshineSessionActive()
           .then((active) => {
             if (active && !wasSunshineSessionActive) {
-              diagnostics.recordEvent('salon', 'Session Moonlight détectée → bascule automatique en Mode salon');
+              diagnostics.recordEvent('salon', t('Session Moonlight détectée → bascule automatique en Mode salon'));
               enterSalonMode();
             }
             wasSunshineSessionActive = active;

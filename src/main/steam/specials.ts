@@ -1,3 +1,4 @@
+import { steamLanguage } from '../content-language';
 import type { SteamSpecialDeal } from '@shared/types';
 import { fetchJson } from '../http';
 
@@ -7,7 +8,7 @@ import { fetchJson } from '../http';
  * (rafraîchie au lancement seulement).
  */
 
-const SPECIALS_URL = 'https://store.steampowered.com/api/featuredcategories?cc=CA&l=french';
+const specialsUrl = () => `https://store.steampowered.com/api/featuredcategories?cc=CA&l=${steamLanguage()}`;
 const CACHE_TTL_MS = 6 * 60 * 60_000;
 
 interface RawSpecialItem {
@@ -72,7 +73,7 @@ export async function getSteamSpecials(
 ): Promise<SteamSpecialDeal[]> {
   if (cached && nowMs - cached.at < CACHE_TTL_MS) return cached.deals;
   try {
-    const raw = await fetchFn<RawFeaturedCategories>(SPECIALS_URL);
+    const raw = await fetchFn<RawFeaturedCategories>(specialsUrl());
     const deals = parseSteamSpecials(raw);
     cached = { at: nowMs, deals };
     return deals;

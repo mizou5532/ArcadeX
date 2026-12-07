@@ -4,6 +4,7 @@ import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 import { randomUUID } from 'node:crypto';
 import { flattenUserData, LATE_KINDS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
+import { t } from '@shared/i18n';
 
 /**
  * Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6) : fichier
@@ -129,8 +130,8 @@ export class SyncService extends EventEmitter {
     this.set({ ...prev, status: 'syncing', folder });
     try {
       const fs = await this.deps.folderStatus(folder);
-      if (fs === 'denied') throw new SyncError("ArcadeX n'a pas accès au dossier de synchro : autorise-le dans Réglages Système › Confidentialité et sécurité (Fichiers et dossiers), ou choisis un autre dossier.");
-      if (fs === 'missing') throw new SyncError('Dossier de synchro introuvable (déconnecté ou supprimé ?).');
+      if (fs === 'denied') throw new SyncError(t("ArcadeX n'a pas accès au dossier de synchro : autorise-le dans Réglages Système › Confidentialité et sécurité (Fichiers et dossiers), ou choisis un autre dossier."));
+      if (fs === 'missing') throw new SyncError(t('Dossier de synchro introuvable (déconnecté ou supprimé ?).'));
       const file = path.join(folder, SYNC_FILE);
       const raw = await this.deps.readFile(file);
       let remote: SyncFile | null = null;
@@ -142,8 +143,8 @@ export class SyncService extends EventEmitter {
           json = null;
         }
         const parsed = parseSyncFile(json);
-        if (parsed === 'future') throw new SyncError("Le fichier de synchro vient d'une version plus récente d'ArcadeX : mets à jour cette appli.");
-        if (!parsed) throw new SyncError('Fichier de synchro illisible : il n’a pas été modifié. Vérifie le dossier ou choisis-en un autre.');
+        if (parsed === 'future') throw new SyncError(t("Le fichier de synchro vient d'une version plus récente d'ArcadeX : mets à jour cette appli."));
+        if (!parsed) throw new SyncError(t('Fichier de synchro illisible : il n’a pas été modifié. Vérifie le dossier ou choisis-en un autre.'));
         remote = parsed;
       }
 
@@ -182,7 +183,7 @@ export class SyncService extends EventEmitter {
       await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}) });
       this.set({ status: 'ok', folder, lastSyncAt: new Date(this.now()).toISOString(), ...(remote ? { otherDevice: remote.device } : {}) });
     } catch (e) {
-      const message = e instanceof SyncError ? e.message : 'La synchronisation a échoué. Réessaie.';
+      const message = e instanceof SyncError ? e.message : t('La synchronisation a échoué. Réessaie.');
       this.set({ status: 'error', folder, error: message, ...(prev.lastSyncAt ? { lastSyncAt: prev.lastSyncAt } : {}) });
     }
     return this.snapshot();

@@ -4,12 +4,13 @@ import { getOwnedGames, getStoreAssets, steamArt, type OwnedGame } from './api';
 import { readInstalledSteamApps, type InstalledSteamApp } from './local';
 import { readInstalledWorkshopCounts } from './workshop';
 import { isSteamTool } from './tools';
+import { t } from '@shared/i18n';
 
 function toError(e: unknown): SourceError {
   if (e instanceof HttpError && (e.status === 401 || e.status === 403)) {
-    return { source: 'steam', code: 'bad-key', message: 'Clé API Steam refusée : vérifie ta clé dans les réglages.' };
+    return { source: 'steam', code: 'bad-key', message: t('Clé API Steam refusée : vérifie ta clé dans les réglages.') };
   }
-  return { source: 'steam', code: 'network', message: 'Impossible de joindre Steam. Réessaie plus tard.' };
+  return { source: 'steam', code: 'network', message: t('Impossible de joindre Steam. Réessaie plus tard.') };
 }
 
 export async function loadSteamGames(
@@ -23,7 +24,7 @@ export async function loadSteamGames(
     try {
       const r = await getOwnedGames(cfg.apiKey, cfg.steamId);
       if (r === 'private') {
-        errors.push({ source: 'steam', code: 'private-profile', message: 'Ton profil Steam est privé : passe « Détails du jeu » en public pour voir tes jeux.' });
+        errors.push({ source: 'steam', code: 'private-profile', message: t('Ton profil Steam est privé : passe « Détails du jeu » en public pour voir tes jeux.') });
       } else owned = r;
     } catch (e) {
       errors.push(toError(e));

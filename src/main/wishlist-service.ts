@@ -1,3 +1,4 @@
+import { steamLanguage } from './content-language';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { demoWishlistSnapshot } from '@shared/demo-wishlist';
@@ -5,6 +6,7 @@ import type { Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistS
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
 import { getPrices, getStoreAssets, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
+import { t } from '@shared/i18n';
 
 /**
  * N° 72 : service de wishlist unifiée Steam + Epic.
@@ -233,7 +235,7 @@ export class WishlistService {
         try {
           const input = JSON.stringify({
             ids: batch.map((id) => ({ appid: Number(id) })),
-            context: { language: 'french', country_code: STORE_COUNTRY },
+            context: { language: steamLanguage(), country_code: STORE_COUNTRY },
             data_request: { include_basic_info: true },
           });
           type StoreRes = { response?: { store_items?: { appid?: number; name?: string }[] } };
@@ -251,7 +253,7 @@ export class WishlistService {
     if (steamEntries.length > 0) {
       const steamItems: WishlistItem[] = steamEntries.map((e) => {
         const prev = existingById.get(e.appId);
-        const title = titles.get(e.appId) ?? prev?.title ?? `Jeu Steam #${e.appId}`;
+        const title = titles.get(e.appId) ?? prev?.title ?? t('Jeu Steam #{appId}', { appId: e.appId });
         const item: WishlistItem = {
           id: `steam:${e.appId}`,
           title,

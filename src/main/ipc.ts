@@ -1,5 +1,5 @@
 import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
-import { isLanguage, setLanguage } from '@shared/i18n';
+import { isLanguage, setLanguage, t } from '@shared/i18n';
 import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
@@ -58,7 +58,7 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
       parent: parent ?? undefined,
       modal: parent !== null,
       autoHideMenuBar: true,
-      title: 'Connexion à Epic Games',
+      title: t('Connexion à Epic Games'),
       backgroundColor: '#121212',
       webPreferences: { partition: 'epic-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
@@ -85,7 +85,7 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
     };
     win.webContents.on('did-finish-load', () => void check());
     win.on('closed', () => {
-      if (!done) reject(new Error('Connexion annulée'));
+      if (!done) reject(new Error(t('Connexion annulée')));
       done = true;
     });
     void win.loadURL(EPIC_LOGIN_URL);
@@ -172,7 +172,7 @@ export function registerIpc(
         !u.startsWith('https://moonlight-stream.org/') &&
         !u.startsWith('https://localhost:47990')
       ) {
-        throw new Error('Lien non autorisé');
+        throw new Error(t('Lien non autorisé'));
       }
       await shell.openExternal(u);
     },
@@ -207,7 +207,7 @@ export function registerIpc(
       if (game.platform === 'epic' && system?.get().epicUpdateMode === 'steammm' && service.canUpdateEpic) {
         void service.updateEpic(gid).catch((e: unknown) => {
           if (e instanceof Error && e.message === 'cancelled') return;
-          send('steammm:toast', `La mise à jour de ${game.title} par ArcadeX a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).`);
+          send('steammm:toast', t('La mise à jour de {title} par ArcadeX a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).', { title: game.title }));
         });
         return;
       }
@@ -253,7 +253,7 @@ export function registerIpc(
     setStoreEnabled: async (platform, enabled) => {
       if (!isStorePlatform(platform) || typeof enabled !== 'boolean') throw new Error('Argument invalide');
       await notDemo();
-      if (!system) throw new Error('Non pris en charge');
+      if (!system) throw new Error(t('Non pris en charge'));
       await system.update({ stores: { [platform]: enabled } });
       await service.refreshAfterSettingsChange();
       return service.storeStatus();
@@ -263,12 +263,12 @@ export function registerIpc(
       if (!stores) return null;
       const win = getWindow();
       const opts: OpenDialogOptions = {
-        title: 'Ajouter un jeu',
+        title: t('Ajouter un jeu'),
         properties: ['openFile'],
         filters:
           stores.platform === 'darwin'
             ? [{ name: 'Applications', extensions: ['app'] }]
-            : [{ name: 'Programmes et raccourcis', extensions: ['exe', 'lnk', 'url'] }],
+            : [{ name: t('Programmes et raccourcis'), extensions: ['exe', 'lnk', 'url'] }],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       const file = r.canceled ? undefined : r.filePaths[0];
@@ -281,7 +281,7 @@ export function registerIpc(
       if (typeof input !== 'object' || input === null) throw new Error('Argument invalide');
       const { title, path: file } = input as unknown as Record<string, unknown>;
       await notDemo();
-      if (!stores) throw new Error('Non pris en charge');
+      if (!stores) throw new Error(t('Non pris en charge'));
       // Seul un fichier choisi par l'utilisateur dans la boîte de dialogue (déjà vérifié) peut devenir un jeu.
       if (typeof file !== 'string' || !chosenFiles.has(file)) throw new Error('manual-path-refused');
       // Raccourci Windows : son programme sert au suivi du temps de jeu (jamais à le lancer).
@@ -300,13 +300,13 @@ export function registerIpc(
       const gid = str(id);
       if (!MANUAL_ID.test(gid)) throw new Error('Argument invalide');
       await notDemo();
-      if (!stores) throw new Error('Non pris en charge');
+      if (!stores) throw new Error(t('Non pris en charge'));
       await stores.manual.remove(gid);
       await service.refreshAfterSettingsChange();
     },
     openFolder: async (id) => {
       const game = await service.game(str(id));
-      if (!game.installPath) throw new Error("Ce jeu n'est pas installé.");
+      if (!game.installPath) throw new Error(t("Ce jeu n'est pas installé."));
       const err = await shell.openPath(game.installPath);
       if (err) throw new Error(err);
     },
@@ -382,7 +382,7 @@ export function registerIpc(
       if (!system) return null;
       const win = getWindow();
       const opts = {
-        title: 'Dossier de sauvegarde des parties (disque local, cloud ou serveur maison)',
+        title: t('Dossier de sauvegarde des parties (disque local, cloud ou serveur maison)'),
         properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
@@ -401,7 +401,7 @@ export function registerIpc(
       const game = await service.game(gid);
       const win = getWindow();
       const opts = {
-        title: `Dossier de sauvegarde de ${game.title}`,
+        title: t('Dossier de sauvegarde de {title}', { title: game.title }),
         properties: ['openDirectory'] as ('openDirectory')[],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
@@ -417,25 +417,25 @@ export function registerIpc(
       return saves.getGameSaveInfo(game);
     },
     backupGameSaves: async (id) => {
-      if (!saves) throw new Error('Non pris en charge');
+      if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
       return saves.backup(game);
     },
     restoreGameSaves: async (id, backupId) => {
-      if (!saves) throw new Error('Non pris en charge');
+      if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
       return saves.restore(game, str(backupId));
     },
     deleteGameSaveBackup: async (id, backupId) => {
-      if (!saves) throw new Error('Non pris en charge');
+      if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
       return saves.remove(game, str(backupId));
     },
     openGameSaveFolder: async (id) => {
-      if (!saves) throw new Error('Non pris en charge');
+      if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
       const info = await saves.getGameSaveInfo(game);
-      if (!info.savePath || !info.sourceExists) throw new Error('Dossier de sauvegarde introuvable.');
+      if (!info.savePath || !info.sourceExists) throw new Error(t('Dossier de sauvegarde introuvable.'));
       const err = await shell.openPath(info.savePath);
       if (err) throw new Error(err);
     },
@@ -461,7 +461,7 @@ export function registerIpc(
       epicUpdaterAvailable: service.canUpdateEpic,
     }),
     setSystemPrefs: async (patch) => {
-      if (!system) throw new Error('Non pris en charge');
+      if (!system) throw new Error(t('Non pris en charge'));
       if (typeof patch !== 'object' || patch === null) throw new Error('Argument invalide');
       const p = patch as Record<string, unknown>;
       const clean: Partial<Omit<SystemPrefs, 'supported'>> = {};
@@ -495,7 +495,7 @@ export function registerIpc(
     chooseSyncFolder: async (): Promise<SyncState | null> => {
       if (!sync) return null;
       const win = getWindow();
-      const opts = { title: 'Dossier de synchronisation (OneDrive, iCloud Drive, Dropbox…)', properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
+      const opts = { title: t('Dossier de synchronisation (OneDrive, iCloud Drive, Dropbox…)'), properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       if (r.canceled || !r.filePaths[0]) return null;
       return sync.setFolder(r.filePaths[0]);

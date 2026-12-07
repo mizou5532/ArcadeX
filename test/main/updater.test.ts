@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { setLanguage } from '../../src/shared/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppUpdateState } from '@shared/types';
 import { AppUpdateService, packagedUpdater, releaseNotesText, type UpdateInfoLike, type UpdaterLike } from '../../src/main/updater';
@@ -266,5 +267,22 @@ describe('releaseNotesText', () => {
     expect(releaseNotesText('### Nouveautés\n\n- **Steam** en `arrière-plan`\n- Epic')).toBe('Nouveautés : • Steam en arrière-plan • Epic');
     expect(releaseNotesText(null)).toBeUndefined();
     expect(releaseNotesText('  <p> </p> ')).toBeUndefined();
+  });
+});
+
+describe('UpdaterService — langue', () => {
+  it("donne l'erreur de vérification en anglais quand l'appli est en anglais", async () => {
+    setLanguage('en');
+    try {
+      const { fake, service } = setup();
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      fake.checkForUpdates.mockImplementation(async () => {
+        throw new Error('net::ERR_INTERNET_DISCONNECTED');
+      });
+      const state = await service.check();
+      expect(state.error).toBe('Couldn’t check for updates. Check your connection.');
+    } finally {
+      setLanguage('fr');
+    }
   });
 });
