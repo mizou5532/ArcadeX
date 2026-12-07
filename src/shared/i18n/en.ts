@@ -1856,4 +1856,20 @@ export const en = {
   "Connexion Xbox refusée. Réessaie.": "Xbox sign-in was refused. Try again.",
   // src/main/riot/service.ts
   "Infos Valorant indisponibles pour le moment (ouvre Valorant une fois, puis réessaie).": "Valorant info is unavailable right now (open Valorant once, then try again).",
+  // src/renderer/components/PlatformAccountsCard.tsx
+  "Mis à jour à l’instant": "Updated just now",
+  "Mis à jour il y a {min} min": "Updated {min} min ago",
+  "Mis à jour il y a {h} h": "Updated {h} h ago",
+  "Mis à jour il y a {d} j": "Updated {d} d ago",
+  "Se connecter à Xbox": "Sign in to Xbox",
+  "Connexion Xbox pas encore activée dans cette version": "Xbox sign-in isn’t enabled in this version yet",
+  "Connecte ton compte Microsoft : tous tes jeux Xbox, tes heures, ton Gamerscore et tes amis.": "Connect your Microsoft account: all your Xbox games, your hours, your Gamerscore and your friends.",
+  "Connecté en tant que {gamertag}": "Signed in as {gamertag}",
+  "Lire mes infos Riot": "Read my Riot info",
+  "Lecture Riot coupée : aucune requête.": "Riot reading is off: no requests.",
+  "Riot Client ouvert — connecté en tant que {riotId}": "Riot Client open — signed in as {riotId}",
+  "Riot Client ne répond pas.": "The Riot Client isn’t responding.",
+  "Ouvre le Riot Client pour mettre à jour tes infos Riot": "Open the Riot Client to update your Riot info",
+  "Comptes Xbox et Riot": "Xbox and Riot accounts",
+  "Tes heures, tes jeux et ce que font tes amis. Rien n’est publié : ArcadeX lit seulement.": "Your hours, your games and what your friends are up to. Nothing is posted: ArcadeX only reads.",
 } satisfies Record<string, string>;
