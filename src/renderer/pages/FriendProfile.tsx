@@ -77,9 +77,9 @@ function statusPill(p: FriendPresence): { text: string; cls: string } {
     case 'busy':
       return { text: t('Occupé'), cls: 'bg-accent/15 text-accent' };
     case 'away':
-      return { text: 'Absent', cls: 'bg-accent/15 text-accent' };
+      return { text: t('Absent'), cls: 'bg-accent/15 text-accent' };
     default:
-      return { text: ['Hors ligne', formatSeenAgo(p.lastSeen, now)].filter(Boolean).join(' · '), cls: 'bg-fg/10 text-soft' };
+      return { text: [t('Hors ligne'), formatSeenAgo(p.lastSeen, now)].filter(Boolean).join(' · '), cls: 'bg-fg/10 text-soft' };
   }
 }
 

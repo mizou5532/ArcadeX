@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Game, LaunchCommand } from '@shared/types';
 import { exeCommand, storeGame } from './game';
+import { t } from '@shared/i18n';
 
 /**
  * Jeux ajoutés à la main (`manual-games.json`, propre à cet ordinateur, non synchronisé) :
@@ -115,7 +116,7 @@ export class ManualGamesStore {
       do id = `manual:${randomBytes(6).toString('hex')}`;
       while (list.some((g) => g.id === id));
       const target = cleanTarget(input.target, this.platform);
-      const game: ManualGame = { id, title: cleanTitle(input.title) || titleFromPath(file) || 'Jeu', path: file, ...(target ? { target } : {}), addedAt: now.toISOString() };
+      const game: ManualGame = { id, title: cleanTitle(input.title) || titleFromPath(file) || t('Jeu'), path: file, ...(target ? { target } : {}), addedAt: now.toISOString() };
       return { list: [...list, game], result: { ...game } };
     });
   }

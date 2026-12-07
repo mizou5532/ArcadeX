@@ -1763,4 +1763,68 @@ export const en = {
   // src/renderer/pages/Settings.tsx
   "Surnoms d’amis Steam importés : {n}": "Steam friend nicknames imported: {n}",
   "Sert aussi à importer les surnoms que tu donnes à tes amis dans Steam.": "Also imports the nicknames you give your friends in Steam.",
+  // src/renderer/components/GameCover.tsx
+  "Windows seulement": "Windows only",
+  "Installation…": "Installing…",
+  // src/renderer/components/DetailLayoutEditor.tsx
+  "Colonne principale": "Main column",
+  // src/renderer/components/DiagnosticModal.tsx
+  "Lag / saccades": "Lag / stutter",
+  "Image / audio": "Picture / audio",
+  // src/renderer/pages/GameDetail.tsx
+  "Bande-annonce": "Trailer",
+  // src/shared/friend-links.ts
+  "Pseudo Epic": "Epic display name",
+  "ex. {example}": "e.g. {example}",
+  "Pseudo#TAG": "Name#TAG",
+  "Pseudo#1234": "Name#1234",
+  "Pseudo Ubisoft": "Ubisoft username",
+  "Pseudo GOG": "GOG username",
+  "Pseudo Rockstar": "Rockstar username",
+  // src/renderer/pages/FriendProfile.tsx
+  "Absent": "Away",
+  "Hors ligne": "Offline",
+  // src/renderer/appearance.ts
+  "Cartes holo": "Holo cards",
+  // src/shared/insights.ts
+  "Centurion": "Centurion",
+  "Marathonien": "Marathoner",
+  "Collectionneur": "Collector",
+  "Finisseur": "Finisher",
+  "Perfectionniste": "Perfectionist",
+  "Insomniaque": "Insomniac",
+  "Explorateur": "Explorer",
+  "Chroniqueur": "Chronicler",
+  "Conservateur": "Curator",
+  // src/shared/friend-links.ts
+  "Ami": "Friend",
+  // src/shared/steam-sales.ts
+  "Soldes d'automne Steam": "Steam Autumn Sale",
+  "Soldes d'hiver Steam": "Steam Winter Sale",
+  // src/shared/friend-profile.ts
+  "Quelques points communs": "Some things in common",
+  // src/shared/game-groups.ts
+  "Originale": "Original",
+  // src/shared/library.ts
+  "Autres": "Other",
+  // src/renderer/components/GameTimeToBeat.tsx
+  "Histoire": "Story",
+  "Histoire + extras": "Story + extras",
+  // src/renderer/components/StatsInsights.tsx
+  "Sessions": "Sessions",
+  // src/renderer/components/SalonHud.tsx
+  "Stream actif": "Stream active",
+  "Sunshine absent": "Sunshine missing",
+  // src/renderer/components/BrumeSidebar.tsx
+  "Mon profil": "My profile",
+  // src/renderer/components/FriendAccounts.tsx
+  "Copie impossible": "Couldn’t copy",
+  // src/renderer/pages/Library.tsx
+  "Avis Steam": "Steam reviews",
+  // src/renderer/pages/Settings.tsx
+  "Profil Steam introuvable": "Steam profile not found",
+  // src/renderer/bridge.ts
+  "Avant restauration": "Before restore",
+  // src/main/steam/update-queue.ts
+  "Espace disque insuffisant": "Not enough disk space",
 } satisfies Record<string, string>;

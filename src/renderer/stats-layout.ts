@@ -26,7 +26,7 @@ export const STATS_BLOCKS: StatsBlockInfo[] = [
   { id: 'backlog', get label() { return t('Backlog'); }, wide: false },
   { id: 'money', get label() { return t('Argent'); }, wide: false },
   { id: 'fun', get label() { return t('Stats loufoques'); }, wide: true },
-  { id: 'badges', label: 'Badges ArcadeX', wide: true },
+  { id: 'badges', get label() { return t('Badges ArcadeX'); }, wide: true },
   { id: 'scatter', get label() { return t('Note critique vs temps de jeu'); }, wide: true },
   { id: 'storage', get label() { return t('Stockage'); }, wide: true },
 ];

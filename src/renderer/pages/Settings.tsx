@@ -186,7 +186,7 @@ export default function Settings() {
     } catch (err) {
       const m = errMsg(err);
       if (m.includes('bad-key')) setSteamKeyErr(t('Clé API refusée par Steam'));
-      else if (m.includes('profile-not-found')) setSteamProfileErr('Profil Steam introuvable');
+      else if (m.includes('profile-not-found')) setSteamProfileErr(t('Profil Steam introuvable'));
       else if (m.includes('network')) setSteamGeneralErr(t('Impossible de joindre Steam. Vérifie ta connexion.'));
       else setSteamGeneralErr(m);
     } finally {

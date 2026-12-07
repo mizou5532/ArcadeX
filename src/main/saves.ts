@@ -424,7 +424,7 @@ export class SaveBackupService {
     if (await isDir(destination)) {
       const existing = await dirStats(destination);
       if (existing.fileCount > 0) {
-        await this.createBackupInternal(game, current.backupRoot, destination, 'Avant restauration');
+        await this.createBackupInternal(game, current.backupRoot, destination, t('Avant restauration'));
       }
       // Nettoie les fichiers existants pour éviter les conflits entre anciennes et nouvelles sauvegardes.
       const entries = await readdir(destination);

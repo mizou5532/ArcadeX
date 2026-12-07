@@ -27,7 +27,7 @@ export const THEMES: ThemeInfo[] = [
   { id: 'clair', get label() { return t('Clair'); }, get description() { return t('Fond clair pour jouer en journée'); } },
   { id: 'arcade', get label() { return t('Néon Arcade'); }, get description() { return t('Années 80 : sol quadrillé, néons rose et cyan'); }, immersive: true },
   { id: 'terminal', get label() { return t('Terminal rétro'); }, get description() { return t('Vert phosphore, écran cathodique, liste en texte'); }, immersive: true },
-  { id: 'holo', label: 'Cartes holo', get description() { return t('Tes jeux en cartes à collectionner, rareté et reflets'); }, immersive: true },
+  { id: 'holo', get label() { return t('Cartes holo'); }, get description() { return t('Tes jeux en cartes à collectionner, rareté et reflets'); }, immersive: true },
   { id: 'brume', get label() { return t('Brume du Matin'); }, get description() { return t('Nordique clair et zen, colonne douce à gauche'); }, immersive: true },
 ];
 

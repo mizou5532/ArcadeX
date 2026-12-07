@@ -40,7 +40,7 @@ export function copyId(id: string): void {
   void Promise.resolve()
     .then(() => navigator.clipboard.writeText(id))
     .then(() => emitToast(t('Identifiant copié')))
-    .catch(() => emitToast('Copie impossible'));
+    .catch(() => emitToast(t('Copie impossible')));
 }
 
 function PlatformTile({ platform }: { platform: Platform }) {
@@ -356,7 +356,7 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
         <p className={MUTED}>{t('Ajoute ses pseudos des autres plateformes pour les retrouver ici et voir où jouer ensemble.')}</p>
       )}
       {steam && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col items-start gap-1.5">
           <p className={MUTED}>{t('Le nom que tu lui donnes ici remplace son surnom Steam dans ArcadeX.')}</p>
           <RenameButton
             current={person?.name ?? steam.name}

@@ -22,14 +22,14 @@ export function isFriendPlatform(v: unknown): v is FriendAccountPlatform {
 
 const RULES: Record<FriendAccountPlatform, { label: string; placeholder: string; hint: string }> = {
   steam: { get label() { return t('Compte Steam'); }, placeholder: '', get hint() { return t('Relié depuis ta liste d’amis Steam.'); } },
-  epic: { label: 'Pseudo Epic', placeholder: 'ex. Karim_FR', get hint() { return t('Son nom affiché sur Epic Games.'); } },
-  xbox: { get label() { return t('Gamertag'); }, placeholder: 'ex. KarimPlays', get hint() { return t('Son gamertag Xbox, avec son suffixe #123 s’il en a un.'); } },
-  riot: { label: 'Riot ID', placeholder: 'Pseudo#TAG', get hint() { return t('Son pseudo et son tag, séparés par # (ex. Karim#EUW).'); } },
-  battlenet: { label: 'BattleTag', placeholder: 'Pseudo#1234', get hint() { return t('Son pseudo et son numéro, séparés par # (ex. Karim#2194).'); } },
-  ubisoft: { label: 'Pseudo Ubisoft', placeholder: 'ex. Karim_Ubi', get hint() { return t('Son nom sur Ubisoft Connect.'); } },
-  ea: { label: 'EA ID', placeholder: 'ex. KarimEA', get hint() { return t('Son identifiant sur l’EA app.'); } },
-  gog: { label: 'Pseudo GOG', placeholder: 'ex. karim', get hint() { return t('Son nom d’utilisateur GOG.'); } },
-  rockstar: { label: 'Pseudo Rockstar', placeholder: 'ex. Karim_R', get hint() { return t('Son nom sur le Rockstar Games Launcher.'); } },
+  epic: { get label() { return t('Pseudo Epic'); }, get placeholder() { return t('ex. {example}', { example: 'Karim_FR' }); }, get hint() { return t('Son nom affiché sur Epic Games.'); } },
+  xbox: { get label() { return t('Gamertag'); }, get placeholder() { return t('ex. {example}', { example: 'KarimPlays' }); }, get hint() { return t('Son gamertag Xbox, avec son suffixe #123 s’il en a un.'); } },
+  riot: { label: 'Riot ID', get placeholder() { return t('Pseudo#TAG'); }, get hint() { return t('Son pseudo et son tag, séparés par # (ex. Karim#EUW).'); } },
+  battlenet: { label: 'BattleTag', get placeholder() { return t('Pseudo#1234'); }, get hint() { return t('Son pseudo et son numéro, séparés par # (ex. Karim#2194).'); } },
+  ubisoft: { get label() { return t('Pseudo Ubisoft'); }, get placeholder() { return t('ex. {example}', { example: 'Karim_Ubi' }); }, get hint() { return t('Son nom sur Ubisoft Connect.'); } },
+  ea: { label: 'EA ID', get placeholder() { return t('ex. {example}', { example: 'KarimEA' }); }, get hint() { return t('Son identifiant sur l’EA app.'); } },
+  gog: { get label() { return t('Pseudo GOG'); }, get placeholder() { return t('ex. {example}', { example: 'karim' }); }, get hint() { return t('Son nom d’utilisateur GOG.'); } },
+  rockstar: { get label() { return t('Pseudo Rockstar'); }, get placeholder() { return t('ex. {example}', { example: 'Karim_R' }); }, get hint() { return t('Son nom sur le Rockstar Games Launcher.'); } },
 };
 
 /** Nom de l'identifiant, exemple et aide affichés dans le formulaire. */
@@ -207,7 +207,7 @@ export function renamePerson(links: readonly LinkedFriend[], personId: string, n
 /** Nouvelle fiche hors Steam avec son premier compte (qui quitte son ancienne fiche). */
 export function addPerson(links: readonly LinkedFriend[], name: string, a: FriendAccount, now: Date, rand: () => number = Math.random): { links: LinkedFriend[]; id: string } {
   const id = freshId(links, rand);
-  const person: LinkedFriend = { id, name: cleanName(name) || 'Ami', accounts: [a], createdAt: now.toISOString() };
+  const person: LinkedFriend = { id, name: cleanName(name) || t('Ami'), accounts: [a], createdAt: now.toISOString() };
   return { links: [...withoutAccount(links, a, null), person], id };
 }
 

@@ -92,7 +92,7 @@ export function CompareBlock({ games, activity, sessions }: { games: Game[]; act
     [t('Temps de jeu'), a.minutes, b.minutes, (n) => pt(n)],
     [t('Jours joués'), a.activeDays, b.activeDays, (n) => intFmt().format(n)],
     [t('Jeux lancés'), a.games, b.games, (n) => intFmt().format(n)],
-    ['Sessions', a.sessions, b.sessions, (n) => intFmt().format(n)],
+    [t('Sessions'), a.sessions, b.sessions, (n) => intFmt().format(n)],
     [t('Nouveaux jeux'), a.newGames, b.newGames, (n) => intFmt().format(n)],
     [t('Succès récents'), a.achievements, b.achievements, (n) => intFmt().format(n)],
   ];

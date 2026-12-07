@@ -39,7 +39,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   get playtime() { return t('Temps de jeu'); },
   get name() { return t('Nom'); },
   get critic() { return t('Note de la critique'); },
-  reviews: 'Avis Steam',
+  get reviews() { return t('Avis Steam'); },
   get release() { return t('Année de sortie'); },
   get achievements() { return t('Progression des succès'); },
   get size() { return t('Taille sur le disque'); },

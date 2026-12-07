@@ -22,9 +22,9 @@ import { useToast } from '../hooks';
 import { dateFormat, plural, t } from '@shared/i18n';
 
 const CATEGORIES: { id: DiagnosticCategory; label: string }[] = [
-  { id: 'lag', label: 'Lag / saccades' },
+  { id: 'lag', get label() { return t('Lag / saccades'); } },
   { id: 'controller', get label() { return t('Manette / latence'); } },
-  { id: 'display_audio', label: 'Image / audio' },
+  { id: 'display_audio', get label() { return t('Image / audio'); } },
   { id: 'launch', get label() { return t('Jeu ne se lance pas'); } },
   { id: 'network', get label() { return t('Réseau / Sunshine'); } },
   { id: 'other', get label() { return t('Autre'); } },

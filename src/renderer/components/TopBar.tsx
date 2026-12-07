@@ -97,7 +97,7 @@ export function TopBar({
   const glass = overlay ? 'glass' : 'bg-surface';
   // L'accueil a son propre bouton : « Bibliothèque » n'y est pas sélectionnée (n° 6).
   const libraryActive = pathname.startsWith('/library') || pathname.startsWith('/game/');
-  const persona = settings?.steam.personaName || 'Mon profil';
+  const persona = settings?.steam.personaName || t('Mon profil');
   const { data: wishlistSnap } = useWishlist();
   const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
   const friendsOn = useFriendsNavOn();

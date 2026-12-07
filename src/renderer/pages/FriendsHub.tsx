@@ -89,8 +89,8 @@ function FriendCard({ entry, others }: { entry: FriendOverviewEntry; others: rea
         : p.status === 'busy'
           ? t('Occupé')
           : p.status === 'away'
-            ? 'Absent'
-            : formatSeenAgo(p.lastSeen, now) || 'Hors ligne';
+            ? t('Absent')
+            : formatSeenAgo(p.lastSeen, now) || t('Hors ligne');
   const games = Array.isArray(entry.games) ? entry.games : null;
   return (
     <Link to={friendPath(p.steamId)} className={`${CARD} gap-3 transition-colors hover:border-fg/20`}>

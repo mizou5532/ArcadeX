@@ -370,7 +370,7 @@ export default function GameDetail() {
                       void navigator.clipboard
                         ?.writeText(game.platformId)
                         .then(() => toast(t('Identifiant copié')))
-                        .catch(() => toast('Copie impossible'))
+                        .catch(() => toast(t('Copie impossible')))
                     }
                     className="cursor-pointer text-xs font-semibold text-accent hover:underline"
                   >
@@ -687,9 +687,9 @@ export default function GameDetail() {
               const trailer = game.meta?.trailerUrl;
               const wallpapers = [...new Set([game.art.hero, game.art.header].filter((u): u is string => !!u))];
               const tabs: { id: MediaTab; label: string; count?: number }[] = [
-                ...(trailer ? [{ id: 'trailer' as const, label: 'Bande-annonce' }] : []),
+                ...(trailer ? [{ id: 'trailer' as const, label: t('Bande-annonce') }] : []),
                 ...(screenshots.length ? [{ id: 'official' as const, label: t('Captures du jeu'), count: screenshots.length }] : []),
-                ...(localScreenshots.length ? [{ id: 'local' as const, label: 'Mes captures', count: localScreenshots.length }] : []),
+                ...(localScreenshots.length ? [{ id: 'local' as const, label: t('Mes captures'), count: localScreenshots.length }] : []),
                 ...(wallpapers.length ? [{ id: 'wallpapers' as const, label: t("Fonds d'écran"), count: wallpapers.length }] : []),
               ];
               if (tabs.length === 0) return null;

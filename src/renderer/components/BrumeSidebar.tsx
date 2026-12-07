@@ -28,7 +28,7 @@ export function BrumeSidebar() {
   }, [avatarUrl]);
 
   const count = data?.games.filter((g) => !g.hidden).length ?? 0;
-  const persona = settings?.steam.personaName || 'Mon profil';
+  const persona = settings?.steam.personaName || t('Mon profil');
   const navState = state as { favorites?: boolean } | null;
   const favoritesActive = pathname.startsWith('/library') && navState?.favorites === true;
   const libraryActive =

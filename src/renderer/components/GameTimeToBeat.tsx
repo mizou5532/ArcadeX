@@ -13,7 +13,7 @@ export function GameTimeToBeat({ game }: { game: Game }) {
   const hltb = `https://howlongtobeat.com/?q=${encodeURIComponent(game.title)}`;
   const progress = beatProgress(game);
   const rows = ttb
-    ? ([['Histoire', ttb.main], ['Histoire + extras', ttb.extra], ['100 %', ttb.completionist]] as const).filter(([, v]) => !!v)
+    ? ([[t('Histoire'), ttb.main], [t('Histoire + extras'), ttb.extra], ['100 %', ttb.completionist]] as const).filter(([, v]) => !!v)
     : [];
   const max = Math.max(1, ...rows.map(([, v]) => v ?? 0));
 

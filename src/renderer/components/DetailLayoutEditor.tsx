@@ -6,7 +6,7 @@ import {
 import { t } from '@shared/i18n';
 
 const COLUMNS: { id: DetailSectionInfo['column']; label: string }[] = [
-  { id: 'main', label: 'Colonne principale' },
+  { id: 'main', get label() { return t('Colonne principale'); } },
   { id: 'side', get label() { return t('Colonne de droite'); } },
   { id: 'bottom', get label() { return t('En bas'); } },
 ];

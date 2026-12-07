@@ -1,6 +1,7 @@
 import { comparePlatforms } from './platforms';
 import type { Game, Platform } from './types';
 import { normalize } from './library';
+import { t } from './i18n';
 
 /**
  * Regroupement intelligent des jeux possédés sur plusieurs plateformes (Steam / Epic)
@@ -266,7 +267,7 @@ export function editionLabel(game: Game, versions: readonly Game[]): string {
   const yearParen = /\(((?:19|20)\d{2})\)\s*$/.exec(game.title);
   if (yearParen && normTitle === `${baseKey} ${yearParen[1]}`) return yearParen[1];
 
-  if (normTitle === baseKey) return 'Originale';
+  if (normTitle === baseKey) return t('Originale');
 
   if (normTitle.startsWith(`${baseKey} `)) {
     const baseWordCount = baseKey.split(' ').length;

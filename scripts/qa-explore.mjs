@@ -66,6 +66,8 @@ try {
   const b = await chromium.launch();
   try {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  // Ce parcours vérifie les textes français : l'interface démarre en anglais par défaut.
+  await ctx.addInitScript(() => { try { localStorage.setItem('steammm.language', 'fr'); } catch {} });
   const p = await ctx.newPage();
   const errs = [];
   // External artwork (Steam/Epic CDN) is unreachable offline; the fallbacks are what we test.

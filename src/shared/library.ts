@@ -247,7 +247,7 @@ export function libraryStats(games: Game[]): LibraryStats {
     .sort((a, b) => b[1] - a[1]);
   const byGenre = sortedGenres.slice(0, 8).map(([genre, minutes]) => ({ genre, minutes }));
   const rest = sortedGenres.slice(8);
-  if (rest.length > 0) byGenre.push({ genre: 'Autres', minutes: rest.reduce((s, [, m]) => s + m, 0) });
+  if (rest.length > 0) byGenre.push({ genre: t('Autres'), minutes: rest.reduce((s, [, m]) => s + m, 0) });
 
   return {
     totalGames: games.length,

@@ -76,7 +76,7 @@ function addGenres(acc: Map<string, number>, genres: readonly string[] | undefin
 
 export function affinityLabel(a: number): string {
   if (a >= 0.3) return t('Goûts très proches');
-  if (a >= 0.1) return 'Quelques points communs';
+  if (a >= 0.1) return t('Quelques points communs');
   return t('Goûts différents');
 }
 

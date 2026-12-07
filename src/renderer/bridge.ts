@@ -685,7 +685,7 @@ export function createDemoApi(): SteammmApi {
       const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-safe`;
       const list = demoBackups.get(id) ?? [];
       demoBackups.set(id, [
-        { id: bid, createdAt: now.toISOString(), sizeBytes: 184_320, fileCount: 4, sourcePath: info.savePath ?? undefined, note: 'Avant restauration' },
+        { id: bid, createdAt: now.toISOString(), sizeBytes: 184_320, fileCount: 4, sourcePath: info.savePath ?? undefined, note: t('Avant restauration') },
         ...list,
       ]);
       return demoSaveInfo(id);

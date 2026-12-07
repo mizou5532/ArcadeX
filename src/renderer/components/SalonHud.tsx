@@ -121,12 +121,12 @@ export function SalonHud({
 
   const sunshineLabel = telemetry
     ? telemetry.streaming.sunshineSessionActive
-      ? 'Stream actif'
+      ? t('Stream actif')
       : telemetry.streaming.sunshineRunning
         ? t('Sunshine prêt')
         : telemetry.streaming.sunshineInstalled
           ? t('Sunshine arrêté')
-          : 'Sunshine absent'
+          : t('Sunshine absent')
     : '—';
 
   return (

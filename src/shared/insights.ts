@@ -297,19 +297,19 @@ export function computeBadges(games: Game[], activity: ActivityDay[], sessions: 
     id, emoji, label, description, unlocked: value >= goal, progress: { value: Math.min(value, goal), goal },
   });
   return [
-    b('centurion', '💯', 'Centurion', t('100 heures sur un seul jeu'), Math.floor(maxGame), 100),
-    b('marathon', '⏳', 'Marathonien', t('1 000 heures de jeu au total'), Math.floor(total), 1000),
-    b('collector', '📚', 'Collectionneur', t('500 jeux dans ta bibliothèque'), games.length, 500),
-    b('finisher', '🏁', 'Finisseur', t('10 jeux marqués Terminé ou 100 %'), finished, 10),
-    b('perfectionist', '🏆', 'Perfectionniste', t('Tous les succès d’un jeu'), perfect, 1),
+    b('centurion', '💯', t('Centurion'), t('100 heures sur un seul jeu'), Math.floor(maxGame), 100),
+    b('marathon', '⏳', t('Marathonien'), t('1 000 heures de jeu au total'), Math.floor(total), 1000),
+    b('collector', '📚', t('Collectionneur'), t('500 jeux dans ta bibliothèque'), games.length, 500),
+    b('finisher', '🏁', t('Finisseur'), t('10 jeux marqués Terminé ou 100 %'), finished, 10),
+    b('perfectionist', '🏆', t('Perfectionniste'), t('Tous les succès d’un jeu'), perfect, 1),
     b('hunter', '🎯', t('Chasseur de succès'), t('1 000 succès débloqués'), achievements, 1000),
     b('streak', '🔥', t('En feu'), t('7 jours de jeu d’affilée'), streak, 7),
     b('binge', '🍿', t('Journée marathon'), t('8 heures de jeu le même jour'), Math.floor(bestDay), 8),
     b('loyal', '💞', t('Fidèle'), t('Jouer au même jeu 30 jours différents'), loyal, 30),
-    b('night', '🌙', 'Insomniaque', t('Jouer entre minuit et 5 h du matin'), night ? 1 : 0, 1),
-    b('explorer', '🧭', 'Explorateur', t('Jouer à 10 genres différents'), genres, 10),
-    b('writer', '✍️', 'Chroniqueur', t('10 entrées dans tes journaux de partie'), journal, 10),
-    b('curator', '🗂️', 'Conservateur', t('Créer 5 collections'), collections, 5),
+    b('night', '🌙', t('Insomniaque'), t('Jouer entre minuit et 5 h du matin'), night ? 1 : 0, 1),
+    b('explorer', '🧭', t('Explorateur'), t('Jouer à 10 genres différents'), genres, 10),
+    b('writer', '✍️', t('Chroniqueur'), t('10 entrées dans tes journaux de partie'), journal, 10),
+    b('curator', '🗂️', t('Conservateur'), t('Créer 5 collections'), collections, 5),
     b('epic', '🎁', t('Chasseur de cadeaux'), t('50 jeux Epic dans ta bibliothèque'), epic, 50),
   ];
 }

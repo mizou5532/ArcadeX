@@ -132,7 +132,7 @@ const ACTIVE: ReadonlySet<UpdatePhase> = new Set<UpdatePhase>(['verifying', 'pre
 
 function formatSteamError(raw: string): string {
   const s = raw.trim();
-  if (/disk\s*full|not enough disk/i.test(s)) return 'Espace disque insuffisant';
+  if (/disk\s*full|not enough disk/i.test(s)) return t('Espace disque insuffisant');
   if (/no connection|network|connection/i.test(s)) return t('Connexion à Steam interrompue');
   if (/disk\s*write|write\s*error|missing file privileges/i.test(s)) return t('Erreur d’écriture sur le disque');
   if (/corrupt/i.test(s)) return t('Fichiers corrompus détectés');

@@ -26,7 +26,7 @@ export function FriendAvatar({ name, url, size = 32 }: { name: string; url?: str
   );
 }
 
-const GROUP_TITLES: Record<PresenceGroup, string> = { get ingame() { return t('En jeu'); }, get online() { return t('En ligne'); }, get away() { return t('Absent / Occupé'); }, offline: 'Hors ligne' };
+const GROUP_TITLES: Record<PresenceGroup, string> = { get ingame() { return t('En jeu'); }, get online() { return t('En ligne'); }, get away() { return t('Absent / Occupé'); }, get offline() { return t('Hors ligne'); } };
 const DOT: Record<PresenceGroup, string> = { ingame: 'bg-recent', online: 'bg-steam', away: 'bg-accent', offline: 'bg-fg/25' };
 
 function statusLine(f: FriendPresence, now: Date): string {
@@ -38,9 +38,9 @@ function statusLine(f: FriendPresence, now: Date): string {
     case 'busy':
       return t('Occupé');
     case 'away':
-      return 'Absent';
+      return t('Absent');
     default:
-      return f.private ? [formatSeenAgo(f.lastSeen, now), t('Profil privé')].filter(Boolean).join(' · ') : formatSeenAgo(f.lastSeen, now) || 'Hors ligne';
+      return f.private ? [formatSeenAgo(f.lastSeen, now), t('Profil privé')].filter(Boolean).join(' · ') : formatSeenAgo(f.lastSeen, now) || t('Hors ligne');
   }
 }
 
