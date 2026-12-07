@@ -1,3 +1,5 @@
+> 🧊 **Archive gelée le 7 déc. 2026.** Ne plus lire ce fichier en entier. L'état actuel est dans ETAT.md, les décisions dans DECISIONS.md, les règles dans AGENTS.md. Pour un détail d'historique, cherche un mot précis ici.
+
 # PASSATION — Steammm
 
 > **À lire en premier par toute IA (ou personne) qui reprend ce projet.**
