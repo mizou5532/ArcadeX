@@ -35,9 +35,23 @@ function makeRun(name) {
     if (!c) throw new Error(m);
   };
 
-  async function launch(userData, { demo = true, env = {}, exe, args } = {}) {
+  async function launch(userData, { demo = true, env = {}, exe, args, lang = process.env.E2E_LANG === 'en' ? 'en' : 'fr' } = {}) {
     const executablePath = exe || process.env.APP_EXE || path.join(ROOT, 'node_modules/electron/dist/electron');
     const baseArgs = args || (process.env.APP_EXE ? [] : [ROOT]);
+    // Les essais lisent les textes français ; l'appli démarre en anglais sur un profil neuf
+    // (E2E_LANG=en pour les essais en anglais ; lang: null pour ne rien écrire). Un profil qui a déjà choisi sa langue la garde.
+    const prefsFile = path.join(userData, 'system-prefs.json');
+    let prefs = {};
+    try {
+      prefs = JSON.parse(fs.readFileSync(prefsFile, 'utf8'));
+    } catch {
+      /* profil neuf (ou fichier abîmé exprès : on le laisse tel quel) */
+      if (fs.existsSync(prefsFile)) prefs = null;
+    }
+    if (lang && prefs && typeof prefs === 'object' && !prefs.language) {
+      fs.mkdirSync(userData, { recursive: true });
+      fs.writeFileSync(prefsFile, JSON.stringify({ ...prefs, language: lang }));
+    }
     const app = await electron.launch({
       executablePath,
       args: [...baseArgs, '--no-sandbox', `--user-data-dir=${userData}`],

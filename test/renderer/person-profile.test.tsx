@@ -146,5 +146,8 @@ describe('renommer une fiche d’ami', () => {
     await vi.waitFor(() => expect(spy).toHaveBeenCalled());
     const card2 = saved(spy).find((p) => p.accounts.some((a) => a.platform === 'steam' && a.id === 'demo-lucas'));
     expect(card2?.name).toBe('Lulu');
+    // Le profil affiche tout de suite le nouveau nom, et rappelle le pseudo Steam.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lulu' })).toBeInTheDocument();
+    expect(screen.getByText('Pseudo Steam : Lucas')).toBeInTheDocument();
   });
 });

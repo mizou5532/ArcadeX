@@ -57,7 +57,10 @@ export class FriendProfileService {
   /** null : amis désactivés, Steam non configuré, ou ce joueur n'est pas dans la liste d'amis. */
   async profile(id: string): Promise<FriendProfile | null> {
     if (!this.deps.enabled()) return null;
-    if (await this.deps.isDemo()) return demoFriendProfile(id, new Date(this.now()));
+    if (await this.deps.isDemo()) {
+      const demo = demoFriendProfile(id, new Date(this.now()));
+      return demo && this.deps.friends.named ? { ...demo, presence: this.deps.friends.named(demo.presence) } : demo;
+    }
     const steam = await this.deps.getSteam().catch(() => null);
     if (!steam) return null;
     const { friends, api } = this.deps;

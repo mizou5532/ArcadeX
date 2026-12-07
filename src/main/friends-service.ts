@@ -213,7 +213,7 @@ export class FriendsService extends EventEmitter {
     }
     if (await this.deps.isDemo()) {
       this.stopOwnedLoop();
-      if (!this.state.demo) this.set({ state: 'ok', friends: demoFriends(new Date(this.now())), updatedAt: new Date(this.now()).toISOString(), demo: true });
+      if (!this.state.demo) this.set({ state: 'ok', friends: demoFriends(new Date(this.now())).map((f) => this.named(f)), updatedAt: new Date(this.now()).toISOString(), demo: true });
       return;
     }
     const steam = await this.deps.getSteam().catch(() => null);
@@ -475,7 +475,7 @@ export class FriendsService extends EventEmitter {
 
   /** Un surnom Steam ou le nom d'une fiche a changé : noms refaits, sans appel à Steam. */
   renamed(): void {
-    if (this.state.state !== 'ok' || this.state.demo) return;
+    if (this.state.state !== 'ok') return;
     this.set(this.withNames({ ...this.state, friends: this.state.friends.map((f) => this.named(f)) }));
   }
 

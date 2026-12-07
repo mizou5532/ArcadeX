@@ -6,6 +6,7 @@ import { formatInGameFor, formatSeenAgo } from '@shared/friends';
 import { platformName } from '@shared/platforms';
 import { buildProfileStats, type CommonGame, type ProfileStats } from '@shared/friend-profile';
 import { personOfSteam } from '@shared/friend-links';
+import { friendName } from '@shared/steam-nicknames';
 import type { FriendPresence, FriendProfile, Game } from '@shared/types';
 import { FriendAccountsCard, TogetherCard } from '../components/FriendAccounts';
 import { FriendAvatar } from '../components/FriendsButton';
@@ -527,12 +528,15 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
       </div>
     );
   }
-  const name = profile.presence.name;
+  // Le nom donné dans sa fiche s'affiche tout de suite (le profil venu de Steam peut dater d'avant).
+  const persona = profile.presence.personaName ?? profile.presence.name;
+  const name = friendName({ persona, nickname: profile.presence.personaName ? profile.presence.name : undefined, card: person?.name });
+  const shown: FriendProfile = { ...profile, presence: { ...profile.presence, name, personaName: name !== persona ? persona : undefined } };
 
   return (
     <div className="relative isolate flex flex-col gap-6 px-14 pb-16 pt-9">
       {back}
-      <Header profile={profile} stats={stats} />
+      <Header profile={shown} stats={stats} />
       <FriendAccountsCard person={person} steam={{ steamId, name }} />
       {!stats.gamesKnown ? (
         <>

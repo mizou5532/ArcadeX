@@ -368,4 +368,13 @@ describe('FriendsService — surnoms et noms donnés', () => {
     expect(api.getPlayerSummaries).toHaveBeenCalledTimes(1);
   });
 
+  it('en démo aussi : le nom donné à une fiche remplace le pseudo, tout de suite', async () => {
+    let cards = new Map<string, string>();
+    const { service } = setup({ isDemo: async () => true, names: () => ({ nicknames: new Map(), cards }) });
+    await service.tick();
+    expect(service.snapshot().friends.find((f) => f.steamId === 'demo-lucas')).toMatchObject({ name: 'Lucas' });
+    cards = new Map([['demo-lucas', 'Lulu']]);
+    service.renamed();
+    expect(service.snapshot().friends.find((f) => f.steamId === 'demo-lucas')).toMatchObject({ name: 'Lulu', personaName: 'Lucas' });
+  });
 });
