@@ -790,6 +790,14 @@ export function createDemoApi(): SteammmApi {
       return part === 'genres' ? { genres: d.genres, achievements: {} } : { genres: {}, achievements: d.achievements };
     },
     getFriendLinks: async () => friendLinks,
+    getXboxStatus: async () => ({ state: 'unavailable', updatedAt: null }),
+    xboxLogin: async () => ({ state: 'unavailable', updatedAt: null }),
+    xboxLogout: async () => ({ state: 'unavailable', updatedAt: null }),
+    getXboxFriends: async () => ({ state: 'signed-out', friends: [], updatedAt: null }),
+    getXboxFriendProfile: async () => null,
+    getRiotStatus: async () => ({ state: 'off', updatedAt: null }),
+    getRiotFriends: async () => ({ state: 'off', friends: [], updatedAt: null }),
+    getValorant: async () => null,
     setFriendLinks: async (list) => {
       friendLinks = cleanFriendLinks(list);
       return friendLinks;

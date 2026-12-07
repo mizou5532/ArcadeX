@@ -171,7 +171,11 @@ export interface Game {
   purchasedAt?: string;
   /** N° 81 : nombre de mods Steam Workshop souscrits localement pour ce jeu. */
   workshopModCount?: number;
+  /** Compte Xbox connecté : titre, gamerscore, jeu joué seulement sur console. */
+  xbox?: XboxGameInfo;
 }
+/** Données du compte Xbox pour un jeu (spec 2026-12-07-connexion-xbox-riot §5.2). */
+export interface XboxGameInfo { titleId: string; gamerscore?: { current: number; total: number }; consoleOnly?: boolean }
 /** N° 80 : prix payé et date d'achat saisis par l'utilisateur. */
 export interface GamePurchase {
   paidPrice?: number | null;
@@ -260,6 +264,8 @@ export interface SystemPrefs {
   stores?: Partial<Record<StorePlatform, boolean>>;
   /** Langue de l'interface (absente = anglais). Propre à cet ordinateur, jamais synchronisée. */
   language?: 'en' | 'fr';
+  /** Lecture des infos du Riot Client (amis, Valorant) ; absente = activée. */
+  riotRead?: boolean;
 }
 export interface GameBarGuideStatus {
   supported: boolean;
@@ -502,6 +508,16 @@ export interface SteammmApi {
   getFriendLinks(): Promise<LinkedFriend[]>;
   /** Remplace les fiches ; la liste est revérifiée et rendue telle qu'enregistrée. */
   setFriendLinks(list: LinkedFriend[]): Promise<LinkedFriend[]>;
+  /** Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : état, connexion (fenêtre Microsoft), amis, profil d'un ami. */
+  getXboxStatus(): Promise<XboxStatus>;
+  xboxLogin(): Promise<XboxStatus>;
+  xboxLogout(): Promise<XboxStatus>;
+  getXboxFriends(): Promise<XboxFriendsSnapshot>;
+  getXboxFriendProfile(xuid: string): Promise<XboxFriendProfile | null>;
+  /** Riot Client (lecture seule) : état, amis, et toi sur Valorant (null : rien de connu). */
+  getRiotStatus(): Promise<RiotStatus>;
+  getRiotFriends(): Promise<RiotFriendsSnapshot>;
+  getValorant(): Promise<ValorantSummary | null>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
@@ -596,6 +612,48 @@ export type FriendAccountPlatform = Extract<Platform, 'steam' | 'epic' | 'xbox' 
 export interface FriendAccount { platform: FriendAccountPlatform; id: string }
 /** Une personne et ses comptes sur plusieurs plateformes (au plus un compte Steam). */
 export interface LinkedFriend { id: string; name: string; accounts: FriendAccount[]; createdAt: string }
+
+/** Xbox et Riot (spec 2026-12-07-connexion-xbox-riot-design). */
+export interface XboxStatus {
+  /** unavailable : connexion pas encore activée dans cette version ; expired : à reconnecter. */
+  state: 'unavailable' | 'signed-out' | 'ok' | 'expired' | 'error';
+  gamertag?: string; avatarUrl?: string; updatedAt: string | null; error?: string; demo?: boolean;
+}
+export interface XboxFriendGame {
+  titleId: string; name: string; minutes: number | null; lastPlayed: string | null;
+  achievements: { unlocked: number; total: number } | null;
+  gamerscore: { current: number; total: number } | null;
+  image?: string;
+}
+export interface XboxFriend {
+  xuid: string; gamertag: string;
+  /** Gamertag moderne avec son suffixe (« Noa#123 »). */
+  uniqueGamertag?: string;
+  avatarUrl?: string; status: FriendStatus; gameName?: string; presenceText?: string;
+  /** Heures et jeux connus ; 'private' : jeux privés ; null : pas encore lus. */
+  totals: { minutes: number; owned: number } | 'private' | null;
+}
+export interface XboxFriendsSnapshot { state: 'signed-out' | 'loading' | 'ok' | 'error'; friends: XboxFriend[]; updatedAt: string | null; demo?: boolean }
+export interface XboxFriendProfile { friend: XboxFriend; games: XboxFriendGame[] | 'private' | null; gamerscore: number | null }
+/** Présence Valorant d'un ami Riot (champ privé de sa présence). */
+export interface ValorantPresence { state: 'menus' | 'pregame' | 'ingame'; queue?: string; map?: string; score?: [number, number]; tier?: number }
+export interface RiotFriend { puuid: string; riotId: string; status: FriendStatus; product?: string; valorant?: ValorantPresence }
+export interface RiotStatus {
+  /** off : lecture coupée dans les Réglages ; closed : Riot Client fermé. */
+  state: 'off' | 'closed' | 'ok' | 'error';
+  riotId?: string; updatedAt: string | null; error?: string; valorantError?: string; demo?: boolean;
+}
+export interface RiotFriendsSnapshot { state: 'off' | 'closed' | 'ok' | 'error'; friends: RiotFriend[]; updatedAt: string | null; demo?: boolean }
+/** Une partie Valorant de l'utilisateur ; carte et agent : noms propres, file : code (competitive…). */
+export interface ValorantMatch {
+  id: string; startedAt: string; minutes: number; queue: string; map: string; agent: string;
+  result: 'win' | 'loss' | 'draw'; score: [number, number]; kills: number; deaths: number; assists: number;
+}
+export interface ValorantSummary {
+  riotId: string; tier: number | null; rr: number | null; bestTier: number | null;
+  /** Toutes les parties connues, la plus récente en premier. */
+  matches: ValorantMatch[]; updatedAt: string | null; demo?: boolean;
+}
 
 /** Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6). */
 export interface SyncState {

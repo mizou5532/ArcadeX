@@ -1,5 +1,5 @@
 import { normalize } from './library';
-import type { FriendAccount, FriendAccountPlatform, Game, LinkedFriend } from './types';
+import type { FriendAccount, FriendAccountPlatform, Game, LinkedFriend, RiotFriend, XboxFriend } from './types';
 import { t } from './i18n';
 
 /**
@@ -146,6 +146,44 @@ export function personOfSteam(links: readonly LinkedFriend[], steamId: string): 
 
 export function accountOwner(links: readonly LinkedFriend[], a: FriendAccount): LinkedFriend | undefined {
   return links.find((p) => p.accounts.some((x) => sameAccount(x, a)));
+}
+
+const gamertagKey = (s: string) => s.normalize('NFC').toLocaleLowerCase('fr').replace(/\s+/g, '');
+
+/** Même gamertag : sans tenir compte des majuscules ni des espaces ; le suffixe (#123) compte. */
+export function sameGamertag(a: string, b: string): boolean {
+  return gamertagKey(a) === gamertagKey(b);
+}
+
+/** Fiche d'un ami Xbox : un compte xbox égal à son gamertag ou à son gamertag avec suffixe. */
+export function personOfXbox(links: readonly LinkedFriend[], f: { gamertag: string; uniqueGamertag?: string }): LinkedFriend | undefined {
+  const names = [f.gamertag, ...(f.uniqueGamertag ? [f.uniqueGamertag] : [])];
+  return links.find((p) => p.accounts.some((a) => a.platform === 'xbox' && names.some((n) => sameGamertag(a.id, n))));
+}
+
+/** Fiche d'un ami Riot d'après son Riot ID (sans tenir compte des majuscules). */
+export function personOfRiot(links: readonly LinkedFriend[], riotId: string): LinkedFriend | undefined {
+  return accountOwner(links, { platform: 'riot', id: riotId });
+}
+
+/** Fiches dont aucun compte n'est un ami déjà affiché (Steam, Xbox ou Riot), triées par nom. */
+export function unlistedPeople(
+  links: readonly LinkedFriend[],
+  listed: { steamIds: readonly string[]; xbox: readonly XboxFriend[]; riot: readonly RiotFriend[] },
+): LinkedFriend[] {
+  const shown = new Set<string>();
+  for (const f of listed.xbox) {
+    const p = personOfXbox(links, f);
+    if (p) shown.add(p.id);
+  }
+  for (const f of listed.riot) {
+    const p = personOfRiot(links, f.riotId);
+    if (p) shown.add(p.id);
+  }
+  const steam = new Set(listed.steamIds);
+  return links
+    .filter((p) => !shown.has(p.id) && !p.accounts.some((a) => a.platform === 'steam' && steam.has(a.id)))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
 /** Retire un compte de toutes les fiches sauf `keep` ; une fiche vidée disparaît. */

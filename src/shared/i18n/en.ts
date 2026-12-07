@@ -1827,4 +1827,23 @@ export const en = {
   "Avant restauration": "Before restore",
   // src/main/steam/update-queue.ts
   "Espace disque insuffisant": "Not enough disk space",
+  // src/shared/valorant.ts
+  "Fer {n}": "Iron {n}",
+  "Bronze {n}": "Bronze {n}",
+  "Argent {n}": "Silver {n}",
+  "Or {n}": "Gold {n}",
+  "Platine {n}": "Platinum {n}",
+  "Diamant {n}": "Diamond {n}",
+  "Ascendant {n}": "Ascendant {n}",
+  "Immortel {n}": "Immortal {n}",
+  "Non classé": "Unrated",
+  "Compétition": "Competitive",
+  "Vélocité": "Swiftplay",
+  "Combat à mort": "Deathmatch",
+  "Escalade": "Escalation",
+  "Réplication": "Replication",
+  "Combat à mort par équipe": "Team Deathmatch",
+  "Personnalisée": "Custom",
+  "Le Stand": "The Range",
+  "Agent inconnu": "Unknown agent",
 } satisfies Record<string, string>;

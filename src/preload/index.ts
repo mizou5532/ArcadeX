@@ -160,6 +160,14 @@ const api: SteammmApi = {
   getFriendProfileExtras: invoke('getFriendProfileExtras'),
   getFriendLinks: invoke('getFriendLinks'),
   setFriendLinks: invoke('setFriendLinks'),
+  getXboxStatus: invoke('getXboxStatus'),
+  xboxLogin: invoke('xboxLogin'),
+  xboxLogout: invoke('xboxLogout'),
+  getXboxFriends: invoke('getXboxFriends'),
+  getXboxFriendProfile: invoke('getXboxFriendProfile'),
+  getRiotStatus: invoke('getRiotStatus'),
+  getRiotFriends: invoke('getRiotFriends'),
+  getValorant: invoke('getValorant'),
   onFriendsChanged(cb) {
     const listener = (_e: IpcRendererEvent, s: FriendsSnapshot) => cb(s);
     ipcRenderer.on('steammm:friendsChanged', listener);

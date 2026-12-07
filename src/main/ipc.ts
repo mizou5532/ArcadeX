@@ -515,6 +515,14 @@ export function registerIpc(
     getFriendLinks: async (): Promise<LinkedFriend[]> => service.friendLinks(),
     // La bibliothèque revérifie chaque fiche ; ici, seule une liste passe.
     setFriendLinks: async (list: unknown): Promise<LinkedFriend[]> => service.setFriendLinks(Array.isArray(list) ? list : []),
+    getXboxStatus: async () => ({ state: 'unavailable', updatedAt: null }),
+    xboxLogin: async () => ({ state: 'unavailable', updatedAt: null }),
+    xboxLogout: async () => ({ state: 'unavailable', updatedAt: null }),
+    getXboxFriends: async () => ({ state: 'signed-out', friends: [], updatedAt: null }),
+    getXboxFriendProfile: async () => null,
+    getRiotStatus: async () => ({ state: 'off', updatedAt: null }),
+    getRiotFriends: async () => ({ state: 'off', friends: [], updatedAt: null }),
+    getValorant: async () => null,
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {
