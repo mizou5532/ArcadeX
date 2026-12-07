@@ -288,6 +288,12 @@ describe('UpdaterService — langue', () => {
 });
 
 describe('pickNotes — notes de version bilingues', () => {
+  it('sépare aussi des notes aux fins de ligne Windows (latest.yml publié)', () => {
+    const md = '## What’s new in 0.3.63\r\n- English UI\r\n\r\n---\r\n\r\n## Français\r\n\r\n## Nouveautés de la version 0.3.63\r\n- Interface en anglais\r\n';
+    expect(pickNotes(md, 'en')).toBe('## What’s new in 0.3.63\r\n- English UI');
+    expect(pickNotes(md, 'fr')).toBe('## Nouveautés de la version 0.3.63\r\n- Interface en anglais');
+  });
+
   const md = '## What’s new in 0.3.63\n- English UI\n\n---\n\n## Français\n\n## Nouveautés de la version 0.3.63\n- Interface en anglais\n';
   const html = '<h2>What’s new</h2><ul><li>English UI</li></ul><hr><h2>Français</h2><h2>Nouveautés</h2><ul><li>Interface en anglais</li></ul>';
 

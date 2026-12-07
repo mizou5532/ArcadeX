@@ -33,7 +33,7 @@ const BLOCK_TAG = /<\/?(?:p|div|br|hr|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|
 const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 
 /** Titre qui sépare les notes anglaises (avant) des notes françaises (après), en Markdown ou en HTML. */
-const FRENCH_PART = /(?:^|\n)[ \t]*#{1,6}[ \t]*Français[ \t]*(?:\n|$)|<h[1-6][^>]*>(?:\s|<[^>]+>)*Français(?:\s|<[^>]+>)*<\/h[1-6]>|<!--\s*fr\s*-->/i;
+const FRENCH_PART = /(?:^|\n)[ \t]*#{1,6}[ \t]*Français[ \t]*(?:\r?\n|$)|<h[1-6][^>]*>(?:\s|<[^>]+>)*Français(?:\s|<[^>]+>)*<\/h[1-6]>|<!--\s*fr\s*-->/i;
 
 /**
  * Notes de version bilingues (build/release-notes.md) : l'anglais d'abord, puis un titre « Français »
