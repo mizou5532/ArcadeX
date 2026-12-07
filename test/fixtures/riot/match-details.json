@@ -1,0 +1,49 @@
+{
+ "matchInfo": {
+  "matchId": "11111111-2222-3333-4444-555555555555",
+  "mapId": "/Game/Maps/Ascent/Ascent",
+  "gameLengthMillis": 2280000,
+  "gameStartMillis": 1764964800000,
+  "isCompleted": true,
+  "queueID": "competitive",
+  "isRanked": true
+ },
+ "players": [
+  {
+   "subject": "aaaaaaaa-0000-0000-0000-000000000099",
+   "teamId": "Blue",
+   "characterId": "add6443a-41bd-e414-f6ad-e58d267f4e95",
+   "stats": {
+    "kills": 21,
+    "deaths": 14,
+    "assists": 6,
+    "score": 5000
+   }
+  },
+  {
+   "subject": "bbbbbbbb-0000-0000-0000-000000000001",
+   "teamId": "Red",
+   "characterId": "569fdd95-4d10-43ab-ca70-79becc718b46",
+   "stats": {
+    "kills": 15,
+    "deaths": 18,
+    "assists": 9,
+    "score": 3000
+   }
+  }
+ ],
+ "teams": [
+  {
+   "teamId": "Blue",
+   "won": true,
+   "roundsWon": 13,
+   "roundsPlayed": 22
+  },
+  {
+   "teamId": "Red",
+   "won": false,
+   "roundsWon": 9,
+   "roundsPlayed": 22
+  }
+ ]
+}

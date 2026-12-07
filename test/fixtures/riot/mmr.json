@@ -1,0 +1,33 @@
+{
+ "Version": 1,
+ "Subject": "aaaaaaaa-0000-0000-0000-000000000099",
+ "LatestCompetitiveUpdate": {
+  "MatchID": "x",
+  "TierAfterUpdate": 17,
+  "RankedRatingAfterUpdate": 54
+ },
+ "QueueSkills": {
+  "competitive": {
+   "SeasonalInfoBySeasonID": {
+    "s1": {
+     "SeasonID": "s1",
+     "CompetitiveTier": 16,
+     "RankedRating": 20,
+     "WinsByTier": {
+      "14": 3,
+      "16": 5
+     }
+    },
+    "s2": {
+     "SeasonID": "s2",
+     "CompetitiveTier": 17,
+     "RankedRating": 54,
+     "WinsByTier": {
+      "17": 2,
+      "19": 1
+     }
+    }
+   }
+  }
+ }
+}

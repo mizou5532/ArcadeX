@@ -1,0 +1,23 @@
+{
+ "Subject": "aaaaaaaa-0000-0000-0000-000000000099",
+ "BeginIndex": 0,
+ "EndIndex": 20,
+ "Total": 3,
+ "History": [
+  {
+   "MatchID": "11111111-2222-3333-4444-555555555555",
+   "GameStartTime": 1764964800000,
+   "QueueID": "competitive"
+  },
+  {
+   "MatchID": "11111111-2222-3333-4444-555555555556",
+   "GameStartTime": 1764878400000,
+   "QueueID": "unrated"
+  },
+  {
+   "MatchID": "bad",
+   "GameStartTime": 1,
+   "QueueID": "x"
+  }
+ ]
+}
