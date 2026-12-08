@@ -215,6 +215,23 @@ export async function readAppProgress(
   return null;
 }
 
+/**
+ * Politique de mise à jour d'un jeu dans son manifeste ACF (`AutoUpdateBehavior`) :
+ * 0 = toujours à jour, 1 = seulement au lancement, 2 = haute priorité. `null` si illisible.
+ */
+export async function readAutoUpdateBehavior(steamPath: string, appId: string): Promise<number | null> {
+  if (!/^\d+$/.test(appId)) return null;
+  for (const lib of await readLibraryFolders(steamPath)) {
+    const s = (await readVdfFile(path.join(lib, 'steamapps', `appmanifest_${appId}.acf`)))?.appstate;
+    if (!s) continue;
+    const raw = s.autoupdatebehavior;
+    if (raw === undefined || raw === null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 /** Taille totale (octets) des fichiers d'un dossier et de ses sous-dossiers ; 0 s'il n'existe pas. */
 export async function directorySize(dir: string): Promise<number> {
   let total = 0;

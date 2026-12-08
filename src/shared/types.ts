@@ -63,6 +63,26 @@ export interface UpdateState {
   /** Mise à jour terminée récemment (ISO), affichée « Terminée » un moment dans le panneau. */
   finishedAt?: string;
 }
+/** Résultat vérifié d'une demande de mise à jour Steam (jamais déduit de la seule expédition CEF). */
+export type SteamUpdateOutcomeStatus =
+  | 'started'
+  | 'queued-verified'
+  | 'fallback-started'
+  | 'cef-lost'
+  | 'refused-scheduled'
+  | 'refused-paused'
+  | 'refused-game-running'
+  | 'refused-only-on-launch'
+  | 'refused-steam-not-ready'
+  | 'refused';
+export interface UpdateRequestResult {
+  gameId: string;
+  status: SteamUpdateOutcomeStatus;
+  /** Échelon ayant confirmé ou tenté la demande (1 : CEF, 2 : priorisation, 3 : steam://validate). */
+  tier?: 1 | 2 | 3;
+  error?: string;
+  scheduledAt?: string;
+}
 /** Relevé horodaté des débits réseau et disque pour le graphique en direct. */
 export interface DownloadSpeedSample {
   t: number;
@@ -379,7 +399,7 @@ export interface SteammmApi {
   getInstallOptions(id: string): Promise<InstallOptions>;
   /** Installe un jeu Steam dans la bibliothèque choisie, sans la fenêtre de Steam. */
   installInApp(id: string, libraryPath: string): Promise<void>;
-  update(id: string): Promise<void>; uninstall(id: string): Promise<void>;
+  update(id: string): Promise<UpdateRequestResult | void>; uninstall(id: string): Promise<void>;
   startSteam(): Promise<void>;
   openSteamDownloads(): Promise<void>; openStorePage(id: string): Promise<void>; openFolder(id: string): Promise<void>;
   /** N° 74 : connecteurs (« Autres plateformes ») : état de chaque plateforme, activation, jeux ajoutés à la main. */

@@ -5,7 +5,7 @@ import { demoFriendLinks } from '@shared/demo-friends';
 import { cleanFriendLinks } from '@shared/friend-links';
 import { isStorePlatform, storeStatusFromGames } from '@shared/platforms';
 import type {
-  ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateState,
+  ArtKind, ArtSearchResult, CustomArt, DiscountedDlc, Dlc, DownloadMonitorState, GameHistory, PlaySession, Price, TimeToBeat, UpdatePhase, UpdateRequestResult, UpdateState,
   Achievement, AchievementSummary, ActivityDay, CollectionStyles, Game, GameDetails, GameMeta, GamePurchase, GameStatus, GameUserNote, LibrarySnapshot, LiveSession, NewsItem, Platform, SmartCollection, SourceError,
   InstallLibrary,
   InstallOptions,
@@ -27,7 +27,7 @@ import path from 'node:path';
 import { borrowTwinArt, findSteamMatch, gamesNeedingArt, searchSteamArt, type StoreSearch } from './epic/art-fallback';
 import { hasCefMarker, setCefMarker, SteamCefBridge, type SteamCefBridgeLike } from './steam/cef-bridge';
 import { ContentLogTail } from './steam/content-log';
-import { readAppProgress, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
+import { readAppProgress, readAutoUpdateBehavior, readInstalledSteamApps, readLibraryFolders, readLocalSteamScreenshots, watchSteamApps } from './steam/local';
 import { readGameWorkshopMods } from './steam/workshop';
 import { minimizeSteamMainWindow, openEpicQuietly, openSteamOnMac, openSteamQuietly } from './steam/quiet';
 import { isSteamTool } from './steam/tools';
@@ -1245,7 +1245,7 @@ export class LibraryService extends EventEmitter {
    * Mises à jour Steam lancées par Steammm : mises en file (une à la fois, sinon Steam suspend la
    * précédente), demandées à Steam sans le mettre au premier plan, et suivies en direct.
    */
-  async updateSteam(ids: string[]): Promise<void> {
+  async updateSteam(ids: string[]): Promise<UpdateRequestResult[]> {
     await this.init();
     if (this.isDemo) throw new Error('demo');
     const steamPath = await this.steamPath();
@@ -1254,7 +1254,7 @@ export class LibraryService extends EventEmitter {
       .map((id) => this.rawGame(id))
       .filter((g): g is Game => !!g && g.platform === 'steam' && g.installed)
       .map((g) => g.platformId);
-    await this.ensureSteamQueue(steamPath).enqueue(appIds);
+    return this.ensureSteamQueue(steamPath).enqueue(appIds);
   }
 
   /**
@@ -1425,6 +1425,8 @@ export class LibraryService extends EventEmitter {
       installedSize: async (appId) => byAppId(appId)?.sizeOnDisk ?? 0,
       ...(this.steamCef ? { cef: this.steamCef } : {}),
       cefMarkerPresent: () => (this.deps.hasCefMarker ?? hasCefMarker)(steamPath),
+      isGameRunning: async () => Boolean(this.activeSession || (await this.deps.runningSteamAppId?.().catch(() => null))),
+      appAutoUpdateBehavior: (appId) => readAutoUpdateBehavior(steamPath, appId),
       onStarted: (appId) => {
         if (!this.minimizeOnStart.delete(appId)) return;
         const minimize = this.deps.minimizeSteam ?? (process.platform === 'win32' ? () => minimizeSteamMainWindow() : null);

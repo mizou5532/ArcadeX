@@ -130,8 +130,12 @@ describe('SteamCefBridge', () => {
     expect(snap?.items).toHaveLength(2);
     expect(snap?.methods).toContain('SetQueueIndex');
 
-    expect(await bridge.startUpdate('960090')).toBe(true);
-    expect(await bridge.queueUpdate('2767030')).toBe(true);
+    expect(await bridge.readOverview()).toMatchObject({ update_appid: 960090, paused: false });
+    expect(await bridge.readDownloadItem('960090')).toMatchObject({ appid: 960090, active: true });
+    expect(await bridge.readDownloadItem('999999')).toBeNull();
+
+    expect(await bridge.dispatchStartUpdate('960090')).toBe(true);
+    expect(await bridge.dispatchQueueUpdate('2767030')).toBe(true);
     expect(await bridge.pauseApp('960090', true)).toBe(true);
     expect(await bridge.pauseApp('960090', false)).toBe(true);
     expect(await bridge.resumeApp('960090')).toBe(true);
@@ -169,7 +173,8 @@ describe('SteamCefBridge', () => {
     expect(await bridge.poll()).toBeNull();
     expect(createWs).not.toHaveBeenCalled();
 
-    await expect(bridge.startUpdate('123; alert(1)')).rejects.toThrow('invalid-app-id');
+    await expect(bridge.dispatchStartUpdate('123; alert(1)')).rejects.toThrow('invalid-app-id');
+    await expect(bridge.readDownloadItem('123; alert(1)')).rejects.toThrow('invalid-app-id');
     await expect(bridge.prioritizeApp('')).rejects.toThrow('invalid-app-id');
     await expect(bridge.pauseApp('0')).rejects.toThrow('invalid-app-id');
   });

@@ -1827,4 +1827,21 @@ export const en = {
   "Avant restauration": "Before restore",
   // src/main/steam/update-queue.ts
   "Espace disque insuffisant": "Not enough disk space",
+  "Steam a gardé cette mise à jour en planification (prévue le {date})": "Steam kept this update scheduled (scheduled for {date})",
+  "Steam a gardé cette mise à jour en planification": "Steam kept this update scheduled",
+  "Téléchargements en pause dans Steam": "Downloads are paused in Steam",
+  "Un jeu est en cours : Steam suspend les téléchargements": "A game is running: Steam pauses downloads",
+  "Ce jeu est réglé « Mettre à jour seulement au lancement » dans Steam": "This game is set to “Only update when launched” in Steam",
+  "Steam encore en démarrage, réessaie dans un instant": "Steam is still starting up, try again in a moment",
+  // src/renderer/components/UpdatesPanel.tsx
+  "1 mise à jour lancée : la progression s'affiche ici": "1 update started: progress shows here",
+  "{ok} mise à jour lancée, {refused} gardée en planification par Steam": "{ok} update started, {refused} kept scheduled by Steam",
+  "{ok} mise à jour lancée, {refused} gardées en planification par Steam": "{ok} update started, {refused} kept scheduled by Steam",
+  "{ok} mises à jour lancées, {refused} gardée en planification par Steam": "{ok} updates started, {refused} kept scheduled by Steam",
+  "{ok} mises à jour lancées, {refused} gardées en planification par Steam": "{ok} updates started, {refused} kept scheduled by Steam",
+  "Aucune mise à jour démarrée : Steam les a gardées en planification": "No updates started: Steam kept them scheduled",
+  "Demande envoyée à Steam : suivi en cours dans le panneau": "Request sent to Steam: tracking in the panel",
+  "{ok} mise à jour lancée, {pending} en attente de confirmation Steam": "{ok} update started, {pending} waiting for Steam confirmation",
+  "{ok} mises à jour lancées, {pending} en attente de confirmation Steam": "{ok} updates started, {pending} waiting for Steam confirmation",
+  "Contrôle direct perdu : bascule vers le suivi standard": "Direct control lost: switching to standard tracking",
 } satisfies Record<string, string>;

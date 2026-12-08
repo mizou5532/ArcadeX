@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { UpdateState } from '@shared/types';
 import type { CefDownloadsSnapshot, SteamCefBridgeLike } from '../../../src/main/steam/cef-bridge';
 import { ContentLogTail, parseContentLogLine } from '../../../src/main/steam/content-log';
-import { SteamUpdateQueue, type AcfProgress, type SteamIo } from '../../../src/main/steam/update-queue';
+import { SteamUpdateQueue, verifyCefProgress, type AcfProgress, type SteamIo } from '../../../src/main/steam/update-queue';
 
 describe('parseContentLogLine', () => {
   it('lit les lignes réelles du journal de Steam', () => {
@@ -70,7 +70,16 @@ describe('ContentLogTail', () => {
   });
 });
 
-function setup(opts: { upToDate?: boolean; io?: boolean; cef?: SteamCefBridgeLike; cefMarker?: boolean } = {}) {
+function setup(
+  opts: {
+    upToDate?: boolean;
+    io?: boolean;
+    cef?: SteamCefBridgeLike;
+    cefMarker?: boolean;
+    isGameRunning?: () => Promise<boolean>;
+    appAutoUpdateBehavior?: (appId: string) => Promise<number | null>;
+  } = {},
+) {
   let t = 1_700_000_000_000;
   const log: string[] = [];
   const io: Required<SteamIo> = { read: 1_000, write: 1_000, net: 1_000 };
@@ -87,6 +96,10 @@ function setup(opts: { upToDate?: boolean; io?: boolean; cef?: SteamCefBridgeLik
     ...(opts.io === false ? {} : { steamIo: async () => ({ ...io }) }),
     ...(opts.cef ? { cef: opts.cef } : {}),
     ...(opts.cefMarker !== undefined ? { cefMarkerPresent: async () => opts.cefMarker! } : {}),
+    ...(opts.isGameRunning ? { isGameRunning: opts.isGameRunning } : {}),
+    ...(opts.appAutoUpdateBehavior ? { appAutoUpdateBehavior: opts.appAutoUpdateBehavior } : {}),
+    sleep: async () => undefined,
+    verifyPollMs: 0,
     appProgress: async (id) => acf.get(id) ?? null,
     installedSize: async () => 1_000_000,
     now: () => t,
@@ -386,8 +399,8 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
         snap = s;
       },
       poll: vi.fn(async () => snap),
-      startUpdate: vi.fn(async () => true),
-      queueUpdate: vi.fn(async () => true),
+      dispatchStartUpdate: vi.fn(async () => true),
+      dispatchQueueUpdate: vi.fn(async () => true),
       pauseApp: vi.fn(async () => true),
       resumeApp: vi.fn(async () => true),
       prioritizeApp: vi.fn(async () => true),
@@ -476,8 +489,24 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(cef.setAllPaused).toHaveBeenCalledWith(true);
     await s.q.resumeAll();
     expect(cef.setAllPaused).toHaveBeenCalledWith(false);
-    await s.q.enqueue(['440']);
-    expect(cef.queueUpdate).toHaveBeenCalledWith('440');
+
+    // Enqueue de 440 : Steam le sort de la planification (deferred_time: 0, queue_index: 2) → confirmé !
+    (cef.dispatchQueueUpdate as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => {
+      cef.setSnap({
+        overview: { update_appid: 960090, update_state: 'Downloading', update_network_bytes_per_second: 50_000_000 },
+        items: [
+          { appid: 960090, active: true, downloaded_bytes: 400_000_000, total_bytes: 1_300_000_000, queue_index: 0 },
+          { appid: 2767030, active: false, downloaded_bytes: 0, total_bytes: 2_800_000_000, queue_index: 1 },
+          { appid: 440, active: false, deferred_time: 0, total_bytes: 500_000_000, queue_index: 2 },
+        ],
+        methods: ['QueueAppUpdate', 'SetQueueIndex'],
+      });
+      return true;
+    });
+    const res = await s.q.enqueue(['440']);
+    expect(cef.dispatchQueueUpdate).toHaveBeenCalledWith('440');
+    expect(res).toEqual([{ gameId: 'steam:440', status: 'queued-verified', tier: 1 }]);
+    expect(s.last('440')).toMatchObject({ status: 'queued', source: 'cef', queuePosition: 2 });
 
     // Fin de 960090 dans CEF -> déclenche onFinished !
     cef.setSnap({
@@ -499,5 +528,216 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     await s.q.tick();
     expect(s.q.isCefConnected).toBe(false);
     expect(s.q.getMonitorState().mode).toBe('fallback');
+  });
+
+  it('§4.4.1 — refus persistant : ne déclare jamais downloading, tente les 3 échelons (dont validate) et garde l’erreur stable', async () => {
+    const deferredSnap: CefDownloadsSnapshot = {
+      overview: { paused: false, update_network_bytes_per_second: 0 },
+      items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
+      methods: ['QueueAppUpdate', 'ResumeAppUpdate', 'SetQueueIndex', 'EnableAllDownloads'],
+    };
+    const cef = mockCef(deferredSnap);
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+    s.states.length = 0;
+
+    // Même si dispatchStartUpdate et prioritizeApp retournent `true`, Steam garde 440 planifié.
+    const results = await s.q.enqueue(['440']);
+
+    expect(cef.dispatchStartUpdate).toHaveBeenCalledWith('440');
+    expect(cef.prioritizeApp).toHaveBeenCalledWith('440');
+    expect(s.triggered).toEqual(['validate:440']);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      gameId: 'steam:440',
+      status: 'refused-scheduled',
+      tier: 3,
+      error: expect.stringMatching(/gardé cette mise à jour en planification/),
+    });
+
+    // Jamais d'état `downloading` émis pour 440 pendant ni après le refus !
+    const states440 = s.states.filter(([id]) => id === '440').map(([, st]) => st);
+    expect(states440.some((st) => st?.status === 'downloading')).toBe(false);
+    expect(s.q.has('440')).toBe(false);
+    expect(s.last('440')).toMatchObject({
+      status: 'available',
+      source: 'cef',
+      scheduledAt: expect.any(String),
+      error: expect.stringMatching(/gardé cette mise à jour en planification/),
+    });
+
+    // S9 (tenue dans le temps) : un tick ultérieur ne fait ni réessai silencieux ni effacement de l'erreur.
+    s.advance(10_000);
+    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:440']);
+    expect(s.last('440')).toMatchObject({
+      status: 'available',
+      error: expect.stringMatching(/gardé cette mise à jour en planification/),
+    });
+  });
+
+  it('§4.4.2 — démarrage différé : confirme uniquement à partir du 2e sondage quand l’item quitte l’état planifié', async () => {
+    const deferredSnap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
+      methods: ['QueueAppUpdate'],
+    };
+    const queuedSnap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [{ appid: 440, active: false, deferred_time: 0, total_bytes: 500_000_000, queue_index: 0 }],
+      methods: ['QueueAppUpdate'],
+    };
+    const cef = mockCef(deferredSnap);
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+
+    let pollCount = 0;
+    (cef.poll as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      pollCount += 1;
+      return pollCount >= 2 ? queuedSnap : deferredSnap;
+    });
+
+    const results = await s.q.enqueue(['440']);
+    expect(pollCount).toBe(2);
+    expect(results).toEqual([{ gameId: 'steam:440', status: 'queued-verified', tier: 1 }]);
+    expect(cef.prioritizeApp).not.toHaveBeenCalled();
+    expect(s.triggered).toEqual([]);
+    expect(s.last('440')).toMatchObject({ status: 'queued', source: 'cef', queuePosition: 0 });
+  });
+
+  it('§4.4.3 — échelon 2 : l’item ne bouge qu’après prioritizeApp (ordre des appels + confirmation)', async () => {
+    const deferredSnap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
+      methods: ['QueueAppUpdate', 'SetQueueIndex', 'ResumeAppUpdate'],
+    };
+    const startedSnap: CefDownloadsSnapshot = {
+      overview: { update_appid: 440, update_state: 'Downloading', update_network_bytes_per_second: 12_000_000, paused: false },
+      items: [{ appid: 440, active: true, deferred_time: 0, downloaded_bytes: 2_000_000, total_bytes: 500_000_000, queue_index: 0 }],
+      methods: ['QueueAppUpdate', 'SetQueueIndex', 'ResumeAppUpdate'],
+    };
+    const cef = mockCef(deferredSnap);
+    const order: string[] = [];
+    (cef.dispatchStartUpdate as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      order.push('tier1:dispatchStartUpdate');
+      return true;
+    });
+    (cef.prioritizeApp as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      order.push('tier2:prioritizeApp');
+      cef.setSnap(startedSnap);
+      return true;
+    });
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+
+    const results = await s.q.enqueue(['440']);
+    expect(order).toEqual(['tier1:dispatchStartUpdate', 'tier2:prioritizeApp']);
+    expect(s.triggered).toEqual([]);
+    expect(results).toEqual([{ gameId: 'steam:440', status: 'started', tier: 2 }]);
+    expect(s.last('440')).toMatchObject({ status: 'downloading', source: 'cef', bytesPerSecond: 12_000_000 });
+  });
+
+  it('échelon 3 (repli validate) : confirme sur content_log `update started` et ignore `Update delayed`', async () => {
+    const deferredSnap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
+      methods: ['QueueAppUpdate'],
+    };
+    const cef = mockCef(deferredSnap);
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+
+    // Un `Update delayed` dans le journal ne doit JAMAIS compter comme un démarrage.
+    s.log.push('[x] AppID 440 scheduler update : Update delayed for 24500 seconds');
+    const refused = await s.q.enqueue(['440']);
+    expect(refused[0].status).toBe('refused-scheduled');
+
+    // Si `validate` provoque réellement `update started` dans le journal, l'échelon 3 confirme !
+    let logInjected = false;
+    const origPoll = cef.poll as ReturnType<typeof vi.fn>;
+    origPoll.mockImplementation(async () => {
+      if (s.triggered.length >= 2 && !logInjected) {
+        logInjected = true;
+        s.log.push('[x] AppID 440 update started : download 0/500000000, stage 0/500000000');
+      }
+      return deferredSnap;
+    });
+    const started = await s.q.enqueue(['440']);
+    expect(started).toEqual([{ gameId: 'steam:440', status: 'started', tier: 3 }]);
+    expect(s.last('440')).toMatchObject({ status: 'downloading', source: 'log', bytesTotal: 500_000_000 });
+  });
+
+  it('nomme les causes de refus (pause globale, jeu en cours, seulement au lancement) et dégrade si CEF se déconnecte', async () => {
+    // 1) Pause globale dans Steam (S3)
+    const pausedCef = mockCef({
+      overview: { paused: true, update_appid: 440 },
+      items: [{ appid: 440, active: true, paused: true, deferred_time: 0, queue_index: 0 }],
+      methods: ['EnableAllDownloads'],
+    });
+    const sPaused = setup({ cef: pausedCef, cefMarker: true });
+    await sPaused.q.tick();
+    const rPaused = await sPaused.q.enqueue(['440']);
+    expect(rPaused[0]).toMatchObject({ status: 'refused-paused', error: 'Téléchargements en pause dans Steam' });
+
+    // 2) Jeu en cours d'exécution (RC-5.4)
+    const deferredSnap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, queue_index: -1 }],
+      methods: ['QueueAppUpdate'],
+    };
+    const sRun = setup({ cef: mockCef(deferredSnap), cefMarker: true, isGameRunning: async () => true });
+    await sRun.q.tick();
+    const rRun = await sRun.q.enqueue(['440']);
+    expect(rRun[0]).toMatchObject({ status: 'refused-game-running', error: 'Un jeu est en cours : Steam suspend les téléchargements' });
+
+    // 3) Réglage par jeu « Mettre à jour seulement au lancement » (S7)
+    const sLaunchOnly = setup({ cef: mockCef(deferredSnap), cefMarker: true, appAutoUpdateBehavior: async () => 1 });
+    await sLaunchOnly.q.tick();
+    const rLaunchOnly = await sLaunchOnly.q.enqueue(['440']);
+    expect(rLaunchOnly[0]).toMatchObject({
+      status: 'refused-only-on-launch',
+      error: 'Ce jeu est réglé « Mettre à jour seulement au lancement » dans Steam',
+    });
+
+    // 4) Perte CEF pendant la vérification → bascule vers le moteur standard (RC-5.5)
+    const flakyCef = mockCef(deferredSnap);
+    const sFlaky = setup({ cef: flakyCef, cefMarker: true });
+    await sFlaky.q.tick();
+    flakyCef.setSnap(null);
+    const rLost = await sFlaky.q.enqueue(['440']);
+    expect(rLost[0]).toMatchObject({ gameId: 'steam:440', status: 'cef-lost', tier: 3 });
+    expect(sFlaky.q.isCefConnected).toBe(false);
+    expect(sFlaky.triggered).toEqual(['validate:440']);
+  });
+
+  it('verifyCefProgress interdit toute confirmation tant que deferred_time > 0 et queue_index = -1 (ou pause)', () => {
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false },
+        items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, queue_index: -1 }],
+        methods: [],
+      }),
+    ).toBeNull();
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: true, update_appid: 440 },
+        items: [{ appid: 440, active: true, queue_index: 0 }],
+        methods: [],
+      }),
+    ).toBeNull();
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false },
+        items: [{ appid: 440, active: false, deferred_time: 0, queue_index: 1 }],
+        methods: [],
+      }),
+    ).toBe('queued-verified');
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false, update_appid: 440, update_network_bytes_per_second: 1000 },
+        items: [{ appid: 440, active: true, deferred_time: 0, queue_index: 0 }],
+        methods: [],
+      }),
+    ).toBe('started');
   });
 });

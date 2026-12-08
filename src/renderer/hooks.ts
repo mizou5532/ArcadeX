@@ -4,6 +4,7 @@ import { openInstallDialog } from './install-dialog';
 import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot, LinkedFriend } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
+import { t } from '@shared/i18n';
 
 export function useLibrary(): { data?: LibrarySnapshot; isLoading: boolean } {
   const { data, isLoading } = useQuery({ queryKey: ['library'], queryFn: () => api.getLibrary() });
@@ -175,13 +176,21 @@ export function useToast(): (msg: string) => void {
 }
 
 export function useAction() {
-  const run = (fn: (id: string) => Promise<void>) => (id: string) =>
+  const run = (fn: (id: string) => Promise<unknown>) => (id: string) =>
     fn(id).catch((e: unknown) => emitToast(actionErrorMessage(e)));
   return {
     play: run((id) => api.play(id)),
     // Fenêtre « Installer » de l'appli (taille, dossier, licence) au lieu de celle du lanceur.
     install: (id: string) => openInstallDialog(id),
-    update: run((id) => api.update(id)),
+    update: run(async (id) => {
+      const res = await api.update(id);
+      if (!res) return;
+      if (res.status.startsWith('refused')) {
+        emitToast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
+      } else if (res.status === 'cef-lost') {
+        emitToast(t('Contrôle direct perdu : bascule vers le suivi standard'));
+      }
+    }),
   };
 }
 

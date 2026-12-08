@@ -215,8 +215,8 @@ export function registerIpc(
       // progression s'affiche dans le panneau. L'option « Ouvrir les téléchargements Steam » garde l'ancien comportement.
       if (game.platform === 'steam' && (system?.get().steamUpdateMode ?? 'direct') === 'direct') {
         if ((await service.snapshot()).demo) throw new Error('demo');
-        await service.updateSteam([gid]);
-        return;
+        const [result] = await service.updateSteam([gid]);
+        return result;
       }
       await launch(gid, 'update');
     },

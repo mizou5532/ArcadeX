@@ -195,4 +195,77 @@ describe('mises à jour (n° 67, 68)', () => {
     await user.click(screen.getByRole('button', { name: 'Activer' }));
     expect(directSpy).toHaveBeenCalledWith(true, true);
   });
+
+  it('n’affiche jamais « lancées » quand Steam refuse (tout refus, partiel, unitaire) et montre l’erreur + Réessayer', async () => {
+    const user = userEvent.setup();
+    const { onToast } = await import('../../src/renderer/toast');
+    const toasts: string[] = [];
+    const off = onToast((m) => toasts.push(m));
+    try {
+      // 1) Tout refusé : aucun faux succès
+      const updateAllRefused = vi.spyOn(api, 'update').mockResolvedValue({
+        gameId: 'steam:2',
+        status: 'refused-scheduled',
+        error: 'Steam a gardé cette mise à jour en planification (prévue le 10 déc. 01:41)',
+      });
+      const { unmount } = render(
+        <UpdatesPanel
+          onClose={() => undefined}
+          games={[
+            g('steam:2', { status: 'available', scheduledAt: '2026-12-10T01:41:00Z' }),
+            g('steam:3', { status: 'available', scheduledAt: '2026-12-20T02:32:00Z' }),
+          ]}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Tout mettre à jour (2)' }));
+      expect(updateAllRefused).toHaveBeenCalledTimes(2);
+      expect(toasts.at(-1)).toBe('Aucune mise à jour démarrée : Steam les a gardées en planification');
+      expect(toasts.some((m) => /mises à jour lancées/.test(m))).toBe(false);
+      unmount();
+
+      // 2) Partiel : 1 confirmée, 1 refusée
+      toasts.length = 0;
+      vi.spyOn(api, 'update')
+        .mockResolvedValueOnce({ gameId: 'steam:2', status: 'started', tier: 1 })
+        .mockResolvedValueOnce({ gameId: 'steam:3', status: 'refused-scheduled', error: 'Steam a gardé cette mise à jour en planification' });
+      const r2 = render(
+        <UpdatesPanel
+          onClose={() => undefined}
+          games={[
+            g('steam:2', { status: 'available' }),
+            g('steam:3', { status: 'available' }),
+          ]}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Tout mettre à jour (2)' }));
+      expect(toasts.at(-1)).toBe('1 mise à jour lancée, 1 gardée en planification par Steam');
+      r2.unmount();
+
+      // 3) Bouton unitaire + jeu disponible portant une erreur de refus persistante
+      toasts.length = 0;
+      const retrySpy = vi.spyOn(api, 'update').mockResolvedValue({
+        gameId: 'steam:2',
+        status: 'refused-paused',
+        error: 'Téléchargements en pause dans Steam',
+      });
+      render(
+        <UpdatesPanel
+          onClose={() => undefined}
+          games={[
+            g('steam:2', {
+              status: 'available',
+              scheduledAt: '2026-12-10T01:41:00Z',
+              error: 'Steam a gardé cette mise à jour en planification (prévue le 10 déc. 01:41)',
+            }),
+          ]}
+        />,
+      );
+      expect(screen.getByText(/Steam a gardé cette mise à jour en planification/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+      expect(retrySpy).toHaveBeenCalledWith('steam:2');
+      expect(toasts.at(-1)).toBe('Téléchargements en pause dans Steam');
+    } finally {
+      off();
+    }
+  });
 });

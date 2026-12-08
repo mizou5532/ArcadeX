@@ -196,4 +196,19 @@ describe('informations d’installation (n° 51)', () => {
     expect(app.install).toMatchObject({ updatedAt: '2025-11-28T12:00:00.000Z', buildId: '18273645', branch: 'public_beta' });
     expect(app.install?.installedAt).toMatch(/^\d{4}-/);
   });
+
+  it('lit AutoUpdateBehavior depuis le manifeste ACF', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs');
+    const os = await import('node:os');
+    const { readAutoUpdateBehavior } = await import('../../../src/main/steam/local');
+    const root = mkdtempSync(path.join(os.tmpdir(), 'steammm-acf-auto-'));
+    mkdirSync(path.join(root, 'steamapps'), { recursive: true });
+    writeFileSync(
+      path.join(root, 'steamapps', 'appmanifest_730.acf'),
+      '"AppState"\n{\n"appid" "730"\n"name" "CS2"\n"StateFlags" "6"\n"AutoUpdateBehavior" "1"\n}\n',
+    );
+    expect(await readAutoUpdateBehavior(root, '730')).toBe(1);
+    expect(await readAutoUpdateBehavior(root, '999')).toBeNull();
+    expect(await readAutoUpdateBehavior(root, '../730')).toBeNull();
+  });
 });

@@ -1209,8 +1209,8 @@ describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', (
       steamCef: {
         isConnected: false,
         poll: async () => (marker ? { overview: null, items: [], methods: [] } : null),
-        startUpdate: async () => true,
-        queueUpdate: async () => true,
+        dispatchStartUpdate: async () => true,
+        dispatchQueueUpdate: async () => true,
         pauseApp: async () => true,
         resumeApp: async () => true,
         prioritizeApp: async () => true,
@@ -1252,8 +1252,8 @@ describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', (
         ],
         methods: ['QueueAppUpdate', 'SetQueueIndex'],
       })),
-      startUpdate: vi.fn(async () => true),
-      queueUpdate: vi.fn(async () => true),
+      dispatchStartUpdate: vi.fn(async () => true),
+      dispatchQueueUpdate: vi.fn(async () => true),
       pauseApp: vi.fn(async () => true),
       resumeApp: vi.fn(async () => true),
       prioritizeApp: vi.fn(async () => true),
@@ -1333,7 +1333,7 @@ describe('LibraryService — idle() attend aussi le travail lancé en arrière-p
         ],
         methods: [],
       }),
-      startUpdate: ok, queueUpdate: ok, pauseApp: ok, resumeApp: ok, prioritizeApp: ok, moveUp: ok, moveDown: ok,
+      dispatchStartUpdate: ok, dispatchQueueUpdate: ok, pauseApp: ok, resumeApp: ok, prioritizeApp: ok, moveUp: ok, moveDown: ok,
       removeFromQueue: ok, setAllPaused: ok, setThrottlingSuspended: ok, setLaunchOnComplete: ok, dispose: () => undefined,
     };
     const { storage, service } = setup({ steamPath: async () => '/steam', steamLog: async () => [], steamCef: cef, hasCefMarker: async () => true, readSteamApps });

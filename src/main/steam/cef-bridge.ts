@@ -3,7 +3,7 @@ import { access, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /**
- * Pont direct vers Steam via le port de débogage CEF local (`127.0.0.1:8080`).
+ * Pont vers Steam via le port de débogage CEF local (`127.0.0.1:8080`).
  *
  * Quand le fichier vide `.cef-enable-remote-debugging` est présent dans le dossier Steam (ou que
  * Steam est lancé avec `-cef-enable-debugging`), `steamwebhelper.exe` expose les contextes JS locaux
@@ -12,10 +12,15 @@ import { join } from 'node:path';
  *  - la télémétrie exacte en direct (`RegisterForDownloadOverview`, `RegisterForDownloadItems`) :
  *    octets téléchargés, octets installés (staging), débit réseau, pic, débit disque, ETA, état,
  *    erreurs, pair LAN, shaders / Workshop ;
- *  - le contrôle direct et instantané de la file Steam : démarrer, mettre en file, prioriser
- *    (`SetQueueIndex(id, 0)`), déplacer (`MoveAppUpdateUp` / `Down`), retirer / suspendre,
- *    pause globale (`EnableAllDownloads`), débridage (`SuspendDownloadThrottling`), lancement auto
- *    à la fin (`SetLaunchOnUpdateComplete`).
+ *  - l'expédition de commandes vers la file Steam (`QueueAppUpdate`, `ResumeAppUpdate`,
+ *    `SetQueueIndex`, `MoveAppUpdateUp` / `Down`, `RemoveFromDownloadList`, `EnableAllDownloads`,
+ *    `SuspendDownloadThrottling`, `SetLaunchOnUpdateComplete`).
+ *
+ * Contrat important : les méthodes `SteamClient.Downloads.*` retournent `void` (appels
+ * fire-and-forget vers le client natif). Le booléen renvoyé par `dispatch*` signifie uniquement
+ * que l'appel JS a été livré sans exception, JAMAIS que Steam a réellement démarré ou mis en file
+ * la mise à jour. Toute confirmation doit relire l'état réel via `poll()`, `readDownloadItem()`
+ * ou `readOverview()`.
  *
  * Sécurité : se connecte strictement sur `127.0.0.1` / `localhost`, n'injecte jamais de chaînes
  * libres dans le JS évalué (tous les `appId` sont validés en entiers strictement positifs).
@@ -92,10 +97,17 @@ export interface CefDownloadsSnapshot {
 export interface SteamCefBridgeLike {
   readonly isConnected: boolean;
   poll(): Promise<CefDownloadsSnapshot | null>;
-  startUpdate(appId: string): Promise<boolean>;
-  queueUpdate(appId: string): Promise<boolean>;
+  /** Lecture ciblée d'un jeu dans l'état Steam courant (null si absent ou CEF déconnecté). */
+  readDownloadItem?(appId: string): Promise<CefDownloadItem | null>;
+  /** Lecture ciblée de l'aperçu global des téléchargements Steam. */
+  readOverview?(): Promise<CefDownloadOverview | null>;
+  /** Expédie une demande de démarrage vers Steam. `true` = appel livré, JAMAIS preuve de démarrage. */
+  dispatchStartUpdate(appId: string): Promise<boolean>;
+  /** Expédie une mise en file vers Steam. `true` = appel livré, JAMAIS preuve de mise en file. */
+  dispatchQueueUpdate(appId: string): Promise<boolean>;
   pauseApp(appId: string, onlyActive?: boolean): Promise<boolean>;
   resumeApp(appId: string): Promise<boolean>;
+  /** Expédie une priorisation (`SetQueueIndex(id, 0)`). `true` = appel livré, JAMAIS preuve de démarrage. */
   prioritizeApp(appId: string): Promise<boolean>;
   moveUp(appId: string): Promise<boolean>;
   moveDown(appId: string): Promise<boolean>;
@@ -435,6 +447,20 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     }
   }
 
+  /** Relit l'état courant d'un jeu précis depuis Steam (`null` si absent ou CEF déconnecté). */
+  async readDownloadItem(appId: string): Promise<CefDownloadItem | null> {
+    const id = parseAppId(appId);
+    const snap = await this.poll();
+    if (!snap) return null;
+    return snap.items.find((it) => it && Number(it.appid) === id) ?? null;
+  }
+
+  /** Relit l'aperçu global des téléchargements Steam (`null` si CEF déconnecté). */
+  async readOverview(): Promise<CefDownloadOverview | null> {
+    const snap = await this.poll();
+    return snap?.overview ?? null;
+  }
+
   async readNicknames(): Promise<Map<string, string> | null> {
     try {
       return parseNicknames(await this.evaluate<unknown>(NICKNAMES_EXPRESSION));
@@ -452,8 +478,11 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     }
   }
 
-  /** Démarre immédiatement la mise à jour d'un jeu (sans le laisser en « Planifié »). */
-  async startUpdate(appId: string): Promise<boolean> {
+  /**
+   * Expédie une demande de démarrage vers Steam (`EnableAllDownloads(true)` + `QueueAppUpdate` + `ResumeAppUpdate`).
+   * Retourne `true` uniquement si l'appel JS a été livré sans exception — JAMAIS comme preuve que Steam a démarré.
+   */
+  async dispatchStartUpdate(appId: string): Promise<boolean> {
     const id = parseAppId(appId);
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
@@ -466,8 +495,11 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     })()`);
   }
 
-  /** Ajoute un jeu à la file de téléchargements Steam (ou le reprend s'il était en pause). */
-  async queueUpdate(appId: string): Promise<boolean> {
+  /**
+   * Expédie une mise en file vers Steam (`QueueAppUpdate`, repli `ResumeAppUpdate`).
+   * Retourne `true` uniquement si l'appel JS a été livré sans exception — JAMAIS comme preuve de mise en file.
+   */
+  async dispatchQueueUpdate(appId: string): Promise<boolean> {
     const id = parseAppId(appId);
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;

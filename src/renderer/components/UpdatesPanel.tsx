@@ -181,13 +181,79 @@ export function UpdatesPanel({
   }, []);
   const steamAvailable = available.filter((g) => g.platform === 'steam' || epicBySteammm);
   const [updatingAll, setUpdatingAll] = useState(false);
+  const [updatingIds, setUpdatingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [enablingCef, setEnablingCef] = useState(false);
+
+  const updateOne = async (id: string) => {
+    setUpdatingIds((prev) => new Set(prev).add(id));
+    try {
+      const res = await api.update(id);
+      if (!res) return;
+      if (res.status.startsWith('refused')) {
+        toast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
+      } else if (res.status === 'cef-lost') {
+        toast(t('Contrôle direct perdu : bascule vers le suivi standard'));
+      }
+    } catch (e) {
+      toast(actionErrorMessage(e));
+    } finally {
+      setUpdatingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
 
   const updateAll = async () => {
     setUpdatingAll(true);
     try {
-      for (const g of steamAvailable) await api.update(g.id);
-      toast(t("{length} mises à jour lancées : la progression s'affiche ici", { length: steamAvailable.length }));
+      let confirmed = 0;
+      let refused = 0;
+      let pending = 0;
+      let firstRefusalError: string | undefined;
+      for (const g of steamAvailable) {
+        const res = await api.update(g.id);
+        if (!res) {
+          pending++;
+        } else if (res.status === 'started' || res.status === 'queued-verified') {
+          confirmed++;
+        } else if (res.status === 'fallback-started' || res.status === 'cef-lost') {
+          pending++;
+        } else {
+          refused++;
+          if (!firstRefusalError && res.error) firstRefusalError = res.error;
+        }
+      }
+      if (confirmed > 0 && refused === 0 && pending === 0) {
+        toast(
+          confirmed === 1
+            ? t("1 mise à jour lancée : la progression s'affiche ici")
+            : t("{length} mises à jour lancées : la progression s'affiche ici", { length: confirmed }),
+        );
+      } else if (confirmed > 0 && refused > 0) {
+        const msg =
+          confirmed === 1 && refused === 1
+            ? t('{ok} mise à jour lancée, {refused} gardée en planification par Steam', { ok: confirmed, refused })
+            : confirmed === 1
+              ? t('{ok} mise à jour lancée, {refused} gardées en planification par Steam', { ok: confirmed, refused })
+              : refused === 1
+                ? t('{ok} mises à jour lancées, {refused} gardée en planification par Steam', { ok: confirmed, refused })
+                : t('{ok} mises à jour lancées, {refused} gardées en planification par Steam', { ok: confirmed, refused });
+        toast(msg);
+      } else if (confirmed === 0 && refused > 0 && pending === 0) {
+        toast(refused === 1 && firstRefusalError ? firstRefusalError : t('Aucune mise à jour démarrée : Steam les a gardées en planification'));
+      } else if (confirmed > 0 && pending > 0) {
+        toast(
+          confirmed === 1
+            ? t('{ok} mise à jour lancée, {pending} en attente de confirmation Steam', { ok: confirmed, pending })
+            : t('{ok} mises à jour lancées, {pending} en attente de confirmation Steam', { ok: confirmed, pending }),
+        );
+      } else if (pending > 0 && refused > 0) {
+        toast(firstRefusalError ?? t('Aucune mise à jour démarrée : Steam les a gardées en planification'));
+      } else if (pending > 0) {
+        toast(t('Demande envoyée à Steam : suivi en cours dans le panneau'));
+      }
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
@@ -374,7 +440,9 @@ export function UpdatesPanel({
                 const pct = progressPercent(g);
                 const hasBytes = (u.bytesTotal ?? 0) > 0;
                 const phase = u.phase;
-                const indeterminate = status === 'downloading' && (!hasBytes || phase === 'starting');
+                const indeterminate =
+                  (status === 'downloading' && (!hasBytes || phase === 'starting')) ||
+                  (status === 'queued' && phase === 'starting');
                 const bytesText = hasBytes
                   ? `${phase === 'verifying' ? '≈ ' : ''}${formatBytes(u.bytesDone ?? 0)} / ${formatBytes(u.bytesTotal!)}`
                   : (u.bytesDone ?? 0) > 0
@@ -388,9 +456,11 @@ export function UpdatesPanel({
                       ? hasBytes
                         ? t('En pause · {pct} %', { pct })
                         : t('En pause')
-                      : u.queuePosition !== undefined && u.queuePosition > 0
-                        ? t('En file · #{queuePosition}', { queuePosition: u.queuePosition })
-                        : t("En file d'attente");
+                      : phase === 'starting'
+                        ? t('Vérification…')
+                        : u.queuePosition !== undefined && u.queuePosition > 0
+                          ? t('En file · #{queuePosition}', { queuePosition: u.queuePosition })
+                          : t("En file d'attente");
                 const stagePct =
                   u.stageTotal && u.stageTotal > 0 && u.stagedBytes !== undefined
                     ? Math.max(0, Math.min(100, Math.round((u.stagedBytes / u.stageTotal) * 100)))
@@ -664,39 +734,61 @@ export function UpdatesPanel({
                 const btnLabel = g.platform === 'epic' && !epicBySteammm ? t('Mettre à jour et jouer') : t('Mettre à jour');
                 const sched = g.update?.scheduledAt ? formatScheduled(g.update.scheduledAt) : null;
                 const dlSize = g.update?.bytesTotal && g.update.bytesTotal > 0 ? g.update.bytesTotal : undefined;
+                const busyOne = updatingAll || updatingIds.has(g.id);
+                const err = g.update?.error;
                 return (
-                  <div key={g.id} className="flex items-center gap-3">
-                    <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
-                      <CoverArt game={g} compact />
-                    </div>
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-sm font-semibold text-text">{g.title}</span>
-                      <span className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
-                        <PlatformBadge platform={g.platform} size={11} />
-                        {dlSize ? t('{dlSize} à télécharger', { dlSize: formatBytes(dlSize) }) : g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
-                      </span>
-                      {sched && <span className="text-[11px] text-subtle">{t('Planifiée : {sched}', { sched })}</span>}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {hasActiveDownload && g.platform === 'steam' && (
+                  <div key={g.id} className="flex flex-col gap-2">
+                    <div className="flex items-center gap-3">
+                      <div className="h-[66px] w-[44px] shrink-0 overflow-hidden rounded-lg bg-surface">
+                        <CoverArt game={g} compact />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-sm font-semibold text-text">{g.title}</span>
+                        <span className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
+                          <PlatformBadge platform={g.platform} size={11} />
+                          {dlSize ? t('{dlSize} à télécharger', { dlSize: formatBytes(dlSize) }) : g.sizeOnDisk ? formatBytes(g.sizeOnDisk) : ''}
+                        </span>
+                        {sched && <span className="text-[11px] text-subtle">{t('Planifiée : {sched}', { sched })}</span>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {hasActiveDownload && g.platform === 'steam' && (
+                          <button
+                            type="button"
+                            aria-label={t('Prioriser {title}', { title: g.title })}
+                            title={t('Passer en tête et lancer immédiatement')}
+                            onClick={() => void run(api.prioritizeUpdate(g.id))}
+                            className={ACTION_BTN}
+                          >
+                            <Zap size={13} />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          aria-label={t('Prioriser {title}', { title: g.title })}
-                          title={t('Passer en tête et lancer immédiatement')}
-                          onClick={() => void run(api.prioritizeUpdate(g.id))}
-                          className={ACTION_BTN}
+                          disabled={busyOne}
+                          onClick={() => void updateOne(g.id)}
+                          className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:opacity-60"
                         >
-                          <Zap size={13} />
+                          {updatingIds.has(g.id) ? t('Vérification…') : btnLabel}
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => void run(api.update(g.id))}
-                        className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
-                      >
-                        {btnLabel}
-                      </button>
+                      </div>
                     </div>
+                    {err && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-300">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <AlertTriangle size={13} className="shrink-0" aria-hidden />
+                          <span className="break-words">{err}</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyOne}
+                          onClick={() => void updateOne(g.id)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-rose-500/20 px-2.5 py-0.5 font-bold text-rose-200 hover:bg-rose-500/30 disabled:opacity-60"
+                        >
+                          <RefreshCw size={11} aria-hidden />
+                          {t('Réessayer')}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
