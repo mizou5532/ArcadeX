@@ -1,12 +1,12 @@
 {
   "name": "steammm",
-  "version": "0.3.63",
+  "version": "0.3.64",
   "private": true,
   "description": "Bibliothèque de jeux unifiée Steam + Epic",
   "author": "Steammm",
   "main": "./out/main/index.js",
   "engines": {
-    "node": ">=22 <23"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "electron-vite dev",
