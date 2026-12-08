@@ -1844,4 +1844,14 @@ export const en = {
   "{ok} mise à jour lancée, {pending} en attente de confirmation Steam": "{ok} update started, {pending} waiting for Steam confirmation",
   "{ok} mises à jour lancées, {pending} en attente de confirmation Steam": "{ok} updates started, {pending} waiting for Steam confirmation",
   "Contrôle direct perdu : bascule vers le suivi standard": "Direct control lost: switching to standard tracking",
+  // m-UI-1 aria-labels
+  "Monter : {label}": "Move up: {label}",
+  "Descendre : {label}": "Move down: {label}",
+  "Replier : {title}": "Collapse: {title}",
+  "Regrouper : {label}": "Group by: {label}",
+  // m-5 ErrorBoundary
+  "L’interface a rencontré une erreur inattendue": "The interface ran into an unexpected error",
+  "Recharger l’interface": "Reload interface",
+  // m-8 CEF local port note
+  "Note : ouvre le port de débogage local de Steam (127.0.0.1:8080), accessible aux autres programmes de cet ordinateur. Désactiver retire le marqueur.": "Note: opens Steam’s local debugging port (127.0.0.1:8080), accessible to other programs on this computer. Turning it off removes the marker.",
 } satisfies Record<string, string>;

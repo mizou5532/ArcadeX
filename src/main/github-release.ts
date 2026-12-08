@@ -5,8 +5,8 @@ import type { UpdaterLike } from './updater';
  * la dernière release publique de GitHub nous-mêmes ; « Télécharger » ouvre sa page (fichier .dmg).
  */
 
-export const RELEASES_API = 'https://api.github.com/repos/mizou5532/steammm/releases/latest';
-export const releasePageUrl = (version: string) => `https://github.com/mizou5532/steammm/releases/tag/v${version}`;
+export const RELEASES_API = 'https://api.github.com/repos/mizou5532/ArcadeX/releases/latest';
+export const releasePageUrl = (version: string) => `https://github.com/mizou5532/ArcadeX/releases/tag/v${version}`;
 
 /** Compare deux versions « 1.2.3 » : vrai si `a` est plus récente que `b`. */
 export function isNewerVersion(a: string, b: string): boolean {

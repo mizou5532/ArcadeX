@@ -55,7 +55,7 @@ Appli Windows (Electron + React) qui rassemble les jeux Steam, Epic et des autre
 ## 📌 Règles propres à ArcadeX
 
 - **Décisions à ne pas remettre en question** : `PASSATION.md` §3 (Electron + React, connexion Epic non officielle acceptée pour un usage perso, style de la maquette, une donnée inconnue s'affiche « — », anglais par défaut). Les nouvelles décisions vont dans `DECISIONS.md`.
-- **Identifiant client Epic** : uniquement dans `src/main/epic/constants.ts`. Aucun autre secret dans le dépôt : il est **public**.
+- **Identifiants publics du client Epic** (`clientId` et `clientSecret` publics du lanceur officiel, identiques à Legendary/Heroic) : uniquement dans `src/main/epic/constants.ts`. Aucun secret personnel dans le dépôt : il est **public**.
 - **Commandes** : `npm test`, `npm run typecheck`, `npm run build` (si le processus principal ou le preload change), `npm run qa` (parcours Playwright du rendu web, captures dans `screenshots/qa/`). Sous Linux : `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install`.
 - **Dans le cloud (Linux)**, Steam, Epic et `steam://` ne marchent pas : utilise `STEAMMM_DEMO=1`, `STEAMMM_STEAM_PATH`, `STEAMMM_EPIC_MANIFESTS` et `npm run dev:web` (données démo). Dis clairement ce qui reste à essayer sur le PC Windows.
 - **Publier une version** : suis `PASSATION.md` §4 bis (version dans `package.json`, `build/release-notes.md` en français, puis le workflow « Release » lancé à la main si le tag est refusé). Vérifie que `.exe`, `.exe.blockmap` et `latest.yml` sont bien dans la release.

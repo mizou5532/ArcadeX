@@ -5,6 +5,7 @@ import { MotionConfig, motion } from 'framer-motion';
 import { TopBar } from './components/TopBar';
 import { SearchPalette } from './components/SearchPalette';
 import { ErrorBanner } from './components/ErrorBanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Toasts } from './components/Toasts';
 import { useFriendsSync, useLibrary, useLibrarySync, useSettings } from './hooks';
 import { api } from './bridge';
@@ -148,19 +149,21 @@ export function Shell() {
           transition={{ duration, ease: 'easeOut' }}
           className="min-h-full"
         >
-          <Routes location={location}>
-            <Route path="/" element={<Home />} />
-            <Route path="/library" element={<Library />} />
-            <Route path="/game/:id" element={<GameDetail />} />
-            <Route path="/stats" element={<Stats />} />
-            <Route path="/friend/:steamId" element={<FriendProfile />} />
-            <Route path="/friends" element={<FriendsHub />} />
-            <Route path="/ami/:id" element={<PersonProfile />} />
-            <Route path="/wishlist" element={<Wishlist />} />
-            <Route path="/salon" element={<Salon />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <ErrorBoundary resetKey={location.pathname}>
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/library" element={<Library />} />
+              <Route path="/game/:id" element={<GameDetail />} />
+              <Route path="/stats" element={<Stats />} />
+              <Route path="/friend/:steamId" element={<FriendProfile />} />
+              <Route path="/friends" element={<FriendsHub />} />
+              <Route path="/ami/:id" element={<PersonProfile />} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/salon" element={<Salon />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </ErrorBoundary>
         </motion.div>
       </main>
     </div>

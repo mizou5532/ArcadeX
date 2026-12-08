@@ -421,7 +421,7 @@ export default function Library() {
           <div ref={groupMenuRef} className="relative">
             <button
               type="button"
-              aria-label={`Regrouper : ${GROUP_LABELS[display.groupBy]}`}
+              aria-label={t('Regrouper : {label}', { label: GROUP_LABELS[display.groupBy] })}
               aria-haspopup="menu"
               aria-expanded={groupOpen}
               onClick={() => {

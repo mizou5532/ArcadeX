@@ -328,3 +328,12 @@ describe('registerIpc — langue', () => {
     }
   });
 });
+
+describe('registerIpc — validation catégorie diagnostic (m-7)', () => {
+  it('ramène toute catégorie inconnue à « other » au lieu de la transtyper telle quelle', async () => {
+    registerIpc(fakeService(false) as unknown as Service, {} as Settings, noUpdates(), () => null);
+    expect(await call('startDiagnosticRecording', 'lag')).toMatchObject({ category: 'lag' });
+    expect(await call('startDiagnosticRecording', 'malicious-category')).toMatchObject({ category: 'other' });
+    expect(await call('startDiagnosticRecording', 123)).toMatchObject({ category: 'other' });
+  });
+});

@@ -60,4 +60,25 @@ describe('Réglages › Windows (n° 38)', () => {
     expect(await screen.findByRole('switch', { name: 'Mettre en pause les mises à jour pendant le jeu' })).toHaveAttribute('aria-checked', 'false');
     expect(await api.getSystemPrefs()).toMatchObject({ autoPauseUpdates: false });
   });
+
+  it('documente le port local CEF (127.0.0.1:8080) et retire le marqueur à la désactivation (m-8)', async () => {
+    const { vi } = await import('vitest');
+    const user = userEvent.setup();
+    const spy = vi.spyOn(api, 'setSteamDirectControl');
+    try {
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/settings']}>
+            <Settings />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText(/127\.0\.0\.1:8080/)).toBeInTheDocument();
+      const disableBtn = await screen.findByRole('button', { name: 'Désactiver' });
+      await user.click(disableBtn);
+      expect(spy).toHaveBeenCalledWith(false, false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

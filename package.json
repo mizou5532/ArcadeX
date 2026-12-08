@@ -5,9 +5,13 @@
   "description": "Bibliothèque de jeux unifiée Steam + Epic",
   "author": "Steammm",
   "main": "./out/main/index.js",
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
     "dev": "electron-vite dev",
     "dev:web": "vite --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts",
     "preview:web": "vite preview --config vite.web.config.ts",
     "build": "electron-vite build",
     "build:win": "electron-vite build && electron-builder --win --publish never",

@@ -5,6 +5,7 @@ import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'no
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
+import { buildCsp, shouldApplyAppCsp } from '@shared/csp';
 import { DEFAULT_LANGUAGE, getLanguage, onLanguageChange, setLanguage, t } from '@shared/i18n';
 import { isStorePlatform } from '@shared/platforms';
 import { CustomArtFiles } from './custom-art';
@@ -49,8 +50,10 @@ import { ManualGamesStore, manualGameToGame } from './stores/manual';
 import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
+import { shouldPollNow } from './poll-throttle';
 
 let mainWindow: BrowserWindow | null = null;
+let cspInstalled = false;
 /** N° 38 : vrai quand l'appli quitte (sinon « Fermer » peut seulement cacher la fenêtre). */
 let quitting = false;
 /** N° 38 : « Fermer » cache la fenêtre dans la zone de notification. */
@@ -193,9 +196,26 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
       win.focus();
     });
   }
-  if (process.env['ELECTRON_RENDERER_URL']) {
-    const base = process.env['ELECTRON_RENDERER_URL'];
-    void win.loadURL(startInSalon ? `${base}#/salon` : base);
+  // P-3 : Content-Security-Policy sur la fenêtre principale (défense en profondeur ; ne touche pas Epic OAuth).
+  const devUrl = process.env['ELECTRON_RENDERER_URL'];
+  if (!cspInstalled) {
+    cspInstalled = true;
+    const cspHeader = buildCsp({ target: 'electron', isDev: Boolean(devUrl), includeFrameAncestors: true });
+    win.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+      if (details.resourceType === 'mainFrame' && shouldApplyAppCsp(details.url, devUrl)) {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': [cspHeader],
+          },
+        });
+        return;
+      }
+      callback({ responseHeaders: details.responseHeaders });
+    });
+  }
+  if (devUrl) {
+    void win.loadURL(startInSalon ? `${devUrl}#/salon` : devUrl);
   } else {
     void win.loadFile(join(__dirname, '../renderer/index.html'), startInSalon ? { hash: '/salon' } : undefined);
   }
@@ -664,11 +684,24 @@ else app.whenReady().then(async () => {
   void service.startWatching();
   void service.pollSteamRunning();
   void service.pollRunningGame();
+  const windowVisible = () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+  let lastProcessPollAt = Date.now();
+  let lastDownloadsPollAt = Date.now();
+  let lastSteamTickAt = Date.now();
+  // m-4 : allonge la cadence quand la fenêtre est cachée et qu'aucun jeu ni mise à jour n'est actif.
   setInterval(() => {
+    const now = Date.now();
+    if (!shouldPollNow({ now, lastAt: lastProcessPollAt, windowVisible: windowVisible(), activeWork: wasInGame, visibleIntervalMs: 10_000, hiddenIntervalMs: 30_000 })) return;
+    lastProcessPollAt = now;
     void service.pollSteamRunning();
     void service.pollRunningGame();
   }, 10_000);
-  setInterval(() => void service.pollDownloads(), 5_000);
+  setInterval(() => {
+    const now = Date.now();
+    if (!shouldPollNow({ now, lastAt: lastDownloadsPollAt, windowVisible: windowVisible(), activeWork: service.steamUpdatesPending, visibleIntervalMs: 5_000, hiddenIntervalMs: 20_000 })) return;
+    lastDownloadsPollAt = now;
+    void service.pollDownloads();
+  }, 5_000);
   // Noms des amis : fiches (à chaque changement de la bibliothèque, synchro comprise) et surnoms Steam
   // (dernier relevé au démarrage, puis relus dans Steam toutes les 10 min).
   const cardsKey = (m: ReadonlyMap<string, string>) => JSON.stringify([...m]);
@@ -691,7 +724,12 @@ else app.whenReady().then(async () => {
   setTimeout(() => void refreshNicknames(), 20_000);
   setInterval(() => void refreshNicknames(), 10 * 60_000);
   setInterval(() => void friends.tick(), 30_000);
-  setInterval(() => void service.tickSteamUpdates(), 1_500);
+  setInterval(() => {
+    const now = Date.now();
+    if (!shouldPollNow({ now, lastAt: lastSteamTickAt, windowVisible: windowVisible(), activeWork: service.steamUpdatesPending, visibleIntervalMs: 1_500, hiddenIntervalMs: 6_000 })) return;
+    lastSteamTickAt = now;
+    void service.tickSteamUpdates();
+  }, 1_500);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;

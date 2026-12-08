@@ -151,7 +151,7 @@ export function TopBar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`@container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[560px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
+        className={`topbar-search @container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[600px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate text-left">{t('Rechercher parmi tes {count} jeux', { count })}</span>

@@ -46,6 +46,18 @@ const artKind = (v: unknown) => {
   return v;
 };
 
+const DIAGNOSTIC_CATEGORIES: ReadonlySet<DiagnosticCategory> = new Set<DiagnosticCategory>([
+  'lag',
+  'controller',
+  'display_audio',
+  'launch',
+  'network',
+  'other',
+]);
+
+const diagnosticCategory = (v: unknown): DiagnosticCategory =>
+  typeof v === 'string' && DIAGNOSTIC_CATEGORIES.has(v as DiagnosticCategory) ? (v as DiagnosticCategory) : 'other';
+
 /**
  * Opens Epic's login page in a separate window and waits for the redirect page, whose body is
  * `{"redirectUrl":…,"authorizationCode":"…"}`. Closing the window first rejects.
@@ -529,7 +541,7 @@ export function registerIpc(
     getDiagnosticState: async (): Promise<DiagnosticRecordingState> =>
       diagnostics ? diagnostics.getState() : { recording: false, startedAt: null, category: 'lag', sampleCount: 0 },
     startDiagnosticRecording: async (category: unknown, clientSample?: unknown): Promise<DiagnosticRecordingState> => {
-      const cat = typeof category === 'string' ? (category as DiagnosticCategory) : 'other';
+      const cat = diagnosticCategory(category);
       return diagnostics
         ? diagnostics.startRecording(cat, clientSample && typeof clientSample === 'object' ? (clientSample as ClientMetricsSample) : undefined)
         : { recording: false, startedAt: null, category: cat, sampleCount: 0 };
@@ -547,7 +559,7 @@ export function registerIpc(
       if (!diagnostics) throw new Error('Service diagnostic indisponible');
       const raw = (input && typeof input === 'object' ? input : {}) as Partial<DiagnosticReportInput>;
       return diagnostics.captureInstantReport({
-        category: typeof raw.category === 'string' ? raw.category : 'other',
+        category: diagnosticCategory(raw.category),
         note: typeof raw.note === 'string' ? raw.note : undefined,
         clientSample: raw.clientSample,
         samples: Array.isArray(raw.samples) ? raw.samples : undefined,

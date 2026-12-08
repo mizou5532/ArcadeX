@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { setLanguage } from '@shared/i18n';
 import type { FriendGameEntry, GameFriends } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
 import { resetDetailLayoutStore } from '../../src/renderer/detail-layout';
@@ -25,8 +26,14 @@ function renderAt(path: string, element: React.ReactElement, route = '/game/:id'
 }
 const openGame = (id: string) => renderAt(`/game/${encodeURIComponent(id)}`, <GameDetail />);
 
+beforeEach(() => {
+  localStorage.setItem('steammm.language', 'fr');
+  setLanguage('fr');
+});
+
 afterEach(() => {
   localStorage.clear();
+  setLanguage('fr');
   resetDetailLayoutStore();
   cleanup();
   vi.restoreAllMocks();
@@ -93,6 +100,16 @@ describe('section « Tes amis » de la fiche', () => {
     expect((await screen.findAllByText('16/52'))[0]).toBeInTheDocument();
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(screen.queryByText('Tes amis')).not.toBeInTheDocument();
+  });
+
+  it('shows the friends section in English as well (M-UI-1)', async () => {
+    localStorage.setItem('steammm.language', 'en');
+    setLanguage('en');
+    openGame('steam:1030300');
+    const card = await screen.findByRole('complementary', { name: 'Your friends' });
+    const rows = await within(card).findAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    expect(await within(card).findByText('41/52')).toBeInTheDocument();
   });
 });
 

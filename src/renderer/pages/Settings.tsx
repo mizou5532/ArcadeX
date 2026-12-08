@@ -1103,6 +1103,9 @@ export default function Settings() {
               <span className="text-xs text-subtle">
                 {t('Crée le marqueur local')}{' '} <code>.cef-enable-remote-debugging</code> {' '}{t('pour piloter la file Steam instantanément (pause par jeu, priorité, réorganisation, débits réseau & disque exacts).')}
               </span>
+              <span className="text-[11px] text-subtle/90">
+                {t('Note : ouvre le port de débogage local de Steam (127.0.0.1:8080), accessible aux autres programmes de cet ordinateur. Désactiver retire le marqueur.')}
+              </span>
               <span className="text-xs text-subtle" data-testid="steam-nicknames">
                 {typeof nicknamesFound === 'number'
                   ? t('Surnoms d’amis Steam importés : {n}', { n: nicknamesFound })

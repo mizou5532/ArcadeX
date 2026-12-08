@@ -55,7 +55,7 @@ describe('mise à jour intégrée sur Mac', () => {
     expect((await service.check())).toMatchObject({ status: 'available', version: '0.3.57' });
     expect(service.state().manual).toBeUndefined();
     await service.download();
-    expect(calls).toContain('get https://github.com/mizou5532/steammm/releases/download/v0.3.57/ArcadeX-0.3.57-arm64-mac.zip');
+    expect(calls).toContain('get https://github.com/mizou5532/ArcadeX/releases/download/v0.3.57/ArcadeX-0.3.57-arm64-mac.zip');
     expect(service.state()).toMatchObject({ status: 'downloaded', percent: 100 });
     await service.install();
     await vi.waitFor(() => expect(deps.quit).toHaveBeenCalled());

@@ -298,9 +298,9 @@ export function UpdatesPanel({
       className="no-drag absolute right-0 top-[calc(100%+12px)] z-40 flex w-[460px] max-w-[92vw] flex-col gap-3.5 rounded-[20px] border border-fg/10 bg-popover/96 p-5 shadow-[0_30px_80px_rgba(0,0,0,.6)] backdrop-blur-xl"
     >
       {/* En-tête + mode + commandes globales */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <div className="font-display text-lg font-extrabold text-text">{t('Mises à jour')}</div>
+          <div className="whitespace-nowrap font-display text-lg font-extrabold text-text">{t('Mises à jour')}</div>
           {downloads && (
             <span
               title={
@@ -308,7 +308,7 @@ export function UpdatesPanel({
                   ? t('Contrôle direct Steam connecté : démarrage instantané, pause/priorité et débits exacts')
                   : t('Mode standard : suivi par le journal Steam')
               }
-              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
                 isCef
                   ? 'border border-recent/35 bg-recent/15 text-recent'
                   : 'border border-fg/10 bg-fg/[.05] text-subtle'
@@ -320,7 +320,7 @@ export function UpdatesPanel({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {isCef && inProgress.length > 0 && (
             <button
               type="button"

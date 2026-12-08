@@ -46,7 +46,7 @@ export function DetailSection({
         <button
           type="button"
           aria-expanded
-          aria-label={`Replier : ${title}`}
+          aria-label={t('Replier : {title}', { title })}
           title={t('Replier')}
           onClick={() => setOpen(false)}
           className="absolute -top-3 right-7 z-10 flex h-6 cursor-pointer items-center gap-1 rounded-full border border-fg/10 bg-surface-2 px-2.5 text-[11px] font-semibold text-subtle transition-colors hover:text-text"

@@ -35,7 +35,7 @@ export interface CachedImage {
 
 export interface ImageCacheDeps {
   dir: string;
-  fetch: (url: string, init?: { signal?: AbortSignal }) => Promise<Response>;
+  fetch: (url: string, init?: { signal?: AbortSignal; redirect?: 'follow' | 'error' | 'manual' }) => Promise<Response>;
   /** Téléchargements simultanés au plus (défaut 8). */
   concurrency?: number;
   /** Délai maximal d'un téléchargement (défaut 20 s). */
@@ -44,9 +44,13 @@ export interface ImageCacheDeps {
   retryDelayMs?: number;
   /** Taille maximale du dossier ; `prune()` supprime les fichiers les plus anciens au-delà. */
   maxBytes?: number;
+  /** Nombre maximal d'URLs 404 mémorisées en mémoire (défaut 2 000, m-2). */
+  maxMissingEntries?: number;
 }
 
 const DEFAULT_MAX_BYTES = 1024 ** 3; // 1 Go
+const DEFAULT_MAX_MISSING = 2_000;
+const MAX_REDIRECTS = 5;
 let tmpCounter = 0;
 
 export class ImageCache {
@@ -56,6 +60,17 @@ export class ImageCache {
   private readonly waiting: (() => void)[] = [];
 
   constructor(private readonly deps: ImageCacheDeps) {}
+
+  private rememberMissing(url: string): void {
+    const limit = Math.max(1, this.deps.maxMissingEntries ?? DEFAULT_MAX_MISSING);
+    if (this.missing.has(url)) this.missing.delete(url);
+    while (this.missing.size >= limit) {
+      const oldest = this.missing.values().next().value;
+      if (oldest === undefined) break;
+      this.missing.delete(oldest);
+    }
+    this.missing.add(url);
+  }
 
   /** File d'attente : une grande bibliothèque ne lance pas des centaines de téléchargements d'un coup. */
   private async slot<T>(fn: () => Promise<T>): Promise<T> {
@@ -70,15 +85,34 @@ export class ImageCache {
     }
   }
 
-  /** Un essai : null = échec réseau / délai dépassé. */
+  /** Un essai : null = échec réseau / délai dépassé. Revérifie chaque redirection contre la liste blanche (m-1). */
   private async fetchOnce(url: string): Promise<Response | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs ?? 20_000);
     try {
-      const res = await this.deps.fetch(url, { signal: controller.signal });
-      // Le corps est lu ici pour que le délai couvre aussi le téléchargement.
-      const body = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
-      return new Response(body, { status: res.status, headers: res.headers });
+      let current = url;
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+        const res = await this.deps.fetch(current, { signal: controller.signal, redirect: 'manual' });
+        if (res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get('location');
+          if (!loc || hop === MAX_REDIRECTS) return new Response(null, { status: 502 });
+          let next: string;
+          try {
+            next = new URL(loc, current).toString();
+          } catch {
+            return new Response(null, { status: 403 });
+          }
+          if (!isAllowedImageUrl(next)) return new Response(null, { status: 403 });
+          current = next;
+          continue;
+        }
+        // Si un adaptateur a suivi une redirection malgré `manual`, revérifier l'URL finale.
+        if (res.url && !isAllowedImageUrl(res.url)) return new Response(null, { status: 403 });
+        // Le corps est lu ici pour que le délai couvre aussi le téléchargement.
+        const body = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+        return new Response(body, { status: res.status, headers: res.headers });
+      }
+      return new Response(null, { status: 502 });
     } catch {
       return null;
     } finally {
@@ -117,8 +151,9 @@ export class ImageCache {
       return (await this.fetchOnce(url)) ?? first;
     });
     if (!res) return { status: 502 };
+    if (res.status === 403) return { status: 403 };
     if (res.status === 404 || res.status === 410) {
-      this.missing.add(url);
+      this.rememberMissing(url);
       return { status: 404 };
     }
     if (!res.ok) return { status: 502 };

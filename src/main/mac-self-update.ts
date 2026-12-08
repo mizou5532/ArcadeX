@@ -16,7 +16,7 @@ export class MacUpdateError extends Error {
   readonly userFacing = true;
 }
 
-const RELEASE_DOWNLOAD = 'https://github.com/mizou5532/steammm/releases/download';
+const RELEASE_DOWNLOAD = 'https://github.com/mizou5532/ArcadeX/releases/download';
 export const macZipName = (version: string, arch: string) => `ArcadeX-${version}-${arch}-mac.zip`;
 export const macChecksumsName = (version: string) => `ArcadeX-${version}-mac-sha256.txt`;
 

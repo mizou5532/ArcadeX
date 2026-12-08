@@ -36,10 +36,10 @@ export function StatsLayoutEditor({ onClose }: { onClose: () => void }) {
                   <span className="truncate">{label}</span>
                 </label>
                 <div className="flex shrink-0 gap-1">
-                  <button type="button" aria-label={`Monter : ${label}`} disabled={i === 0} onClick={() => setStatsLayout(moveStatsBlock(layout, p.id, -1))} className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:cursor-default disabled:opacity-30">
+                  <button type="button" aria-label={t('Monter : {label}', { label })} disabled={i === 0} onClick={() => setStatsLayout(moveStatsBlock(layout, p.id, -1))} className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:cursor-default disabled:opacity-30">
                     <ArrowUp size={14} />
                   </button>
-                  <button type="button" aria-label={`Descendre : ${label}`} disabled={i === layout.length - 1} onClick={() => setStatsLayout(moveStatsBlock(layout, p.id, 1))} className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:cursor-default disabled:opacity-30">
+                  <button type="button" aria-label={t('Descendre : {label}', { label })} disabled={i === layout.length - 1} onClick={() => setStatsLayout(moveStatsBlock(layout, p.id, 1))} className="ghost flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-subtle hover:text-text disabled:cursor-default disabled:opacity-30">
                     <ArrowDown size={14} />
                   </button>
                 </div>

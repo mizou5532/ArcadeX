@@ -128,4 +128,41 @@ describe('ImageCache (n° 9)', () => {
     expect(left).toEqual(['b', 'c']);
     await expect(stat(path.join(dir, 'a.type'))).rejects.toThrow();
   });
+
+  it('ne suit pas une redirection vers un hôte non autorisé (m-1) mais suit une redirection vers un CDN autorisé', async () => {
+    const blockedFetch = vi.fn(async () => new Response(null, { status: 302, headers: { location: 'http://127.0.0.1:8080/secret' } }));
+    const blockedCache = new ImageCache({ dir, fetch: blockedFetch });
+    expect((await blockedCache.get(COVER)).status).toBe(403);
+    expect(blockedFetch).toHaveBeenCalledTimes(1);
+    expect(blockedFetch).toHaveBeenCalledWith(COVER, expect.objectContaining({ redirect: 'manual' }));
+
+    const allowedTarget = 'https://shared.akamai.steamstatic.com/steam/apps/367520/final.jpg';
+    const okRedirectFetch = vi.fn(async (url: string) =>
+      url === COVER
+        ? new Response(null, { status: 302, headers: { location: allowedTarget } })
+        : new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } }),
+    );
+    const okCache = new ImageCache({ dir, fetch: okRedirectFetch });
+    const res = await okCache.get(COVER);
+    expect(res.status).toBe(200);
+    expect(okRedirectFetch.mock.calls.map((c) => c[0])).toEqual([COVER, allowedTarget]);
+  });
+
+  it('borne la taille en mémoire des images 404 (m-2)', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 404 }));
+    const cache = new ImageCache({ dir, fetch, maxMissingEntries: 2 });
+    const u1 = 'https://cdn.cloudflare.steamstatic.com/steam/apps/1/a.jpg';
+    const u2 = 'https://cdn.cloudflare.steamstatic.com/steam/apps/2/a.jpg';
+    const u3 = 'https://cdn.cloudflare.steamstatic.com/steam/apps/3/a.jpg';
+    await cache.get(u1);
+    await cache.get(u2);
+    await cache.get(u3); // évince u1
+    expect(fetch).toHaveBeenCalledTimes(3);
+    // u2 et u3 sont toujours en mémoire (0 appel réseau), u1 a été évincé (1 appel réseau).
+    await cache.get(u2);
+    await cache.get(u3);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await cache.get(u1);
+    expect(fetch).toHaveBeenCalledTimes(4);
+  });
 });

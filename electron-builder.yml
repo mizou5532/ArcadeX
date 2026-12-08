@@ -7,7 +7,7 @@ productName: ArcadeX
 publish:
   provider: github
   owner: mizou5532
-  repo: steammm
+  repo: ArcadeX
   releaseType: draft
 directories:
   buildResources: build

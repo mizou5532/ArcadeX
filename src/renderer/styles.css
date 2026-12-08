@@ -439,6 +439,10 @@
 [data-theme="terminal"] .cover-frame img { filter: grayscale(1) sepia(1) hue-rotate(70deg) saturate(2.6) brightness(.9) contrast(1.15); transition: filter .25s ease; }
 [data-theme="terminal"] .group:hover .cover-frame img { filter: none; }
 [data-theme="terminal"] .cover-frame { box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 55%, transparent); }
+/* Police monospace plus large : ajuste le champ de recherche pour que le texte d'aide tienne entier à 1440 px. */
+[data-theme="terminal"] header { gap: 0.75rem; }
+[data-theme="terminal"] .topbar-search { font-size: 12px; gap: 0.5rem; padding-inline: 0.75rem; letter-spacing: -0.02em; }
+[data-theme="terminal"] .topbar-search kbd { font-size: 10px; padding-inline: 0.375rem; }
 .crt-lines {
   background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px);
   opacity: .55;

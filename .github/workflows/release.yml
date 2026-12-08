@@ -56,11 +56,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          if gh release view "v$VERSION" --repo mizou5532/steammm >/dev/null 2>&1; then
+          if gh release view "v$VERSION" --repo mizou5532/ArcadeX >/dev/null 2>&1; then
             echo "::error::Une release v$VERSION existe déjà : supprime-la (et son brouillon) ou augmente la version."
             exit 1
           fi
-          gh release create "v$VERSION" --repo mizou5532/steammm --draft --verify-tag \
+          gh release create "v$VERSION" --repo mizou5532/ArcadeX --draft --verify-tag \
             --title "$VERSION" --notes-file build/release-notes.md
 
   windows:
@@ -140,7 +140,7 @@ jobs:
           ls -l dist/*.dmg dist/*.zip
           (cd dist && shasum -a 256 "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" > "ArcadeX-$VERSION-mac-sha256.txt")
           cat "dist/ArcadeX-$VERSION-mac-sha256.txt"
-          gh release upload "v$VERSION" --repo mizou5532/steammm --clobber             dist/ArcadeX-$VERSION-arm64.dmg dist/ArcadeX-$VERSION-x64.dmg             dist/ArcadeX-$VERSION-arm64-mac.zip dist/ArcadeX-$VERSION-x64-mac.zip dist/ArcadeX-$VERSION-mac-sha256.txt
+          gh release upload "v$VERSION" --repo mizou5532/ArcadeX --clobber             dist/ArcadeX-$VERSION-arm64.dmg dist/ArcadeX-$VERSION-x64.dmg             dist/ArcadeX-$VERSION-arm64-mac.zip dist/ArcadeX-$VERSION-x64-mac.zip dist/ArcadeX-$VERSION-mac-sha256.txt
 
   publish:
     needs: [windows, mac]
@@ -157,7 +157,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="$(node -p "require('./package.json').version")"
-          assets="$(gh release view "v$VERSION" --repo mizou5532/steammm --json assets --jq '.assets[].name')"
+          assets="$(gh release view "v$VERSION" --repo mizou5532/ArcadeX --json assets --jq '.assets[].name')"
           echo "$assets"
           for f in "Steammm-Setup-$VERSION.exe" "Steammm-Setup-$VERSION.exe.blockmap" "latest.yml" "ArcadeX-$VERSION-arm64.dmg" "ArcadeX-$VERSION-x64.dmg" "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" "ArcadeX-$VERSION-mac-sha256.txt"; do
             if ! grep -qxF "$f" <<< "$assets"; then
@@ -165,4 +165,4 @@ jobs:
               exit 1
             fi
           done
-          gh release edit "v$VERSION" --repo mizou5532/steammm --draft=false --latest
+          gh release edit "v$VERSION" --repo mizou5532/ArcadeX --draft=false --latest
