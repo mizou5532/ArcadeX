@@ -1739,6 +1739,10 @@ export const en = {
   "Le fichier de synchro vient d'une version plus récente d'ArcadeX : mets à jour cette appli.": "The sync file comes from a newer version of ArcadeX: update this app.",
   "Fichier de synchro illisible : il n’a pas été modifié. Vérifie le dossier ou choisis-en un autre.": "Unreadable sync file: it wasn’t changed. Check the folder or choose another one.",
   "La synchronisation a échoué. Réessaie.": "Sync failed. Try again.",
+  "ArcadeX n’arrive pas à enregistrer tes données perso sur cet ordinateur (fichier bloqué par un antivirus ?) : la synchro attend pour ne rien perdre.": "ArcadeX can’t save your personal data on this computer (file locked by an antivirus?): sync is waiting so nothing gets lost.",
+  "Tes données perso sur cet ordinateur sont abîmées et aucune copie n’a pu être relue : la synchro est en pause pour ne rien effacer sur l’autre ordinateur.": "Your personal data on this computer is damaged and no copy could be read: sync is paused so nothing gets erased on the other computer.",
+  "Tes données perso sur cet ordinateur étaient abîmées : ArcadeX les a récupérées depuis le dossier de synchro, sans rien effacer.": "Your personal data on this computer was damaged: ArcadeX recovered it from the sync folder, without erasing anything.",
+  "Presque toutes tes données perso avaient disparu d’un côté : par prudence, ArcadeX n’a rien effacé et a gardé ce qui existe sur les deux ordinateurs.": "Almost all your personal data had vanished on one side: to be safe, ArcadeX erased nothing and kept what exists on both computers.",
   // src/main/discord-rpc.ts
   "Sur {platformLabel} · via ArcadeX": "On {platformLabel} · via ArcadeX",
   // src/main/library-service.ts

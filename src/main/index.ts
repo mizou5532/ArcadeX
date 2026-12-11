@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
-import { basename, dirname, join } from 'node:path';
-import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
@@ -28,7 +28,7 @@ import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
 import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
-import { Storage } from './storage';
+import { Storage, writeFileAtomic } from './storage';
 import { FriendsService } from './friends-service';
 import { SteamNicknameStore } from './steam-nicknames-store';
 import { SyncService } from './sync-service';
@@ -417,26 +417,9 @@ else app.whenReady().then(async () => {
   };
   // Synchronisation PC ↔ Mac par un dossier cloud choisi dans les Réglages.
   const syncBaseFile = join(app.getPath('userData'), 'sync-base.json');
-  // Écriture atomique ; dans un dossier cloud, OneDrive peut tenir le fichier ouvert (EPERM / EBUSY) :
-  // on réessaie, et le fichier temporaire (caché, commence par un point) est supprimé en cas d'échec.
-  const writeAtomic = async (file: string, text: string) => {
-    await mkdir(dirname(file), { recursive: true });
-    const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
-    await writeFile(tmp, text);
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await rename(tmp, file);
-        return;
-      } catch (e) {
-        const code = (e as NodeJS.ErrnoException).code;
-        if (attempt >= 4 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-          await unlink(tmp).catch(() => undefined);
-          throw e;
-        }
-        await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
-      }
-    }
-  };
+  // Écriture atomique (forcée sur le disque) ; dans un dossier cloud, OneDrive peut tenir le fichier ouvert
+  // (EPERM / EBUSY) : writeFileAtomic réessaie, et supprime son fichier temporaire caché en cas d'échec.
+  const writeAtomic = (file: string, text: string) => writeFileAtomic(file, text);
   const sync = new SyncService({
     getFolder: () => systemPrefs.get().syncFolder ?? null,
     setFolder: async (folder) => {

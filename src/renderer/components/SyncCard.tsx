@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, CloudOff, FolderSync, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, CloudOff, FolderSync, RefreshCw } from 'lucide-react';
 import type { SyncState } from '@shared/types';
 import { api } from '../bridge';
 import { timeAgo } from './FriendActivity';
@@ -61,6 +61,12 @@ export function SyncCard() {
             {state.folder}
           </span>
           {status && <span className="text-xs">{status}</span>}
+          {state.status === 'ok' && state.warning && (
+            <span role="status" className="inline-flex items-start gap-1.5 text-xs font-medium text-text">
+              <AlertTriangle size={14} aria-hidden className="mt-px shrink-0" />
+              {state.warning}
+            </span>
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-2.5">

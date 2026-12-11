@@ -27,4 +27,10 @@ describe('Réglages › Synchronisation PC ↔ Mac', () => {
     render(<SyncCard />);
     expect(await screen.findByRole('alert')).toHaveTextContent('introuvable');
   });
+
+  it('shows a data-safety warning after a sync that recovered data', async () => {
+    vi.spyOn(api, 'getSync').mockResolvedValue({ status: 'ok', folder: '/x', lastSyncAt: new Date().toISOString(), warning: 'ArcadeX n’a rien effacé.' });
+    render(<SyncCard />);
+    expect(await screen.findByRole('status')).toHaveTextContent('rien effacé');
+  });
 });

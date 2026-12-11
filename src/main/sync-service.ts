@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 import { randomUUID } from 'node:crypto';
-import { flattenUserData, LATE_KINDS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
+import { ancestorsAfter, cleanRemoteItems, descendsFrom, flattenUserData, LATE_KINDS, massLoss, mergeHistory, mergeItems, parseSyncFile, parseTimes, remoteItemsFor, remoteTimeOf, same, unflattenUserData, type SyncFile, type SyncItems, type SyncTimes } from './sync-merge';
 import { t } from '@shared/i18n';
 
 /**
@@ -15,16 +15,22 @@ import { t } from '@shared/i18n';
 
 export const SYNC_FILE = 'ArcadeX-sync.json';
 const INTERVAL_MS = 5 * 60_000;
+const UNSAVED = () => t('ArcadeX n’arrive pas à enregistrer tes données perso sur cet ordinateur (fichier bloqué par un antivirus ?) : la synchro attend pour ne rien perdre.');
 const DEBOUNCE_MS = 3000;
 
-/** Dernière version synchronisée : ses éléments et la révision du fichier qu'ils représentent. */
-interface SyncBase { folder: string; items: SyncItems; localModifiedAt: number; rev?: string }
+/**
+ * Dernière version synchronisée : ses éléments et la révision du fichier qu'ils représentent. `recover` : les données
+ * locales étaient abîmées et n'ont pas encore été récupérées depuis le fichier (la prochaine synchro réunit les deux côtés).
+ */
+interface SyncBase { folder: string; items: SyncItems; localModifiedAt: number; rev?: string; recover?: boolean; times?: SyncTimes }
 
 export interface SyncDeps {
   getFolder(): string | null;
   setFolder(folder: string | null): Promise<void>;
   library: {
-    syncData(): Promise<{ userData: UserData; history: PlaytimeHistory }>;
+    /** `damaged` : données perso locales illisibles (sans copie saine) : jamais propagées comme des suppressions. */
+    syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean; unsaved?: boolean }>;
+    /** Rejette si les données fusionnées n'ont pas pu être enregistrées (la synchro s'arrête alors sans rien avancer). */
     applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean>;
     demoMode(): Promise<boolean>;
     on(event: 'userDataChanged', cb: () => void): unknown;
@@ -54,6 +60,13 @@ export class SyncService extends EventEmitter {
   private debounce: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
   private localModifiedAt = 0;
+  /** Heure de modification de chaque élément local (ce qui a changé depuis la synchro précédente est daté). */
+  private localTimes: SyncTimes | null = null;
+  private lastLocal: SyncItems | null = null;
+  /** Données locales abîmées déjà récupérées depuis le fichier pendant cette session. */
+  private recovered = false;
+  /** Dernier avertissement montré en bulle (pas deux fois le même de suite). */
+  private lastNotice: string | null = null;
 
   constructor(private readonly deps: SyncDeps) {
     super();
@@ -149,23 +162,67 @@ export class SyncService extends EventEmitter {
       }
 
       const local = await this.deps.library.syncData();
+      // Ce qui est en mémoire n'est pas sur le disque : synchroniser maintenant ferait croire, au prochain lancement,
+      // que ces éléments ont été supprimés ici. On attend que l'enregistrement réussisse.
+      if (local.unsaved) throw new SyncError(UNSAVED(), true);
       const localItems = flattenUserData(local.userData);
       const base = this.parseBase(await this.deps.readBase().catch(() => null), folder);
       if (base && base.localModifiedAt > this.localModifiedAt) this.localModifiedAt = base.localModifiedAt;
+      // Données perso locales perdues (fichier abîmé sans copie saine) : surtout ne pas les propager comme des
+      // suppressions. Sans fichier de synchro à relire, on ne touche à rien et on le dit.
+      const damaged = (local.damaged === true && !this.recovered) || base?.recover === true;
+      if (damaged && !remote) {
+        await this.deps.writeBase({ ...(base ?? { items: {}, localModifiedAt: this.localModifiedAt }), folder, recover: true });
+        throw new SyncError(t('Tes données perso sur cet ordinateur sont abîmées et aucune copie n’a pu être relue : la synchro est en pause pour ne rien effacer sur l’autre ordinateur.'), true);
+      }
+
+      // Heure de chaque modification locale : ce qui a changé depuis le dernier passage prend l'heure de la dernière
+      // modification faite ici (synchro 3 s après chaque modification : c'est presque l'heure exacte).
+      const now = this.now();
+      if (!this.localTimes) {
+        this.localTimes = { ...(base?.times ?? {}) };
+        this.lastLocal = base?.items ?? null;
+      }
+      const stamp = Math.min(this.localModifiedAt || now, now);
+      const seen = this.lastLocal ?? {};
+      for (const k of new Set([...Object.keys(localItems), ...Object.keys(seen)])) if (!same(localItems[k], seen[k])) this.localTimes[k] = stamp;
+      this.lastLocal = localItems;
+      const localTimes = this.localTimes;
+      const localTime = (k: string) => Math.min(localTimes[k] ?? stamp, now);
+      const remoteTime = remote ? remoteTimeOf(remote, now) : () => 0;
+      // Conflit sur un même élément : la modification la plus récente de cet élément gagne (égalité : celle d'ici).
+      const localWins = (k: string) => localTime(k) >= remoteTime(k);
 
       let items = localItems;
       let history = local.history;
+      let warning: string | undefined;
+      let baseItems: SyncItems = {};
+      let remoteItems: SyncItems = {};
       if (remote) {
-        // La base ne vaut que si le fichier est celui qu'on a écrit/lu en dernier, ou en descend. Sinon
-        // (écritures croisées des deux machines avant que le cloud ne les échange) : union, rien n'est perdu.
-        const baseValid = !!base?.rev && (remote.rev === base.rev || remote.parent === base.rev);
-        const localWins = this.localModifiedAt > Date.parse(remote.updatedAt);
-        const baseItems = baseValid ? base!.items : {};
-        items = mergeItems(baseItems, localItems, remoteItemsFor(remote, baseItems), localWins);
+        // La base ne vaut que si le fichier est celui qu'on a écrit/lu en dernier, ou en descend (même après plusieurs
+        // écritures de l'autre ordinateur pendant que celui-ci était éteint). Sinon (écritures croisées des deux
+        // machines avant que le cloud ne les échange) : union, rien n'est perdu.
+        const baseValid = !!base?.rev && descendsFrom(remote, base.rev);
+        baseItems = baseValid ? base!.items : {};
+        // Revérifié comme les données locales : un élément mal formé ne fait ni planter un écran ni rien effacer.
+        remoteItems = cleanRemoteItems(remoteItemsFor(remote, baseItems), baseItems);
+        if (damaged) {
+          // Récupération : tout ce que contient le fichier revient ici, rien n'est effacé nulle part.
+          items = mergeItems({}, localItems, remoteItems, localWins);
+          warning = t('Tes données perso sur cet ordinateur étaient abîmées : ArcadeX les a récupérées depuis le dossier de synchro, sans rien effacer.');
+        } else if (massLoss(baseItems, localItems) || massLoss(baseItems, remoteItems)) {
+          // Un côté a perdu presque tout d'un coup : par prudence, aucune suppression n'est propagée.
+          items = mergeItems({}, localItems, remoteItems, localWins);
+          warning = t('Presque toutes tes données perso avaient disparu d’un côté : par prudence, ArcadeX n’a rien effacé et a gardé ce qui existe sur les deux ordinateurs.');
+        } else {
+          items = mergeItems(baseItems, localItems, remoteItems, localWins);
+        }
         history = mergeHistory(local.history, remote.history);
       }
       if (!same(items, localItems) || !same(history, local.history)) {
-        const applied = await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history, local);
+        const applied = await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history, local).catch(() => {
+          throw new SyncError(UNSAVED(), true);
+        });
         if (!applied) {
           // Modifié pendant la synchro : on recommence avec les nouvelles données (rien n'est écrasé).
           this.again = true;
@@ -173,20 +230,41 @@ export class SyncService extends EventEmitter {
           return this.snapshot();
         }
       }
+      // Heure de chaque élément gardé : celle du côté d'où vient sa valeur.
+      const times: SyncTimes = {};
+      for (const k of Object.keys(items)) {
+        const localChanged = !same(localItems[k], baseItems[k]);
+        const remoteChanged = !!remote && !same(remoteItems[k], baseItems[k]);
+        const fromLocal = same(items[k], localItems[k]) && (localChanged || !remoteChanged);
+        times[k] = fromLocal ? localTime(k) : remoteTime(k);
+      }
       const shared = stripLocal(history);
       let rev = remote?.rev;
       if (!remote || !same(items, remote.items) || !same(shared, remote.history)) {
         rev = randomUUID();
-        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null, kinds: [...LATE_KINDS] };
+        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null, ancestors: ancestorsAfter(remote), times, kinds: [...LATE_KINDS] };
         await this.deps.writeFile(file, JSON.stringify(out));
       }
-      await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}) });
-      this.set({ status: 'ok', folder, lastSyncAt: new Date(this.now()).toISOString(), ...(remote ? { otherDevice: remote.device } : {}) });
+      await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}), times });
+      this.localTimes = { ...times };
+      this.lastLocal = items;
+      if (damaged) this.recovered = true;
+      this.set({ status: 'ok', folder, lastSyncAt: new Date(this.now()).toISOString(), ...(remote ? { otherDevice: remote.device } : {}), ...(warning ? { warning } : {}) });
+      if (warning) this.notice(warning);
+      else this.lastNotice = null;
     } catch (e) {
       const message = e instanceof SyncError ? e.message : t('La synchronisation a échoué. Réessaie.');
       this.set({ status: 'error', folder, error: message, ...(prev.lastSyncAt ? { lastSyncAt: prev.lastSyncAt } : {}) });
+      if (e instanceof SyncError && e.alert) this.notice(message);
     }
     return this.snapshot();
+  }
+
+  /** Bulle dans la fenêtre (événement `notice`) pour ce qui touche à la sûreté des données ; pas deux fois de suite. */
+  private notice(message: string): void {
+    if (message === this.lastNotice) return;
+    this.lastNotice = message;
+    this.emit('notice', message);
   }
 
   private parseBase(v: unknown, folder: string): SyncBase | null {
@@ -194,7 +272,11 @@ export class SyncService extends EventEmitter {
     const o = v as Partial<SyncBase>;
     // Autre dossier : la base ne vaut plus (première synchro avec ce dossier = union des deux côtés).
     if (o.folder !== folder || typeof o.items !== 'object' || o.items === null) return null;
-    return { folder, items: o.items, localModifiedAt: typeof o.localModifiedAt === 'number' ? o.localModifiedAt : 0, ...(typeof o.rev === 'string' ? { rev: o.rev } : {}) };
+    return {
+      folder, items: o.items, localModifiedAt: typeof o.localModifiedAt === 'number' ? o.localModifiedAt : 0,
+      ...(typeof o.rev === 'string' ? { rev: o.rev } : {}), ...(o.recover === true ? { recover: true } : {}),
+      ...(parseTimes(o.times) ? { times: parseTimes(o.times) } : {}),
+    };
   }
 
   private set(next: SyncState): void {
@@ -204,4 +286,9 @@ export class SyncService extends EventEmitter {
   }
 }
 
-class SyncError extends Error {}
+/** Erreur expliquée à l'utilisateur ; `alert` : aussi montrée en bulle (sûreté des données). */
+class SyncError extends Error {
+  constructor(message: string, readonly alert = false) {
+    super(message);
+  }
+}
