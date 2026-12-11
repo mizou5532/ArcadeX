@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { formatPlaytime } from '@shared/format';
 import { formatInGameFor, formatSeenAgo, groupFriends } from '@shared/friends';
-import { linkToSteam, personOfSteam, platformCounts, sameNameSuggestions } from '@shared/friend-links';
+import { linkToSteam, personOfSteam, personOfXbox, platformCounts, sameNameSuggestions } from '@shared/friend-links';
 import { buildLeaderboards, recentSummary, type Leaderboard } from '@shared/friends-hub';
 import { platformColor, platformName } from '@shared/platforms';
 import type { FriendAccountPlatform, FriendOverviewEntry, FriendPresence, LinkedFriend, Platform } from '@shared/types';
@@ -12,7 +12,8 @@ import { FriendActivityList } from '../components/FriendActivity';
 import { PersonInitial, PlatformLogos } from '../components/FriendAccounts';
 import { FriendAvatar } from '../components/FriendsButton';
 import { PlatformIcon } from '../components/PlatformBadge';
-import { friendPath, personPath, useFriendLinks, useFriends, useFriendsOverview, useLibrary, useSetFriendLinks, useSettings } from '../hooks';
+import { XboxFriendsSection } from '../components/XboxFriends';
+import { friendPath, personPath, useFriendLinks, useFriends, useFriendsOverview, useLibrary, useSetFriendLinks, useSettings, useXboxFriends, useXboxStatus } from '../hooks';
 import { emitToast } from '../toast';
 import { numberFormat, t } from '@shared/i18n';
 
@@ -247,15 +248,24 @@ export default function FriendsHub() {
   );
   const steamPending = snapLoading || snap?.state === 'loading';
   const counts = useMemo(() => platformCounts(links, steamIds), [links, steamIds]);
+  // Amis Xbox affichés dans leur section (compte Xbox connecté) : leur fiche n'est pas répétée plus bas.
+  const { data: xboxStatus } = useXboxStatus();
+  const { data: xboxSnap } = useXboxFriends();
+  const xboxFriends = useMemo(
+    () => (xboxStatus && (xboxStatus.state === 'ok' || xboxStatus.state === 'expired') ? (xboxSnap?.friends ?? []) : []),
+    [xboxStatus, xboxSnap],
+  );
   const others = useMemo(() => {
     const ids = new Set(steamIds);
+    const onXbox = new Set(xboxFriends.map((f) => personOfXbox(links, f)?.id).filter(Boolean));
     return links
       .filter((p) => {
+        if (onXbox.has(p.id)) return false;
         const steam = p.accounts.find((a) => a.platform === 'steam');
         return !steam || (!steamPending && !ids.has(steam.id));
       })
       .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  }, [links, steamIds, steamPending]);
+  }, [links, steamIds, steamPending, xboxFriends]);
   const suggestions = useMemo(() => {
     const out: Suggestion[] = [];
     for (const s of sameNameSuggestions(links, steamFriends)) {
@@ -351,6 +361,7 @@ export default function FriendsHub() {
             </Link>
           </div>
         )}
+        <XboxFriendsSection />
         {linksData && otherPlatforms}
       </div>
     );
@@ -383,6 +394,7 @@ export default function FriendsHub() {
           ))}
         </div>
       </section>
+      <XboxFriendsSection />
       {linksData && otherPlatforms}
     </div>
   );

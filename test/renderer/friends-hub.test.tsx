@@ -275,12 +275,17 @@ describe('amis des autres plateformes', () => {
     ]);
   });
 
-  it('works without Steam: Steam message, every card under other platforms, adding still possible', async () => {
+  it('works without Steam: Steam message, cards under other platforms or Xbox friends, adding still possible', async () => {
     vi.spyOn(api, 'getFriendsOverview').mockResolvedValue({ status: 'unavailable', friends: [], events: [] });
     vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'unconfigured', friends: [], updatedAt: null });
     renderHub();
     expect(await screen.findByText(/Amis indisponibles/)).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Sur d’autres plateformes (6)' })).toBeInTheDocument();
+    // Sarah est aussi une amie Xbox (compte Xbox de démo connecté) : sa fiche est dans « Amis Xbox », pas répétée.
+    expect(await screen.findByRole('heading', { name: 'Sur d’autres plateformes (5)' })).toBeInTheDocument();
+    const xbox = screen.getByRole('region', { name: 'Amis Xbox' });
+    expect(within(xbox).getByRole('heading', { name: 'Amis Xbox (4)' })).toBeInTheDocument();
+    expect(within(xbox).getByRole('listitem', { name: 'Sarah' })).toHaveTextContent('SarahPlays');
+    expect(within(screen.getByRole('region', { name: 'Sur d’autres plateformes' })).queryByText('Sarah')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Même personne ?' })).not.toBeInTheDocument();
     const summary = screen.getByRole('region', { name: 'Tes amis par plateforme' });
     expect(within(summary).getAllByRole('listitem')[0]).toHaveTextContent('Steam 3');
