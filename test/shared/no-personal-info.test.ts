@@ -34,7 +34,7 @@ function scan(re: RegExp, allowed: (m: string) => boolean): string[] {
 describe('aucune donnée personnelle dans le dépôt public (n° 17)', () => {
   it('pas de dossier utilisateur Windows nommé (écrire %USERPROFILE%)', () => {
     // Noms d'exemple des tests et des données de démo.
-    const PLACEHOLDERS = new Set(['d', 'demo', 'me', 'moi', 'x', 'public', 'default']);
+    const PLACEHOLDERS = new Set(['d', 'demo', 'me', 'moi', 'x', 'public', 'default', 'joueur']);
     const found = scan(/[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)([A-Za-z0-9._-]+)/g, (m) => {
       const name = m.split(/\\\\|\\|\//).pop()!.toLowerCase();
       return PLACEHOLDERS.has(name);
@@ -44,7 +44,9 @@ describe('aucune donnée personnelle dans le dépôt public (n° 17)', () => {
 
   it('pas de courriel autre que noreply ou exemple', () => {
     const found = scan(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, (m) =>
-      /noreply|@example\.(com|org|net)$|@users\.noreply\.github\.com$/i.test(m),
+      /noreply|@example\.(com|org|net)$|@users\.noreply\.github\.com$/i.test(m) ||
+      // Tests de liens piégés (« identifiant@hôte » dans une adresse), pas des courriels.
+      /@([a-z0-9-]+\.)*example$|@(www\.epicgames|steamcommunity|store\.steampowered)\.com$/i.test(m),
     );
     expect(found).toEqual([]);
   });
