@@ -8,8 +8,46 @@ const electron = vi.hoisted(() => ({
   readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
 }));
 
+/** Fausse fenêtre de connexion Epic : on la fait « naviguer » à la main (#15). */
+const loginWindow = vi.hoisted(() => {
+  type Fn = (...a: unknown[]) => void;
+  const state = { last: null as null | FakeWin };
+  class FakeWin {
+    static fromWebContents = () => null;
+    url = '';
+    body = '';
+    closed = false;
+    private readonly own = new Map<string, Fn[]>();
+    private readonly wc = new Map<string, Fn[]>();
+    webContents = {
+      getURL: () => this.url,
+      on: (ev: string, fn: Fn) => void this.wc.set(ev, [...(this.wc.get(ev) ?? []), fn]),
+      executeJavaScript: async () => this.body,
+    };
+    constructor() { state.last = this; }
+    on(ev: string, fn: Fn) { this.own.set(ev, [...(this.own.get(ev) ?? []), fn]); }
+    isDestroyed() { return this.closed; }
+    close() { if (this.closed) return; this.closed = true; for (const f of this.own.get('closed') ?? []) f(); }
+    async loadURL(u: string) { this.url = u; }
+    /** Navigation demandée : renvoie true si la fenêtre l'a bloquée. */
+    navigate(url: string, event = 'will-navigate') {
+      let prevented = false;
+      const e = { url, preventDefault: () => { prevented = true; } };
+      for (const f of this.wc.get(event) ?? []) f(e, url);
+      return prevented;
+    }
+    async finishLoad(url: string, body: string) {
+      this.url = url;
+      this.body = body;
+      for (const f of this.wc.get('did-finish-load') ?? []) f();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return { FakeWin, state };
+});
+
 vi.mock('electron', () => ({
-  BrowserWindow: { fromWebContents: () => null },
+  BrowserWindow: loginWindow.FakeWin,
   ipcMain: {
     handle: (channel: string, fn: (e: unknown, ...args: unknown[]) => Promise<unknown>) => electron.handlers.set(channel, fn),
     on: () => undefined,
@@ -335,5 +373,26 @@ describe('registerIpc — validation catégorie diagnostic (m-7)', () => {
     expect(await call('startDiagnosticRecording', 'lag')).toMatchObject({ category: 'lag' });
     expect(await call('startDiagnosticRecording', 'malicious-category')).toMatchObject({ category: 'other' });
     expect(await call('startDiagnosticRecording', 123)).toMatchObject({ category: 'other' });
+  });
+});
+
+describe('connexion Epic dans sa fenêtre (#15)', () => {
+  it("ignore un code présenté par un autre site et ne quitte pas le https", async () => {
+    const epicLoginWithCode = vi.fn(async (_code: string) => ({}));
+    registerIpc(fakeService(false), { epicLoginWithCode } as unknown as Settings, noUpdates(), () => null);
+    const pending = call('epicLogin');
+    const win = loginWindow.state.last!;
+    expect(win.navigate('http://www.epicgames.com/id/login')).toBe(true);
+    expect(win.navigate('file:///C:/Windows/', 'will-redirect')).toBe(true);
+    expect(win.navigate('https://www.epicgames.com/id/login')).toBe(false);
+    const fake = '{"redirectUrl":"x","authorizationCode":"0123456789abcdef0123456789abcdef"}';
+    await win.finishLoad('https://evil.example/id/api/redirect', fake);
+    await win.finishLoad('https://epicgames.com.evil.example/id/api/redirect', fake);
+    expect(epicLoginWithCode).not.toHaveBeenCalled();
+    expect(win.closed).toBe(false);
+    await win.finishLoad('https://www.epicgames.com/id/api/redirect?clientId=x', fake);
+    await pending;
+    expect(epicLoginWithCode).toHaveBeenCalledWith('0123456789abcdef0123456789abcdef');
+    expect(win.closed).toBe(true);
   });
 });

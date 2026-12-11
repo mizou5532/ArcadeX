@@ -31,3 +31,34 @@ export function decideNavigation(current: string, target: string): NavigationDec
   if (page !== null && page === withoutHash(target)) return 'allow';
   return isExternalUrl(target) ? 'external' : 'block';
 }
+
+const parseHttps = (url: string): URL | null => {
+  try {
+    const u = new URL(url);
+    // Pas d'identifiants dans l'adresse (« https://x@hôte ») : ils servent à tromper l'œil.
+    return u.protocol === 'https:' && u.hostname !== '' && !u.username && !u.password ? u : null;
+  } catch {
+    return null;
+  }
+};
+
+/** #15 : page https d'Epic, reconnue par l'hôte exact (epicgames.com ou un sous-domaine), jamais par le chemin. */
+export function isEpicHostUrl(url: string): boolean {
+  const host = parseHttps(url)?.hostname.toLowerCase();
+  return !!host && (host === 'epicgames.com' || host.endsWith('.epicgames.com'));
+}
+
+/** #15 : page de redirection d'Epic où se lit le code de connexion (seule page dont on lit le contenu). */
+export function isEpicRedirectUrl(url: string): boolean {
+  return isEpicHostUrl(url) && new URL(url).pathname.startsWith('/id/api/redirect');
+}
+
+/**
+ * #15 : navigations permises dans la fenêtre de connexion Epic. Seulement du https : la connexion par
+ * un compte externe (Google, Xbox, PlayStation, Apple…) passe par d'autres sites, qu'on ne peut pas
+ * lister sans risquer de la casser ; le code, lui, n'est lu que sur une page d'Epic.
+ */
+export function isEpicLoginNavigation(url: string): boolean {
+  return parseHttps(url) !== null;
+}
+
