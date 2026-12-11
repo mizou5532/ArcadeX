@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, readlink, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Game, GameSaveInfo, SaveBackupEntry } from '@shared/types';
@@ -11,7 +11,11 @@ import { t } from '@shared/i18n';
  */
 
 const SAFE_BACKUP_ID_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9]{1,8})?$/;
-const MAX_DEPTH = 12;
+/**
+ * Limite de sécurité contre les boucles de dossiers. Une copie qui la dépasse échoue avec un message clair :
+ * on ne saute jamais un fichier en silence (audit n° 10, l'ancienne limite à 12 niveaux perdait des fichiers).
+ */
+const MAX_DEPTH = 64;
 
 export function sanitizeGameDir(gameId: string): string {
   const cleaned = gameId
@@ -91,17 +95,44 @@ export async function dirStats(dir: string, depth = 0): Promise<{ sizeBytes: num
   return { sizeBytes, fileCount };
 }
 
-/** Copie récursive sécurisée (ignore les liens symboliques). */
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await lstat(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Recopie un lien symbolique tel quel (sans suivre sa cible). */
+async function copySymlink(from: string, to: string): Promise<void> {
+  const target = await readlink(from);
+  const targetIsDir = await stat(from).then((st) => st.isDirectory()).catch(() => false);
+  const type = targetIsDir ? (process.platform === 'win32' ? 'junction' : 'dir') : 'file';
+  try {
+    await symlink(target, to, type);
+  } catch {
+    throw new Error(t('Impossible de copier le lien « {name} » : copie arrêtée pour ne rien perdre.', { name: path.basename(from) }));
+  }
+}
+
+/**
+ * Copie récursive. Les liens symboliques sont recopiés comme liens (jamais suivis).
+ * Au-delà de MAX_DEPTH niveaux, la copie échoue au lieu d'ignorer des fichiers.
+ */
 async function copyTree(src: string, dest: string, depth = 0): Promise<void> {
-  if (depth > MAX_DEPTH) return;
+  if (depth > MAX_DEPTH) {
+    throw new Error(t('Dossier trop profond (plus de {max} niveaux) : copie arrêtée pour ne rien perdre.', { max: MAX_DEPTH }));
+  }
   await mkdir(dest, { recursive: true });
   const entries = await readdir(src, { withFileTypes: true });
   for (const entry of entries) {
     const from = path.join(src, entry.name);
     const to = path.join(dest, entry.name);
     const st = await lstat(from);
-    if (st.isSymbolicLink()) continue;
-    if (st.isDirectory()) {
+    if (st.isSymbolicLink()) {
+      await copySymlink(from, to);
+    } else if (st.isDirectory()) {
       await copyTree(from, to, depth + 1);
     } else if (st.isFile()) {
       await cp(from, to, { force: true });
@@ -420,19 +451,37 @@ export class SaveBackupService {
     if (!destination) {
       throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
     }
-    // Filet de sécurité : sauvegarde automatique de l'état actuel avant d'écraser.
-    if (await isDir(destination)) {
-      const existing = await dirStats(destination);
-      if (existing.fileCount > 0) {
-        await this.createBackupInternal(game, current.backupRoot, destination, t('Avant restauration'));
-      }
-      // Nettoie les fichiers existants pour éviter les conflits entre anciennes et nouvelles sauvegardes.
-      const entries = await readdir(destination);
-      for (const e of entries) {
-        await rm(path.join(destination, e), { recursive: true, force: true });
+    // Filet de sécurité n° 1 : copie « Avant restauration » visible dans la liste.
+    // Si elle échoue (dossier trop profond, lien impossible à copier…), on s'arrête avant de toucher à quoi que ce soit.
+    const destExists = await pathExists(destination);
+    const destHadEntries = destExists && (await hasAnyEntry(destination));
+    if (destHadEntries) {
+      await this.createBackupInternal(game, current.backupRoot, destination, t('Avant restauration'));
+    }
+    // Filet de sécurité n° 2 : le dossier actuel est déplacé tel quel (même disque, rien n'est effacé)
+    // dans un dossier voisin daté « avant-restauration », puis la copie choisie est recopiée à sa place.
+    let aside: string | null = null;
+    if (destExists) {
+      const base = `${path.resolve(destination)}.avant-restauration-${formatBackupId(this.now())}`;
+      aside = base;
+      let n = 1;
+      while (await pathExists(aside)) aside = `${base}-${++n}`;
+      try {
+        await rename(destination, aside);
+      } catch {
+        throw new Error(t('Impossible de mettre de côté le dossier actuel (le jeu est peut-être ouvert). Rien n’a été modifié.'));
       }
     }
-    await copyTree(filesDir, destination);
+    try {
+      await copyTree(filesDir, destination);
+    } catch (e) {
+      // Retour en arrière : on retire la copie partielle et on remet le dossier d'origine.
+      await rm(destination, { recursive: true, force: true }).catch(() => undefined);
+      if (aside) await rename(aside, destination);
+      throw e;
+    }
+    // Un dossier d'origine vide n'a rien à garder : on ne laisse pas traîner un dossier vide.
+    if (aside && !destHadEntries) await rmdir(aside).catch(() => undefined);
     return this.getGameSaveInfo(game);
   }
 

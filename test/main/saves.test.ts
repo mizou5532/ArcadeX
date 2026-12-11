@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -96,5 +96,74 @@ describe('sauvegarde des parties (n° 75)', () => {
     // Suppression d'une copie
     const afterDelete = await svc.remove(game, firstBackup.id);
     expect(afterDelete.backups).toHaveLength(1);
+  });
+
+  // N° 10 (audit) : une restauration ne doit jamais effacer de fichiers sans copie.
+  describe('restauration sans perte (n° 10)', () => {
+    const game = { id: 'steam:367520', platform: 'steam' as const, platformId: '367520', title: 'Hollow Knight', meta: null };
+    let saveDir: string;
+    let svc: SaveBackupService;
+
+    beforeEach(async () => {
+      saveDir = path.join(root, 'game-save');
+      await mkdir(saveDir, { recursive: true });
+      await writeFile(path.join(saveDir, 'slot1.sav'), 'version-1');
+      let tick = 0;
+      svc = new SaveBackupService({
+        userDataDir,
+        getBackupRoot: () => backupRoot,
+        steamPath: async () => steamPath,
+        now: () => new Date(Date.UTC(2026, 10, 29, 15, 0, tick++)),
+        detectEnv: { homeDir, platform: 'linux' },
+      });
+      await svc.setCustomSavePath(game.id, saveDir);
+    });
+
+    it('met le dossier actuel de côté (fichiers très profonds et liens compris) au lieu de le vider', async () => {
+      const { backups } = await svc.backup(game);
+      const deep = path.join(saveDir, ...Array.from({ length: 14 }, (_, i) => `n${i}`));
+      await mkdir(deep, { recursive: true });
+      await writeFile(path.join(deep, 'profond.sav'), 'tres-profond');
+      await writeFile(path.join(root, 'cible.txt'), 'cible');
+      await symlink(path.join(root, 'cible.txt'), path.join(saveDir, 'lien.sav'));
+      await writeFile(path.join(saveDir, 'slot1.sav'), 'version-2');
+
+      const after = await svc.restore(game, backups[0].id);
+      expect(await readFile(path.join(saveDir, 'slot1.sav'), 'utf8')).toBe('version-1');
+
+      // Le dossier d'avant est intact, à côté, avec un nom daté « avant-restauration ».
+      const siblings = (await readdir(root)).filter((n) => n.startsWith('game-save.avant-restauration-'));
+      expect(siblings).toHaveLength(1);
+      const aside = path.join(root, siblings[0]);
+      expect(await readFile(path.join(aside, 'slot1.sav'), 'utf8')).toBe('version-2');
+      const deepAside = path.join(aside, ...Array.from({ length: 14 }, (_, i) => `n${i}`), 'profond.sav');
+      expect(await readFile(deepAside, 'utf8')).toBe('tres-profond');
+      expect((await lstat(path.join(aside, 'lien.sav'))).isSymbolicLink()).toBe(true);
+
+      // La copie de sécurité « Avant restauration » contient aussi le fichier profond (plus de limite à 12 niveaux)
+      // et garde le lien comme lien, sans le suivre.
+      const safety = after.backups.find((b) => b.note === 'Avant restauration');
+      expect(safety).toBeDefined();
+      const safetyFiles = path.join(backupRoot, 'steam_367520', safety!.id, 'files');
+      const deepSafety = path.join(safetyFiles, ...Array.from({ length: 14 }, (_, i) => `n${i}`), 'profond.sav');
+      expect(await readFile(deepSafety, 'utf8')).toBe('tres-profond');
+      expect((await lstat(path.join(safetyFiles, 'lien.sav'))).isSymbolicLink()).toBe(true);
+      expect(await readlink(path.join(safetyFiles, 'lien.sav'))).toBe(path.join(root, 'cible.txt'));
+    });
+
+    it('remet le dossier d’origine en place si la copie échoue (et ne saute rien en silence)', async () => {
+      const { backups } = await svc.backup(game);
+      // Une copie trop profonde (au-delà de la limite de sécurité) doit faire échouer la copie bruyamment.
+      const filesDir = path.join(backupRoot, 'steam_367520', backups[0].id, 'files');
+      const tooDeep = path.join(filesDir, ...Array.from({ length: 80 }, () => 'd'));
+      await mkdir(tooDeep, { recursive: true });
+      await writeFile(path.join(tooDeep, 'x.sav'), 'x');
+      await writeFile(path.join(saveDir, 'slot1.sav'), 'version-2');
+
+      await expect(svc.restore(game, backups[0].id)).rejects.toThrow(/profond/i);
+      // Rien n'a bougé : la partie actuelle est toujours là, et aucun dossier « avant-restauration » ne traîne.
+      expect(await readFile(path.join(saveDir, 'slot1.sav'), 'utf8')).toBe('version-2');
+      expect((await readdir(root)).filter((n) => n.includes('avant-restauration'))).toHaveLength(0);
+    });
   });
 });
