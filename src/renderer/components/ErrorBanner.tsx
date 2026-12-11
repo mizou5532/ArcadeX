@@ -18,9 +18,9 @@ export function ErrorBanner({ overlay = false }: { overlay?: boolean }) {
           key={`${e.source}-${e.code}`}
           className="flex items-center gap-3 rounded-[14px] border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm"
         >
-          <AlertTriangle size={16} className="shrink-0 text-accent" aria-hidden />
+          <AlertTriangle size={16} className="shrink-0 text-accent-ink" aria-hidden />
           <span className="flex-1">{e.message}</span>
-          <Link to="/settings" className="font-semibold text-accent underline-offset-2 hover:underline">
+          <Link to="/settings" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
             {t('Ouvrir les réglages')}
           </Link>
         </div>

@@ -165,7 +165,9 @@ function mergeSource(prev: Game[], fresh: Game[], partial: boolean): Game[] {
 function mergeStores(prev: Game[], res: StoreLoadResult): Game[] {
   return res.status.flatMap((s) => {
     if (!s.enabled) return [];
-    const before = prev.filter((g) => g.platform === s.platform);
+    let before = prev.filter((g) => g.platform === s.platform);
+    // Compte Xbox déconnecté : ses jeux et ses heures partent (les jeux installés reviennent par la lecture du PC).
+    if (s.platform === 'xbox' && res.xboxAccount === false) before = before.filter((g) => !g.xbox);
     if (s.error) return before;
     return mergeSource(before, res.games.filter((g) => g.platform === s.platform), s.platform !== 'manual');
   });
@@ -242,8 +244,8 @@ export class LibraryService extends EventEmitter {
   private steamQueueTriedAt = Number.NEGATIVE_INFINITY;
   /** Jeux dont l'espace disque demandé a déjà été cherché dans la boutique (une fois par session). */
   private readonly diskTried = new Set<string>();
-  /** Installations par la fenêtre de Steam : réduire Steam quand le téléchargement commence. */
-  private readonly minimizeOnStart = new Set<string>();
+  /** Installations par la fenêtre de Steam : réduire Steam quand le téléchargement commence. Jeux installés par la boîte de Steam → heure limite (au-delà, plus aucune réduction de la fenêtre Steam). */
+  private readonly minimizeOnStart = new Map<string, number>();
   private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
   /** Travail lancé sans être attendu (jaquettes, relecture des manifestes) : il peut encore écrire, idle() l'attend. */
@@ -284,8 +286,10 @@ export class LibraryService extends EventEmitter {
         storage.readUserData(),
         storage.readHistory(),
       ]);
+      // Données perso illisibles sans copie saine : rendues vides, mais signalées à la synchro (jamais propagées).
+      this.userDataDamaged = storage.userDataHealth === 'damaged';
       this.userData = migrateNotesToJournal(userData, this.now());
-      if (this.userData !== userData) await storage.writeUserData(this.userData).catch(() => undefined);
+      if (this.userData !== userData) await this.saveUserData().catch(() => undefined);
       this.history = history;
       if (cache) {
         this.games = this.withUserData(cache.games);
@@ -468,7 +472,14 @@ export class LibraryService extends EventEmitter {
     const perGame = this.history.perGame ?? {};
     const sessions = this.history.sessions ?? {};
     return games.map((g) => {
-      if (g.platform === 'steam' || g.playtimeMinutes !== null) return g;
+      if (g.platform === 'steam') return g;
+      if (g.playtimeMinutes !== null) {
+        // Heures Xbox : elles priment, mais la dernière partie chronométrée peut être plus récente.
+        const last = g.xbox ? sessions[g.id]?.at(-1) : undefined;
+        if (!last) return g;
+        const end = new Date(Date.parse(last.start) + last.minutes * 60_000).toISOString();
+        return !g.lastPlayed || Date.parse(end) > Date.parse(g.lastPlayed) ? { ...g, lastPlayed: end } : g;
+      }
       const days = perGame[g.id];
       const minutes = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
       if (minutes <= 0) return g;
@@ -551,13 +562,42 @@ export class LibraryService extends EventEmitter {
     // Synchronisation PC ↔ Mac : une modification locale de données partagées déclenche une synchro
     // (pas le mode démo ni les images trouvées automatiquement, qui restent propres à chaque machine).
     if (synced) this.emit('userDataChanged');
-    return this.queue(() => this.deps.storage.writeUserData(this.userData));
+    return this.saveUserData();
   }
 
-  /** Synchronisation : données perso et historique actuels. */
-  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory }> {
+  /**
+   * Enregistre les données perso. Un échec n'est jamais avalé : il est noté (la synchro se met en pause tant que le
+   * disque n'a pas ce qu'on a en mémoire, sinon elle propagerait comme supprimé ce qui n'a pas été enregistré).
+   */
+  private saveUserData(): Promise<void> {
+    return this.queue(() => this.deps.storage.writeUserData(this.userData)).then(
+      () => {
+        this.userDataUnsaved = false;
+      },
+      (e: unknown) => {
+        this.userDataUnsaved = true;
+        console.warn('[library] données perso non enregistrées', e);
+        throw e;
+      },
+    );
+  }
+
+  /** Vrai si user-data.json était illisible au lancement, sans copie saine : les données perso ne sont pas fiables. */
+  private userDataDamaged = false;
+  /** Vrai si le dernier enregistrement des données perso a échoué (fichier bloqué, disque plein…). */
+  private userDataUnsaved = false;
+
+  /**
+   * Synchronisation : données perso et historique actuels. `damaged` : données locales perdues, à ne pas propager ;
+   * `unsaved` : la mémoire n'a pas pu être enregistrée sur le disque (nouvel essai fait ici d'abord).
+   */
+  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean; unsaved?: boolean }> {
     await this.init();
-    return { userData: this.userData, history: this.history };
+    if (this.userDataUnsaved) await this.saveUserData().catch(() => undefined);
+    return {
+      userData: this.userData, history: this.history,
+      ...(this.userDataDamaged ? { damaged: true } : {}), ...(this.userDataUnsaved ? { unsaved: true } : {}),
+    };
   }
 
   /**
@@ -567,10 +607,23 @@ export class LibraryService extends EventEmitter {
   async applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean> {
     await this.init();
     if (basedOn && (basedOn.userData !== this.userData || basedOn.history !== this.history)) return false;
+    const before = { userData: this.userData, history: this.history, unsaved: this.userDataUnsaved };
     this.userData = { ...userData, demo: this.userData.demo };
     this.history = history;
-    await this.queue(() => this.deps.storage.writeUserData(this.userData)).catch(() => undefined);
-    await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+    const applied = this.userData;
+    try {
+      await this.saveUserData();
+      await this.queue(() => this.deps.storage.writeHistory(this.history));
+    } catch (e) {
+      // Rien n'a pu être enregistré : la mémoire reprend ce qu'a le disque, et l'erreur remonte à la synchro
+      // (qui n'avance alors pas sa version de référence : rien ne sera perdu au prochain lancement).
+      if (this.userData === applied) {
+        this.userData = before.userData;
+        this.history = before.history;
+        this.userDataUnsaved = before.unsaved;
+      }
+      throw e;
+    }
     this.games = this.withUserData(this.games);
     this.emitChanged();
     return true;
@@ -1250,11 +1303,49 @@ export class LibraryService extends EventEmitter {
     if (this.isDemo) throw new Error('demo');
     const steamPath = await this.steamPath();
     if (!steamPath) throw new Error('steam-missing');
-    const appIds = ids
+    const appIds = [...new Set(ids
       .map((id) => this.rawGame(id))
       .filter((g): g is Game => !!g && g.platform === 'steam' && g.installed)
-      .map((g) => g.platformId);
-    return this.ensureSteamQueue(steamPath).enqueue(appIds);
+      .map((g) => g.platformId))];
+    // Double clic : une demande déjà en cours pour ce jeu n'est pas renvoyée à Steam, on attend la même réponse.
+    const fresh = appIds.filter((a) => !this.steamRequests.has(`update:${a}`));
+    if (fresh.length) {
+      const batch = this.ensureSteamQueue(steamPath).enqueue(fresh);
+      for (const a of fresh) {
+        this.trackSteamRequest(
+          `update:${a}`,
+          batch.then((rs) => rs.find((r) => r.gameId === `steam:${a}`) ?? { gameId: `steam:${a}`, status: 'refused' as const }),
+        );
+      }
+    }
+    return Promise.all(appIds.map((a) => this.steamRequests.get(`update:${a}`)!));
+  }
+
+  /** Demandes Steam en cours (mise à jour, vérification), une par jeu : un double clic attend la première. */
+  private readonly steamRequests = new Map<string, Promise<UpdateRequestResult>>();
+
+  private trackSteamRequest(key: string, p: Promise<UpdateRequestResult>): Promise<UpdateRequestResult> {
+    this.steamRequests.set(key, p);
+    const clear = () => {
+      if (this.steamRequests.get(key) === p) this.steamRequests.delete(key);
+    };
+    p.then(clear, clear);
+    return p;
+  }
+
+  /**
+   * Clic « Vérifier les fichiers du jeu (long) » : seul chemin qui demande `steam://validate` à Steam
+   * (refusé avec la raison pendant un jeu, si les téléchargements sont en pause ou « seulement au lancement »).
+   */
+  async verifySteamFiles(id: string): Promise<UpdateRequestResult> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    const g = this.rawGame(id);
+    if (!g || g.platform !== 'steam' || !g.installed || !/^\d+$/.test(g.platformId)) throw new Error('not-found');
+    const key = `verify:${g.platformId}`;
+    return this.steamRequests.get(key) ?? this.trackSteamRequest(key, this.ensureSteamQueue(steamPath).verify(g.platformId));
   }
 
   /**
@@ -1323,7 +1414,7 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) throw new Error('demo');
     const g = this.rawGame(id);
-    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error(t('Jeu Steam introuvable'));
+    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error('not-found');
     if (g.installed) throw new Error('already-installed');
     const steamPath = await this.steamPath();
     if (!steamPath) throw new Error('steam-missing');
@@ -1332,8 +1423,9 @@ export class LibraryService extends EventEmitter {
     const lib = folders.find((f) => path.resolve(f).toLowerCase() === path.resolve(libraryPath).toLowerCase());
     if (!lib) throw new Error(t('Bibliothèque Steam inconnue'));
     await (this.deps.writeInstallManifest ?? writeInstallManifest)(folders, lib, g.platformId, g.title);
-    // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; repli
-    // `validate` seulement s'il ne s'est rien passé au bout de 2 minutes.
+    // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; s'il ne
+    // s'est rien passé au bout de 2 minutes, le jeu affiche une erreur avec « Réessayer » (aucune
+    // commande automatique).
     await this.ensureSteamQueue(steamPath).enqueue([g.platformId], { noTrigger: true, graceMs: 120_000 });
     const restart = this.deps.restartSteam ?? ((p: string) => restartSteamQuietly(p, { isRunning: () => this.deps.isSteamRunning() }));
     void restart(steamPath).catch(() => undefined);
@@ -1342,7 +1434,8 @@ export class LibraryService extends EventEmitter {
   /** Installation par la boîte de dialogue de Steam : on réduit Steam dès que le téléchargement commence. */
   noteSteamDialogInstall(id: string): void {
     const g = this.rawGame(id);
-    if (g?.platform === 'steam') this.minimizeOnStart.add(g.platformId);
+    // Valable 15 min : une installation annulée ne doit pas réduire Steam bien plus tard, sans clic.
+    if (g?.platform === 'steam') this.minimizeOnStart.set(g.platformId, this.now().getTime() + 15 * 60_000);
   }
 
   /** Jeux Steam en cours de mise à jour par Steammm (pour la boucle de suivi). */
@@ -1428,7 +1521,9 @@ export class LibraryService extends EventEmitter {
       isGameRunning: async () => Boolean(this.activeSession || (await this.deps.runningSteamAppId?.().catch(() => null))),
       appAutoUpdateBehavior: (appId) => readAutoUpdateBehavior(steamPath, appId),
       onStarted: (appId) => {
-        if (!this.minimizeOnStart.delete(appId)) return;
+        const until = this.minimizeOnStart.get(appId);
+        this.minimizeOnStart.delete(appId);
+        if (until === undefined || this.now().getTime() > until) return;
         const minimize = this.deps.minimizeSteam ?? (process.platform === 'win32' ? () => minimizeSteamMainWindow() : null);
         void minimize?.().catch(() => undefined);
       },
@@ -1964,8 +2059,12 @@ export class LibraryService extends EventEmitter {
   // ---- amis multi-plateformes (spec 2026-12-06-amis-multiplateformes) -----------------------
 
   /** Surnoms des amis lus dans le client Steam (Contrôle direct actif) ; null sinon. */
+  /**
+   * Surnoms Steam, lus seulement si le contrôle direct est déjà connecté (aucune connexion ni commande
+   * envoyée à Steam pour eux : une lecture automatique ne doit jamais toucher aux fenêtres de Steam).
+   */
   async readSteamNicknames(): Promise<Map<string, string> | null> {
-    if (this.isDemo || !this.steamCef?.readNicknames) return null;
+    if (this.isDemo || !this.steamCef?.readNicknames || !this.steamCef.isConnected) return null;
     return this.steamCef.readNicknames();
   }
 

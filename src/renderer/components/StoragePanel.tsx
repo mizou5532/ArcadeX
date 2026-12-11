@@ -76,7 +76,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
             <HardDrive size={19} aria-hidden />
           </span>
           <div>
@@ -167,7 +167,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
                 </Link>
                 <div className="min-w-[160px] flex-1">
                   <div className="flex items-center gap-2">
-                    <Link to={gamePath(g.id)} className="truncate text-sm font-semibold text-text hover:text-accent">
+                    <Link to={gamePath(g.id)} className="truncate text-sm font-semibold text-text hover:text-accent-ink">
                       {g.title}
                     </Link>
                     <PlatformBadge platform={g.platform} />
@@ -215,7 +215,7 @@ export function StoragePanel({ games }: { games: Game[] }) {
             <button
               type="button"
               onClick={() => setShowAll((s) => !s)}
-              className="mt-1 self-start cursor-pointer text-xs font-semibold text-accent hover:underline"
+              className="mt-1 self-start cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
             >
               {showAll ? t('Réduire la liste') : t('Tout afficher ({length} jeux)', { length: list.length })}
             </button>

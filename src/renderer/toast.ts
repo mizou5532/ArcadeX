@@ -14,6 +14,7 @@ export function actionErrorMessage(e: unknown): string {
   if (e instanceof Error && e.message === 'no-launch') return t('ArcadeX ne peut pas faire cette action pour ce jeu : passe par son lanceur.');
   if (e instanceof Error && e.message === 'launch-refused') return t('Lancement refusé : la commande enregistrée pour ce jeu n’est pas sûre. Actualise la bibliothèque.');
   if (e instanceof Error && e.message === 'no-store') return t('Aucune page boutique connue pour ce jeu.');
+  if (e instanceof Error && e.message === 'console-only') return t('Ce jeu a été joué sur console : il ne se lance pas sur ce PC.');
   if (e instanceof Error && e.message === 'manual-path-refused') return t('Ce fichier ne peut pas être ajouté : choisis un programme, un raccourci ou une application.');
   return e instanceof Error && e.message === 'demo' ? demoMessage() : t("L'action a échoué. Réessaie.");
 }

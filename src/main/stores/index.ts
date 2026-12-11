@@ -40,6 +40,8 @@ export interface StoreLoadResult {
   errors: SourceError[];
   /** État de chaque plateforme, dans l'ordre d'affichage (carte « Autres plateformes » des Réglages). */
   status: StoreStatus[];
+  /** Compte Xbox : true = ses jeux sont inclus ; false = déconnecté (ses données quittent la bibliothèque). */
+  xboxAccount?: boolean;
 }
 
 const failure = (p: StorePlatform) => (p === 'manual' ? t('Impossible de lire les jeux ajoutés à la main.') : t('Impossible de lire les jeux {platformName}.', { platformName: platformName(p) }));

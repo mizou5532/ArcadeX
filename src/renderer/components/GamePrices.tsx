@@ -84,7 +84,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
             <button
               type="button"
               onClick={() => setEditingPaid(true)}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent-ink hover:underline"
             >
               <Pencil size={11} aria-hidden />
               {game.paidPrice !== undefined || game.purchasedAt ? t('Modifier') : t('Renseigner')}

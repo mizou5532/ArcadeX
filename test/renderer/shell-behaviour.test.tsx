@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Shell } from '../../src/renderer/App';
+import { Shell, preloadPages } from '../../src/renderer/App';
 import { api } from '../../src/renderer/bridge';
+
+// Pages chargées à la demande (n° 19) : on les charge d'avance, comme l'appli au repos.
+beforeAll(() => preloadPages());
 
 function setup(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -57,7 +60,7 @@ describe('routes inconnues', () => {
   it("redirige vers l'accueil", async () => {
     setup('/nope');
     await screen.findByRole('main');
-    expect(screen.getByRole('button', { name: 'Accueil' })).toHaveClass('text-accent');
+    expect(screen.getByRole('button', { name: 'Accueil' })).toHaveClass('text-accent-ink');
   });
 });
 

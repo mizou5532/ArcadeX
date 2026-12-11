@@ -1,10 +1,11 @@
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
+import { BrowserWindow, dialog, ipcMain, nativeTheme, session, shell, type OpenDialogOptions } from 'electron';
 import { isLanguage, setLanguage, t } from '@shared/i18n';
 import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { isStorePlatform } from '@shared/platforms';
 import { EPIC_LOGIN_URL } from './epic/constants';
+import { isAllowedExternalLink, isEpicLoginNavigation, isEpicRedirectUrl } from './navigation';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
@@ -23,6 +24,8 @@ import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 import { storeLaunchCommand } from './stores/launch';
 import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
+import { isXboxLoginPage, redirectResult, XBOX_REDIRECT } from './xbox/auth';
+import type { XboxService } from './xbox/service';
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
 export interface StoresIpc {
@@ -77,13 +80,8 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
     let done = false;
     const check = async (): Promise<void> => {
       if (done || win.isDestroyed()) return;
-      let path: string;
-      try {
-        path = new URL(win.webContents.getURL()).pathname;
-      } catch {
-        return;
-      }
-      if (!path.startsWith('/id/api/redirect')) return;
+      // #15 : le code n'est lu que sur la page de redirection d'Epic (hôte vérifié, pas seulement le chemin).
+      if (!isEpicRedirectUrl(win.webContents.getURL())) return;
       try {
         const text: unknown = await win.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
         const code = typeof text === 'string' ? extractAuthCode(text) : null;
@@ -95,12 +93,80 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
         /* page navigated away meanwhile */
       }
     };
+    // #15 : la fenêtre ne quitte jamais le https (ni fichier local, ni lien vers une autre appli).
+    const guard = (e: { url: string; preventDefault(): void }) => {
+      if (!isEpicLoginNavigation(e.url)) e.preventDefault();
+    };
+    win.webContents.on('will-navigate', guard);
+    win.webContents.on('will-redirect', guard);
     win.webContents.on('did-finish-load', () => void check());
     win.on('closed', () => {
       if (!done) reject(new Error(t('Connexion annulée')));
       done = true;
     });
     void win.loadURL(EPIC_LOGIN_URL);
+  });
+}
+
+/** Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : ce que l'IPC utilise du service. */
+export interface PlatformsIpc {
+  xbox?: Pick<XboxService, 'ready' | 'status' | 'friends' | 'friendProfile'> & Partial<Pick<XboxService, 'loginUrl' | 'finishLogin' | 'logout'>>;
+}
+
+/** Session (cookies) de la fenêtre de connexion Microsoft, effacée par « Se déconnecter ». */
+const XBOX_LOGIN_PARTITION = 'xbox-login';
+
+/** xuid Xbox (chiffres) ou ami Xbox du mode démo. */
+const isXuid = (v: unknown): v is string => typeof v === 'string' && /^(\d{1,20}|demo-x-[a-z]+)$/.test(v);
+
+/**
+ * Ouvre la connexion Microsoft dans une fenêtre à part et attend la redirection vers XBOX_REDIRECT
+ * (interceptée : aucun serveur local). Fermer la fenêtre avant annule.
+ */
+function captureXboxCode(parent: BrowserWindow | null, url: string, state: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const win = new BrowserWindow({
+      width: 520,
+      height: 720,
+      parent: parent ?? undefined,
+      modal: parent !== null,
+      autoHideMenuBar: true,
+      title: t('Connexion à Xbox'),
+      backgroundColor: '#121212',
+      webPreferences: { partition: XBOX_LOGIN_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    let done = false;
+    const finish = (target: string): boolean => {
+      const r = redirectResult(target, state);
+      if (!r || done) return false;
+      done = true;
+      if ('code' in r) resolve(r.code);
+      else reject(new Error(r.error === 'access_denied' ? t('Connexion annulée') : t('Connexion Xbox refusée. Réessaie.')));
+      if (!win.isDestroyed()) win.close();
+      return true;
+    };
+    win.webContents.session.webRequest.onBeforeRequest({ urls: [`${XBOX_REDIRECT}*`] }, (details, cb) => {
+      cb({ cancel: true });
+      finish(details.url);
+    });
+    // Seulement les pages de Microsoft et de Xbox : tout autre site est bloqué, et aucune fenêtre ne s'ouvre.
+    const guard = (e: { preventDefault(): void }, target: string) => {
+      if (finish(target) || !isXboxLoginPage(target)) e.preventDefault();
+    };
+    win.webContents.on('will-redirect', guard);
+    win.webContents.on('will-navigate', guard);
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.on('closed', () => {
+      if (!done) reject(new Error(t('Connexion annulée')));
+      done = true;
+    });
+    if (!isXboxLoginPage(url)) {
+      done = true;
+      win.close();
+      reject(new Error(t('Connexion Xbox refusée. Réessaie.')));
+      return;
+    }
+    void win.loadURL(url);
   });
 }
 
@@ -123,7 +189,9 @@ export function registerIpc(
   saves?: SaveBackupService,
   diagnostics?: DiagnosticsService,
   stores?: StoresIpc,
+  platforms?: PlatformsIpc,
 ): void {
+  const xbox = platforms?.xbox;
   const notDemo = async (): Promise<void> => {
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
@@ -174,18 +242,7 @@ export function registerIpc(
     setWishlistSettings: (patch) => (wishlist ? wishlist.setSettings(patch as Partial<WishlistSettings>) : Promise.resolve(emptyWishlist)),
     openExternalUrl: async (raw) => {
       const u = str(raw);
-      if (
-        !u.startsWith('https://store.epicgames.com/') &&
-        !u.startsWith('https://store.steampowered.com/') &&
-        !u.startsWith('https://isthereanydeal.com/') &&
-        !u.startsWith('https://steamcommunity.com/') &&
-        !u.startsWith('https://www.pcgamingwiki.com/') &&
-        !u.startsWith('https://github.com/LizardByte/Sunshine') &&
-        !u.startsWith('https://moonlight-stream.org/') &&
-        !u.startsWith('https://localhost:47990')
-      ) {
-        throw new Error(t('Lien non autorisé'));
-      }
+      if (!isAllowedExternalLink(u)) throw new Error(t('Lien non autorisé'));
       await shell.openExternal(u);
     },
     play: async (id) => {
@@ -236,6 +293,10 @@ export function registerIpc(
     pauseUpdate: (id) => service.pauseUpdate(str(id)),
     resumeUpdate: (id) => service.resumeUpdate(str(id)),
     prioritizeUpdate: (id) => service.prioritizeUpdate(str(id)),
+    verifySteamFiles: async (id) => {
+      if ((await service.snapshot()).demo) throw new Error('demo');
+      return service.verifySteamFiles(str(id));
+    },
     moveUpdateInQueue: (id, direction) => {
       if (direction !== 'up' && direction !== 'down') throw new Error('Argument invalide');
       return service.moveUpdateInQueue(str(id), direction);
@@ -319,6 +380,11 @@ export function registerIpc(
     openFolder: async (id) => {
       const game = await service.game(str(id));
       if (!game.installPath) throw new Error(t("Ce jeu n'est pas installé."));
+      // Carte 22 : sur Mac, « ouvrir » une appli (.app) la lance ; on la montre plutôt dans le Finder.
+      if ((stores?.platform ?? process.platform) === 'darwin' && /\.app\/?$/i.test(game.installPath)) {
+        shell.showItemInFolder(game.installPath);
+        return;
+      }
       const err = await shell.openPath(game.installPath);
       if (err) throw new Error(err);
     },
@@ -414,10 +480,12 @@ export function registerIpc(
       const win = getWindow();
       const opts = {
         title: t('Dossier de sauvegarde de {title}', { title: game.title }),
-        properties: ['openDirectory'] as ('openDirectory')[],
+        properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       if (r.canceled || !r.filePaths[0]) return null;
+      // N° 12 : pas de racine de disque, dossier système, dossier personnel ni données d'ArcadeX.
+      await saves.checkSaveFolder(r.filePaths[0]);
       await saves.setCustomSavePath(gid, r.filePaths[0]);
       return saves.getGameSaveInfo(game);
     },
@@ -433,10 +501,11 @@ export function registerIpc(
       const game = await service.game(str(id));
       return saves.backup(game);
     },
-    restoreGameSaves: async (id, backupId) => {
+    restoreGameSaves: async (id, backupId, options) => {
       if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
-      return saves.restore(game, str(backupId));
+      const allowIncomplete = Boolean(options && typeof options === 'object' && options.allowIncomplete === true);
+      return saves.restore(game, str(backupId), { allowIncomplete });
     },
     deleteGameSaveBackup: async (id, backupId) => {
       if (!saves) throw new Error(t('Non pris en charge'));
@@ -527,6 +596,32 @@ export function registerIpc(
     getFriendLinks: async (): Promise<LinkedFriend[]> => service.friendLinks(),
     // La bibliothèque revérifie chaque fiche ; ici, seule une liste passe.
     setFriendLinks: async (list: unknown): Promise<LinkedFriend[]> => service.setFriendLinks(Array.isArray(list) ? list : []),
+    getXboxStatus: async () => {
+      if (!xbox) return { state: 'unavailable', updatedAt: null };
+      await xbox.ready();
+      return xbox.status();
+    },
+    xboxLogin: async () => {
+      if (!xbox?.loginUrl || !xbox.finishLogin) return { state: 'unavailable', updatedAt: null };
+      await xbox.ready();
+      const login = xbox.loginUrl();
+      if (!login) return xbox.status();
+      const code = await captureXboxCode(getWindow(), login.url, login.state);
+      return xbox.finishLogin(code, login.verifier);
+    },
+    xboxLogout: async () => {
+      if (!xbox?.logout) return { state: 'unavailable', updatedAt: null };
+      const status = await xbox.logout();
+      // Sans ça, la fenêtre Microsoft resterait connectée : « Se connecter » reprendrait le même compte sans rien demander.
+      await session.fromPartition(XBOX_LOGIN_PARTITION).clearStorageData().catch(() => undefined);
+      return status;
+    },
+    getXboxFriends: async () => {
+      if (!xbox) return { state: 'signed-out', friends: [], updatedAt: null };
+      await xbox.ready();
+      return xbox.friends();
+    },
+    getXboxFriendProfile: async (xuid: unknown) => (xbox && isXuid(xuid) ? xbox.friendProfile(xuid) : null),
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {
@@ -615,4 +710,5 @@ export function registerIpc(
   appUpdate.on('changed', (s: AppUpdateState) => send('steammm:appUpdate', s));
   friends?.on('changed', (s: FriendsSnapshot) => send('steammm:friendsChanged', s));
   sync?.on('changed', (s: SyncState) => send('steammm:syncChanged', s));
+  sync?.on('notice', (m: string) => send('steammm:toast', m));
 }

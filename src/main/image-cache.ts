@@ -11,7 +11,14 @@ import path from 'node:path';
 /** Hôtes d'images autorisés (suffixes exacts) : le protocole ne doit pas servir de proxy ouvert. */
 const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com'];
 /** CDN Akamai officiels de Valve utilisés notamment pour les icônes de succès et avatars Steam. */
-const ALLOWED_EXACT_HOSTS = new Set(['steamcdn-a.akamaihd.net', 'steamcommunity-a.akamaihd.net', 'steamuserimages-a.akamaihd.net']);
+const ALLOWED_EXACT_HOSTS = new Set([
+  'steamcdn-a.akamaihd.net',
+  'steamcommunity-a.akamaihd.net',
+  'steamuserimages-a.akamaihd.net',
+  // Compte Xbox : jaquettes (titlehub) et avatars (profil, amis), CDN officiels de Microsoft.
+  'store-images.s-microsoft.com',
+  'images-eds-ssl.xboxlive.com',
+]);
 
 export function isAllowedImageUrl(url: string): boolean {
   let u: URL;
@@ -46,6 +53,69 @@ export interface ImageCacheDeps {
   maxBytes?: number;
   /** Nombre maximal d'URLs 404 mémorisées en mémoire (défaut 2 000, m-2). */
   maxMissingEntries?: number;
+}
+
+/** Requête `net.request` d'Electron, réduite à ce dont l'adaptateur a besoin (tests : faux objet). */
+export interface NetRequestLike {
+  on(event: 'redirect', listener: (statusCode: number, method: string, redirectUrl: string, headers: Record<string, string[]>) => void): unknown;
+  on(event: 'response', listener: (res: NetResponseLike) => void): unknown;
+  on(event: 'error', listener: (err: Error) => void): unknown;
+  abort(): void;
+  end(): void;
+}
+export interface NetResponseLike {
+  statusCode: number;
+  headers: Record<string, string | string[]>;
+  on(event: 'data', listener: (chunk: Buffer) => void): unknown;
+  on(event: 'end', listener: () => void): unknown;
+  on(event: 'error', listener: (err: Error) => void): unknown;
+}
+
+/**
+ * #14 : `net.fetch` d'Electron ne sait pas rendre une redirection en mode `manual` (la requête est
+ * annulée, l'image passait pour une erreur réseau) et son `Response.url` est toujours vide. Cet
+ * adaptateur passe par `net.request` : en mode `manual`, il rend le 3xx avec son `Location` (le cache
+ * le revérifie avant de le suivre) ; sinon une réponse normale.
+ */
+export function manualRedirectFetch(
+  request: (opts: { url: string; redirect?: 'follow' | 'error' | 'manual' }) => NetRequestLike,
+): ImageCacheDeps['fetch'] {
+  return (url, init) =>
+    new Promise<Response>((resolve, reject) => {
+      const redirect = init?.redirect ?? 'follow';
+      const req = request({ url, redirect });
+      let settled = false;
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        init?.signal?.removeEventListener('abort', onAbort);
+        fn();
+      };
+      const onAbort = () => {
+        req.abort();
+        done(() => reject(new Error('aborted')));
+      };
+      if (init?.signal?.aborted) return onAbort();
+      init?.signal?.addEventListener('abort', onAbort);
+      req.on('redirect', (statusCode, _method, redirectUrl) => {
+        if (redirect !== 'manual') return;
+        req.abort(); // on ne suit pas : le cache décide
+        done(() => resolve(new Response(null, { status: statusCode, headers: { location: redirectUrl } })));
+      });
+      req.on('response', (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('error', (e) => done(() => reject(e)));
+        res.on('end', () => {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+          const empty = [101, 204, 205, 304].includes(res.statusCode);
+          done(() => resolve(new Response(empty ? null : new Uint8Array(Buffer.concat(chunks)), { status: res.statusCode, headers })));
+        });
+      });
+      req.on('error', (e) => done(() => reject(e)));
+      req.end();
+    });
 }
 
 const DEFAULT_MAX_BYTES = 1024 ** 3; // 1 Go
@@ -85,17 +155,36 @@ export class ImageCache {
     }
   }
 
-  /** Un essai : null = échec réseau / délai dépassé. Revérifie chaque redirection contre la liste blanche (m-1). */
+  /**
+   * Un essai : null = échec réseau / délai dépassé. Revérifie chaque redirection contre la liste blanche (m-1).
+   * #14 : un fetch « façon navigateur » peut rendre une redirection opaque en mode `manual` (type
+   * `opaqueredirect`, statut 0, aucun en-tête) ou un 3xx sans `Location` lisible. On refait alors la
+   * demande en suivant les redirections et on n'accepte la réponse que si son adresse finale est lisible
+   * et autorisée (jamais un hôte hors liste, local ou privé).
+   */
   private async fetchOnce(url: string): Promise<Response | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs ?? 20_000);
+    const finish = async (res: Response) => {
+      // Le corps est lu ici pour que le délai couvre aussi le téléchargement.
+      const body = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+      return new Response(body, { status: res.status, headers: res.headers });
+    };
     try {
       let current = url;
       for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
         const res = await this.deps.fetch(current, { signal: controller.signal, redirect: 'manual' });
-        if (res.status >= 300 && res.status < 400) {
-          const loc = res.headers.get('location');
-          if (!loc || hop === MAX_REDIRECTS) return new Response(null, { status: 502 });
+        const opaque = res.type === 'opaqueredirect' || res.status === 0;
+        const loc = opaque ? null : res.status >= 300 && res.status < 400 ? res.headers.get('location') : undefined;
+        if (opaque || loc === null) {
+          if (hop === MAX_REDIRECTS) return new Response(null, { status: 502 });
+          const followed = await this.deps.fetch(current, { signal: controller.signal, redirect: 'follow' });
+          // Adresse finale inconnue (ex. net.fetch d'Electron, dont `url` est toujours vide) : invérifiable, refusée.
+          if (!followed.url || !isAllowedImageUrl(followed.url)) return new Response(null, { status: 403 });
+          return await finish(followed);
+        }
+        if (loc !== undefined) {
+          if (hop === MAX_REDIRECTS) return new Response(null, { status: 502 });
           let next: string;
           try {
             next = new URL(loc, current).toString();
@@ -108,9 +197,7 @@ export class ImageCache {
         }
         // Si un adaptateur a suivi une redirection malgré `manual`, revérifier l'URL finale.
         if (res.url && !isAllowedImageUrl(res.url)) return new Response(null, { status: 403 });
-        // Le corps est lu ici pour que le délai couvre aussi le téléchargement.
-        const body = res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
-        return new Response(body, { status: res.status, headers: res.headers });
+        return await finish(res);
       }
       return new Response(null, { status: 502 });
     } catch {

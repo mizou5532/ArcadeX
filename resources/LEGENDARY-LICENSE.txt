@@ -1,4 +1,4 @@
-Steammm embarque Legendary (https://github.com/derrod/legendary), version 0.20.34, sans modification.
+ArcadeX embarque Legendary (https://github.com/derrod/legendary), version 0.20.34, sans modification.
 
 Legendary est un logiciel libre distribué sous la licence GNU General Public License version 3
 (GPL-3.0). Copyright (C) Rodney (derrod) et les contributeurs de Legendary.

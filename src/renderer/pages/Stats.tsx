@@ -150,7 +150,7 @@ export default function Stats() {
           </span>
           <span className="text-[13px] text-subtle">{formatDaysSubtitle(stats.totalMinutes)}</span>
           {stats.twoWeeksMinutes > 0 && (
-            <span className="text-xs font-medium text-accent">
+            <span className="text-xs font-medium text-accent-ink">
               {t('{twoWeeksMinutes} ces 2 dernières semaines', { twoWeeksMinutes: formatPlaytime(stats.twoWeeksMinutes) })}
             </span>
           )}
@@ -406,7 +406,7 @@ export default function Stats() {
                       <div style={TOOLTIP_STYLE} className="px-3 py-2 shadow-lg">
                         <div className="font-semibold text-text">{item.title}</div>
                         <div className="text-xs text-subtle">
-                          {t('Note :')}{' '} <strong className="text-accent">{item.critic}</strong> · {decFmt().format(item.hours)} h
+                          {t('Note :')}{' '} <strong className="text-accent-ink">{item.critic}</strong> · {decFmt().format(item.hours)} h
                         </div>
                       </div>
                     );

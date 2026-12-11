@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Shell } from '../../src/renderer/App';
+import { Shell, preloadPages } from '../../src/renderer/App';
 import { api } from '../../src/renderer/bridge';
 import { getAppearance, resetAppearanceStore } from '../../src/renderer/appearance';
 import Library from '../../src/renderer/pages/Library';
+
+// Pages chargées à la demande (n° 19) : on les charge d'avance, comme l'appli au repos.
+beforeAll(() => preloadPages());
 
 function setup(path = '/') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -104,6 +107,8 @@ describe('raccourcis clavier et souris (n° 11)', () => {
 describe('grille au clavier (n° 11)', () => {
   it('les flèches déplacent le focus entre les jaquettes, Ctrl+Entrée lance le jeu', async () => {
     const play = vi.spyOn(api, 'play').mockResolvedValue();
+    const install = vi.spyOn(api, 'install').mockResolvedValue();
+    const update = vi.spyOn(api, 'update').mockResolvedValue();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -126,6 +131,7 @@ describe('grille au clavier (n° 11)', () => {
     act(() => {
       fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true });
     });
-    expect(play).toHaveBeenCalled();
+    // Action principale de la jaquette : jouer, mettre à jour ou installer selon le jeu.
+    expect(play.mock.calls.length + install.mock.calls.length + update.mock.calls.length).toBe(1);
   });
 });

@@ -39,7 +39,7 @@ export function GameTimeToBeat({ game }: { game: Game }) {
             <div className="flex flex-col gap-1.5 rounded-[14px] border border-fg/[.06] bg-bg/40 p-3.5">
               <div className="flex items-baseline justify-between text-sm">
                 <span className="font-semibold text-text">{t('Ta progression')}</span>
-                <span className="font-display text-lg font-extrabold tabular-nums text-accent">{progress} %</span>
+                <span className="font-display text-lg font-extrabold tabular-nums text-accent-ink">{progress} %</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-fg/10" role="progressbar" aria-label={t('Progression vers la fin de l’histoire')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
                 <div className="h-full rounded-full bg-accent" style={{ width: `${progress}%` }} />
@@ -56,7 +56,7 @@ export function GameTimeToBeat({ game }: { game: Game }) {
       ) : settings && !settings.igdb.configured ? (
         <p className="m-0 text-sm text-subtle">
           {t('Connecte IGDB dans les')}{' '}
-          <Link to="/settings" className="font-semibold text-accent hover:underline">{t('Réglages')}</Link>{' '}
+          <Link to="/settings" className="font-semibold text-accent-ink hover:underline">{t('Réglages')}</Link>{' '}
           {t('pour connaître la durée de tes jeux.')}
         </p>
       ) : (

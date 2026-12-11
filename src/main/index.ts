@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { basename, dirname, join } from 'node:path';
-import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
@@ -15,7 +15,7 @@ import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { LocalScreenshotRegistry, readLocalEpicScreenshots } from './epic/screenshots';
 import { IgdbClient } from './igdb/client';
-import { ImageCache } from './image-cache';
+import { ImageCache, manualRedirectFetch } from './image-cache';
 import { registerIpc } from './ipc';
 import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
@@ -28,9 +28,9 @@ import { decideNavigation, isExternalUrl } from './navigation';
 import { SettingsService } from './settings-service';
 import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
-import { Storage } from './storage';
+import { Storage, writeFileAtomic } from './storage';
 import { FriendsService } from './friends-service';
-import { SteamNicknameStore } from './steam-nicknames-store';
+import { NICKNAMES_REFRESH_MS, SteamNicknameStore } from './steam-nicknames-store';
 import { SyncService } from './sync-service';
 import { hostname } from 'node:os';
 import { FriendProfileService } from './friend-profile-service';
@@ -47,6 +47,9 @@ import { createStoreEnv } from './stores/env';
 import { loadStoreGames } from './stores/index';
 import { runLaunchCommand, storeLaunchCommand, type LaunchDeps } from './stores/launch';
 import { ManualGamesStore, manualGameToGame } from './stores/manual';
+import { XBOX_CLIENT_ID } from './xbox/client-id';
+import { withXboxAccount } from './xbox/library';
+import { XboxService } from './xbox/service';
 import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
@@ -74,7 +77,7 @@ function registerImageProtocol(
   customArt: CustomArtFiles,
   localShots: LocalScreenshotRegistry,
 ): void {
-  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url, init) => net.fetch(url, init) });
+  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: manualRedirectFetch((opts) => net.request(opts)) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
     const u = new URL(request.url);
@@ -278,11 +281,37 @@ else app.whenReady().then(async () => {
   const manualGames = new ManualGamesStore(app.getPath('userData'));
   let storePrefs: () => Pick<SystemPrefs, 'stores'> = () => ({});
   const fileExists = (p: string) => access(p).then(() => true, () => false);
-  const loadStores = () =>
-    loadStoreGames(createStoreEnv(), {
-      enabled: (p) => storeEnabled(storePrefs(), p),
-      manual: async () => Promise.all((await manualGames.list()).map(async (m) => manualGameToGame(m, await fileExists(m.path)))),
-    });
+  // Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : caches dans cache/, effacés par « Vider le cache ».
+  const cacheDir = join(app.getPath('userData'), 'cache');
+  const readCacheFile = async (name: string): Promise<unknown> => JSON.parse(await readFile(join(cacheDir, name), 'utf8')) as unknown;
+  const writeCacheFile = async (name: string, v: unknown): Promise<void> => {
+    await mkdir(cacheDir, { recursive: true });
+    await writeFile(join(cacheDir, `${name}.tmp`), JSON.stringify(v));
+    await rename(join(cacheDir, `${name}.tmp`), join(cacheDir, name));
+  };
+  const xbox = new XboxService({
+    clientId: XBOX_CLIENT_ID,
+    readSecrets: () => storage.readSecrets(),
+    writeSecrets: (s) => storage.writeSecrets(s),
+    readCache: readCacheFile,
+    writeCache: writeCacheFile,
+    removeCache: async (prefix) => {
+      const names = await readdir(cacheDir).catch(() => [] as string[]);
+      await Promise.all(names.filter((n) => n.startsWith(prefix)).map((n) => rm(join(cacheDir, n), { force: true })));
+    },
+    isDemo: () => service.demoMode(),
+    visible: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
+    language: () => getLanguage(),
+    onChange: () => service.refreshSoon(),
+  });
+  const loadStores = async () =>
+    withXboxAccount(
+      await loadStoreGames(createStoreEnv(), {
+        enabled: (p) => storeEnabled(storePrefs(), p),
+        manual: async () => Promise.all((await manualGames.list()).map(async (m) => manualGameToGame(m, await fileExists(m.path)))),
+      }),
+      await xbox.libraryData().catch(() => null),
+    );
   const launchDeps: LaunchDeps = {
     openExternal: (url) => shell.openExternal(url),
     openPath: (p) => shell.openPath(p),
@@ -307,7 +336,7 @@ else app.whenReady().then(async () => {
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();
-  const settings = new SettingsService({ storage, library: service, steamPath });
+  const settings = new SettingsService({ storage, library: service, steamPath, legendaryLogout: () => epicUpdater.logout() });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({
@@ -417,26 +446,9 @@ else app.whenReady().then(async () => {
   };
   // Synchronisation PC ↔ Mac par un dossier cloud choisi dans les Réglages.
   const syncBaseFile = join(app.getPath('userData'), 'sync-base.json');
-  // Écriture atomique ; dans un dossier cloud, OneDrive peut tenir le fichier ouvert (EPERM / EBUSY) :
-  // on réessaie, et le fichier temporaire (caché, commence par un point) est supprimé en cas d'échec.
-  const writeAtomic = async (file: string, text: string) => {
-    await mkdir(dirname(file), { recursive: true });
-    const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
-    await writeFile(tmp, text);
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await rename(tmp, file);
-        return;
-      } catch (e) {
-        const code = (e as NodeJS.ErrnoException).code;
-        if (attempt >= 4 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) {
-          await unlink(tmp).catch(() => undefined);
-          throw e;
-        }
-        await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
-      }
-    }
-  };
+  // Écriture atomique (forcée sur le disque) ; dans un dossier cloud, OneDrive peut tenir le fichier ouvert
+  // (EPERM / EBUSY) : writeFileAtomic réessaie, et supprime son fichier temporaire caché en cas d'échec.
+  const writeAtomic = (file: string, text: string) => writeFileAtomic(file, text);
   const sync = new SyncService({
     getFolder: () => systemPrefs.get().syncFolder ?? null,
     setFolder: async (folder) => {
@@ -496,6 +508,7 @@ else app.whenReady().then(async () => {
     steamId: async () => (await storage.readSecrets()).steam?.steamId,
   });
   const diagnostics = new DiagnosticsService({
+    platformLines: () => xbox.diagnostics(),
     userDataDir: app.getPath('userData'),
     appVersion: app.getVersion(),
     execPath: process.execPath,
@@ -537,6 +550,7 @@ else app.whenReady().then(async () => {
     saves,
     diagnostics,
     { run: runStoreCommand, manual: manualGames, platform: process.platform },
+    { xbox },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =
@@ -703,7 +717,8 @@ else app.whenReady().then(async () => {
     void service.pollDownloads();
   }, 5_000);
   // Noms des amis : fiches (à chaque changement de la bibliothèque, synchro comprise) et surnoms Steam
-  // (dernier relevé au démarrage, puis relus dans Steam toutes les 10 min).
+  // (dernier relevé au démarrage, puis relus au plus une fois par heure, et seulement si le contrôle
+  // direct est déjà connecté : cette lecture n'ouvre jamais de connexion ni de fenêtre Steam).
   const cardsKey = (m: ReadonlyMap<string, string>) => JSON.stringify([...m]);
   const refreshCards = async () => {
     const links = await service.friendLinks().catch(() => []);
@@ -722,7 +737,7 @@ else app.whenReady().then(async () => {
   };
   void nicknames.load().then(refreshCards).then(() => friends.tick());
   setTimeout(() => void refreshNicknames(), 20_000);
-  setInterval(() => void refreshNicknames(), 10 * 60_000);
+  setInterval(() => void refreshNicknames(), NICKNAMES_REFRESH_MS);
   setInterval(() => void friends.tick(), 30_000);
   setInterval(() => {
     const now = Date.now();
@@ -730,6 +745,7 @@ else app.whenReady().then(async () => {
     lastSteamTickAt = now;
     void service.tickSteamUpdates();
   }, 1_500);
+  setInterval(() => void xbox.tick(), 30_000);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;

@@ -54,7 +54,7 @@ export function GameTrackerCard({ game }: { game: Game }) {
                 aria-pressed={rating === n}
                 onClick={() => toggleRating(n)}
                 className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110 ${
-                  filled ? 'text-accent' : 'text-fg/25 hover:text-fg/55'
+                  filled ? 'text-accent-ink' : 'text-fg/25 hover:text-fg/55'
                 }`}
               >
                 <Star size={17} fill={filled ? 'currentColor' : 'none'} aria-hidden />

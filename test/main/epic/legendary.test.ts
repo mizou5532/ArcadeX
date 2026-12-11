@@ -127,4 +127,28 @@ describe('Legendary (n° 69)', () => {
     expect(JSON.parse(w.files.get(ITEM)!).AppVersionString).toBe('1.0');
     expect(new LegendaryUpdater({ exePath: null, configDir: 'd', getAccessToken: async () => null }).available).toBe(false);
   });
+  it('déconnexion Epic (#6) : déconnecte Legendary et efface son user.json (jeton de rafraîchissement)', async () => {
+    const calls: { args: string[]; env: Record<string, string> }[] = [];
+    const unlink = vi.fn(async (_f: string) => undefined);
+    const u = new LegendaryUpdater({
+      exePath: 'C:\\app\\legendary.exe', configDir: CFG, getAccessToken: async () => 'ACC', unlink,
+      spawn: (_e, args, env) => { calls.push({ args, env }); return { done: Promise.resolve(0), kill: vi.fn() }; },
+    });
+    await u.logout();
+    expect(calls).toEqual([{ args: ['auth', '--delete'], env: { LEGENDARY_CONFIG_PATH: CFG } }]);
+    expect(unlink).toHaveBeenCalledWith(`${CFG}\\user.json`);
+  });
+
+  it("déconnexion Epic (#6) : efface user.json même sans Legendary ou si Legendary échoue", async () => {
+    const unlink = vi.fn(async (_f: string) => undefined);
+    await new LegendaryUpdater({ exePath: null, configDir: CFG, getAccessToken: async () => null, unlink }).logout();
+    expect(unlink).toHaveBeenCalledWith(`${CFG}\\user.json`);
+    const unlink2 = vi.fn(async (_f: string) => { throw Object.assign(new Error('absent'), { code: 'ENOENT' }); });
+    const u = new LegendaryUpdater({
+      exePath: 'x', configDir: CFG, getAccessToken: async () => null, unlink: unlink2,
+      spawn: () => ({ done: Promise.reject(new Error('boom')), kill: vi.fn() }),
+    });
+    await expect(u.logout()).resolves.toBeUndefined();
+    expect(unlink2).toHaveBeenCalledWith(`${CFG}\\user.json`);
+  });
 });

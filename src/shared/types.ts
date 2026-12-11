@@ -53,6 +53,11 @@ export interface UpdateState {
   launchOnComplete?: boolean;
   /** Message d'erreur lisible si Steam a refusé ou n'a pas réagi. */
   error?: string;
+  /**
+   * Steam n'a pas lancé la mise à jour : ArcadeX peut lui demander de vérifier les fichiers du jeu
+   * (`steam://validate`, long), seulement sur un clic explicite (« Vérifier les fichiers du jeu »).
+   */
+  verifyNeeded?: boolean;
   /** Source des statistiques en direct. */
   source?: 'cef' | 'log' | 'acf' | 'epic';
   /** Mise à jour de shaders ou Workshop. */
@@ -74,11 +79,15 @@ export type SteamUpdateOutcomeStatus =
   | 'refused-game-running'
   | 'refused-only-on-launch'
   | 'refused-steam-not-ready'
-  | 'refused';
+  | 'refused'
+  /** Steam n'a pas lancé la mise à jour : la vérification des fichiers (longue) attend un clic. */
+  | 'needs-verify'
+  /** Vérification des fichiers demandée à Steam sur un clic (pas encore confirmée par Steam). */
+  | 'verify-sent';
 export interface UpdateRequestResult {
   gameId: string;
   status: SteamUpdateOutcomeStatus;
-  /** Échelon ayant confirmé ou tenté la demande (1 : CEF, 2 : priorisation, 3 : steam://validate). */
+  /** Échelon ayant confirmé ou tenté la demande (1 : CEF, 2 : priorisation, 3 : diagnostic / vérification demandée). */
   tier?: 1 | 2 | 3;
   error?: string;
   scheduledAt?: string;
@@ -191,7 +200,11 @@ export interface Game {
   purchasedAt?: string;
   /** N° 81 : nombre de mods Steam Workshop souscrits localement pour ce jeu. */
   workshopModCount?: number;
+  /** Compte Xbox connecté : titre, gamerscore, jeu joué seulement sur console. */
+  xbox?: XboxGameInfo;
 }
+/** Données du compte Xbox pour un jeu (spec 2026-12-07-connexion-xbox-riot §5.2). */
+export interface XboxGameInfo { titleId: string; gamerscore?: { current: number; total: number }; consoleOnly?: boolean }
 /** N° 80 : prix payé et date d'achat saisis par l'utilisateur. */
 export interface GamePurchase {
   paidPrice?: number | null;
@@ -353,6 +366,8 @@ export interface SaveBackupEntry {
   fileCount: number;
   sourcePath?: string;
   note?: string;
+  /** Copie coupée en cours de route (pas de meta.json) : à restaurer seulement après un avertissement. */
+  incomplete?: boolean;
 }
 /** N° 75 : état des sauvegardes pour un jeu (dossier source + liste des backups). */
 export interface GameSaveInfo {
@@ -457,7 +472,7 @@ export interface SteammmApi {
   chooseGameSavePath(id: string): Promise<GameSaveInfo | null>;
   clearGameSavePath(id: string): Promise<GameSaveInfo>;
   backupGameSaves(id: string): Promise<GameSaveInfo>;
-  restoreGameSaves(id: string, backupId: string): Promise<GameSaveInfo>;
+  restoreGameSaves(id: string, backupId: string, options?: { allowIncomplete?: boolean }): Promise<GameSaveInfo>;
   deleteGameSaveBackup(id: string, backupId: string): Promise<GameSaveInfo>;
   openGameSaveFolder(id: string): Promise<void>;
   getSettings(): Promise<SettingsView>;
@@ -477,6 +492,8 @@ export interface SteammmApi {
   resumeUpdate(id: string): Promise<void>;
   /** Passe un jeu en tête de file immédiatement (met le jeu en cours en attente). */
   prioritizeUpdate(id: string): Promise<void>;
+  /** Jeu Steam : demande à Steam de vérifier les fichiers du jeu (long), seulement sur un clic explicite. */
+  verifySteamFiles(id: string): Promise<UpdateRequestResult | void>;
   /** Déplace un jeu dans la file d'attente (monter / descendre). */
   moveUpdateInQueue(id: string, direction: 'up' | 'down'): Promise<void>;
   /** Retire un jeu de la file d'attente (Steam ou Epic). */
@@ -522,6 +539,12 @@ export interface SteammmApi {
   getFriendLinks(): Promise<LinkedFriend[]>;
   /** Remplace les fiches ; la liste est revérifiée et rendue telle qu'enregistrée. */
   setFriendLinks(list: LinkedFriend[]): Promise<LinkedFriend[]>;
+  /** Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : état, connexion (fenêtre Microsoft), amis, profil d'un ami. */
+  getXboxStatus(): Promise<XboxStatus>;
+  xboxLogin(): Promise<XboxStatus>;
+  xboxLogout(): Promise<XboxStatus>;
+  getXboxFriends(): Promise<XboxFriendsSnapshot>;
+  getXboxFriendProfile(xuid: string): Promise<XboxFriendProfile | null>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
@@ -617,6 +640,29 @@ export interface FriendAccount { platform: FriendAccountPlatform; id: string }
 /** Une personne et ses comptes sur plusieurs plateformes (au plus un compte Steam). */
 export interface LinkedFriend { id: string; name: string; accounts: FriendAccount[]; createdAt: string }
 
+/** Compte Xbox (spec 2026-12-07-connexion-xbox-riot-design). */
+export interface XboxStatus {
+  /** unavailable : connexion pas encore activée dans cette version ; expired : à reconnecter. */
+  state: 'unavailable' | 'signed-out' | 'ok' | 'expired' | 'error';
+  gamertag?: string; avatarUrl?: string; updatedAt: string | null; error?: string; demo?: boolean;
+}
+export interface XboxFriendGame {
+  titleId: string; name: string; minutes: number | null; lastPlayed: string | null;
+  achievements: { unlocked: number; total: number } | null;
+  gamerscore: { current: number; total: number } | null;
+  image?: string;
+}
+export interface XboxFriend {
+  xuid: string; gamertag: string;
+  /** Gamertag moderne avec son suffixe (« Noa#123 »). */
+  uniqueGamertag?: string;
+  avatarUrl?: string; status: FriendStatus; gameName?: string; presenceText?: string;
+  /** Heures et jeux connus ; 'private' : jeux privés ; null : pas encore lus. */
+  totals: { minutes: number; owned: number } | 'private' | null;
+}
+export interface XboxFriendsSnapshot { state: 'signed-out' | 'loading' | 'ok' | 'error'; friends: XboxFriend[]; updatedAt: string | null; demo?: boolean }
+export interface XboxFriendProfile { friend: XboxFriend; games: XboxFriendGame[] | 'private' | null; gamerscore: number | null }
+
 /** Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6). */
 export interface SyncState {
   status: 'off' | 'idle' | 'syncing' | 'ok' | 'error';
@@ -625,6 +671,8 @@ export interface SyncState {
   /** Nom de l'autre ordinateur vu dans le fichier de synchro. */
   otherDevice?: string;
   error?: string;
+  /** Synchro faite, mais avec une précaution à signaler (données récupérées, suppressions massives ignorées…). */
+  warning?: string;
 }
 
 /** Télémétrie temps réel (Mode salon / HUD TV) et rapports de diagnostic d'incident. */

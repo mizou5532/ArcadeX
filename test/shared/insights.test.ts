@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../../src/shared/types';
+import { setLanguage } from '../../src/shared/i18n';
 import {
   computeAchievementInsights, computeBadges, computeFunFacts, computeHabits, computeLibraryInsights, periodStats, presetPeriods,
 } from '../../src/shared/insights';
@@ -27,6 +28,13 @@ describe('stats avancées (n° 58 à 63)', () => {
   it('habitudes : jour préféré, séries, moyenne, mois record, heure habituelle, plus tardive', () => {
     const h = computeHabits(activity, sessions, NOW, utcHour);
     expect(h.favoriteWeekday?.day).toBe('samedi');
+    // N° 20 : le jour préféré suit la langue de l'interface.
+    setLanguage('en');
+    try {
+      expect(computeHabits(activity, sessions, NOW, utcHour).favoriteWeekday?.day).toBe('Saturday');
+    } finally {
+      setLanguage('fr');
+    }
     expect(h.longestStreak).toEqual({ days: 3, from: '2026-11-26', to: '2026-11-28' });
     expect(h.currentStreak).toBe(3);
     expect(h.averageSession).toBe(65);

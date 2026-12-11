@@ -266,7 +266,7 @@ export function AchievementRing({
                       <span
                         title={t('Part des joueurs Steam ayant ce succès')}
                         className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                          isRare ? 'bg-accent/15 text-accent' : 'bg-fg/[.06] text-subtle'
+                          isRare ? 'bg-accent/15 text-accent-ink' : 'bg-fg/[.06] text-subtle'
                         }`}
                       >
                         {rarity}
@@ -281,12 +281,12 @@ export function AchievementRing({
 
         {rarestUnlocked && (
           <div className="flex items-center gap-3 rounded-[16px] border border-accent/20 bg-accent/[.06] px-3.5 py-2.5">
-            <Sparkles size={16} className="shrink-0 text-accent" aria-hidden />
+            <Sparkles size={16} className="shrink-0 text-accent-ink" aria-hidden />
             <div className="min-w-0 flex-1">
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-accent">{t('Ton succès le plus rare')}</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-accent-ink">{t('Ton succès le plus rare')}</div>
               <div className="truncate text-sm font-semibold text-text">{rarestUnlocked.name}</div>
             </div>
-            <span className="shrink-0 text-xs font-bold tabular-nums text-accent">
+            <span className="shrink-0 text-xs font-bold tabular-nums text-accent-ink">
               {formatRarity(rarestUnlocked.globalPercent)}
             </span>
           </div>
@@ -403,7 +403,7 @@ export function AchievementRing({
                         {rarity && (
                           <span
                             className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                              isRare ? 'bg-accent/15 text-accent' : 'bg-fg/[.06] text-subtle'
+                              isRare ? 'bg-accent/15 text-accent-ink' : 'bg-fg/[.06] text-subtle'
                             }`}
                           >
                             {rarity}

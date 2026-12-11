@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Shell } from '../../src/renderer/App';
+import { Shell, preloadPages } from '../../src/renderer/App';
 import { api } from '../../src/renderer/bridge';
 import { resetAppearanceStore } from '../../src/renderer/appearance';
+
+// Pages chargées à la demande (n° 19) : on les charge d'avance, comme l'appli au repos.
+beforeAll(() => preloadPages());
 
 function Probe() {
   return <div data-testid="path">{decodeURIComponent(useLocation().pathname)}</div>;

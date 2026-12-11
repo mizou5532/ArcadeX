@@ -56,4 +56,6 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: ArcadeX
-  artifactName: Steammm-Setup-${version}.${ext}
+  # N° 21 : nom ArcadeX. Sans risque pour la mise à jour automatique : latest.yml donne le nom du fichier
+  # à télécharger, et seuls appId, le nom du paquet (dossier %APPDATA%\steammm) et « publish » doivent rester.
+  artifactName: ArcadeX-Setup-${version}.${ext}

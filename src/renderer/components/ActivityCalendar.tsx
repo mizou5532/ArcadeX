@@ -74,7 +74,7 @@ export function ActivityCalendar({ games, activity }: { games: Game[]; activity:
           </span>
           {cal.currentStreak > 0 && (
             <span className="text-soft">
-              {t('Série :')}{' '} <strong className="font-display font-extrabold text-accent">{cal.currentStreak} j</strong>
+              {t('Série :')}{' '} <strong className="font-display font-extrabold text-accent-ink">{cal.currentStreak} j</strong>
             </span>
           )}
           {cal.bestStreak > 1 && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideNavigation, isExternalUrl } from '../../src/main/navigation';
+import { decideNavigation, isAllowedExternalLink, isEpicHostUrl, isEpicLoginNavigation, isEpicRedirectUrl, isExternalUrl } from '../../src/main/navigation';
 
 describe('decideNavigation', () => {
   const DEV = 'http://localhost:5173/';
@@ -35,3 +35,72 @@ describe('isExternalUrl', () => {
     expect(isExternalUrl('file:///C:/')).toBe(false);
   });
 });
+
+describe('fenêtre de connexion Epic (#15)', () => {
+  it("ne lit le code que sur la page de redirection d'Epic (https, epicgames.com ou un sous-domaine)", () => {
+    expect(isEpicRedirectUrl('https://www.epicgames.com/id/api/redirect?clientId=x&responseType=code')).toBe(true);
+    expect(isEpicRedirectUrl('https://epicgames.com/id/api/redirect')).toBe(true);
+    expect(isEpicRedirectUrl('https://evil.example/id/api/redirect')).toBe(false);
+    expect(isEpicRedirectUrl('https://epicgames.com.evil.example/id/api/redirect')).toBe(false);
+    expect(isEpicRedirectUrl('https://evilepicgames.com/id/api/redirect')).toBe(false);
+    expect(isEpicRedirectUrl('http://www.epicgames.com/id/api/redirect')).toBe(false);
+    expect(isEpicRedirectUrl('https://user:pw@www.epicgames.com/id/api/redirect')).toBe(false);
+    expect(isEpicRedirectUrl('https://www.epicgames.com/id/login')).toBe(false);
+    expect(isEpicRedirectUrl('pas une adresse')).toBe(false);
+  });
+
+  it("reconnaît les pages d'Epic par l'hôte exact, jamais par la fin du chemin", () => {
+    expect(isEpicHostUrl('https://www.epicgames.com/id/login')).toBe(true);
+    expect(isEpicHostUrl('https://talon-website-prod.ecosec.on.epicgames.com/')).toBe(true);
+    expect(isEpicHostUrl('https://evil.example/www.epicgames.com')).toBe(false);
+    expect(isEpicHostUrl('https://epicgames.com.evil.example/')).toBe(false);
+  });
+
+  it('la fenêtre ne navigue que vers des pages https', () => {
+    expect(isEpicLoginNavigation('https://www.epicgames.com/id/login')).toBe(true);
+    // Connexion par un compte externe (Google, Xbox, PlayStation…) : pages https d'autres sites permises.
+    expect(isEpicLoginNavigation('https://accounts.google.com/o/oauth2/auth')).toBe(true);
+    expect(isEpicLoginNavigation('http://www.epicgames.com/id/login')).toBe(false);
+    expect(isEpicLoginNavigation('file:///C:/Windows/')).toBe(false);
+    expect(isEpicLoginNavigation('steam://run/1')).toBe(false);
+    expect(isEpicLoginNavigation('javascript:alert(1)')).toBe(false);
+  });
+});
+
+describe('liens ouverts dans le navigateur (openExternalUrl)', () => {
+  it('accepte les sites prévus, en https', () => {
+    for (const u of [
+      'https://store.epicgames.com/fr/free-games',
+      'https://store.steampowered.com/app/367520',
+      'https://isthereanydeal.com/game/hollowknight/info/',
+      'https://steamcommunity.com/sharedfiles/filedetails/?id=1',
+      'https://www.pcgamingwiki.com/wiki/Hollow_Knight',
+      'https://github.com/LizardByte/Sunshine',
+      'https://github.com/LizardByte/Sunshine/releases',
+      'https://moonlight-stream.org/',
+      'https://localhost:47990/',
+    ]) expect(isAllowedExternalLink(u), u).toBe(true);
+  });
+
+  it('refuse les contournements du vieux contrôle par début de texte', () => {
+    for (const u of [
+      'https://localhost:47990@evil.example/',
+      'https://store.steampowered.com@evil.example/',
+      'https://user:pw@store.steampowered.com/app/1',
+      'https://github.com/LizardByte/Sunshine.evil/x',
+      'https://github.com/LizardByte/SunshineFake',
+      'https://github.com/evil/repo',
+      'https://store.steampowered.com.evil.example/',
+      'https://evil.store.epicgames.com.example/',
+      'http://store.steampowered.com/app/1',
+      'https://store.steampowered.com:8443/app/1',
+      'https://localhost:8080/',
+      'https://127.0.0.1:47990/',
+      'javascript:alert(1)',
+      'file:///C:/Windows/System32/calc.exe',
+      'steam://run/1',
+      'pas une adresse',
+    ]) expect(isAllowedExternalLink(u), u).toBe(false);
+  });
+});
+

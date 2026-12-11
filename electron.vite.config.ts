@@ -20,5 +20,7 @@ export default defineConfig({
   renderer: {
     resolve: { alias },
     plugins: [react(), tailwindcss(), cspMetaPlugin],
+    // N° 19 : code du rendu compressé dans l'appli installée (3,76 Mo sans compression).
+    build: { minify: true },
   },
 });

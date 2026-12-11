@@ -106,7 +106,8 @@ export interface SteamCefBridgeLike {
   /** Expédie une mise en file vers Steam. `true` = appel livré, JAMAIS preuve de mise en file. */
   dispatchQueueUpdate(appId: string): Promise<boolean>;
   pauseApp(appId: string, onlyActive?: boolean): Promise<boolean>;
-  resumeApp(appId: string): Promise<boolean>;
+  /** `reenableAll` : défait aussi une pause globale qu'ArcadeX a faite pour ce seul jeu. */
+  resumeApp(appId: string, reenableAll?: boolean): Promise<boolean>;
   /** Expédie une priorisation (`SetQueueIndex(id, 0)`). `true` = appel livré, JAMAIS preuve de démarrage. */
   prioritizeApp(appId: string): Promise<boolean>;
   moveUp(appId: string): Promise<boolean>;
@@ -115,7 +116,7 @@ export interface SteamCefBridgeLike {
   setAllPaused(paused: boolean): Promise<boolean>;
   setThrottlingSuspended(suspended: boolean): Promise<boolean>;
   setLaunchOnComplete(appId: string): Promise<boolean>;
-  /** Surnoms donnés aux amis dans Steam (SteamID64 → surnom) ; null si illisibles. Lecture seule. */
+  /** Surnoms donnés aux amis dans Steam (SteamID64 → surnom) ; null si illisibles ou pont non connecté. Lecture seule, n'ouvre aucune connexion. */
   readNicknames?(): Promise<Map<string, string> | null>;
   dispose(): void;
 }
@@ -214,16 +215,29 @@ const POLL_EXPRESSION = `(async () => {
  * Surnoms des amis dans la liste d'amis du client Steam (spec 2026-12-06 §8.1). La forme exacte des
  * objets du client n'est pas documentée : plusieurs noms de champs connus sont essayés, et rien n'est
  * écrit. `null` si la liste d'amis est introuvable ; paires `[SteamID64, surnom]` sinon.
+ *
+ * Lecture strictement passive : `g_FriendsUIApp` et son magasin d'amis sont lus par leurs descripteurs
+ * (jamais un accesseur `get` qui pourrait initialiser l'interface des amis et ouvrir une fenêtre) ;
+ * aucune fonction du client n'est appelée hormis le parcours (`forEach`) des listes déjà en mémoire et
+ * la conversion d'identifiant `ConvertTo64BitString`.
  */
 const NICKNAMES_EXPRESSION = `(() => {
-  const app = globalThis.g_FriendsUIApp;
-  const store = app && (app.FriendStore || app.m_FriendStore);
+  const dataOf = (o, k) => {
+    for (let p = o; p && (typeof p === 'object' || typeof p === 'function'); p = Object.getPrototypeOf(p)) {
+      const d = Object.getOwnPropertyDescriptor(p, k);
+      if (d) return 'value' in d ? d.value : undefined;
+    }
+    return undefined;
+  };
+  const app = dataOf(globalThis, 'g_FriendsUIApp');
+  const store = app && (dataOf(app, 'm_FriendStore') || dataOf(app, 'FriendStore'));
   if (!store) return null;
   const out = [];
   const seen = new Set();
   const idOf = (p) => {
     const s = p && ((p.persona && p.persona.m_steamid) || p.m_steamid || p.steamid);
-    if (s && typeof s.ConvertTo64BitString === 'function') return String(s.ConvertTo64BitString());
+    const conv = s && dataOf(s, 'ConvertTo64BitString');
+    if (typeof conv === 'function') return String(conv.call(s));
     if (typeof s === 'string') return s;
     const acc = p && (p.m_unAccountID ?? p.accountid ?? (p.persona && p.persona.m_unAccountID));
     if (typeof acc === 'number' && acc > 0) return (76561197960265728n + BigInt(acc)).toString();
@@ -237,8 +251,10 @@ const NICKNAMES_EXPRESSION = `(() => {
       if (id && typeof n === 'string' && n && !seen.has(id)) { seen.add(id); out.push([id, n]); }
     } catch (e) {}
   };
-  for (const src of [store.m_mapPlayerCache, store.m_mapPlayers, store.m_mapFriends, store.m_rgFriends]) {
-    if (src && typeof src.forEach === 'function') src.forEach((v) => visit(v));
+  for (const key of ['m_mapPlayerCache', 'm_mapPlayers', 'm_mapFriends', 'm_rgFriends']) {
+    const src = dataOf(store, key);
+    const each = src && dataOf(src, 'forEach');
+    if (typeof each === 'function') each.call(src, (v) => visit(v));
   }
   return out;
 })()`;
@@ -398,8 +414,8 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     entry.resolve(msg.result?.result?.value);
   }
 
-  private async evaluate<T>(expression: string, awaitPromise = false, forceConnect = false): Promise<T> {
-    const ok = await this.ensureConnected(forceConnect);
+  private async evaluate<T>(expression: string, awaitPromise = false, forceConnect = false, allowConnect = true): Promise<T> {
+    const ok = allowConnect ? await this.ensureConnected(forceConnect) : this.isConnected;
     if (!ok || !this.ws || this.ws.readyState !== WS_OPEN) throw new Error('cef-not-connected');
     const id = this.nextId++;
     const ws = this.ws;
@@ -461,9 +477,14 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     return snap?.overview ?? null;
   }
 
+  /**
+   * Surnoms des amis. N'ouvre JAMAIS de connexion vers Steam : la lecture n'a lieu que si le pont est
+   * déjà connecté (suivi des téléchargements) ; sinon `null`, sans aucun contact avec Steam.
+   */
   async readNicknames(): Promise<Map<string, string> | null> {
+    if (this.disposed || !this.isConnected) return null;
     try {
-      return parseNicknames(await this.evaluate<unknown>(NICKNAMES_EXPRESSION));
+      return parseNicknames(await this.evaluate<unknown>(NICKNAMES_EXPRESSION, false, false, false));
     } catch {
       return null;
     }
@@ -479,7 +500,8 @@ export class SteamCefBridge implements SteamCefBridgeLike {
   }
 
   /**
-   * Expédie une demande de démarrage vers Steam (`EnableAllDownloads(true)` + `QueueAppUpdate` + `ResumeAppUpdate`).
+   * Expédie une demande de démarrage vers Steam (`QueueAppUpdate` + `ResumeAppUpdate`), pour ce seul jeu :
+   * jamais de réactivation globale, qui relancerait aussi tout ce que l'utilisateur a mis en pause.
    * Retourne `true` uniquement si l'appel JS a été livré sans exception — JAMAIS comme preuve que Steam a démarré.
    */
   async dispatchStartUpdate(appId: string): Promise<boolean> {
@@ -487,7 +509,6 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { await dl.QueueAppUpdate(${id}); acted = true; }
       if (typeof dl.ResumeAppUpdate === 'function') { try { await dl.ResumeAppUpdate(${id}); acted = true; } catch {} }
@@ -539,12 +560,19 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     })()`);
   }
 
-  async resumeApp(appId: string): Promise<boolean> {
+  /**
+   * Reprend ce seul jeu. `reenableAll` (seulement quand ArcadeX a mis Steam en pause globale pour ce
+   * jeu-là) réactive aussi les téléchargements ; sinon les autres pauses de l'utilisateur sont gardées.
+   */
+  async resumeApp(appId: string, reenableAll = false): Promise<boolean> {
     const id = parseAppId(appId);
+    const reenable = reenableAll
+      ? "if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }"
+      : '';
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
+      ${reenable}
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { try { await dl.QueueAppUpdate(${id}); acted = true; } catch {} }
       if (typeof dl.ResumeAppUpdate === 'function') { try { await dl.ResumeAppUpdate(${id}); acted = true; } catch {} }
@@ -558,7 +586,6 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { try { await dl.QueueAppUpdate(${id}); acted = true; } catch {} }
       if (typeof dl.SetQueueIndex === 'function') { await dl.SetQueueIndex(${id}, 0); acted = true; }

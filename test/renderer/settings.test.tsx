@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SettingsView } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
-import { Shell } from '../../src/renderer/App';
+import { Shell, preloadPages } from '../../src/renderer/App';
 import Settings from '../../src/renderer/pages/Settings';
+
+// Pages chargées à la demande (n° 19) : on les charge d'avance, comme l'appli au repos.
+beforeAll(() => preloadPages());
 
 function setup(initial = '/settings', initialSettings?: SettingsView) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

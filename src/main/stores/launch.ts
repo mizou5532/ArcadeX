@@ -109,9 +109,12 @@ export async function runLaunchCommand(cmd: LaunchCommand, deps: LaunchDeps): Pr
 
 /**
  * Commande vérifiée d'un jeu des connecteurs pour une action : « no-launch » si le connecteur n'en donne
- * pas (les mises à jour passent toujours par le lanceur), « launch-refused » si elle est douteuse.
+ * pas (les mises à jour passent toujours par le lanceur), « launch-refused » si elle est douteuse,
+ * « console-only » pour un jeu Xbox joué seulement sur console.
  */
-export function storeLaunchCommand(game: Pick<Game, 'launch'>, action: LaunchAction): LaunchCommand {
+export function storeLaunchCommand(game: Pick<Game, 'launch' | 'xbox'>, action: LaunchAction): LaunchCommand {
+  // Jeu du compte Xbox joué seulement sur console : rien à lancer ni à installer sur ce PC.
+  if (game.xbox?.consoleOnly && (action === 'play' || action === 'install')) throw new Error('console-only');
   const raw = action === 'update' ? undefined : game.launch?.[action];
   if (!raw) throw new Error('no-launch');
   const cmd = validateLaunchCommand(raw);

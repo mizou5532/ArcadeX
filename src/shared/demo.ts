@@ -1,6 +1,6 @@
 import { DEMO_EN } from './demo-en';
 import { getLanguage } from './i18n';
-import type { GameHistory, GameLaunch, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, Platform, UpdateState } from './types';
+import type { GameHistory, GameLaunch, PlaySession, Achievement, AchievementSummary, Game, GameDetails, NewsItem, Platform, UpdateState, XboxGameInfo } from './types';
 
 // Demo dataset: real Steam appids (art from the Steam CDN), dates relative to 2026-11-28.
 // Epic entries carry fake launcher ids but borrow the Steam CDN art of the same game.
@@ -29,6 +29,8 @@ interface Row {
   description: string;
   /** Connecteurs : dossier (absent = plus installé) et commandes, comme les lit le PC ; `sizeGb` reste null. */
   store?: { installPath?: string; launch: GameLaunch };
+  /** Jeux du compte Xbox (connexion Xbox) : titre, Gamerscore, joué sur console seulement. */
+  xbox?: XboxGameInfo;
 }
 
 const UP: UpdateState = { status: 'up-to-date' };
@@ -75,13 +77,27 @@ const ROWS: Row[] = [
     store: { installPath: 'C:\\Riot Games\\VALORANT\\live', launch: { ...riotLaunch('valorant'), processNames: ['VALORANT-Win64-Shipping'] } } },
   { platform: 'riot', id: 'league_of_legends', art: null, title: 'League of Legends', genres: ['Stratégie', 'Free-to-play'], tags: ['Multijoueur'], developer: 'Riot Games', year: 2009, critic: 78, sizeGb: null, playtime: 12600, lastPlayed: '2026-10-02T22:15:00', ach: null, description: 'Deux équipes de cinq champions s’affrontent pour détruire le Nexus adverse.',
     store: { installPath: 'C:\\Riot Games\\League of Legends', launch: { ...riotLaunch('league_of_legends'), processNames: ['League of Legends'] } } },
-  { platform: 'xbox', id: 'Microsoft.624F8B84B80', art: '1551360', title: 'Forza Horizon 5', genres: ['Course', 'Sport'], tags: ['Solo', 'Multijoueur', 'Coopération'], developer: 'Playground Games', year: 2021, critic: 92, sizeGb: null, playtime: 2150, lastPlayed: '2026-11-16T20:00:00', ach: null, description: 'Explore les paysages du Mexique au volant de centaines de voitures, dans un monde ouvert vivant.',
+  { platform: 'xbox', id: 'Microsoft.624F8B84B80', art: '1551360', xbox: { titleId: '2030093255', gamerscore: { current: 1240, total: 5000 } }, title: 'Forza Horizon 5', genres: ['Course', 'Sport'], tags: ['Solo', 'Multijoueur', 'Coopération'], developer: 'Playground Games', year: 2021, critic: 92, sizeGb: null, playtime: 2150, lastPlayed: '2026-11-16T20:00:00', ach: null, description: 'Explore les paysages du Mexique au volant de centaines de voitures, dans un monde ouvert vivant.',
     store: { installPath: 'C:\\XboxGames\\Forza Horizon 5\\Content', launch: {
       play: { exe: 'C:\\Windows\\explorer.exe', args: ['shell:AppsFolder\\Microsoft.624F8B84B80_8wekyb3d8bbwe!Game'] },
       install: { url: 'msxbox://game/?productId=9NKX70BBCDRN' },
       uninstall: { url: 'ms-settings:appsfeatures' },
       store: 'https://www.xbox.com/fr-CA/games/store/-/9NKX70BBCDRN',
     } } },
+  { platform: 'xbox', id: 't2043073184', art: '1240440', xbox: { titleId: '2043073184', gamerscore: { current: 820, total: 1600 } }, title: 'Halo Infinite', genres: ['Action'], tags: ['Multijoueur', 'Solo', 'Coopération'], developer: '343 Industries', year: 2021, critic: 87, sizeGb: null, playtime: 1630, lastPlayed: '2026-11-22T21:10:00', ach: [62, 119], description: 'Master Chief revient sur l’anneau Zeta Halo pour affronter les Parias dans un monde ouvert.',
+    store: { launch: { install: { url: 'msxbox://game/?productId=9PP5G1F0C2B6' }, store: 'https://www.xbox.com/games/store/-/9PP5G1F0C2B6' } } },
+  { platform: 'xbox', id: 't1717113201', art: '1172620', xbox: { titleId: '1717113201', gamerscore: { current: 1560, total: 5000 } }, title: 'Sea of Thieves', genres: ['Aventure', 'Action'], tags: ['Multijoueur', 'Coopération'], developer: 'Rare', year: 2018, critic: 69, sizeGb: null, playtime: 3420, lastPlayed: '2026-11-25T22:40:00', ach: [74, 250], description: 'Forme un équipage de pirates, pars à l’aventure sur les mers et pille des trésors entre amis.',
+    store: { launch: { install: { url: 'msxbox://game/?productId=9P2N57MC619K' }, store: 'https://www.xbox.com/games/store/-/9P2N57MC619K' } } },
+  { platform: 'xbox', id: 't1977390186', art: '1250410', xbox: { titleId: '1977390186', gamerscore: { current: 310, total: 1000 } }, title: 'Microsoft Flight Simulator', genres: ['Simulation'], tags: ['Solo', 'Multijoueur'], developer: 'Asobo Studio', year: 2020, critic: 91, sizeGb: null, playtime: 940, lastPlayed: '2026-10-30T19:00:00', ach: [21, 95], description: 'Pilote des avions détaillés au-dessus d’une planète entière, avec la météo en temps réel.',
+    store: { launch: { install: { url: 'msxbox://game/?productId=9NXN8GF8N9ZF' }, store: 'https://www.xbox.com/games/store/-/9NXN8GF8N9ZF' } } },
+  { platform: 'xbox', id: 't1958430201', art: '1716740', xbox: { titleId: '1958430201', gamerscore: { current: 540, total: 1000 } }, title: 'Starfield', genres: ['RPG', 'Action'], tags: ['Solo'], developer: 'Bethesda Game Studios', year: 2023, critic: 83, sizeGb: null, playtime: 2710, lastPlayed: '2026-11-12T23:05:00', ach: [27, 50], description: 'Explore la galaxie à bord de ton vaisseau et perce le plus grand mystère de l’humanité.',
+    store: { launch: { install: { url: 'msxbox://game/?productId=9NCJSXWZTP88' }, store: 'https://www.xbox.com/games/store/-/9NCJSXWZTP88' } } },
+  { platform: 'xbox', id: 't1890613342', art: '1817230', xbox: { titleId: '1890613342', gamerscore: { current: 780, total: 1000 } }, title: 'Hi-Fi Rush', genres: ['Action'], tags: ['Solo'], developer: 'Tango Gameworks', year: 2023, critic: 89, sizeGb: null, playtime: 610, lastPlayed: '2026-09-14T18:20:00', ach: [41, 54], description: 'Un jeu d’action où chaque coup frappe au rythme de la musique.',
+    store: { launch: { install: { url: 'msxbox://game/?productId=9N3FD3SDWJ7W' }, store: 'https://www.xbox.com/games/store/-/9N3FD3SDWJ7W' } } },
+  { platform: 'xbox', id: 't1297287142', art: null, xbox: { titleId: '1297287142', gamerscore: { current: 720, total: 1250 }, consoleOnly: true }, title: 'Gears of War 2', genres: ['Action'], tags: ['Solo', 'Coopération', 'Multijoueur'], developer: 'Epic Games', year: 2008, critic: 93, sizeGb: null, playtime: 1880, lastPlayed: '2025-12-28T20:00:00', ach: [39, 60], description: 'Marcus Fenix et l’escouade Delta repoussent la Horde des Locustes sur Sera.',
+    store: { launch: {} } },
+  { platform: 'xbox', id: 't1297287249', art: null, xbox: { titleId: '1297287249', gamerscore: { current: 640, total: 1250 }, consoleOnly: true }, title: 'Fable II', genres: ['RPG', 'Aventure'], tags: ['Solo', 'Coopération'], developer: 'Lionhead Studios', year: 2008, critic: 89, sizeGb: null, playtime: 2240, lastPlayed: '2025-08-03T15:30:00', ach: [33, 50], description: 'Grandis à Albion : chacun de tes choix change ton héros et le monde autour de lui.',
+    store: { launch: {} } },
   { platform: 'battlenet', id: 'prometheus', art: '2357570', title: 'Overwatch 2', genres: ['Action', 'Free-to-play'], tags: ['Multijoueur'], developer: 'Blizzard Entertainment', year: 2022, critic: 79, sizeGb: null, playtime: 1860, lastPlayed: '2026-11-08T21:45:00', ach: null, description: 'Des héros aux pouvoirs variés s’affrontent en équipes de cinq dans ce jeu de tir gratuit.',
     store: { installPath: 'C:\\Program Files (x86)\\Overwatch', launch: {
       play: { exe: 'C:\\Program Files (x86)\\Battle.net\\Battle.net.exe', args: ['--exec=launch Pro'] },
@@ -245,6 +261,7 @@ function toGame(r: Row): Game {
     if (r.platform === 'steam') game.install.buildId = String(10_000_000 + (Number(r.id) % 9_000_000));
   }
   game.addedAt = `${Math.max(2016, (r.year ?? 2020) - 0)}-03-04T10:00:00.000Z`;
+  if (r.xbox) game.xbox = r.xbox;
   if (r.platform === 'epic') {
     game.epic = { namespace: `demo${r.id.toLowerCase()}ns`, catalogItemId: `demo${r.id.toLowerCase()}item`, appName: r.id };
   }

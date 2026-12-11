@@ -372,7 +372,7 @@ export default function GameDetail() {
                         .then(() => toast(t('Identifiant copié')))
                         .catch(() => toast(t('Copie impossible')))
                     }
-                    className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                    className="cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
                   >
                     {t('Copier')}
                   </button>
@@ -389,7 +389,7 @@ export default function GameDetail() {
                           .openFolder(game.id)
                           .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
                       }
-                      className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                      className="cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
                     >
                       {t('Ouvrir')}
                     </button>
@@ -429,7 +429,7 @@ export default function GameDetail() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.08em] text-subtle">
-                  <Layers size={14} className="text-accent" aria-hidden />
+                  <Layers size={14} className="text-accent-ink" aria-hidden />
                   {t('Versions disponibles ({length})', { length: versions.length })}
                 </span>
                 {totalMin !== null && multiPlaytimeCount >= 2 && (
@@ -440,7 +440,7 @@ export default function GameDetail() {
               </div>
               {isCurrentPrimary ? (
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
                     <Star size={12} aria-hidden />
                     {t('Version principale')}
                   </span>
@@ -564,7 +564,7 @@ export default function GameDetail() {
                   {!isSteam && !game.meta && (
                     <p className="m-0 rounded-[18px] border border-fg/[.06] bg-surface/60 px-5 py-4 text-sm text-subtle">
                       {t('Connecte IGDB dans les')}{' '}
-                      <Link to="/settings" className="font-semibold text-accent hover:underline">
+                      <Link to="/settings" className="font-semibold text-accent-ink hover:underline">
                         {t('Réglages')}
                       </Link>{' '}
                       {t('pour compléter automatiquement le résumé, la note et les captures de ce jeu.')}
@@ -613,7 +613,7 @@ export default function GameDetail() {
                   <aside aria-label={t('Mods Workshop')} className="flex flex-col gap-3 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
-                        <Puzzle size={20} className="text-accent" aria-hidden />
+                        <Puzzle size={20} className="text-accent-ink" aria-hidden />
                         {t('Mods Workshop')}
                       </h2>
                       {mods.length > 0 && (
@@ -733,7 +733,7 @@ export default function GameDetail() {
                         <figure key={u} className="m-0 flex flex-col gap-2">
                           <img src={imageSrc(u)} alt="" loading="lazy" className="aspect-video w-full rounded-[14px] object-cover" />
                           {u.startsWith('https://') && (
-                            <a href={u} target="_blank" rel="noreferrer" className="self-start text-xs font-semibold text-accent hover:underline">
+                            <a href={u} target="_blank" rel="noreferrer" className="self-start text-xs font-semibold text-accent-ink hover:underline">
                               {t('Ouvrir l’image en grand ↗')}
                             </a>
                           )}
@@ -790,7 +790,7 @@ export default function GameDetail() {
                             <div className="flex items-center gap-2.5 text-[13px] text-subtle">
                               <span
                                 className={`rounded-md px-2 py-0.5 text-[11px] font-bold tracking-[0.08em] ${
-                                  item.kind === 'patch' ? 'bg-steam/15 text-steam' : 'bg-accent/15 text-accent'
+                                  item.kind === 'patch' ? 'bg-steam/15 text-steam' : 'bg-accent/15 text-accent-ink'
                                 }`}
                               >
                                 {item.kind === 'patch' ? t('MISE À JOUR') : t('ACTU')}

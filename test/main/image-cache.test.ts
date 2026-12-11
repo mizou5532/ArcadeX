@@ -2,7 +2,8 @@ import { mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ImageCache, isAllowedImageUrl } from '../../src/main/image-cache';
+import { EventEmitter } from 'node:events';
+import { ImageCache, isAllowedImageUrl, manualRedirectFetch, type NetRequestLike } from '../../src/main/image-cache';
 
 const COVER = 'https://cdn.cloudflare.steamstatic.com/steam/apps/367520/library_600x900_2x.jpg';
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -33,6 +34,13 @@ describe('isAllowedImageUrl (n° 9)', () => {
     expect(isAllowedImageUrl('https://evil.example.com/steamstatic.com.jpg')).toBe(false);
     expect(isAllowedImageUrl('https://steamstatic.com.evil.net/x.jpg')).toBe(false);
     expect(isAllowedImageUrl('file:///C:/secret.txt')).toBe(false);
+  });
+  it('accepte les images Xbox (jaquettes du compte, avatars des amis) de Microsoft seulement', () => {
+    expect(isAllowedImageUrl('https://store-images.s-microsoft.com/image/apps.123.png')).toBe(true);
+    expect(isAllowedImageUrl('https://images-eds-ssl.xboxlive.com/image?url=abc')).toBe(true);
+    expect(isAllowedImageUrl('http://store-images.s-microsoft.com/image/apps.123.png')).toBe(false);
+    expect(isAllowedImageUrl('https://evil.s-microsoft.com/x.png')).toBe(false);
+    expect(isAllowedImageUrl('https://images-eds-ssl.xboxlive.com.evil.net/x.png')).toBe(false);
   });
 });
 
@@ -164,5 +172,95 @@ describe('ImageCache (n° 9)', () => {
     expect(fetch).toHaveBeenCalledTimes(3);
     await cache.get(u1);
     expect(fetch).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('redirections des jaquettes (#14)', () => {
+  const ALLOWED = 'https://shared.akamai.steamstatic.com/steam/apps/367520/final.jpg';
+  const img = () => new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } });
+  /** Réponse « opaque » d'un fetch façon navigateur en `redirect: 'manual'` : ni statut ni en-têtes lisibles. */
+  const opaque = () => ({ type: 'opaqueredirect', status: 0, ok: false, url: '', headers: new Headers() }) as unknown as Response;
+  const followed = (url: string) => Object.defineProperty(img(), 'url', { value: url });
+
+  it('200 normal', async () => {
+    const cache = new ImageCache({ dir, fetch: okFetch() });
+    expect((await cache.get(COVER)).status).toBe(200);
+  });
+
+  it('302 avec Location vers un hôte autorisé : suivie à la main', async () => {
+    const fetch = vi.fn(async (url: string, _init?: { redirect?: string }) => (url === COVER ? new Response(null, { status: 302, headers: { location: ALLOWED } }) : img()));
+    expect((await new ImageCache({ dir, fetch }).get(COVER)).status).toBe(200);
+    expect(fetch.mock.calls.map((c) => c[1]?.redirect)).toEqual(['manual', 'manual']);
+  });
+
+  it('302 vers un hôte non autorisé : refusée', async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 302, headers: { location: 'https://evil.example/x.jpg' } }));
+    expect((await new ImageCache({ dir, fetch }).get(COVER)).status).toBe(403);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirection opaque puis suivie vers un hôte autorisé : acceptée', async () => {
+    const fetch = vi.fn(async (_u: string, init?: { redirect?: string }) => (init?.redirect === 'manual' ? opaque() : followed(ALLOWED)));
+    expect((await new ImageCache({ dir, fetch }).get(COVER)).status).toBe(200);
+    expect(fetch.mock.calls.map((c) => c[1]?.redirect)).toEqual(['manual', 'follow']);
+  });
+
+  it('redirection opaque puis suivie vers un hôte non autorisé (ou adresse finale inconnue) : refusée', async () => {
+    const evil = vi.fn(async (_u: string, init?: { redirect?: string }) => (init?.redirect === 'manual' ? opaque() : followed('https://evil.example/x.jpg')));
+    expect((await new ImageCache({ dir, fetch: evil }).get(COVER)).status).toBe(403);
+    const local = vi.fn(async (_u: string, init?: { redirect?: string }) => (init?.redirect === 'manual' ? opaque() : followed('https://127.0.0.1/x.jpg')));
+    expect((await new ImageCache({ dir, fetch: local }).get(COVER)).status).toBe(403);
+    // Adresse finale illisible (cas de net.fetch d'Electron) : impossible de vérifier, donc refusée.
+    const unknown = vi.fn(async (_u: string, init?: { redirect?: string }) => (init?.redirect === 'manual' ? opaque() : img()));
+    expect((await new ImageCache({ dir, fetch: unknown }).get(COVER)).status).toBe(403);
+  });
+
+  it('302 sans Location lisible : même repli, adresse finale revérifiée', async () => {
+    const fetch = vi.fn(async (_u: string, init?: { redirect?: string }) => (init?.redirect === 'manual' ? new Response(null, { status: 302 }) : followed(ALLOWED)));
+    expect((await new ImageCache({ dir, fetch }).get(COVER)).status).toBe(200);
+  });
+
+  /** Faux `net.request` d'Electron : en mode manuel, il émet « redirect » (sinon il annule la requête). */
+  function fakeNet(plan: Record<string, { redirect?: string; status?: number; body?: Buffer }>) {
+    const made: { url: string; redirect?: string }[] = [];
+    const request = (opts: { url: string; redirect?: 'manual' | 'follow' | 'error' }) => {
+      made.push({ url: opts.url, redirect: opts.redirect });
+      const req = Object.assign(new EventEmitter(), {
+        aborted: false,
+        abort() { req.aborted = true; },
+        end() {
+          queueMicrotask(() => {
+            const step = plan[opts.url];
+            if (!step) return void req.emit('error', new Error('net::ERR_FAILED'));
+            if (step.redirect) {
+              req.emit('redirect', 302, 'GET', step.redirect, { location: [step.redirect] });
+              if (!req.aborted) req.emit('error', new Error('Redirect was cancelled'));
+              return;
+            }
+            const res = Object.assign(new EventEmitter(), { statusCode: step.status ?? 200, headers: { 'content-type': 'image/jpeg' } });
+            req.emit('response', res);
+            res.emit('data', step.body ?? jpeg);
+            res.emit('end');
+          });
+        },
+      });
+      return req as unknown as NetRequestLike;
+    };
+    return { request, made };
+  }
+
+  it("adaptateur Electron : rend le 302 et son Location au lieu d'échouer, puis l'image", async () => {
+    const net = fakeNet({ [COVER]: { redirect: ALLOWED }, [ALLOWED]: { status: 200 } });
+    const cache = new ImageCache({ dir, fetch: manualRedirectFetch(net.request) });
+    const res = await cache.get(COVER);
+    expect(res.status).toBe(200);
+    expect(Buffer.from(res.body!)).toEqual(jpeg);
+    expect(net.made).toEqual([{ url: COVER, redirect: 'manual' }, { url: ALLOWED, redirect: 'manual' }]);
+  });
+
+  it('adaptateur Electron : une redirection vers un hôte non autorisé reste refusée', async () => {
+    const net = fakeNet({ [COVER]: { redirect: 'http://127.0.0.1:8080/secret' } });
+    expect((await new ImageCache({ dir, fetch: manualRedirectFetch(net.request) }).get(COVER)).status).toBe(403);
+    expect(net.made).toHaveLength(1);
   });
 });

@@ -111,7 +111,7 @@ export function PlatformFriendsCard({ game, collapsed, resetKey }: { game: Game;
                       type="button"
                       aria-label={t('Copier {label} {id}', { label: rule.label, id })}
                       onClick={() => copyId(id)}
-                      className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
+                      className="shrink-0 cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
                     >
                       {t('Copier')}
                     </button>
@@ -174,7 +174,7 @@ export function FriendsSection({ game }: { game: Game }) {
           </ul>
           {owners.length === 0 && <p className="m-0 text-sm text-subtle">{t("Aucun de tes amis (au profil public) n'a ce jeu.")}</p>}
           {!expanded && owners.length > VISIBLE && (
-            <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
+            <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent-ink hover:underline">
               {t('Voir les {n} autres', { n: owners.length - VISIBLE })}
             </button>
           )}

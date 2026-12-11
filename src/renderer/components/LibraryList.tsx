@@ -139,12 +139,12 @@ export function LibraryListRow({
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate font-semibold text-text">{game.title}</span>
-            {game.favorite && <Heart size={12} className="shrink-0 fill-accent text-accent" aria-label={t('Favori')} />}
+            {game.favorite && <Heart size={12} className="shrink-0 fill-accent text-accent-ink" aria-label={t('Favori')} />}
           </div>
           <div className="flex items-center gap-2 text-xs text-subtle">
             <PlatformBadge platform={game.platform} />
             {hasUpdate(game) && (
-              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent-ink">
                 {t('Mise à jour')}
               </span>
             )}

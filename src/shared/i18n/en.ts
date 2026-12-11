@@ -699,6 +699,8 @@ export const en = {
   "Tout mettre à jour ({length})": "Update all ({length})",
   "{dlSize} à télécharger": "{dlSize} to download",
   "Planifiée : {sched}": "Scheduled: {sched}",
+  "aujourd'hui {time}": "today {time}",
+  "demain {time}": "tomorrow {time}",
   "Passer en tête et lancer immédiatement": "Move to the front and start immediately",
   "TERMINÉES": "DONE",
   "Effacer": "Clear",
@@ -1701,6 +1703,21 @@ export const en = {
   "Fichiers corrompus détectés": "Corrupted files detected",
   "Serveurs de contenu Steam injoignables": "Steam content servers unreachable",
   "Steam n'a pas démarré la mise à jour": "Steam didn’t start the update",
+  // Aucune commande Steam sans clic ; vérification des fichiers seulement sur demande
+  "En attente de Steam": "Waiting for Steam",
+  "1 mise à jour en file d’attente": "1 update queued",
+  "{queued} mises à jour en file d’attente": "{queued} updates queued",
+  "{n} lancée": "{n} started",
+  "{n} lancées": "{n} started",
+  "{n} en file d’attente": "{n} queued",
+  "{n} en attente de confirmation Steam": "{n} waiting for Steam to confirm",
+  "{n} gardée en planification par Steam": "{n} kept scheduled by Steam",
+  "{n} gardées en planification par Steam": "{n} kept scheduled by Steam",
+  "En attente : un jeu est en cours": "Waiting: a game is running",
+  "En mode standard, ArcadeX ne peut lancer cette mise à jour qu’en faisant vérifier les fichiers du jeu par Steam": "In standard mode, ArcadeX can only start this update by having Steam verify the game files",
+  "Vérifier les fichiers du jeu (long)": "Verify game files (long)",
+  "Steam relit tous les fichiers du jeu : 10 à 30 min d’activité disque.": "Steam rereads every game file: 10 to 30 min of disk activity.",
+  "Vérification des fichiers demandée à Steam : suivi dans le panneau": "File verification requested from Steam: progress shows in the panel",
   // src/main/steam/provider.ts
   "Clé API Steam refusée : vérifie ta clé dans les réglages.": "Steam API key rejected: check your key in Settings.",
   "Impossible de joindre Steam. Réessaie plus tard.": "Couldn’t reach Steam. Try again later.",
@@ -1739,6 +1756,10 @@ export const en = {
   "Le fichier de synchro vient d'une version plus récente d'ArcadeX : mets à jour cette appli.": "The sync file comes from a newer version of ArcadeX: update this app.",
   "Fichier de synchro illisible : il n’a pas été modifié. Vérifie le dossier ou choisis-en un autre.": "Unreadable sync file: it wasn’t changed. Check the folder or choose another one.",
   "La synchronisation a échoué. Réessaie.": "Sync failed. Try again.",
+  "ArcadeX n’arrive pas à enregistrer tes données perso sur cet ordinateur (fichier bloqué par un antivirus ?) : la synchro attend pour ne rien perdre.": "ArcadeX can’t save your personal data on this computer (file locked by an antivirus?): sync is waiting so nothing gets lost.",
+  "Tes données perso sur cet ordinateur sont abîmées et aucune copie n’a pu être relue : la synchro est en pause pour ne rien effacer sur l’autre ordinateur.": "Your personal data on this computer is damaged and no copy could be read: sync is paused so nothing gets erased on the other computer.",
+  "Tes données perso sur cet ordinateur étaient abîmées : ArcadeX les a récupérées depuis le dossier de synchro, sans rien effacer.": "Your personal data on this computer was damaged: ArcadeX recovered it from the sync folder, without erasing anything.",
+  "Presque toutes tes données perso avaient disparu d’un côté : par prudence, ArcadeX n’a rien effacé et a gardé ce qui existe sur les deux ordinateurs.": "Almost all your personal data had vanished on one side: to be safe, ArcadeX erased nothing and kept what exists on both computers.",
   // src/main/discord-rpc.ts
   "Sur {platformLabel} · via ArcadeX": "On {platformLabel} · via ArcadeX",
   // src/main/library-service.ts
@@ -1825,6 +1846,18 @@ export const en = {
   "Profil Steam introuvable": "Steam profile not found",
   // src/renderer/bridge.ts
   "Avant restauration": "Before restore",
+  "Le dossier de destination n’existe pas (ou n’est pas un dossier). Choisis-le de nouveau.": "The destination folder doesn’t exist (or isn’t a folder). Choose it again.",
+  "Impossible de restaurer à la racine d’un disque. Choisis le dossier de sauvegarde du jeu.": "Can’t restore to the root of a drive. Choose the game’s save folder.",
+  "Impossible de restaurer dans un dossier système. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into a system folder. Choose the game’s save folder.",
+  "Impossible de restaurer dans ton dossier personnel ou un dossier qui le contient. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into your home folder or a folder that contains it. Choose the game’s save folder.",
+  "Impossible de restaurer dans les données d’ArcadeX ou le dossier des backups. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into ArcadeX’s data or the backups folder. Choose the game’s save folder.",
+  "Choisir le dossier et restaurer": "Choose the folder and restore",
+  "Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.": "This copy is incomplete (backup was interrupted): some files may be missing.",
+  "Incomplète": "Incomplete",
+  "Restaurer quand même": "Restore anyway",
+  "Impossible de copier le lien « {name} » : copie arrêtée pour ne rien perdre.": "Couldn’t copy the link “{name}”: copy stopped so nothing is lost.",
+  "Dossier trop profond (plus de {max} niveaux) : copie arrêtée pour ne rien perdre.": "Folder too deep (more than {max} levels): copy stopped so nothing is lost.",
+  "Impossible de mettre de côté le dossier actuel (le jeu est peut-être ouvert). Rien n’a été modifié.": "Couldn’t set the current folder aside (the game may be open). Nothing was changed.",
   // src/main/steam/update-queue.ts
   "Espace disque insuffisant": "Not enough disk space",
   "Steam a gardé cette mise à jour en planification (prévue le {date})": "Steam kept this update scheduled (scheduled for {date})",
@@ -1854,4 +1887,32 @@ export const en = {
   "Recharger l’interface": "Reload interface",
   // m-8 CEF local port note
   "Note : ouvre le port de débogage local de Steam (127.0.0.1:8080), accessible aux autres programmes de cet ordinateur. Désactiver retire le marqueur.": "Note: opens Steam’s local debugging port (127.0.0.1:8080), accessible to other programs on this computer. Turning it off removes the marker.",
+  // src/main/xbox/service.ts
+  "Ce compte Microsoft n’a pas de profil Xbox.": "This Microsoft account has no Xbox profile.",
+  "Compte enfant : un adulte doit autoriser l’accès à Xbox Live.": "Child account: an adult must allow access to Xbox Live.",
+  "Reconnecte-toi à Xbox.": "Sign in to Xbox again.",
+  "Xbox ne répond pas pour le moment. Réessaie plus tard.": "Xbox is not responding right now. Try again later.",
+  // src/main/ipc.ts
+  "Connexion à Xbox": "Sign in to Xbox",
+  "Connexion Xbox refusée. Réessaie.": "Xbox sign-in was refused. Try again.",
+  // src/renderer/components/PlatformAccountsCard.tsx
+  "Mis à jour à l’instant": "Updated just now",
+  "Mis à jour il y a {min} min": "Updated {min} min ago",
+  "Mis à jour il y a {h} h": "Updated {h} h ago",
+  "Mis à jour il y a {d} j": "Updated {d} d ago",
+  "Se connecter à Xbox": "Sign in to Xbox",
+  "Connexion Xbox pas encore activée dans cette version": "Xbox sign-in isn’t enabled in this version yet",
+  "Connecte ton compte Microsoft : tous tes jeux Xbox, tes heures, ton Gamerscore et tes amis.": "Connect your Microsoft account: all your Xbox games, your hours, your Gamerscore and your friends.",
+  "Connecté en tant que {gamertag}": "Signed in as {gamertag}",
+  "Compte Xbox": "Xbox account",
+  // src/renderer/components/XboxFriends.tsx
+  "Amis Xbox": "Xbox friends",
+  "Amis Xbox ({length})": "Xbox friends ({length})",
+  "Jeux privés sur Xbox": "Games private on Xbox",
+  "Chargement de tes amis Xbox…": "Loading your Xbox friends…",
+  "Amis Xbox indisponibles pour le moment. Vérifie la connexion Xbox dans les Réglages.": "Xbox friends are unavailable right now. Check the Xbox connection in Settings.",
+  "Aucun ami sur ton compte Xbox.": "No friends on your Xbox account.",
+  // src/renderer/toast.ts
+  "Ce jeu a été joué sur console : il ne se lance pas sur ce PC.": "This game was played on console: it can’t be launched on this PC.",
+  "Tes heures, tes jeux et ce que font tes amis. Rien n’est publié : ArcadeX lit seulement.": "Your hours, your games and what your friends are up to. Nothing is posted: ArcadeX only reads.",
 } satisfies Record<string, string>;

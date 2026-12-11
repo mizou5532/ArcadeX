@@ -10,7 +10,8 @@ import { dateFormat, getLanguage, numberFormat, t } from './i18n';
 
 export type Session = PlaySession & { gameId: string };
 const DAY = 86_400_000;
-export const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+/** Nom du jour (0 = lundi) dans la langue de l'interface (« samedi », « Saturday ») ; le 1er janv. 2024 est un lundi. */
+const weekdayLabel = (dow: number) => dateFormat({ weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 1 + dow)));
 
 const playtime = (g: Game) => g.playtimeMinutes ?? 0;
 const isFinished = (g: Game) => g.status === 'completed' || g.status === '100%';
@@ -83,7 +84,7 @@ export function computeHabits(activity: ActivityDay[], sessions: Session[], now:
   }
   const record = [...byMonth].sort((a, b) => b[1] - a[1])[0];
   return {
-    favoriteWeekday: byWeekday[bestDow] > 0 ? { day: WEEKDAYS[bestDow], minutes: byWeekday[bestDow] } : null,
+    favoriteWeekday: byWeekday[bestDow] > 0 ? { day: weekdayLabel(bestDow), minutes: byWeekday[bestDow] } : null,
     longestStreak: longest,
     currentStreak: current,
     averageSession: sessions.length ? Math.round(sessions.reduce((s, x) => s + x.minutes, 0) / sessions.length) : null,

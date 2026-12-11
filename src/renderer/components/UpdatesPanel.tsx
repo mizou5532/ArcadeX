@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import type { DownloadMonitorState, DownloadSpeedSample, Game, UpdatePhase, Upda
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
+import { beginUpdateRequest, endUpdateRequest } from '../update-requests';
 import { PlatformBadge } from './PlatformBadge';
 import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
@@ -73,8 +74,8 @@ function formatScheduled(iso: string): string | null {
   const sameDay = d.toDateString() === now.toDateString();
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === d.toDateString();
   const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  if (sameDay) return `aujourd'hui ${time}`;
-  if (tomorrow) return `demain ${time}`;
+  if (sameDay) return t("aujourd'hui {time}", { time });
+  if (tomorrow) return t('demain {time}', { time });
   const day = d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   return `${day} ${time}`;
 }
@@ -181,15 +182,18 @@ export function UpdatesPanel({
   }, []);
   const steamAvailable = available.filter((g) => g.platform === 'steam' || epicBySteammm);
   const [updatingAll, setUpdatingAll] = useState(false);
+  const updatingAllRef = useRef(false);
   const [updatingIds, setUpdatingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [enablingCef, setEnablingCef] = useState(false);
 
   const updateOne = async (id: string) => {
+    // Double clic : une seule demande à la fois par jeu (le bouton reste grisé jusqu'à la réponse).
+    if (updatingAllRef.current || !beginUpdateRequest(id)) return;
     setUpdatingIds((prev) => new Set(prev).add(id));
     try {
       const res = await api.update(id);
       if (!res) return;
-      if (res.status.startsWith('refused')) {
+      if (res.status.startsWith('refused') || res.status === 'needs-verify') {
         toast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
       } else if (res.status === 'cef-lost') {
         toast(t('Contrôle direct perdu : bascule vers le suivi standard'));
@@ -197,6 +201,28 @@ export function UpdatesPanel({
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
+      endUpdateRequest(id);
+      setUpdatingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  // Seul chemin qui fait vérifier les fichiers par Steam (steam://validate) : jamais automatique, toujours ce clic.
+  const verifyOne = async (id: string) => {
+    if (updatingAllRef.current || !beginUpdateRequest(id)) return;
+    setUpdatingIds((prev) => new Set(prev).add(id));
+    try {
+      const res = await api.verifySteamFiles(id);
+      if (!res) return;
+      if (res.status === 'verify-sent') toast(t('Vérification des fichiers demandée à Steam : suivi dans le panneau'));
+      else toast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
+    } catch (e) {
+      toast(actionErrorMessage(e));
+    } finally {
+      endUpdateRequest(id);
       setUpdatingIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -206,18 +232,32 @@ export function UpdatesPanel({
   };
 
   const updateAll = async () => {
+    // Double clic sur « Tout mettre à jour » : la 2e demande est ignorée.
+    if (updatingAllRef.current) return;
+    updatingAllRef.current = true;
     setUpdatingAll(true);
     try {
-      let confirmed = 0;
+      let started = 0;
+      let queued = 0;
       let refused = 0;
       let pending = 0;
       let firstRefusalError: string | undefined;
       for (const g of steamAvailable) {
-        const res = await api.update(g.id);
+        // Déjà demandé (clic sur sa ligne) : pas renvoyé.
+        if (!beginUpdateRequest(g.id)) continue;
+        let res: Awaited<ReturnType<typeof api.update>>;
+        try {
+          res = await api.update(g.id);
+        } finally {
+          endUpdateRequest(g.id);
+        }
         if (!res) {
           pending++;
-        } else if (res.status === 'started' || res.status === 'queued-verified') {
-          confirmed++;
+        } else if (res.status === 'started') {
+          started++;
+        } else if (res.status === 'queued-verified') {
+          // #9 : en file chez Steam, pas encore lancée.
+          queued++;
         } else if (res.status === 'fallback-started' || res.status === 'cef-lost') {
           pending++;
         } else {
@@ -225,7 +265,20 @@ export function UpdatesPanel({
           if (!firstRefusalError && res.error) firstRefusalError = res.error;
         }
       }
-      if (confirmed > 0 && refused === 0 && pending === 0) {
+      const confirmed = started;
+      if (queued > 0) {
+        if (started === 0 && refused === 0 && pending === 0) {
+          toast(queued === 1 ? t('1 mise à jour en file d’attente') : t('{queued} mises à jour en file d’attente', { queued }));
+        } else {
+          const parts = [
+            started === 1 ? t('{n} lancée', { n: started }) : started > 1 ? t('{n} lancées', { n: started }) : '',
+            t('{n} en file d’attente', { n: queued }),
+            pending > 0 ? t('{n} en attente de confirmation Steam', { n: pending }) : '',
+            refused === 1 ? t('{n} gardée en planification par Steam', { n: refused }) : refused > 1 ? t('{n} gardées en planification par Steam', { n: refused }) : '',
+          ];
+          toast(parts.filter(Boolean).join(', '));
+        }
+      } else if (confirmed > 0 && refused === 0 && pending === 0) {
         toast(
           confirmed === 1
             ? t("1 mise à jour lancée : la progression s'affiche ici")
@@ -257,6 +310,7 @@ export function UpdatesPanel({
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
+      updatingAllRef.current = false;
       setUpdatingAll(false);
     }
   };
@@ -333,7 +387,7 @@ export function UpdatesPanel({
               onClick={() => void run(api.setDownloadThrottling(!downloads.throttlingSuspended))}
               className={`flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
                 downloads.throttlingSuspended
-                  ? 'border-accent/50 bg-accent/15 text-accent'
+                  ? 'border-accent/50 bg-accent/15 text-accent-ink'
                   : 'border-fg/10 bg-fg/[.04] text-soft hover:bg-fg/10 hover:text-text'
               }`}
             >
@@ -355,7 +409,7 @@ export function UpdatesPanel({
             <button
               type="button"
               onClick={() => void run(api.resumeAllUpdates())}
-              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent-ink transition-colors hover:bg-accent/25"
             >
               <Play size={11} aria-hidden />
               {t('Reprendre tout')}
@@ -370,7 +424,7 @@ export function UpdatesPanel({
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col">
               <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('RÉSEAU')}</span>
-              <span className="tabular-nums text-xs font-extrabold text-accent">{formatRate(downloads.networkBytesPerSecond)}</span>
+              <span className="tabular-nums text-xs font-extrabold text-accent-ink">{formatRate(downloads.networkBytesPerSecond)}</span>
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('PIC')}</span>
@@ -403,7 +457,7 @@ export function UpdatesPanel({
         <div className="flex items-center justify-between gap-3 rounded-[14px] border border-accent/25 bg-accent/[.07] px-3.5 py-2.5">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-text">
-              <Zap size={12} className="shrink-0 text-accent" aria-hidden />
+              <Zap size={12} className="shrink-0 text-accent-ink" aria-hidden />
               {downloads.cefMarkerPresent ? t('Contrôle direct prêt') : t('Contrôle direct Steam')}
             </span>
             <span className="text-[11px] leading-snug text-soft">
@@ -449,16 +503,17 @@ export function UpdatesPanel({
                     ? t('{bytesDone} téléchargés', { bytesDone: formatBytes(u.bytesDone!) })
                     : '';
                 const queueIdx = queuedGames.findIndex((x) => x.id === g.id);
+                // C6 : tant que Steam n'a rien confirmé, on attend Steam (pas de « Vérification » qui n'a pas lieu).
                 const statusText =
-                  status === 'downloading'
+                  phase === 'starting' && status !== 'paused'
+                    ? t('En attente de Steam')
+                    : status === 'downloading'
                     ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes && phase !== 'starting' ? `${pct} %` : ''}`.replace(/ · $/, '') || t('En cours')
                     : status === 'paused'
                       ? hasBytes
                         ? t('En pause · {pct} %', { pct })
                         : t('En pause')
-                      : phase === 'starting'
-                        ? t('Vérification…')
-                        : u.queuePosition !== undefined && u.queuePosition > 0
+                      : u.queuePosition !== undefined && u.queuePosition > 0
                           ? t('En file · #{queuePosition}', { queuePosition: u.queuePosition })
                           : t("En file d'attente");
                 const stagePct =
@@ -591,7 +646,7 @@ export function UpdatesPanel({
                               aria-pressed={Boolean(u.launchOnComplete)}
                               title={u.launchOnComplete ? t('Lancement automatique activé à la fin') : t('Lancer automatiquement à la fin')}
                               onClick={() => void run(api.setLaunchOnUpdateComplete(g.id))}
-                              className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent' : ''}`}
+                              className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent-ink' : ''}`}
                             >
                               <Rocket size={13} />
                             </button>
@@ -660,7 +715,7 @@ export function UpdatesPanel({
                             aria-label={t('Prioriser {title}', { title: g.title })}
                             title={t('Passer en tête et lancer maintenant')}
                             onClick={() => void run(api.prioritizeUpdate(g.id))}
-                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent-ink transition-colors hover:bg-accent/25"
                           >
                             <Zap size={11} aria-hidden />
                             {t('Lancer maintenant')}
@@ -724,7 +779,7 @@ export function UpdatesPanel({
                     type="button"
                     disabled={updatingAll}
                     onClick={() => void updateAll()}
-                    className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent transition-colors hover:bg-accent/10 disabled:opacity-60"
+                    className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent-ink transition-colors hover:bg-accent/10 disabled:opacity-60"
                   >
                     {updatingAll ? t('Lancement…') : t('Tout mettre à jour ({length})', { length: steamAvailable.length })}
                   </button>
@@ -768,7 +823,7 @@ export function UpdatesPanel({
                           onClick={() => void updateOne(g.id)}
                           className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:opacity-60"
                         >
-                          {updatingIds.has(g.id) ? t('Vérification…') : btnLabel}
+                          {updatingIds.has(g.id) ? t('En attente de Steam') : btnLabel}
                         </button>
                       </div>
                     </div>
@@ -786,6 +841,19 @@ export function UpdatesPanel({
                         >
                           <RefreshCw size={11} aria-hidden />
                           {t('Réessayer')}
+                        </button>
+                      </div>
+                    )}
+                    {g.update?.verifyNeeded && g.platform === 'steam' && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
+                        <span className="min-w-0 break-words">{t('Steam relit tous les fichiers du jeu : 10 à 30 min d’activité disque.')}</span>
+                        <button
+                          type="button"
+                          disabled={busyOne}
+                          onClick={() => void verifyOne(g.id)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-60"
+                        >
+                          {t('Vérifier les fichiers du jeu (long)')}
                         </button>
                       </div>
                     )}

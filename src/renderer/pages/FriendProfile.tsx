@@ -76,9 +76,9 @@ function statusPill(p: FriendPresence): { text: string; cls: string } {
     case 'online':
       return { text: t('En ligne'), cls: 'bg-steam/15 text-steam' };
     case 'busy':
-      return { text: t('Occupé'), cls: 'bg-accent/15 text-accent' };
+      return { text: t('Occupé'), cls: 'bg-accent/15 text-accent-ink' };
     case 'away':
-      return { text: t('Absent'), cls: 'bg-accent/15 text-accent' };
+      return { text: t('Absent'), cls: 'bg-accent/15 text-accent-ink' };
     default:
       return { text: [t('Hors ligne'), formatSeenAgo(p.lastSeen, now)].filter(Boolean).join(' · '), cls: 'bg-fg/10 text-soft' };
   }
@@ -168,7 +168,7 @@ function VersusCard({ stats, name }: { stats: ProfileStats; name: string }) {
         </div>
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-display text-4xl font-extrabold text-accent">{pct(stats.affinity)}</span>
+            <span className="font-display text-4xl font-extrabold text-accent-ink">{pct(stats.affinity)}</span>
             <span className="text-sm font-semibold text-text">{stats.affinityLabel}</span>
           </div>
           <p className={MUTED}>
@@ -320,7 +320,7 @@ function AchievementsCard({ stats, loading, name }: { stats: ProfileStats; loadi
               <div className="text-xs text-subtle">{t('débloqués sur {games} jeux', { games: a.games })}</div>
             </div>
             <div>
-              <div className="font-display text-3xl font-extrabold text-accent">{pct(a.avgRate)}</div>
+              <div className="font-display text-3xl font-extrabold text-accent-ink">{pct(a.avgRate)}</div>
               <div className="text-xs text-subtle">{t('taux moyen')}</div>
             </div>
             <div>
@@ -338,7 +338,7 @@ function AchievementsCard({ stats, loading, name }: { stats: ProfileStats; loadi
                   </Link>
                   <span className="w-12 shrink-0 text-right tabular-nums text-steam">{pct(c.myRate)}</span>
                   <span className="text-subtle">vs</span>
-                  <span className="w-12 shrink-0 tabular-nums text-accent">{pct(c.hisRate)}</span>
+                  <span className="w-12 shrink-0 tabular-nums text-accent-ink">{pct(c.hisRate)}</span>
                 </div>
               ))}
             </div>
@@ -358,7 +358,7 @@ function myCopyLabel(c: CommonGame): string | null {
 function leader(c: CommonGame, name: string): ReactNode {
   if (c.myMinutes === null) return <span className="text-subtle" title={t('Ton temps sur {platformName} est inconnu', { platformName: platformName(c.myPlatform) })}>—</span>;
   if (c.myMinutes === c.hisMinutes) return <span className="text-subtle">{t('Égalité')}</span>;
-  return c.myMinutes > c.hisMinutes ? <span className="text-steam">{t('Toi')}</span> : <span className="text-accent">{name}</span>;
+  return c.myMinutes > c.hisMinutes ? <span className="text-steam">{t('Toi')}</span> : <span className="text-accent-ink">{name}</span>;
 }
 
 function CommonGamesCard({ stats, name }: { stats: ProfileStats; name: string }) {
@@ -396,7 +396,7 @@ function CommonGamesCard({ stats, name }: { stats: ProfileStats; name: string })
             </tbody>
           </table>
           {!all && stats.common.length > 10 && (
-            <button type="button" onClick={() => setAll(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
+            <button type="button" onClick={() => setAll(true)} className="cursor-pointer self-start text-sm font-semibold text-accent-ink hover:underline">
               {t('Voir les {n} autres', { n: stats.common.length - 10 })}
             </button>
           )}
@@ -520,7 +520,7 @@ function FriendProfileBody({ steamId }: { steamId: string }) {
           <h1 className={H2}>{t('Profil introuvable')}</h1>
           <p className={MUTED}>{t("Ce joueur n'est pas (ou plus) dans ta liste d'amis Steam, ou les amis sont désactivés dans les Réglages.")}</p>
           {person && (
-            <Link to={personPath(person.id)} state={STAY_ON_CARD} className="w-fit text-sm font-semibold text-accent hover:underline">
+            <Link to={personPath(person.id)} state={STAY_ON_CARD} className="w-fit text-sm font-semibold text-accent-ink hover:underline">
               {t('Voir la fiche de {name}', { name: person.name })}
             </Link>
           )}

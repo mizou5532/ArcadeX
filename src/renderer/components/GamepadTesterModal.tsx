@@ -81,7 +81,7 @@ function StickVisual({ label, x, y, pressed }: { label: string; x: number; y: nu
         <line x1="56" y1="56" x2={cx} y2={cy} stroke="var(--accent)" strokeWidth="2" />
         <circle cx={cx} cy={cy} r={pressed ? 10 : 8} fill={pressed ? 'var(--recent)' : 'var(--accent)'} />
       </svg>
-      <span className={`text-[11px] font-semibold ${driftWarn ? 'text-accent' : 'text-subtle'}`}>
+      <span className={`text-[11px] font-semibold ${driftWarn ? 'text-accent-ink' : 'text-subtle'}`}>
         {pressed
           ? t('Clic stick actif')
           : driftWarn
@@ -369,7 +369,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
         {/* En-tête */}
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
               <Gamepad2 size={24} aria-hidden />
             </span>
             <div>
@@ -452,7 +452,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
               <span>
                 {t('Mode libre boutons actif — maintiens')}{' '} <strong>L1 + R1</strong> {' '}{t('(1 s) pour reprendre la navigation')}
               </span>
-              <span className="rounded-full bg-bg/70 px-3 py-1 text-xs font-extrabold tabular-nums text-accent">
+              <span className="rounded-full bg-bg/70 px-3 py-1 text-xs font-extrabold tabular-nums text-accent-ink">
                 {t('Retour auto : {freeTestLeftSec} s', { freeTestLeftSec })}
               </span>
             </div>
@@ -465,7 +465,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
-        {vibrateMsg && <p className="m-0 text-sm font-semibold text-accent">{vibrateMsg}</p>}
+        {vibrateMsg && <p className="m-0 text-sm font-semibold text-accent-ink">{vibrateMsg}</p>}
 
         {/* Bloc test de latence / réactivité (toujours visible en haut pour lecture facile à 3 m) */}
         <div className="flex flex-col gap-3 rounded-2xl border border-fg/10 bg-surface-2/50 p-4">
@@ -494,7 +494,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
               phase === 'go'
                 ? 'border-recent bg-recent/20 text-recent'
                 : phase === 'waiting'
-                  ? 'border-accent bg-accent/15 text-accent'
+                  ? 'border-accent bg-accent/15 text-accent-ink'
                   : phase === 'tooSoon'
                     ? 'border-red-400/40 bg-red-500/15 text-red-400'
                     : 'border-fg/10 bg-bg/60 text-soft'
@@ -517,7 +517,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
 
         {!active ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-fg/10 bg-surface-2/50 px-6 py-10 text-center">
-            <Gamepad2 size={40} className="text-accent" aria-hidden />
+            <Gamepad2 size={40} className="text-accent-ink" aria-hidden />
             <p className="m-0 text-lg font-bold text-text">{t('Aucune manette détectée pour le moment')}</p>
             <p className="m-0 max-w-lg text-sm text-subtle">
               {t('Allume ta manette PS5 (ou Xbox) en Bluetooth et')}{' '} <strong>{t("appuie sur n'importe quel bouton")}</strong> {' '}{t("pour qu'elle apparaisse ici automatiquement.")}
@@ -551,7 +551,7 @@ export function GamepadTesterModal({ onClose }: { onClose: () => void }) {
                     {t('Mapping standard (')}{active.isPlayStation ? t('PlayStation') : 'Xbox / PC'})
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
                     <AlertTriangle size={12} aria-hidden />
                     {t('Mapping non standard ({mapping})', { mapping: active.mapping })}
                   </span>

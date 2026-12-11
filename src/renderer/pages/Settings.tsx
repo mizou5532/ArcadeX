@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { StoresCard } from '../components/StoresCard';
+import { PlatformAccountsCard } from '../components/PlatformAccountsCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
@@ -543,7 +544,7 @@ export default function Settings() {
                 onClick={() => void handleToggleDemo(true)}
                 className="ghost inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-fg/15 bg-surface px-5 text-sm font-semibold text-text"
               >
-                <Sparkles size={16} className="text-accent" aria-hidden />
+                <Sparkles size={16} className="text-accent-ink" aria-hidden />
                 {t('Essayer en mode démo')}
               </button>
             )}
@@ -561,7 +562,7 @@ export default function Settings() {
           className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7"
         >
           <div className="flex items-center gap-3.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/15 text-accent">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/15 text-accent-ink">
               <Layers size={18} aria-hidden />
             </span>
             <div>
@@ -933,6 +934,7 @@ export default function Settings() {
 
       {/* Connecteurs : Xbox, Riot, Battle.net… et jeux ajoutés à la main */}
       {!isWelcome && <StoresCard />}
+      {!isWelcome && <PlatformAccountsCard />}
 
       {/* N° 35 : SteamGridDB (images personnalisées) */}
       <section aria-labelledby="sgdb-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
@@ -968,7 +970,7 @@ export default function Settings() {
                 <>{t('Copie la clé affichée, colle-la dans le champ ci-dessous, puis')}{' '} <strong className="text-text">{t('« Enregistrer la clé »')}</strong>{t('. Ensuite : clic droit sur un jeu › « Personnaliser les images… ».')}</>,
               ].map((step, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent">{i + 1}</span>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent-ink">{i + 1}</span>
                   <span className="pt-0.5">{step}</span>
                 </li>
               ))}
@@ -1082,14 +1084,14 @@ export default function Settings() {
           <div className="flex items-center justify-between gap-4 rounded-xl border border-fg/[.08] bg-fg/[.03] px-4 py-3">
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center gap-2">
-                <Zap size={15} className="text-accent" aria-hidden />
+                <Zap size={15} className="text-accent-ink" aria-hidden />
                 <span className="text-sm font-semibold text-text">{t('Contrôle direct de Steam')}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                     library?.downloads?.mode === 'cef'
                       ? 'bg-recent/15 text-recent'
                       : library?.downloads?.cefMarkerPresent
-                        ? 'bg-accent/15 text-accent'
+                        ? 'bg-accent/15 text-accent-ink'
                         : 'bg-fg/[.08] text-subtle'
                   }`}
                 >
@@ -1209,7 +1211,7 @@ export default function Settings() {
         <section aria-labelledby="saves-title" className="flex flex-col gap-4 rounded-[22px] border border-fg/[.08] bg-surface p-7">
           <div className="flex flex-col gap-1">
             <h2 id="saves-title" className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold">
-              <HardDriveDownload size={20} className="text-accent" aria-hidden />
+              <HardDriveDownload size={20} className="text-accent-ink" aria-hidden />
               {t('Sauvegarde des parties')}
             </h2>
             <p className="m-0 text-xs leading-relaxed text-subtle">

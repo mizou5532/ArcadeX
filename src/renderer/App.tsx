@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig, motion } from 'framer-motion';
@@ -23,21 +23,36 @@ import { ThemeBackdrop } from './components/ThemeBackdrop';
 import { BrumeSidebar } from './components/BrumeSidebar';
 import Home from './pages/Home';
 import Library from './pages/Library';
-import GameDetail from './pages/GameDetail';
-import Stats from './pages/Stats';
-import FriendProfile from './pages/FriendProfile';
-import FriendsHub from './pages/FriendsHub';
-import PersonProfile from './pages/PersonProfile';
-import Settings from './pages/Settings';
-import Wishlist from './pages/Wishlist';
-import Salon from './pages/Salon';
 import { useAppearance, useReducedMotionPref } from './appearance';
+import { lazyPage } from './lazy-page';
+
+// N° 19 : l'accueil et la bibliothèque (ouverts au lancement) restent dans le fichier principal ;
+// les autres pages (graphiques des Stats, mode salon, réglages…) se chargent à la première visite.
+const GameDetail = lazyPage(() => import('./pages/GameDetail'));
+const Stats = lazyPage(() => import('./pages/Stats'));
+const FriendProfile = lazyPage(() => import('./pages/FriendProfile'));
+const FriendsHub = lazyPage(() => import('./pages/FriendsHub'));
+const PersonProfile = lazyPage(() => import('./pages/PersonProfile'));
+const Settings = lazyPage(() => import('./pages/Settings'));
+const Wishlist = lazyPage(() => import('./pages/Wishlist'));
+const Salon = lazyPage(() => import('./pages/Salon'));
+
+/** Charge d'avance les pages à la demande : quand l'appli est au repos après le démarrage (pas
+ *  d'écran vide à la première visite), et dans les tests. */
+export function preloadPages(): Promise<unknown> {
+  return Promise.all([GameDetail, Stats, FriendProfile, FriendsHub, PersonProfile, Settings, Wishlist, Salon].map((page) => page.preload()));
+}
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
 const isOverlayRoute = (path: string) => path === '/' || path.startsWith('/game/');
 
 /** Défilement (px) au-delà duquel la barre flottante devient opaque. */
 const SCROLL_THRESHOLD = 24;
+
+/** Écran d'attente (le temps de lire une page chargée à la demande) : vide, pour ne rien faire clignoter. */
+function PageFallback() {
+  return <div className="min-h-full" aria-busy="true" />;
+}
 
 /** Images (~0,5 s) pendant lesquelles on réessaie de restaurer une position : la page peut encore grandir. */
 const RESTORE_FRAMES = 30;
@@ -53,6 +68,11 @@ export function Shell() {
   useLibrarySync();
   useFriendsSync();
   useEffect(() => api.onNotice(emitToast), []);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback !== 'function') return;
+    const id = window.requestIdleCallback(() => void preloadPages().catch(() => undefined), { timeout: 5000 });
+    return () => window.cancelIdleCallback(id);
+  }, []);
   useEffect(
     () =>
       api.onEnterSalon(() => {
@@ -150,19 +170,21 @@ export function Shell() {
           className="min-h-full"
         >
           <ErrorBoundary resetKey={location.pathname}>
-            <Routes location={location}>
-              <Route path="/" element={<Home />} />
-              <Route path="/library" element={<Library />} />
-              <Route path="/game/:id" element={<GameDetail />} />
-              <Route path="/stats" element={<Stats />} />
-              <Route path="/friend/:steamId" element={<FriendProfile />} />
-              <Route path="/friends" element={<FriendsHub />} />
-              <Route path="/ami/:id" element={<PersonProfile />} />
-              <Route path="/wishlist" element={<Wishlist />} />
-              <Route path="/salon" element={<Salon />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <Suspense fallback={<PageFallback />}>
+              <Routes location={location}>
+                <Route path="/" element={<Home />} />
+                <Route path="/library" element={<Library />} />
+                <Route path="/game/:id" element={<GameDetail />} />
+                <Route path="/stats" element={<Stats />} />
+                <Route path="/friend/:steamId" element={<FriendProfile />} />
+                <Route path="/friends" element={<FriendsHub />} />
+                <Route path="/ami/:id" element={<PersonProfile />} />
+                <Route path="/wishlist" element={<Wishlist />} />
+                <Route path="/salon" element={<Salon />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
           </ErrorBoundary>
         </motion.div>
       </main>

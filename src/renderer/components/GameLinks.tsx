@@ -97,7 +97,7 @@ export function GameLinks({ game }: { game: Game }) {
           </form>
         ) : (
           mine.length < MAX_LINKS && (
-            <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 self-start text-sm font-semibold text-accent hover:underline">
+            <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 self-start text-sm font-semibold text-accent-ink hover:underline">
               <Plus size={14} aria-hidden />
               {t('Ajouter un lien')}
             </button>

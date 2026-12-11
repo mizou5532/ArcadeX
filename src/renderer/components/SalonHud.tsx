@@ -106,7 +106,7 @@ export function SalonHud({
 }) {
   const fpsVal = fps.fps;
   const fpsTone =
-    fpsVal === null ? 'text-text' : fpsVal >= 55 ? 'text-recent' : fpsVal >= 30 ? 'text-accent' : 'text-red-400';
+    fpsVal === null ? 'text-text' : fpsVal >= 55 ? 'text-recent' : fpsVal >= 30 ? 'text-accent-ink' : 'text-red-400';
 
   const resLabel = telemetry
     ? `${telemetry.display.width}×${telemetry.display.height}${telemetry.display.refreshRateHz ? ` · ${telemetry.display.refreshRateHz} Hz` : ''}`
@@ -155,14 +155,14 @@ export function SalonHud({
       <span className="h-4 w-px bg-fg/15" aria-hidden />
 
       <div className="flex items-center gap-1.5 text-soft">
-        <Monitor size={13} className="text-accent" aria-hidden />
+        <Monitor size={13} className="text-accent-ink" aria-hidden />
         <span>{resLabel}</span>
       </div>
 
       <span className="h-4 w-px bg-fg/15" aria-hidden />
 
       <div className="flex items-center gap-1.5 text-soft" title={t('Latence locale / frametime')}>
-        <Radio size={13} className="text-accent" aria-hidden />
+        <Radio size={13} className="text-accent-ink" aria-hidden />
         <span>{t('Latence {latLabel}', { latLabel })}</span>
       </div>
 
@@ -170,7 +170,7 @@ export function SalonHud({
         <>
           <span className="h-4 w-px bg-fg/15" aria-hidden />
           <div className="flex items-center gap-2 text-soft">
-            <Cpu size={13} className="text-accent" aria-hidden />
+            <Cpu size={13} className="text-accent-ink" aria-hidden />
             <span>CPU {telemetry.system.cpuPercent != null ? `${telemetry.system.cpuPercent} %` : '—'}</span>
             <span>RAM {telemetry.system.ramPercent} %</span>
             {telemetry.system.gpu && (
@@ -185,7 +185,7 @@ export function SalonHud({
 
           <div className="flex items-center gap-1.5">
             {telemetry.streaming.networkType === 'wifi' ? (
-              <Wifi size={13} className="text-accent" aria-hidden />
+              <Wifi size={13} className="text-accent-ink" aria-hidden />
             ) : (
               <Cable size={13} className="text-recent" aria-hidden />
             )}

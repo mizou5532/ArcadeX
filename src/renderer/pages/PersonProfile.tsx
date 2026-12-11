@@ -60,7 +60,7 @@ function PersonBody({ id }: { id: string }) {
         <div className={CARD}>
           <h1 className={H2}>{t('Ami introuvable')}</h1>
           <p className={MUTED}>{t("Cette fiche n'existe plus : elle a été retirée, ici ou sur ton autre ordinateur.")}</p>
-          <Link to="/friends" className="w-fit text-sm font-semibold text-accent hover:underline">
+          <Link to="/friends" className="w-fit text-sm font-semibold text-accent-ink hover:underline">
             {t('Tes amis')}
           </Link>
         </div>
