@@ -699,6 +699,8 @@ export const en = {
   "Tout mettre à jour ({length})": "Update all ({length})",
   "{dlSize} à télécharger": "{dlSize} to download",
   "Planifiée : {sched}": "Scheduled: {sched}",
+  "aujourd'hui {time}": "today {time}",
+  "demain {time}": "tomorrow {time}",
   "Passer en tête et lancer immédiatement": "Move to the front and start immediately",
   "TERMINÉES": "DONE",
   "Effacer": "Clear",

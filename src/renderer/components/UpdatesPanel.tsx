@@ -73,8 +73,8 @@ function formatScheduled(iso: string): string | null {
   const sameDay = d.toDateString() === now.toDateString();
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === d.toDateString();
   const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  if (sameDay) return `aujourd'hui ${time}`;
-  if (tomorrow) return `demain ${time}`;
+  if (sameDay) return t("aujourd'hui {time}", { time });
+  if (tomorrow) return t('demain {time}', { time });
   const day = d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   return `${day} ${time}`;
 }
