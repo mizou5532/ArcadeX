@@ -694,7 +694,7 @@ export default function Home() {
                 data-nav-default
                 className="group relative flex w-[320px] shrink-0 flex-col justify-between gap-3 overflow-hidden rounded-[18px] border border-fg/10 bg-surface p-5 text-left transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-accent/40"
               >
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-accent">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-accent-ink">
                   <History size={14} aria-hidden />
                   <span>{m.eyebrow}</span>
                 </div>
@@ -775,7 +775,7 @@ export default function Home() {
               <div className="flex min-w-0 items-center gap-3.5">
                 <span
                   className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                    isActive ? 'bg-accent text-on-accent' : 'bg-fg/8 text-accent'
+                    isActive ? 'bg-accent text-on-accent' : 'bg-fg/8 text-accent-ink'
                   }`}
                 >
                   {isActive ? <Flame size={19} aria-hidden /> : <Calendar size={19} aria-hidden />}

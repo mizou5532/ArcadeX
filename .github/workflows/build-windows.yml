@@ -29,7 +29,7 @@ jobs:
       - name: Run tests
         run: npm test
 
-      # N° 69 : Legendary (mises à jour Epic par Steammm), vérifié par son empreinte SHA-256.
+      # N° 69 : Legendary (mises à jour Epic par ArcadeX), vérifié par son empreinte SHA-256.
       - name: Download Legendary
         shell: bash
         run: |
@@ -44,7 +44,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Steammm-Windows-Installer
+          name: ArcadeX-Windows-Installer
           path: dist/*.exe
           if-no-files-found: error
 

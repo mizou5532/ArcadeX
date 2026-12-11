@@ -545,7 +545,7 @@ export default function Salon() {
             </span>
             <div className="flex flex-col">
               <span className="font-display text-xl font-extrabold leading-tight tracking-tight">ArcadeX</span>
-              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">{t('Mode salon')}</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-accent-ink">{t('Mode salon')}</span>
             </div>
           </div>
 
@@ -623,7 +623,7 @@ export default function Salon() {
                 </span>
               )}
               {currentGroup && currentGroup.versions.length > 1 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3.5 py-1.5 text-sm font-bold text-accent">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/20 px-3.5 py-1.5 text-sm font-bold text-accent-ink">
                   <Layers size={14} aria-hidden />
                   {plural(currentGroup.versions.length, '{n} version', '{n} versions')}
                 </span>
@@ -740,7 +740,7 @@ export default function Salon() {
       <footer className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-t border-fg/10 bg-bg/75 px-10 py-3 text-sm text-subtle backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-5">
           <span className="inline-flex items-center gap-2 font-semibold text-text">
-            <Gamepad2 size={16} className="text-accent" aria-hidden />
+            <Gamepad2 size={16} className="text-accent-ink" aria-hidden />
             {t('Manette prête')}
           </span>
           <span><strong className="text-text">✕ / A</strong> {' '}{t('Jouer')}</span>
@@ -774,7 +774,7 @@ export default function Salon() {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
                   <Tv size={22} aria-hidden />
                 </span>
                 <div>
@@ -830,7 +830,7 @@ export default function Salon() {
                   className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
                 >
                   <span className="flex items-center gap-3">
-                    <Activity size={20} className="text-accent" aria-hidden />
+                    <Activity size={20} className="text-accent-ink" aria-hidden />
                     <span className="flex flex-col">
                       <span className="text-base font-extrabold text-text">{t('Stats TV en direct')}</span>
                       <span className="text-xs text-subtle">{t('FPS, latence, résolution, CPU/GPU')}</span>
@@ -854,7 +854,7 @@ export default function Salon() {
                   className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
                 >
                   <span className="flex items-center gap-3">
-                    <Gamepad2 size={20} className="text-accent" aria-hidden />
+                    <Gamepad2 size={20} className="text-accent-ink" aria-hidden />
                     <span className="flex flex-col">
                       <span className="text-base font-extrabold text-text">{t('Test manette & latence')}</span>
                       <span className="text-xs text-subtle">{t('Sticks, gâchettes, vibrations et réactivité')}</span>
@@ -878,7 +878,7 @@ export default function Salon() {
                     {recordingState.recording ? (
                       <span className="h-3.5 w-3.5 animate-pulse rounded-full bg-red-400" aria-hidden />
                     ) : (
-                      <AlertTriangle size={20} className="text-accent" aria-hidden />
+                      <AlertTriangle size={20} className="text-accent-ink" aria-hidden />
                     )}
                     <span className="flex flex-col">
                       <span className="text-base font-extrabold text-text">
@@ -897,7 +897,7 @@ export default function Salon() {
                     className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent disabled:opacity-60"
                   >
                     <span className="flex items-center gap-3">
-                      <ShieldCheck size={20} className="text-accent" aria-hidden />
+                      <ShieldCheck size={20} className="text-accent-ink" aria-hidden />
                       <span className="flex flex-col">
                         <span className="text-base font-extrabold text-text">{t('Bouton PS : bloquer Game Bar')}</span>
                         <span className="text-xs text-subtle">{t('Empêche Xbox Game Bar d’apparaître en jeu')}</span>
@@ -922,7 +922,7 @@ export default function Salon() {
                   className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-fg/12 bg-surface px-5 py-4 text-left outline-none hover:border-accent/60 focus:ring-4 focus:ring-accent"
                 >
                   <span className="flex items-center gap-3">
-                    <Tv size={20} className="text-accent" aria-hidden />
+                    <Tv size={20} className="text-accent-ink" aria-hidden />
                     <span className="flex flex-col">
                       <span className="text-base font-extrabold text-text">{t('Guide TV & raccourcis')}</span>
                       <span className="text-xs text-subtle">{t('Sunshine, Moonlight et réglages manette')}</span>
@@ -1086,7 +1086,7 @@ export default function Salon() {
                 }}
                 className={`inline-flex h-13 cursor-pointer items-center gap-2 rounded-full border px-6 text-base font-bold outline-none focus:ring-4 focus:ring-accent ${
                   detailGame.favorite
-                    ? 'border-accent bg-accent/20 text-accent'
+                    ? 'border-accent bg-accent/20 text-accent-ink'
                     : 'border-fg/15 bg-surface text-text hover:border-accent/50'
                 }`}
               >
@@ -1120,7 +1120,7 @@ export default function Salon() {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
                   <Tv size={22} aria-hidden />
                 </span>
                 <div>

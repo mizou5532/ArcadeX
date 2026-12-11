@@ -66,11 +66,11 @@ function AccountRow({ account, onRemove }: { account: FriendAccount; onRemove?: 
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-4 text-xs font-semibold">
-        <button type="button" aria-label={t('Copier {what}', { what: what(account) })} onClick={() => copyId(account.id)} className="cursor-pointer text-accent hover:underline">
+        <button type="button" aria-label={t('Copier {what}', { what: what(account) })} onClick={() => copyId(account.id)} className="cursor-pointer text-accent-ink hover:underline">
           {t('Copier')}
         </button>
         {url && (
-          <a href={url} target="_blank" rel="noreferrer" aria-label={t('Voir le profil {what}', { what: what(account) })} className="inline-flex items-center gap-1 text-accent hover:underline">
+          <a href={url} target="_blank" rel="noreferrer" aria-label={t('Voir le profil {what}', { what: what(account) })} className="inline-flex items-center gap-1 text-accent-ink hover:underline">
             {t('Voir le profil')}
             <ExternalLink size={12} aria-hidden />
           </a>
@@ -334,7 +334,7 @@ export function FriendAccountsCard({ person: given, steam }: { person: LinkedFri
       title={t('Ses comptes')}
       aside={
         !adding && !full ? (
-          <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
+          <button type="button" onClick={() => setAdding(true)} className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent-ink hover:underline">
             <Plus size={15} aria-hidden />
             {t('Associer un compte')}
           </button>

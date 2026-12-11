@@ -139,7 +139,7 @@ export function InstallDialog({ game, onClose }: { game: Game; onClose: () => vo
                       }`}
                     >
                       <input type="radio" name="library" className="sr-only" checked={selected} onChange={() => setPicked(l.path)} />
-                      <HardDrive size={18} aria-hidden className={selected ? 'text-accent' : 'text-subtle'} />
+                      <HardDrive size={18} aria-hidden className={selected ? 'text-accent-ink' : 'text-subtle'} />
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                         <span className="truncate text-sm font-semibold text-text" title={l.path}>
                           {l.path}

@@ -43,7 +43,7 @@ export function BrumeSidebar() {
   const itemCls = (active: boolean) =>
     `no-drag flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
       active
-        ? 'bg-surface-2 font-semibold text-accent'
+        ? 'bg-surface-2 font-semibold text-accent-ink'
         : 'font-medium text-subtle hover:bg-surface-2/60 hover:text-text'
     }`;
 

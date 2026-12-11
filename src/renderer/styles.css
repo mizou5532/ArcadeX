@@ -140,6 +140,9 @@
   --fg: #000000;
   --accent: #f2b705;
   --on-accent: #1a1300;
+  /* N° 18 : le texte d'accent (text-accent-ink) est l'accent assombri (44 % d'accent, 56 % de noir : or → #6b5102),
+     pour un contraste d'au moins 4,5:1 sur le blanc et le fond. Les fonds (bg-accent) restent vifs. */
+  --accent-ink-mix: 44%;
   --recent: #17a35a;
   --steam: #1781c9;
   --epic: #3a3a3a;
@@ -275,6 +278,7 @@
  */
 [data-theme="clair"] .on-scrim,
 [data-theme="brume"] .on-scrim {
+  --accent-ink-mix: 100%;
   --bg: #0d0f14;
   --surface: #12141b;
   --surface-2: #1a1d26;
@@ -313,6 +317,9 @@
   --color-fg: var(--fg);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  /* Texte d'accent (n° 18) : calculé sur l'élément, pour suivre l'accent au choix et la « couleur du jeu ».
+     Sans --accent-ink-mix (thèmes sombres), c'est l'accent tel quel. */
+  --color-accent-ink: color-mix(in srgb, var(--accent) var(--accent-ink-mix, 100%), #000);
   --color-recent: var(--recent);
   --color-steam: var(--steam);
   --color-epic: var(--epic);

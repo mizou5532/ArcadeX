@@ -457,7 +457,7 @@ export default function Library() {
                       className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
                     >
                       <span>{GROUP_LABELS[key]}</span>
-                      {active && <Check size={15} className="text-accent" aria-hidden />}
+                      {active && <Check size={15} className="text-accent-ink" aria-hidden />}
                     </button>
                   );
                 })}
@@ -471,7 +471,7 @@ export default function Library() {
                 >
                   <span>{t('Regrouper les doublons et versions')}</span>
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
-                    {grouping.enabled && <Check size={12} className="text-accent" aria-hidden />}
+                    {grouping.enabled && <Check size={12} className="text-accent-ink" aria-hidden />}
                   </span>
                 </button>
               </div>
@@ -515,7 +515,7 @@ export default function Library() {
                       className="flex w-full cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm text-text transition-colors hover:bg-fg/[.08]"
                     >
                       <span>{SORT_LABELS[key]}</span>
-                      {isCurrent && <Check size={15} className="text-accent" aria-hidden />}
+                      {isCurrent && <Check size={15} className="text-accent-ink" aria-hidden />}
                     </button>
                   );
                 })}

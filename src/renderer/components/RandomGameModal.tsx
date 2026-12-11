@@ -137,7 +137,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
               <Dices size={20} aria-hidden />
             </span>
             <div>
@@ -228,7 +228,7 @@ export function RandomGameModal({ games, onClose }: { games: Game[]; onClose: ()
                 <div className="flex items-center gap-2">
                   <PlatformBadge platform={picked.platform} />
                   {picked.meta?.criticScore != null && (
-                    <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-bold text-accent">
+                    <span className="rounded-md bg-accent/15 px-1.5 py-0.5 text-xs font-bold text-accent-ink">
                       {picked.meta.criticScore}
                     </span>
                   )}

@@ -74,8 +74,8 @@ function formatScheduled(iso: string): string | null {
   const sameDay = d.toDateString() === now.toDateString();
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === d.toDateString();
   const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  if (sameDay) return `aujourd'hui ${time}`;
-  if (tomorrow) return `demain ${time}`;
+  if (sameDay) return t("aujourd'hui {time}", { time });
+  if (tomorrow) return t('demain {time}', { time });
   const day = d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   return `${day} ${time}`;
 }
@@ -387,7 +387,7 @@ export function UpdatesPanel({
               onClick={() => void run(api.setDownloadThrottling(!downloads.throttlingSuspended))}
               className={`flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold transition-colors ${
                 downloads.throttlingSuspended
-                  ? 'border-accent/50 bg-accent/15 text-accent'
+                  ? 'border-accent/50 bg-accent/15 text-accent-ink'
                   : 'border-fg/10 bg-fg/[.04] text-soft hover:bg-fg/10 hover:text-text'
               }`}
             >
@@ -409,7 +409,7 @@ export function UpdatesPanel({
             <button
               type="button"
               onClick={() => void run(api.resumeAllUpdates())}
-              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+              className="flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent-ink transition-colors hover:bg-accent/25"
             >
               <Play size={11} aria-hidden />
               {t('Reprendre tout')}
@@ -424,7 +424,7 @@ export function UpdatesPanel({
           <div className="grid grid-cols-3 gap-2">
             <div className="flex flex-col">
               <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('RÉSEAU')}</span>
-              <span className="tabular-nums text-xs font-extrabold text-accent">{formatRate(downloads.networkBytesPerSecond)}</span>
+              <span className="tabular-nums text-xs font-extrabold text-accent-ink">{formatRate(downloads.networkBytesPerSecond)}</span>
             </div>
             <div className="flex flex-col">
               <span className="text-[10px] font-bold tracking-[0.08em] text-subtle">{t('PIC')}</span>
@@ -457,7 +457,7 @@ export function UpdatesPanel({
         <div className="flex items-center justify-between gap-3 rounded-[14px] border border-accent/25 bg-accent/[.07] px-3.5 py-2.5">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="flex items-center gap-1.5 text-xs font-bold text-text">
-              <Zap size={12} className="shrink-0 text-accent" aria-hidden />
+              <Zap size={12} className="shrink-0 text-accent-ink" aria-hidden />
               {downloads.cefMarkerPresent ? t('Contrôle direct prêt') : t('Contrôle direct Steam')}
             </span>
             <span className="text-[11px] leading-snug text-soft">
@@ -646,7 +646,7 @@ export function UpdatesPanel({
                               aria-pressed={Boolean(u.launchOnComplete)}
                               title={u.launchOnComplete ? t('Lancement automatique activé à la fin') : t('Lancer automatiquement à la fin')}
                               onClick={() => void run(api.setLaunchOnUpdateComplete(g.id))}
-                              className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent' : ''}`}
+                              className={`${ACTION_BTN} ${u.launchOnComplete ? '!border-accent/50 !bg-accent/15 !text-accent-ink' : ''}`}
                             >
                               <Rocket size={13} />
                             </button>
@@ -715,7 +715,7 @@ export function UpdatesPanel({
                             aria-label={t('Prioriser {title}', { title: g.title })}
                             title={t('Passer en tête et lancer maintenant')}
                             onClick={() => void run(api.prioritizeUpdate(g.id))}
-                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent transition-colors hover:bg-accent/25"
+                            className="flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-accent/40 bg-accent/15 px-2.5 text-[11px] font-bold text-accent-ink transition-colors hover:bg-accent/25"
                           >
                             <Zap size={11} aria-hidden />
                             {t('Lancer maintenant')}
@@ -779,7 +779,7 @@ export function UpdatesPanel({
                     type="button"
                     disabled={updatingAll}
                     onClick={() => void updateAll()}
-                    className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent transition-colors hover:bg-accent/10 disabled:opacity-60"
+                    className="h-8 cursor-pointer rounded-full border border-accent/50 px-3 text-xs font-bold text-accent-ink transition-colors hover:bg-accent/10 disabled:opacity-60"
                   >
                     {updatingAll ? t('Lancement…') : t('Tout mettre à jour ({length})', { length: steamAvailable.length })}
                   </button>

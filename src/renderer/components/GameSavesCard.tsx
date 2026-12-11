@@ -101,7 +101,7 @@ export function GameSavesCard({ game }: { game: Game }) {
     <aside aria-label={t('Sauvegardes')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
       <div className="flex items-center justify-between gap-2">
         <h2 className="m-0 inline-flex items-center gap-2 font-display text-2xl font-extrabold">
-          <HardDriveDownload size={20} className="text-accent" aria-hidden />
+          <HardDriveDownload size={20} className="text-accent-ink" aria-hidden />
           {t('Sauvegardes')}
         </h2>
         {info && info.backups.length > 0 && (
@@ -118,7 +118,7 @@ export function GameSavesCard({ game }: { game: Game }) {
             {t('Dossier de sauvegarde du jeu')}
           </span>
           {info?.customPath ? (
-            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent">
+            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
               {t('Personnalisé')}
             </span>
           ) : info?.detectedPath ? (
@@ -179,7 +179,7 @@ export function GameSavesCard({ game }: { game: Game }) {
                 .openExternalUrl(pcGamingWikiUrl(game))
                 .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))
             }
-            className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent hover:underline"
+            className="ml-auto inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-accent-ink hover:underline"
           >
             {t('PCGamingWiki')}
             <ExternalLink size={11} aria-hidden />

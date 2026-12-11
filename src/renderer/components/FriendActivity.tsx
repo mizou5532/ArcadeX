@@ -77,7 +77,7 @@ export function FriendActivityList({ overview, games, limit, compact = false }: 
         })}
       </ul>
       {limit === undefined && !expanded && events.length > max && (
-        <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline">
+        <button type="button" onClick={() => setExpanded(true)} className="cursor-pointer self-start text-sm font-semibold text-accent-ink hover:underline">
           {t('Voir les {n} autres', { n: events.length - max })}
         </button>
       )}

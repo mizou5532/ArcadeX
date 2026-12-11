@@ -60,7 +60,7 @@ function CheckItem({ label, checked, onToggle, dot }: { label: string; checked: 
   return (
     <button type="button" role="menuitemcheckbox" aria-checked={checked} onClick={onToggle} className={ITEM}>
       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-fg/20">
-        {checked && <Check size={12} className="text-accent" aria-hidden />}
+        {checked && <Check size={12} className="text-accent-ink" aria-hidden />}
       </span>
       {dot}
       <span className="flex-1 truncate">{label}</span>
@@ -191,7 +191,7 @@ export function LibraryFilters({
                       title={isPinned ? t('Retirer de la barre') : t('Épingler dans la barre')}
                       onClick={() => togglePin(c)}
                       className={`ghost flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors ${
-                        isPinned ? 'text-accent' : 'text-subtle hover:text-text'
+                        isPinned ? 'text-accent-ink' : 'text-subtle hover:text-text'
                       }`}
                     >
                       <Pin size={13} className={isPinned ? 'fill-accent' : ''} aria-hidden />
@@ -287,7 +287,7 @@ export function LibraryFilters({
                 </form>
               ) : (
                 <button type="button" role="menuitem" onClick={() => setNaming(true)} className={ITEM}>
-                  <Bookmark size={14} className="text-accent" aria-hidden />
+                  <Bookmark size={14} className="text-accent-ink" aria-hidden />
                   {t('Enregistrer cette vue…')}
                 </button>
               )}

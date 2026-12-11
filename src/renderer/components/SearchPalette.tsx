@@ -194,7 +194,7 @@ function PaletteRow({
       <>
         {header}
         <li role="option" aria-selected={active} aria-label={item.command.label} onMouseMove={onHover} onClick={onPick} className={cls}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-fg/[.08] text-accent">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-fg/[.08] text-accent-ink">
             <Sparkles size={16} aria-hidden />
           </span>
           <span className="flex-1 truncate text-sm font-semibold">{item.command.label}</span>
@@ -214,7 +214,7 @@ function PaletteRow({
           {formatCoverMeta(game)}
           {game.installed ? t(' · Installé') : ''}
         </span>
-        {reason && <span className="truncate text-xs font-medium text-accent">{reason}</span>}
+        {reason && <span className="truncate text-xs font-medium text-accent-ink">{reason}</span>}
       </div>
       <PlatformBadge platform={game.platform} />
     </li>

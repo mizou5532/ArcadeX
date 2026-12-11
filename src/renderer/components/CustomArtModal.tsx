@@ -177,7 +177,7 @@ export function CustomArtModal({ game, onClose }: { game: Game; onClose: () => v
                       onClose();
                       navigate('/settings');
                     }}
-                    className="cursor-pointer font-semibold text-accent hover:underline"
+                    className="cursor-pointer font-semibold text-accent-ink hover:underline"
                   >
                     {t('Ouvrir les Réglages')}
                   </button>

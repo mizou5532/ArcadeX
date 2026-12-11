@@ -1,11 +1,11 @@
-# Steammm
+# ArcadeX
 
 ## Install (English)
 
 ArcadeX gathers all your games (Steam, Epic Games, Xbox / Game Pass PC, Riot, Battle.net, Ubisoft Connect, EA app, GOG, Amazon Games, Rockstar) in one app, with your friends, stats and updates. The app opens in **English**; you can switch to French in **Settings › Language / Langue**.
 
-1. Open the [Releases](https://github.com/mizou5532/arcadex/releases/latest) page.
-2. **Windows**: download `Steammm-Setup-X.Y.Z.exe` and run it. Windows SmartScreen may warn you (unsigned app): *More info → Run anyway*.
+1. Open the [Releases](https://github.com/mizou5532/ArcadeX/releases/latest) page.
+2. **Windows**: download `ArcadeX-Setup-X.Y.Z.exe` (named `Steammm-Setup-X.Y.Z.exe` up to version 0.3.64) and run it. Windows SmartScreen may warn you (unsigned app): *More info → Run anyway*.
 3. **Mac**: download `ArcadeX-X.Y.Z-arm64.dmg` (Apple silicon) or `ArcadeX-X.Y.Z-x64.dmg` (Intel), open it and drag ArcadeX into *Applications*. The first time, right-click the app › *Open*.
 4. In **Settings**, connect your Steam account (profile link + Steam Web API key) and, if you want, Epic Games. Or turn on **demo mode** to look around first.
 
@@ -13,9 +13,9 @@ After that, ArcadeX checks for new versions by itself: click the **New version**
 
 ---
 
-**Steammm** est une application de bureau **Windows** (Electron + React) qui réunit dans une seule interface sombre et fluide toute ta bibliothèque **Steam** et **Epic Games**, avec fiches de jeu détaillées, suivi des mises à jour, collections personnelles et statistiques graphiques.
+**ArcadeX** (ancien nom : Steammm) est une application de bureau **Windows** (Electron + React) qui réunit dans une seule interface sombre et fluide toute ta bibliothèque **Steam** et **Epic Games**, avec fiches de jeu détaillées, suivi des mises à jour, collections personnelles et statistiques graphiques.
 
-> Usage strictement personnel. Steammm ne télécharge pas les fichiers de jeu : les actions **Jouer**, **Installer** et **Mettre à jour** délèguent au launcher officiel (Steam ou Epic Games Launcher).
+> Usage strictement personnel. ArcadeX ne télécharge pas les fichiers de jeu : les actions **Jouer**, **Installer** et **Mettre à jour** délèguent au launcher officiel (Steam ou Epic Games Launcher).
 
 ---
 
@@ -31,13 +31,13 @@ After that, ArcadeX checks for new versions by itself: click the **New version**
 
 ---
 
-## Installer Steammm (première fois)
+## Installer ArcadeX (première fois)
 
-1. Ouvre la page [Releases](https://github.com/mizou5532/steammm/releases) du dépôt.
-2. Télécharge `Steammm-Setup-X.Y.Z.exe` dans la dernière version et lance-le.
+1. Ouvre la page [Releases](https://github.com/mizou5532/ArcadeX/releases) du dépôt.
+2. Télécharge `ArcadeX-Setup-X.Y.Z.exe` (`Steammm-Setup-X.Y.Z.exe` jusqu’à la version 0.3.64) dans la dernière version et lance-le.
 3. Windows SmartScreen peut avertir (exécutable non signé) : *Informations complémentaires → Exécuter quand même*.
 
-Ensuite, plus besoin de revenir sur GitHub : Steammm vérifie les nouvelles versions au démarrage puis toutes les 6 heures. Quand une version est disponible, clique sur la pastille **Nouvelle version** → **Télécharger et installer** → **Redémarrer pour installer**. Tu peux aussi lancer la recherche depuis Réglages → *Application*.
+Ensuite, plus besoin de revenir sur GitHub : ArcadeX vérifie les nouvelles versions au démarrage puis toutes les 6 heures. Quand une version est disponible, clique sur la pastille **Nouvelle version** → **Télécharger et installer** → **Redémarrer pour installer**. Tu peux aussi lancer la recherche depuis Réglages → *Application*.
 
 ---
 
@@ -58,7 +58,7 @@ npm install
 | `npm test` | Exécute la suite de tests unitaires et d'interface (Vitest) |
 | `npm run typecheck` | Vérifie le typage TypeScript (`main`, `preload`, `renderer`) |
 | `npm run build` | Compile l'application Electron (`out/`) |
-| `npm run build:win` | Construit l'installeur Windows NSIS (`dist/Steammm-Setup-*.exe`) |
+| `npm run build:win` | Construit l'installeur Windows NSIS (`dist/ArcadeX-Setup-*.exe`) |
 | `npm run qa` | Parcours QA exploratoire du rendu web (Playwright requis) : OK/FAIL, audits, captures dans `screenshots/qa/`, code de sortie non nul en cas d'échec |
 | `node scripts/screenshots.mjs` | Génère 6 captures d'écran de vérification dans `screenshots/` |
 
@@ -76,16 +76,16 @@ Les clés et jetons sont chiffrés localement avec `safeStorage` (DPAPI sous Win
 ### 1. Steam
 1. Crée ta clé Steam Web API sur [steamcommunity.com/dev/apikey](https://steamcommunity.com/dev/apikey).
 2. Dans tes paramètres de confidentialité Steam, passe **« Détails du jeu »** en **Public** (obligatoire pour que l'API renvoie ta bibliothèque et ton temps de jeu).
-3. Dans Steammm → **Réglages**, indique l'URL de ton profil ou ton SteamID64 (pré-rempli automatiquement si Steam est installé localement) puis ta clé API.
+3. Dans ArcadeX → **Réglages**, indique l'URL de ton profil ou ton SteamID64 (pré-rempli automatiquement si Steam est installé localement) puis ta clé API.
 
 ### 2. Epic Games (facultatif)
-- Sans connexion, Steammm détecte déjà tes jeux Epic installés via les manifests locaux (`C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests`).
+- Sans connexion, ArcadeX détecte déjà tes jeux Epic installés via les manifests locaux (`C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests`).
 - Pour voir **toute** ta bibliothèque Epic (y compris non installés) et détecter les mises à jour :
   - Clique sur **« Se connecter à Epic »** dans Réglages et connecte-toi dans la fenêtre dédiée.
   - En cas de souci avec la fenêtre, utilise **« Coller le code »** en collant soit le code d'autorisation brut, soit tout le JSON renvoyé par Epic.
 
 ### 3. Notes de la critique IGDB (facultatif)
-Steammm affiche en priorité la note **Metacritic** (via Steam). Pour compléter les jeux sans note Metacritic (notamment Epic) :
+ArcadeX affiche en priorité la note **Metacritic** (via Steam). Pour compléter les jeux sans note Metacritic (notamment Epic) :
 1. Crée une application sur la [console développeur Twitch](https://dev.twitch.tv/console/apps).
 2. Renseigne le **Client ID** et le **Client Secret** dans Réglages → *Notes de la critique*.
 
@@ -93,7 +93,7 @@ Steammm affiche en priorité la note **Metacritic** (via Steam). Pour compléter
 
 ## Build Windows (`.exe`)
 
-Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tourne sur `windows-latest` à chaque push (ou manuellement via *Run workflow*) et publie l'installeur `Steammm-Setup-*.exe` en artefact téléchargeable.
+Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tourne sur `windows-latest` à chaque push (ou manuellement via *Run workflow*) et publie l'installeur `ArcadeX-Setup-*.exe` en artefact téléchargeable.
 
 ### Publier une nouvelle version
 
@@ -117,17 +117,17 @@ Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workf
 - [ ] **« Installer » / « Jouer » Epic** ouvre bien l'Epic Games Launcher sur le bon jeu
 - [ ] **Badge MAJ Steam apparaît pendant une MAJ et la barre avance** en direct dans le panneau Mises à jour
 - [ ] **MAJ Epic détectée** lorsqu'un jeu Epic installé n'est pas sur la dernière version
-- [ ] **Mise à jour de Steammm** : après publication d'une version plus récente, la pastille « Nouvelle version » apparaît (≤ 10 s après le lancement), le téléchargement avance et « Redémarrer pour installer » relance l'appli dans la nouvelle version
+- [ ] **Mise à jour d’ArcadeX** : après publication d'une version plus récente, la pastille « Nouvelle version » apparaît (≤ 10 s après le lancement), le téléchargement avance et « Redémarrer pour installer » relance l'appli dans la nouvelle version
 
 ### Nouveautés à vérifier (versions 0.3.26 à 0.3.37, n° 70)
 
 - [ ] **Boutons de fenêtre Windows 11** : survoler « Agrandir » affiche les dispositions Snap ; leur couleur suit le thème
 - [ ] **Fenêtre mémorisée** : taille, position et état agrandi repris au lancement suivant
 - [ ] **Barre des tâches** : clic droit sur l'icône → les 5 derniers jeux joués, et un clic lance le jeu
-- [ ] **Zone de notification** : icône près de l'horloge ; avec l'option, « Fermer » garde Steammm en arrière-plan
-- [ ] **Lancer au démarrage de Windows** (option) : Steammm démarre caché dans la zone de notification
+- [ ] **Zone de notification** : icône près de l'horloge ; avec l'option, « Fermer » garde ArcadeX en arrière-plan
+- [ ] **Lancer au démarrage de Windows** (option) : ArcadeX démarre caché dans la zone de notification
 - [ ] **Notification** quand la mise à jour d'un jeu est terminée
 - [ ] **Effet de verre** (Apparence) : Mica et Acrylique laissent voir le fond de Windows
 - [ ] **Images** : plus de jeux sans jaquette (sinon noter 2 ou 3 jeux concernés)
 - [ ] **Mise à jour Steam directe** : « Mettre à jour » lance la mise à jour sans ouvrir la page Téléchargements de Steam ni le jeu ; étape, vitesse et temps restant s'affichent
-- [ ] **Mise à jour Epic par Steammm** (Réglages › Windows › « Par Steammm ») : la mise à jour se télécharge dans Steammm, « Annuler » fonctionne, puis le lanceur Epic voit le jeu à jour
+- [ ] **Mise à jour Epic par ArcadeX** (Réglages › Windows › « Par ArcadeX ») : la mise à jour se télécharge dans ArcadeX, « Annuler » fonctionne, puis le lanceur Epic voit le jeu à jour

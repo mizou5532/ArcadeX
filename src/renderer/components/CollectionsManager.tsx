@@ -142,7 +142,7 @@ export function CollectionsManager({
           <form onSubmit={saveSmart} className="flex flex-col gap-3 border-b border-border bg-surface/60 px-6 py-4">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-sm font-bold text-text">
-                <Sparkles size={14} className="text-accent" aria-hidden />
+                <Sparkles size={14} className="text-accent-ink" aria-hidden />
                 {smartId ? t('Modifier la collection intelligente') : t('Nouvelle collection intelligente')}
               </span>
               <button type="button" onClick={() => setSmartFormOpen(false)} className="cursor-pointer text-xs text-subtle hover:text-text">
@@ -321,7 +321,7 @@ export function CollectionsManager({
                       <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
                         <span className="truncate">{c.name}</span>
                         {c.smart && (
-                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent-ink">
                             <Sparkles size={10} aria-hidden />
                             {t('Auto')}
                           </span>
