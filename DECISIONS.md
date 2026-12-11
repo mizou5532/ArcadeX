@@ -7,3 +7,4 @@ Ne jamais effacer une ligne : si une décision change, ajoute une nouvelle ligne
 - 2026-12-07 — Les décisions d'avant le kit restent valables : voir `PASSATION.md` §3 (archive gelée) — pour ne pas les perdre.
 - 2026-12-07 — Nouvelle façon de travailler (kit IA) : tout dans `main`, publication de chaque étape prête sans demander, bilan en 6 titres — choix du propriétaire au questionnaire du 7 déc.
 - 2026-12-07 — `PASSATION.md` gelé ; l'état va dans `ETAT.md`, la suite du journal dans `docs/JOURNAL.md` — un seul endroit à jour, plus rapide à lire.
+- 2026-12-11 — Connexion Riot (amis Riot, parties et rang VALORANT) écartée du travail du 7 déc. : elle passait par l'accès local non officiel du Riot Client et les serveurs internes de VALORANT, ce que les conditions de Riot n'autorisent pas. Seule la connexion Xbox (fenêtre officielle Microsoft) est gardée ; elle reste inactive tant que l'identifiant d'appli Microsoft (`src/main/xbox/client-id.ts`) est vide.
