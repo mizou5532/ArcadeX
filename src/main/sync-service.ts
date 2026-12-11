@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 import { randomUUID } from 'node:crypto';
-import { ancestorsAfter, descendsFrom, flattenUserData, LATE_KINDS, massLoss, mergeHistory, mergeItems, parseSyncFile, parseTimes, remoteItemsFor, remoteTimeOf, same, unflattenUserData, type SyncFile, type SyncItems, type SyncTimes } from './sync-merge';
+import { ancestorsAfter, cleanRemoteItems, descendsFrom, flattenUserData, LATE_KINDS, massLoss, mergeHistory, mergeItems, parseSyncFile, parseTimes, remoteItemsFor, remoteTimeOf, same, unflattenUserData, type SyncFile, type SyncItems, type SyncTimes } from './sync-merge';
 import { t } from '@shared/i18n';
 
 /**
@@ -204,7 +204,8 @@ export class SyncService extends EventEmitter {
         // machines avant que le cloud ne les échange) : union, rien n'est perdu.
         const baseValid = !!base?.rev && descendsFrom(remote, base.rev);
         baseItems = baseValid ? base!.items : {};
-        remoteItems = remoteItemsFor(remote, baseItems);
+        // Revérifié comme les données locales : un élément mal formé ne fait ni planter un écran ni rien effacer.
+        remoteItems = cleanRemoteItems(remoteItemsFor(remote, baseItems), baseItems);
         if (damaged) {
           // Récupération : tout ce que contient le fichier revient ici, rien n'est effacé nulle part.
           items = mergeItems({}, localItems, remoteItems, localWins);

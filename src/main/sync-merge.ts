@@ -1,6 +1,6 @@
 import { cleanFriendLinks } from '@shared/friend-links';
 import type { PlaySession } from '@shared/types';
-import type { PlaytimeHistory, UserData } from './storage';
+import { cleanHistory, cleanUserData, safeKey, type PlaytimeHistory, type UserData } from './storage';
 
 /**
  * Synchronisation PC ↔ Mac (spec 2026-11-29-macos-sync-design §6) : logique pure.
@@ -109,6 +109,32 @@ export function unflattenUserData(items: SyncItems, local: UserData): UserData {
   // Fiches d'amis revérifiées (le fichier vient d'ailleurs) ; un compte réclamé par deux fiches reste à la plus ancienne.
   const friendLinks = cleanFriendLinks(friends.sort(friendOrder));
   if (friendLinks.length) out.friendLinks = friendLinks;
+  return out;
+}
+
+/** Types d'éléments connus de cette version (revérifiés avant la fusion). */
+const KNOWN_KINDS = new Set(['fav', 'hid', 'col', 'colOrder', 'colStyle', 'note', 'art', 'link', 'journal', 'todo', 'smartCol', 'purchase', 'friend']);
+/** Taille maximale (JSON) d'un élément d'un type que cette version ne connaît pas : il est gardé tel quel, sans plus. */
+const MAX_UNKNOWN_ITEM = 100_000;
+
+/**
+ * Éléments venus du fichier de synchro, revérifiés avec les mêmes règles que les données locales (types, tailles,
+ * clés comme `__proto__` refusées) avant la fusion. Un élément refusé ne compte pas comme une suppression : on reprend
+ * la base (« inchangé »), pour qu'un fichier abîmé ou trafiqué n'efface rien ici (ex. une image perso).
+ */
+export function cleanRemoteItems(raw: SyncItems, base: SyncItems): SyncItems {
+  const known: SyncItems = {};
+  const out: SyncItems = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const kind = kindOf(key);
+    if (!safeKey(key) || !safeKey(key.slice(kind.length + 1)) || !safeKey(kind)) continue;
+    if (KNOWN_KINDS.has(kind)) known[key] = value;
+    else if ((JSON.stringify(value) ?? '').length <= MAX_UNKNOWN_ITEM) out[key] = value;
+  }
+  const empty: UserData = { favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} };
+  const cleaned = flattenUserData(cleanUserData(unflattenUserData(known, empty)));
+  for (const [k, v] of Object.entries(cleaned)) if (Object.hasOwn(known, k)) out[k] = v;
+  for (const key of Object.keys(known)) if (!Object.hasOwn(out, key) && Object.hasOwn(base, key)) out[key] = base[key];
   return out;
 }
 
@@ -267,7 +293,7 @@ export function remoteTimeOf(remote: SyncFile, now: number): (key: string) => nu
 export function parseTimes(v: unknown): SyncTimes | undefined {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
   const out: SyncTimes = {};
-  for (const [k, n] of Object.entries(v)) if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[k] = n;
+  for (const [k, n] of Object.entries(v)) if (safeKey(k) && typeof n === 'number' && Number.isFinite(n) && n > 0) out[k] = n;
   return out;
 }
 
@@ -291,17 +317,19 @@ export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
   const o = v as Record<string, unknown>;
   if (typeof o.v === 'number' && o.v > 1) return 'future';
   if (o.v !== 1 || typeof o.updatedAt !== 'string' || typeof o.items !== 'object' || o.items === null || typeof o.history !== 'object' || o.history === null) return null;
-  const h = o.history as Partial<PlaytimeHistory>;
+  // Historique revérifié comme celui de cet ordinateur ; `liveCounted` reste toujours local.
+  const { liveCounted: _live, ...h } = cleanHistory(o.history);
   return {
     v: 1,
     updatedAt: o.updatedAt,
     device: typeof o.device === 'string' ? o.device : '?',
-    items: o.items as SyncItems,
+    // Une clé comme `__proto__`, recopiée plus loin dans un objet ordinaire, en changerait le prototype : écartée dès ici.
+    items: Object.fromEntries(Object.entries(o.items).filter(([k]) => safeKey(k))),
     ...(typeof o.rev === 'string' ? { rev: o.rev } : {}),
     ...(typeof o.parent === 'string' ? { parent: o.parent } : {}),
     ...(Array.isArray(o.ancestors) ? { ancestors: o.ancestors.filter((r): r is string => typeof r === 'string').slice(0, MAX_ANCESTORS) } : {}),
     ...(parseTimes(o.times) ? { times: parseTimes(o.times) } : {}),
     ...(Array.isArray(o.kinds) ? { kinds: o.kinds.filter((k): k is string => typeof k === 'string') } : {}),
-    history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
+    history: h,
   };
 }

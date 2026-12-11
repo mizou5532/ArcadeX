@@ -7,7 +7,7 @@ import { DEMO_GAMES } from '@shared/demo';
 import { HttpError } from '../../src/main/http';
 import type { EpicSession } from '../../src/main/epic/auth';
 import type { IgdbClient } from '../../src/main/igdb/client';
-import { Storage, type UserData } from '../../src/main/storage';
+import { cleanHistory, cleanUserData, Storage, type UserData } from '../../src/main/storage';
 import { LibraryService, type LibraryDeps } from '../../src/main/library-service';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -663,6 +663,18 @@ describe('Storage', () => {
     expect(other.userDataHealth).toBe('ok');
     expect((await readdir(fresh)).filter((f) => f.includes('corrupt'))).toEqual([]);
     await rm(fresh, { recursive: true, force: true });
+  });
+
+  it('cleans personal data without ever changing an object prototype, and keeps the valid part of a list (n° 16)', () => {
+    const u = cleanUserData(JSON.parse('{"favorites":["steam:1",5,"steam:2"],"collections":{"__proto__":["x"],"steam:1":["A",3]},"collectionStyles":{"__proto__":{"color":"red"},"A":{"color":"cyan"}},"notes":{"constructor":{"rating":4}},"customArt":{"steam:1":{"cover":12,"hero":"https://h"}}}'));
+    expect(u.favorites).toEqual(['steam:1', 'steam:2']);
+    expect(Object.getPrototypeOf(u.collections)).toBe(Object.prototype);
+    expect(u.collections).toEqual({ 'steam:1': ['A'] });
+    expect(u.collectionStyles).toEqual({ A: { color: 'cyan' } });
+    expect(u.notes).toBeUndefined();
+    expect(u.customArt).toEqual({ 'steam:1': { hero: 'https://h' } });
+    const h = cleanHistory(JSON.parse('{"lastSeen":{"__proto__":1,"a":2},"epicLastPlayed":{"e":"pas une date"},"days":{"d":{"minutes":5,"games":["a",1]}}}'));
+    expect(h).toEqual({ lastSeen: { a: 2 }, epicLastPlayed: {}, days: { d: { minutes: 5, games: ['a'] } } });
   });
 
   it('restores user-data.json from its last good copy when a write was cut (power loss), keeping the damaged file aside', async () => {

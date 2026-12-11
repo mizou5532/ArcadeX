@@ -501,3 +501,45 @@ describe('conflits : heure par élément (n° 13 de l’audit)', () => {
     s.service.stop();
   });
 });
+
+describe('fichier de synchro revérifié (n° 16 de l’audit)', () => {
+  it('never lets a "__proto__" key through (no prototype change, nothing crashes)', () => {
+    const f = parseSyncFile(JSON.parse('{"v":1,"updatedAt":"x","items":{"__proto__":{"polluted":true},"fav:steam:1":true},"history":{},"times":{"__proto__":5}}')) as SyncFile;
+    expect(Object.keys(f.items)).toEqual(['fav:steam:1']);
+    expect(Object.getPrototypeOf(f.items)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('cleans what comes from the file with the same rules as local data, and a rejected item never erases anything here', async () => {
+    const art = { cover: 'https://img/c.jpg' };
+    const s = setup({ local: ud({ customArt: { 'steam:3': art }, collections: { 'steam:1': ['À finir'] }, collectionOrder: ['À finir'] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    // Fichier abîmé ou trafiqué : clés dangereuses, mauvais types, texte démesuré, historique incohérent.
+    s.setRemote(`{"v":1,"updatedAt":"2026-11-29T12:00:30.000Z","device":"MacBook","rev":"mac-2","parent":${JSON.stringify(mine.rev)},"kinds":["friend"],
+      "items":{"col:__proto__":["x"],"colStyle:__proto__":{"color":"red"},"col:steam:1":"pas-une-liste","colOrder":"oops","art:steam:3":{"cover":12},
+        "note:steam:2":{"rating":"cinq","note":${JSON.stringify('x'.repeat(50_000))},"status":"playing"},"smartCol:s":{"id":"s","name":5},"fav:steam:4":true,"fav:${'y'.repeat(400)}":true},
+      "history":{"lastSeen":{"a":"beaucoup"},"days":{"2026-11-29":{"minutes":"x"}},"sessions":{"a":[{"start":3,"minutes":5}]},"perGame":{"a":"x"}}}`);
+    s.advance(60_000);
+    const st = await s.service.syncNow();
+    expect(st.status).toBe('ok');
+    const u = s.local().userData;
+    expect(Object.getPrototypeOf(u.collections)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(u.collectionStyles)).toBe(Object.prototype);
+    expect(Object.keys(u.collections)).toEqual(['steam:1']);
+    expect(u.collections['steam:1']).toEqual(['À finir']);
+    expect(u.collectionOrder).toEqual(['À finir']);
+    expect(u.customArt).toEqual({ 'steam:3': art }); // l'image perso n'est ni remplacée ni effacée
+    expect(u.favorites).toEqual(['steam:4']);
+    expect(u.notes!['steam:2'].status).toBe('playing');
+    expect(u.notes!['steam:2'].rating).toBeUndefined();
+    expect(u.notes!['steam:2'].note!.length).toBeLessThanOrEqual(20_000);
+    expect(u.smartCollections).toBeUndefined();
+    expect(s.local().history.lastSeen).toEqual({});
+    expect(s.local().history.days).toEqual({});
+    const out = JSON.parse(s.file()!) as { items: Record<string, unknown> };
+    expect(Object.keys(out.items).some((k) => k.includes('__proto__') || k.length > 300)).toBe(false);
+    expect(out.items['art:steam:3']).toEqual(art);
+    s.service.stop();
+  });
+});
