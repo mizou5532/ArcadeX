@@ -15,6 +15,7 @@ import { t } from '@shared/i18n';
 
 export const SYNC_FILE = 'ArcadeX-sync.json';
 const INTERVAL_MS = 5 * 60_000;
+const UNSAVED = () => t('ArcadeX n’arrive pas à enregistrer tes données perso sur cet ordinateur (fichier bloqué par un antivirus ?) : la synchro attend pour ne rien perdre.');
 const DEBOUNCE_MS = 3000;
 
 /**
@@ -28,7 +29,8 @@ export interface SyncDeps {
   setFolder(folder: string | null): Promise<void>;
   library: {
     /** `damaged` : données perso locales illisibles (sans copie saine) : jamais propagées comme des suppressions. */
-    syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean }>;
+    syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean; unsaved?: boolean }>;
+    /** Rejette si les données fusionnées n'ont pas pu être enregistrées (la synchro s'arrête alors sans rien avancer). */
     applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean>;
     demoMode(): Promise<boolean>;
     on(event: 'userDataChanged', cb: () => void): unknown;
@@ -157,6 +159,9 @@ export class SyncService extends EventEmitter {
       }
 
       const local = await this.deps.library.syncData();
+      // Ce qui est en mémoire n'est pas sur le disque : synchroniser maintenant ferait croire, au prochain lancement,
+      // que ces éléments ont été supprimés ici. On attend que l'enregistrement réussisse.
+      if (local.unsaved) throw new SyncError(UNSAVED(), true);
       const localItems = flattenUserData(local.userData);
       const base = this.parseBase(await this.deps.readBase().catch(() => null), folder);
       if (base && base.localModifiedAt > this.localModifiedAt) this.localModifiedAt = base.localModifiedAt;
@@ -192,7 +197,9 @@ export class SyncService extends EventEmitter {
         history = mergeHistory(local.history, remote.history);
       }
       if (!same(items, localItems) || !same(history, local.history)) {
-        const applied = await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history, local);
+        const applied = await this.deps.library.applySyncData(unflattenUserData(items, local.userData), history, local).catch(() => {
+          throw new SyncError(UNSAVED(), true);
+        });
         if (!applied) {
           // Modifié pendant la synchro : on recommence avec les nouvelles données (rien n'est écrasé).
           this.again = true;

@@ -287,7 +287,7 @@ export class LibraryService extends EventEmitter {
       // Données perso illisibles sans copie saine : rendues vides, mais signalées à la synchro (jamais propagées).
       this.userDataDamaged = storage.userDataHealth === 'damaged';
       this.userData = migrateNotesToJournal(userData, this.now());
-      if (this.userData !== userData) await storage.writeUserData(this.userData).catch(() => undefined);
+      if (this.userData !== userData) await this.saveUserData().catch(() => undefined);
       this.history = history;
       if (cache) {
         this.games = this.withUserData(cache.games);
@@ -553,16 +553,42 @@ export class LibraryService extends EventEmitter {
     // Synchronisation PC ↔ Mac : une modification locale de données partagées déclenche une synchro
     // (pas le mode démo ni les images trouvées automatiquement, qui restent propres à chaque machine).
     if (synced) this.emit('userDataChanged');
-    return this.queue(() => this.deps.storage.writeUserData(this.userData));
+    return this.saveUserData();
+  }
+
+  /**
+   * Enregistre les données perso. Un échec n'est jamais avalé : il est noté (la synchro se met en pause tant que le
+   * disque n'a pas ce qu'on a en mémoire, sinon elle propagerait comme supprimé ce qui n'a pas été enregistré).
+   */
+  private saveUserData(): Promise<void> {
+    return this.queue(() => this.deps.storage.writeUserData(this.userData)).then(
+      () => {
+        this.userDataUnsaved = false;
+      },
+      (e: unknown) => {
+        this.userDataUnsaved = true;
+        console.warn('[library] données perso non enregistrées', e);
+        throw e;
+      },
+    );
   }
 
   /** Vrai si user-data.json était illisible au lancement, sans copie saine : les données perso ne sont pas fiables. */
   private userDataDamaged = false;
+  /** Vrai si le dernier enregistrement des données perso a échoué (fichier bloqué, disque plein…). */
+  private userDataUnsaved = false;
 
-  /** Synchronisation : données perso et historique actuels (`damaged` : données locales perdues, à ne pas propager). */
-  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean }> {
+  /**
+   * Synchronisation : données perso et historique actuels. `damaged` : données locales perdues, à ne pas propager ;
+   * `unsaved` : la mémoire n'a pas pu être enregistrée sur le disque (nouvel essai fait ici d'abord).
+   */
+  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean; unsaved?: boolean }> {
     await this.init();
-    return { userData: this.userData, history: this.history, ...(this.userDataDamaged ? { damaged: true } : {}) };
+    if (this.userDataUnsaved) await this.saveUserData().catch(() => undefined);
+    return {
+      userData: this.userData, history: this.history,
+      ...(this.userDataDamaged ? { damaged: true } : {}), ...(this.userDataUnsaved ? { unsaved: true } : {}),
+    };
   }
 
   /**
@@ -572,10 +598,23 @@ export class LibraryService extends EventEmitter {
   async applySyncData(userData: UserData, history: PlaytimeHistory, basedOn?: { userData: UserData; history: PlaytimeHistory }): Promise<boolean> {
     await this.init();
     if (basedOn && (basedOn.userData !== this.userData || basedOn.history !== this.history)) return false;
+    const before = { userData: this.userData, history: this.history, unsaved: this.userDataUnsaved };
     this.userData = { ...userData, demo: this.userData.demo };
     this.history = history;
-    await this.queue(() => this.deps.storage.writeUserData(this.userData)).catch(() => undefined);
-    await this.queue(() => this.deps.storage.writeHistory(this.history)).catch(() => undefined);
+    const applied = this.userData;
+    try {
+      await this.saveUserData();
+      await this.queue(() => this.deps.storage.writeHistory(this.history));
+    } catch (e) {
+      // Rien n'a pu être enregistré : la mémoire reprend ce qu'a le disque, et l'erreur remonte à la synchro
+      // (qui n'avance alors pas sa version de référence : rien ne sera perdu au prochain lancement).
+      if (this.userData === applied) {
+        this.userData = before.userData;
+        this.history = before.history;
+        this.userDataUnsaved = before.unsaved;
+      }
+      throw e;
+    }
     this.games = this.withUserData(this.games);
     this.emitChanged();
     return true;

@@ -365,3 +365,38 @@ describe('données perso abîmées (n° 1 de l’audit)', () => {
     s.service.stop();
   });
 });
+
+describe('enregistrement local raté (n° 3 de l’audit)', () => {
+  it('does not advance the sync base when the local save failed, so an item added on the other computer is never lost', async () => {
+    const s = setup({ local: ud({ favorites: ['steam:1'] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    const baseBefore = JSON.stringify(s.base());
+    // Le Mac ajoute steam:2 ; ici, l'enregistrement local échoue (fichier bloqué).
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, kinds: ['friend'], items: { 'fav:steam:1': true, 'fav:steam:2': true }, history: EMPTY_HISTORY }));
+    s.advance(60_000);
+    s.library.applySyncData.mockRejectedValueOnce(Object.assign(new Error('EPERM'), { code: 'EPERM' }));
+    const st = await s.service.syncNow();
+    expect(st.status).toBe('error');
+    expect(st.error).toMatch(/enregistrer/);
+    expect(s.notices).toEqual([st.error]);
+    expect(JSON.stringify(s.base())).toBe(baseBefore);
+    // « Relance » : le disque n'a toujours pas steam:2 ; la synchro suivante le reprend au lieu de le supprimer.
+    expect(s.local().userData.favorites).toEqual(['steam:1']);
+    await s.service.syncNow();
+    expect(s.local().userData.favorites.sort()).toEqual(['steam:1', 'steam:2']);
+    expect(fileFavorites(s.file()!)).toEqual(['fav:steam:1', 'fav:steam:2']);
+    s.service.stop();
+  });
+
+  it('waits (nothing written) while personal data in memory could not be saved to disk', async () => {
+    const s = setup({ local: ud({ favorites: ['steam:1'] }) });
+    s.library.syncData.mockImplementationOnce(async () => ({ ...s.local(), unsaved: true }));
+    const st = await s.service.syncNow();
+    expect(st.status).toBe('error');
+    expect(s.deps.writeFile).not.toHaveBeenCalled();
+    expect(s.base()).toBeNull();
+    expect((await s.service.syncNow()).status).toBe('ok');
+    s.service.stop();
+  });
+});

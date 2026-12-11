@@ -681,6 +681,29 @@ describe('Storage', () => {
     expect((await readdir(dir)).filter((f) => f.startsWith('user-data.json.corrupt-')).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('never swallows a failed save of synced data: memory goes back to what is on disk and the sync is told (n° 3)', async () => {
+    const { storage, service } = setup();
+    await service.setFavorite('steam:1', true);
+    const before = await service.syncData();
+    const spy = vi.spyOn(storage, 'writeUserData').mockRejectedValueOnce(Object.assign(new Error('EPERM'), { code: 'EPERM' }));
+    const merged = { ...before.userData, favorites: ['steam:1', 'steam:2'] };
+    await expect(service.applySyncData(merged, before.history, before)).rejects.toThrow('EPERM');
+    expect((await service.syncData()).userData.favorites).toEqual(['steam:1']);
+    spy.mockRestore();
+    expect((await storage.readUserData()).favorites).toEqual(['steam:1']);
+  });
+
+  it('reports unsaved personal data to the sync, retries the save, and clears it once the file is writable again (n° 3)', async () => {
+    const { storage, service } = setup();
+    const spy = vi.spyOn(storage, 'writeUserData').mockRejectedValue(Object.assign(new Error('EBUSY'), { code: 'EBUSY' }));
+    await expect(service.setFavorite('steam:1', true)).rejects.toThrow('EBUSY');
+    expect((await service.syncData()).unsaved).toBe(true);
+    spy.mockRestore();
+    const d = await service.syncData();
+    expect(d.unsaved).toBeUndefined();
+    expect((await storage.readUserData()).favorites).toEqual(['steam:1']);
+  });
+
   it('tells the sync that personal data is not trustworthy when neither user-data.json nor its copy can be read', async () => {
     const { writeFile } = await import('node:fs/promises');
     await writeFile(path.join(dir, 'user-data.json'), '');

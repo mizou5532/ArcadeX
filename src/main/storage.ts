@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, rename, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { CollectionStyles, CustomArt, Dlc, Game, GameLink, GameStatus, GameUserNote, JournalEntry, LinkedFriend, PlaySession, SmartCollection, TodoItem } from '@shared/types';
 import { cleanFriendLinks } from '@shared/friend-links';
@@ -61,6 +61,42 @@ export interface PlaytimeHistory {
 export interface Crypto { encrypt(s: string): Buffer; decrypt(b: Buffer): string }
 
 let tmpCounter = 0;
+/** Fichier tenu ouvert un instant par l'antivirus, OneDrive, l'indexation… : on réessaie le renommage. */
+const RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const RENAME_ATTEMPTS = 5;
+
+/**
+ * Écriture atomique : fichier temporaire (caché) écrit et forcé sur le disque, puis renommé. Une coupure de courant
+ * laisse l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit. Renommage refusé un instant (EPERM, EBUSY,
+ * EACCES) : nouvel essai ; échec final : le temporaire est supprimé et l'erreur remonte (jamais avalée ici).
+ */
+export async function writeFileAtomic(file: string, data: string | Buffer, retryDelayMs = 250): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${++tmpCounter}.tmp`);
+  try {
+    const fh = await open(tmp, 'w');
+    try {
+      await fh.writeFile(data);
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await rename(tmp, file);
+        return;
+      } catch (e) {
+        const code = (e as NodeJS.ErrnoException).code;
+        if (attempt >= RENAME_ATTEMPTS || !code || !RETRY_CODES.has(code)) throw e;
+        await new Promise((r) => setTimeout(r, retryDelayMs * 2 ** (attempt - 1)));
+      }
+    }
+  } catch (e) {
+    await unlink(tmp).catch(() => undefined);
+    throw e;
+  }
+}
+
 /** JSON lu, ou undefined s'il est illisible (vide, coupé, abîmé). */
 const parseJson = (buf: Buffer): unknown => {
   try {
@@ -175,7 +211,7 @@ export function cleanUserData(v: unknown): UserData {
 export class Storage {
   private readonly cacheDir: string;
 
-  constructor(private readonly dir: string, private readonly crypto: Crypto) {
+  constructor(private readonly dir: string, private readonly crypto: Crypto, private readonly retryDelayMs = 250) {
     this.cacheDir = path.join(dir, 'cache');
   }
 
@@ -187,12 +223,9 @@ export class Storage {
     }
   }
 
-  /** Write to a temp file then rename, so a crash never leaves a half-written file. */
-  private async write(file: string, data: string | Buffer): Promise<void> {
-    await mkdir(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;
-    await writeFile(tmp, data);
-    await rename(tmp, file);
+  /** Write to a temp file then rename, so a crash never leaves a half-written file (see writeFileAtomic). */
+  private write(file: string, data: string | Buffer): Promise<void> {
+    return writeFileAtomic(file, data, this.retryDelayMs);
   }
 
   /**
