@@ -242,8 +242,8 @@ export class LibraryService extends EventEmitter {
   private steamQueueTriedAt = Number.NEGATIVE_INFINITY;
   /** Jeux dont l'espace disque demandé a déjà été cherché dans la boutique (une fois par session). */
   private readonly diskTried = new Set<string>();
-  /** Installations par la fenêtre de Steam : réduire Steam quand le téléchargement commence. */
-  private readonly minimizeOnStart = new Set<string>();
+  /** Installations par la fenêtre de Steam : réduire Steam quand le téléchargement commence. Jeux installés par la boîte de Steam → heure limite (au-delà, plus aucune réduction de la fenêtre Steam). */
+  private readonly minimizeOnStart = new Map<string, number>();
   private readonly artSearched = new Set<string>();
   private writes: Promise<unknown> = Promise.resolve();
   /** Travail lancé sans être attendu (jaquettes, relecture des manifestes) : il peut encore écrire, idle() l'attend. */
@@ -1332,8 +1332,9 @@ export class LibraryService extends EventEmitter {
     const lib = folders.find((f) => path.resolve(f).toLowerCase() === path.resolve(libraryPath).toLowerCase());
     if (!lib) throw new Error(t('Bibliothèque Steam inconnue'));
     await (this.deps.writeInstallManifest ?? writeInstallManifest)(folders, lib, g.platformId, g.title);
-    // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; repli
-    // `validate` seulement s'il ne s'est rien passé au bout de 2 minutes.
+    // Steam redémarre et lit le manifeste : on suit le jeu sans lui envoyer de commande ; s'il ne
+    // s'est rien passé au bout de 2 minutes, le jeu affiche une erreur avec « Réessayer » (aucune
+    // commande automatique).
     await this.ensureSteamQueue(steamPath).enqueue([g.platformId], { noTrigger: true, graceMs: 120_000 });
     const restart = this.deps.restartSteam ?? ((p: string) => restartSteamQuietly(p, { isRunning: () => this.deps.isSteamRunning() }));
     void restart(steamPath).catch(() => undefined);
@@ -1342,7 +1343,8 @@ export class LibraryService extends EventEmitter {
   /** Installation par la boîte de dialogue de Steam : on réduit Steam dès que le téléchargement commence. */
   noteSteamDialogInstall(id: string): void {
     const g = this.rawGame(id);
-    if (g?.platform === 'steam') this.minimizeOnStart.add(g.platformId);
+    // Valable 15 min : une installation annulée ne doit pas réduire Steam bien plus tard, sans clic.
+    if (g?.platform === 'steam') this.minimizeOnStart.set(g.platformId, this.now().getTime() + 15 * 60_000);
   }
 
   /** Jeux Steam en cours de mise à jour par Steammm (pour la boucle de suivi). */
@@ -1428,7 +1430,9 @@ export class LibraryService extends EventEmitter {
       isGameRunning: async () => Boolean(this.activeSession || (await this.deps.runningSteamAppId?.().catch(() => null))),
       appAutoUpdateBehavior: (appId) => readAutoUpdateBehavior(steamPath, appId),
       onStarted: (appId) => {
-        if (!this.minimizeOnStart.delete(appId)) return;
+        const until = this.minimizeOnStart.get(appId);
+        this.minimizeOnStart.delete(appId);
+        if (until === undefined || this.now().getTime() > until) return;
         const minimize = this.deps.minimizeSteam ?? (process.platform === 'win32' ? () => minimizeSteamMainWindow() : null);
         void minimize?.().catch(() => undefined);
       },
@@ -1964,8 +1968,12 @@ export class LibraryService extends EventEmitter {
   // ---- amis multi-plateformes (spec 2026-12-06-amis-multiplateformes) -----------------------
 
   /** Surnoms des amis lus dans le client Steam (Contrôle direct actif) ; null sinon. */
+  /**
+   * Surnoms Steam, lus seulement si le contrôle direct est déjà connecté (aucune connexion ni commande
+   * envoyée à Steam pour eux : une lecture automatique ne doit jamais toucher aux fenêtres de Steam).
+   */
   async readSteamNicknames(): Promise<Map<string, string> | null> {
-    if (this.isDemo || !this.steamCef?.readNicknames) return null;
+    if (this.isDemo || !this.steamCef?.readNicknames || !this.steamCef.isConnected) return null;
     return this.steamCef.readNicknames();
   }
 

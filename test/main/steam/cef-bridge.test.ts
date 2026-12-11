@@ -220,34 +220,80 @@ describe('SteamCefBridge', () => {
 });
 
 describe('SteamCefBridge — surnoms des amis', () => {
-  const bridgeWith = (onEval: (expr: string) => unknown) => {
+  const POLL_READY = { ready: true, overview: null, items: [], methods: [] };
+  /** Pont déjà connecté par le suivi des téléchargements (`poll`), comme dans l'appli. */
+  const bridgeWith = async (onEval: (expr: string) => unknown) => {
     let sock!: FakeSocket;
     const bridge = new SteamCefBridge({
       fetchJson: async () => [{ title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/shared' }],
       createWebSocket: () => {
-        sock = new FakeSocket(onEval);
+        sock = new FakeSocket((expr) => (expr.includes('__arcadexDl') ? POLL_READY : onEval(expr)));
         queueMicrotask(() => sock.open());
         return sock;
       },
     });
+    await bridge.poll();
     return bridge;
   };
 
+  it("n'ouvre jamais de connexion vers Steam pour lire les surnoms (rien si le pont n'est pas déjà connecté)", async () => {
+    const fetchJson = vi.fn(async () => [{ title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/shared' }]);
+    const createWebSocket = vi.fn(() => new FakeSocket(() => []));
+    const bridge = new SteamCefBridge({ fetchJson, createWebSocket });
+    expect(await bridge.readNicknames()).toBeNull();
+    expect(await bridge.readNicknames()).toBeNull();
+    expect(fetchJson).not.toHaveBeenCalled();
+    expect(createWebSocket).not.toHaveBeenCalled();
+    bridge.dispose();
+  });
+
+  it("n'appelle aucun accesseur de l'appli des amis (aucune initialisation de fenêtre possible)", async () => {
+    let expression = '';
+    const bridge = await bridgeWith((expr) => {
+      expression = expr;
+      return [];
+    });
+    await bridge.readNicknames();
+    bridge.dispose();
+    const touched: string[] = [];
+    const players = new Map<number, unknown>([[1, { m_unAccountID: 1, m_strNickname: 'Kiki' }]]);
+    // Un client Steam où l'appli des amis et son magasin seraient créés à la demande par des accesseurs.
+    const app = {
+      get FriendStore() {
+        touched.push('FriendStore');
+        return { m_mapPlayerCache: players };
+      },
+      m_FriendStore: { m_mapPlayerCache: players },
+    };
+    const g = {} as Record<string, unknown>;
+    Object.defineProperty(g, 'g_FriendsUIApp', {
+      get() {
+        touched.push('g_FriendsUIApp');
+        return app;
+      },
+    });
+    const { runInNewContext } = await import('node:vm');
+    expect(runInNewContext(expression, { globalThis: g })).toBeNull();
+    expect(touched).toEqual([]);
+    expect(runInNewContext(expression, { globalThis: { g_FriendsUIApp: app } })).toEqual([[String(76561197960265728n + 1n), 'Kiki']]);
+    expect(touched).toEqual([]);
+  });
+
   it('lit les surnoms et ignore ce qui est invalide', async () => {
-    const bridge = bridgeWith(() => [['76561198000000001', 'Kiki'], ['42', 'X']]);
+    const bridge = await bridgeWith(() => [['76561198000000001', 'Kiki'], ['42', 'X']]);
     expect(await bridge.readNicknames()).toEqual(new Map([['76561198000000001', 'Kiki']]));
     bridge.dispose();
   });
 
   it('rend null si Steam ne répond pas comme prévu', async () => {
-    const bridge = bridgeWith(() => ({ unexpected: true }));
+    const bridge = await bridgeWith(() => ({ unexpected: true }));
     expect(await bridge.readNicknames()).toBeNull();
     bridge.dispose();
   });
 
   it('trouve les surnoms dans la liste d’amis du client, sans rien modifier', async () => {
     let expression = '';
-    const bridge = bridgeWith((expr) => {
+    const bridge = await bridgeWith((expr) => {
       expression = expr;
       return [];
     });

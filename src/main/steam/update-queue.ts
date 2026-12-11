@@ -18,8 +18,9 @@ import { locale, t } from '@shared/i18n';
  *      (`steam://install` est ignoré par Steam pour une mise à jour planifiée) ;
  *    - ne confond jamais `Update Queued` / `Update delayed` avec un démarrage réel ;
  *    - laisse un délai de stabilisation (1,5 s) entre deux jeux consécutifs ;
- *    - réessaie automatiquement jusqu'à 2 fois si Steam reste silencieux, puis affiche une erreur
- *      claire avec bouton « Réessayer » au lieu de rester bloqué à 0 % ;
+ *    - si Steam reste silencieux, affiche une erreur claire avec bouton « Réessayer » au lieu de
+ *      rester bloqué à 0 % (aucun réessai automatique : seule une action de l'utilisateur envoie une
+ *      commande `steam://`, qui fait toujours apparaître une fenêtre Steam) ;
  *    - recoupe `content_log.txt`, compteurs I/O réseau+disque et manifestes ACF pour afficher
  *      débits, pic, activité disque, ETA et historique graphique.
  */
@@ -105,8 +106,6 @@ interface Tracked {
   /** Commande envoyée par ArcadeX ; `seen` : Steam a réellement commencé le travail. */
   how?: 'none' | 'install' | 'validate';
   seen: boolean;
-  /** Nombre de tentatives automatiques déjà effectuées quand Steam reste silencieux. */
-  retries: number;
   /** Délai sans nouvelles avant réessai (plus long après un redémarrage Steam / `installInApp`). */
   grace: number;
   /** Steam a suspendu cette mise à jour (ou l'utilisateur l'a mise en pause). */
@@ -120,10 +119,8 @@ interface Tracked {
 
 /** Sans nouvelle du jeu pendant ce délai, on vérifie le manifeste (rien à faire / déjà fini). */
 const QUIET_CHECK_MS = 20_000;
-/** Délai avant un réessai automatique `validate` si Steam ne réagit pas au démarrage. */
+/** Délai sans réaction de Steam après une commande avant de signaler l'échec (jamais de réessai automatique). */
 const RETRY_MS = 12_000;
-/** Nombre maximal de réessais automatiques si Steam reste silencieux. */
-const MAX_RETRIES = 2;
 /** Pause de stabilisation après la fin d'un jeu avant de lancer le suivant dans Steam. */
 const NEXT_SETTLE_MS = 1_500;
 /** Lecture des manifestes au plus une fois par ce délai et par jeu. */
@@ -368,7 +365,8 @@ export class SteamUpdateQueue {
     if (!this.paused) return;
     this.paused = false;
     this.emitWaitingPositions();
-    if (!this.current && this.now() >= this.nextStartAt) await this.startNext();
+    // Fin de partie (automatique) : aucune commande n'est envoyée à Steam sans un clic.
+    if (!this.current && this.now() >= this.nextStartAt) await this.startNext(false);
   }
 
   /** Met en pause toutes les mises à jour (CEF : pause Steam réelle ; repli : pause la file). */
@@ -402,7 +400,7 @@ export class SteamUpdateQueue {
     if (this.current?.suspended) {
       await this.resumeGame(this.current.appId);
     } else if (!this.current) {
-      await this.startNext();
+      await this.startNext(true);
     }
   }
 
@@ -477,7 +475,6 @@ export class SteamUpdateQueue {
       this.current.suspended = false;
       this.current.error = undefined;
       this.current.seen = false;
-      this.current.retries = 0;
       this.current.grace = RETRY_MS;
       this.current.lastActivity = this.now();
       this.current.phase = 'starting';
@@ -488,7 +485,7 @@ export class SteamUpdateQueue {
 
     if (this.waiting.includes(appId)) {
       this.emitWaitingPositions();
-      if (!this.current && !this.paused) await this.startNext();
+      if (!this.current && !this.paused) await this.startNext(true);
       return;
     }
 
@@ -530,7 +527,7 @@ export class SteamUpdateQueue {
     this.paused = false;
     this.nextStartAt = 0;
     this.emitWaitingPositions();
-    await this.startNext();
+    await this.startNext(true);
   }
 
   /** Déplace un jeu d'un cran vers le haut ou vers le bas dans la file d'attente. */
@@ -594,8 +591,8 @@ export class SteamUpdateQueue {
       for (let i = 0; i < cleanIds.length; i++) {
         const id = cleanIds[i];
         if (!this.cefConnected) {
-          // Pont CEF perdu sur un jeu précédent : les restants basculent en mode standard.
-          await this.enqueueFallback(cleanIds.slice(i), opts);
+          // Pont CEF perdu sur un jeu précédent : les restants basculent en mode standard (sans commande automatique).
+          await this.enqueueFallback(cleanIds.slice(i), opts, false);
           for (const restId of cleanIds.slice(i)) {
             results.push({ gameId: `steam:${restId}`, status: 'cef-lost', tier: 3 });
           }
@@ -609,11 +606,12 @@ export class SteamUpdateQueue {
     }
 
     // Mode standard (repli)
-    await this.enqueueFallback(cleanIds, opts);
+    await this.enqueueFallback(cleanIds, opts, true);
     return cleanIds.map((id) => ({ gameId: `steam:${id}`, status: 'fallback-started' as const, tier: 3 as const }));
   }
 
-  private async enqueueFallback(cleanIds: string[], opts: { noTrigger?: boolean; graceMs?: number } = {}): Promise<void> {
+  /** `fromUser` : appelé directement par un clic (seul cas où une commande peut partir vers Steam). */
+  private async enqueueFallback(cleanIds: string[], opts: { noTrigger?: boolean; graceMs?: number } = {}, fromUser = false): Promise<void> {
     for (const id of cleanIds) {
       this.failed.delete(id);
       this.pausedApps.delete(id);
@@ -625,7 +623,7 @@ export class SteamUpdateQueue {
     this.emitWaitingPositions();
     if (!this.current && !this.paused) {
       this.nextStartAt = 0;
-      await this.startNext();
+      await this.startNext(fromUser);
     }
   }
 
@@ -726,7 +724,7 @@ export class SteamUpdateQueue {
           this.emitWaitingPositions();
         }
       } else {
-        await this.enqueueFallback([id]);
+        await this.enqueueFallback([id], {}, false);
       }
       return { gameId: `steam:${id}`, status: 'cef-lost', tier: 3 };
     };
@@ -933,7 +931,6 @@ export class SteamUpdateQueue {
       startedAt: new Date(t).toISOString(),
       phase,
       seen,
-      retries: 0,
       grace: RETRY_MS,
       downloaded: 0,
       staged: 0,
@@ -948,7 +945,13 @@ export class SteamUpdateQueue {
     return t;
   }
 
-  private async startNext(): Promise<void> {
+  /**
+   * Passe au jeu suivant de la file. `fromUser` : appelé directement par un clic. Sinon (fin du jeu
+   * précédent, fin de partie, bascule après perte du contrôle direct…), AUCUNE commande n'est envoyée à
+   * Steam : chaque commande `steam://` fait apparaître une fenêtre Steam, ce qui ne doit jamais arriver
+   * sans que l'utilisateur l'ait demandé. Le jeu est alors rendu à « Disponible » avec un message.
+   */
+  private async startNext(fromUser = false): Promise<void> {
     if (this.paused) return;
     // Cherche le premier jeu en attente qui n'est pas mis en pause individuellement.
     const idx = this.waiting.findIndex((id) => !this.pausedApps.has(id));
@@ -978,6 +981,13 @@ export class SteamUpdateQueue {
       return;
     }
 
+    if (!fromUser) {
+      this.askUser(appId, t('À relancer : clique sur « Mettre à jour »'));
+      this.emitWaitingPositions();
+      await this.startNext(false);
+      return;
+    }
+
     // Mise à jour d'un jeu déjà installé : on envoie directement `validate` (fiable même si planifiée).
     this.current = { ...this.fresh(appId, 'starting', false), how: 'validate', grace: RETRY_MS };
     this.emitTracked(this.current);
@@ -987,8 +997,14 @@ export class SteamUpdateQueue {
     } catch {
       this.deps.onState(appId, null);
       this.current = null;
-      await this.startNext();
+      await this.startNext(fromUser);
     }
+  }
+
+  /** Rend un jeu à « Disponible » avec un message : il attend un clic (aucune commande envoyée à Steam). */
+  private askUser(appId: string, message: string): void {
+    this.failed.set(appId, { error: message, at: this.now() });
+    this.deps.onState(appId, { status: 'available', source: 'log', error: message });
   }
 
   private computeEta(done: number, total: number, rate?: number): number | undefined {
@@ -1356,7 +1372,7 @@ export class SteamUpdateQueue {
   private async step(t: number): Promise<void> {
     // Si un jeu vient de finir et que le délai de stabilisation est écoulé, on lance le suivant.
     if (!this.current && !this.paused && this.waiting.some((id) => !this.pausedApps.has(id)) && t >= this.nextStartAt) {
-      await this.startNext();
+      await this.startNext(false);
     }
 
     const lines = await this.deps.readLog().catch(() => [] as string[]);
@@ -1540,20 +1556,11 @@ export class SteamUpdateQueue {
       }
     }
 
-    // Steam n'a toujours pas réagi au démarrage : vérifie d'abord s'il est déjà à jour, sinon réessaie `validate`.
+    // Steam n'a toujours pas réagi au démarrage : vérifie d'abord s'il est déjà à jour, sinon signale
+    // l'échec. Aucun réessai automatique : chaque commande Steam ferait apparaître sa fenêtre.
     if (c === this.current && !c.seen && !c.suspended && quiet >= c.grace) {
       if (await this.deps.isUpToDate(c.appId).catch(() => false)) {
         await this.end(c, true);
-        return true;
-      }
-      if (c.retries < MAX_RETRIES) {
-        c.retries += 1;
-        c.how = 'validate';
-        c.grace = RETRY_MS;
-        c.lastActivity = now;
-        this.setPhase(c, 'verifying');
-        this.emitTracked(c);
-        await this.deps.trigger(c.appId, 'validate').catch(() => undefined);
         return true;
       }
       await this.end(c, false, t("Steam n'a pas démarré la mise à jour"));

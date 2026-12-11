@@ -171,42 +171,58 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     expect(s.finished).toEqual(['440']);
     expect(s.triggered).toEqual(['validate:440']);
 
-    // Après 1,5 s, 730 démarre proprement !
+    // Après 1,5 s, 730 n'est PAS lancé tout seul : une commande Steam ferait apparaître sa fenêtre sans clic.
     s.advance(1_600);
     await s.q.tick();
-    expect(s.triggered).toEqual(['validate:440', 'validate:730']);
+    expect(s.triggered).toEqual(['validate:440']);
+    expect(s.last('730')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(s.q.pending).toEqual([]);
   });
 
-  it('ne se laisse JAMAIS tromper par Update delayed / Update Queued, réessaie 2× puis signale une erreur claire et passe au suivant', async () => {
+  it('ne se laisse JAMAIS tromper par Update delayed / Update Queued, ne réessaie jamais tout seul et signale une erreur claire', async () => {
     const s = setup();
     await s.q.enqueue(['960090', '2767030']);
     expect(s.triggered).toEqual(['validate:960090']);
 
-    // Steam reporte le jeu (exactement le bug observé sur Bloons TD 6 !) : ne doit PAS bloquer les réessais.
+    // Steam reporte le jeu (exactement le bug observé sur Bloons TD 6 !) : ce n'est pas un démarrage.
     s.log.push('[x] AppID 960090 scheduler update : Update delayed for 25200 seconds');
     s.log.push('[x] AppID 960090 state changed : Update Required,Fully Installed,Update Queued,');
     s.advance(5_000);
     await s.q.tick();
     expect(s.last('960090')?.phase).toBe('starting');
 
-    // +12 s : 1er réessai automatique validate.
+    // +12 s : toujours muet -> erreur explicite, sans aucun réessai automatique (pas de fenêtre Steam).
     s.advance(8_000);
     await s.q.tick();
-    expect(s.triggered).toEqual(['validate:960090', 'validate:960090']);
-
-    // +12 s : 2e réessai automatique validate.
-    s.advance(13_000);
-    await s.q.tick();
-    expect(s.triggered).toEqual(['validate:960090', 'validate:960090', 'validate:960090']);
-
-    // +12 s : toujours muet -> erreur explicite (pas de 0 % figé 15 min) + passage au suivant !
-    s.advance(13_000);
-    await s.q.tick();
+    expect(s.triggered).toEqual(['validate:960090']);
     expect(s.last('960090')).toMatchObject({ status: 'paused', error: "Steam n'a pas démarré la mise à jour" });
 
+    // Le suivant attend un clic : aucune commande envoyée.
     s.advance(1_600);
     await s.q.tick();
-    expect(s.triggered).toEqual(['validate:960090', 'validate:960090', 'validate:960090', 'validate:2767030']);
+    expect(s.triggered).toEqual(['validate:960090']);
+    expect(s.last('2767030')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+  });
+
+  it("les tâches périodiques n'envoient JAMAIS de commande Steam (fenêtre Steam qui apparaît puis disparaît)", async () => {
+    const s = setup();
+    // Un seul clic : un seul ordre envoyé.
+    await s.q.enqueue(['10', '20', '30']);
+    expect(s.triggered).toEqual(['validate:10']);
+    // Des heures de sondage régulier : réessais, abandon, jeu suivant, pause/reprise autour d'une partie.
+    for (let i = 0; i < 2_400; i++) {
+      s.advance(1_500);
+      await s.q.tick();
+      if (i === 100) s.q.pause();
+      if (i === 200) await s.q.resume();
+    }
+    s.log.push('[x] AppID 40 update started : download 0/100, store 0/0, reuse 0/0, delta 0/0, stage 0/0');
+    s.log.push('[x] AppID 40 finished update, 1 mounted depots');
+    for (let i = 0; i < 100; i++) {
+      s.advance(10 * 60_000);
+      await s.q.tick();
+    }
+    expect(s.triggered).toEqual(['validate:10']);
   });
 
   it('recale sur le manifeste quand Steam le réécrit', async () => {
@@ -234,7 +250,7 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     expect(s.last('440')).toMatchObject({ bytesDone: 2_000_000, bytesTotal: 100_000_000, bytesPerSecond: 1_000_000 });
   });
 
-  it("installation préparée par ArcadeX : aucune commande, repli validate seulement après le délai de grâce", async () => {
+  it("installation préparée par ArcadeX : aucune commande, même après le délai de grâce (erreur claire à la place)", async () => {
     const s = setup();
     await s.q.enqueue(['201270'], { noTrigger: true, graceMs: 90_000 });
     expect(s.triggered).toEqual([]);
@@ -244,7 +260,8 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     expect(s.triggered).toEqual([]);
     s.advance(31_000);
     await s.q.tick();
-    expect(s.triggered).toEqual(['validate:201270']);
+    expect(s.triggered).toEqual([]);
+    expect(s.last('201270')).toMatchObject({ status: 'paused', error: "Steam n'a pas démarré la mise à jour" });
   });
 
   it("n'est pas trompé par les lignes d'un autre jeu", async () => {
@@ -294,10 +311,12 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     expect(s.last('10')?.status).toBe('paused');
     expect(s.last('20')?.status).toBe('paused');
 
+    // Fin de partie : rien n'est envoyé à Steam tout seul (sa fenêtre apparaîtrait sans clic).
     await s.q.resume();
     expect(s.q.isPaused).toBe(false);
-    expect(s.triggered).toEqual(['validate:10']);
-    expect(s.last('20')?.status).toBe('queued');
+    expect(s.triggered).toEqual([]);
+    expect(s.last('10')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(s.last('20')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
   });
 
   it('permet pause individuelle, priorisation (switch), réorganisation et reprise en mode standard', async () => {
@@ -707,7 +726,9 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     const rLost = await sFlaky.q.enqueue(['440']);
     expect(rLost[0]).toMatchObject({ gameId: 'steam:440', status: 'cef-lost', tier: 3 });
     expect(sFlaky.q.isCefConnected).toBe(false);
-    expect(sFlaky.triggered).toEqual(['validate:440']);
+    // Bascule automatique : aucune commande Steam envoyée toute seule (pas de fenêtre Steam sans clic).
+    expect(sFlaky.triggered).toEqual([]);
+    expect(sFlaky.last('440')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
   });
 
   it('verifyCefProgress interdit toute confirmation tant que deferred_time > 0 et queue_index = -1 (ou pause)', () => {

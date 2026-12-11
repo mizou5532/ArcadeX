@@ -30,7 +30,7 @@ import { findSteamPath, readLocalScreenshotFile } from './steam/local';
 import { loadSteamGames } from './steam/provider';
 import { Storage } from './storage';
 import { FriendsService } from './friends-service';
-import { SteamNicknameStore } from './steam-nicknames-store';
+import { NICKNAMES_REFRESH_MS, SteamNicknameStore } from './steam-nicknames-store';
 import { SyncService } from './sync-service';
 import { hostname } from 'node:os';
 import { FriendProfileService } from './friend-profile-service';
@@ -703,7 +703,8 @@ else app.whenReady().then(async () => {
     void service.pollDownloads();
   }, 5_000);
   // Noms des amis : fiches (à chaque changement de la bibliothèque, synchro comprise) et surnoms Steam
-  // (dernier relevé au démarrage, puis relus dans Steam toutes les 10 min).
+  // (dernier relevé au démarrage, puis relus au plus une fois par heure, et seulement si le contrôle
+  // direct est déjà connecté : cette lecture n'ouvre jamais de connexion ni de fenêtre Steam).
   const cardsKey = (m: ReadonlyMap<string, string>) => JSON.stringify([...m]);
   const refreshCards = async () => {
     const links = await service.friendLinks().catch(() => []);
@@ -722,7 +723,7 @@ else app.whenReady().then(async () => {
   };
   void nicknames.load().then(refreshCards).then(() => friends.tick());
   setTimeout(() => void refreshNicknames(), 20_000);
-  setInterval(() => void refreshNicknames(), 10 * 60_000);
+  setInterval(() => void refreshNicknames(), NICKNAMES_REFRESH_MS);
   setInterval(() => void friends.tick(), 30_000);
   setInterval(() => {
     const now = Date.now();

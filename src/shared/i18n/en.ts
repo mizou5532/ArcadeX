@@ -1701,6 +1701,8 @@ export const en = {
   "Fichiers corrompus détectés": "Corrupted files detected",
   "Serveurs de contenu Steam injoignables": "Steam content servers unreachable",
   "Steam n'a pas démarré la mise à jour": "Steam didn’t start the update",
+  // Aucune commande Steam sans clic (fenêtre Steam qui apparaît et disparaît)
+  "À relancer : clique sur « Mettre à jour »": "Needs a restart: click “Update”",
   // src/main/steam/provider.ts
   "Clé API Steam refusée : vérifie ta clé dans les réglages.": "Steam API key rejected: check your key in Settings.",
   "Impossible de joindre Steam. Réessaie plus tard.": "Couldn’t reach Steam. Try again later.",
