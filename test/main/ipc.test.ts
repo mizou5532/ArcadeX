@@ -6,6 +6,8 @@ const electron = vi.hoisted(() => ({
   openExternal: vi.fn(async () => undefined),
   showOpenDialog: vi.fn(async (): Promise<{ canceled: boolean; filePaths: string[] }> => ({ canceled: true, filePaths: [] })),
   readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
+  clearStorageData: vi.fn(async () => undefined),
+  fromPartition: vi.fn(),
 }));
 
 vi.mock('electron', () => ({
@@ -16,6 +18,7 @@ vi.mock('electron', () => ({
   },
   dialog: { showOpenDialog: electron.showOpenDialog },
   shell: { openExternal: electron.openExternal, openPath: async () => '', readShortcutLink: electron.readShortcutLink },
+  session: { fromPartition: electron.fromPartition },
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
@@ -351,6 +354,17 @@ describe('registerIpc — Xbox', () => {
     await call('getXboxFriendProfile', 'demo-x-sarah');
     expect(friendProfile.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['2533274811111111', 'demo-x-sarah']);
     expect(await call('getXboxStatus')).toEqual({ state: 'ok', updatedAt: null });
+  });
+  it('« Se déconnecter » efface aussi la session Microsoft de la fenêtre de connexion', async () => {
+    electron.fromPartition.mockReturnValue({ clearStorageData: electron.clearStorageData });
+    const logout = vi.fn(async () => ({ state: 'signed-out', updatedAt: null }));
+    const xbox = { ready: async () => undefined, status: () => ({ state: 'ok', updatedAt: null }), friends: () => ({ state: 'ok', friends: [], updatedAt: null }), friendProfile: async () => null, logout };
+    const args = Array<undefined>(10).fill(undefined) as [];
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null, ...args, { xbox } as never);
+    expect(await call('xboxLogout')).toEqual({ state: 'signed-out', updatedAt: null });
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(electron.fromPartition).toHaveBeenCalledWith('xbox-login');
+    expect(electron.clearStorageData).toHaveBeenCalledTimes(1);
   });
   it('sans service Xbox : indisponible', async () => {
     registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);

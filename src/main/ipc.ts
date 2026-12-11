@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, nativeTheme, shell, type OpenDialogOptions } from 'electron';
+import { BrowserWindow, dialog, ipcMain, nativeTheme, session, shell, type OpenDialogOptions } from 'electron';
 import { isLanguage, setLanguage, t } from '@shared/i18n';
 import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
@@ -111,6 +111,9 @@ export interface PlatformsIpc {
   xbox?: Pick<XboxService, 'ready' | 'status' | 'friends' | 'friendProfile'> & Partial<Pick<XboxService, 'loginUrl' | 'finishLogin' | 'logout'>>;
 }
 
+/** Session (cookies) de la fenêtre de connexion Microsoft, effacée par « Se déconnecter ». */
+const XBOX_LOGIN_PARTITION = 'xbox-login';
+
 /** xuid Xbox (chiffres) ou ami Xbox du mode démo. */
 const isXuid = (v: unknown): v is string => typeof v === 'string' && /^(\d{1,20}|demo-x-[a-z]+)$/.test(v);
 
@@ -128,7 +131,7 @@ function captureXboxCode(parent: BrowserWindow | null, url: string, state: strin
       autoHideMenuBar: true,
       title: t('Connexion à Xbox'),
       backgroundColor: '#121212',
-      webPreferences: { partition: 'xbox-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
+      webPreferences: { partition: XBOX_LOGIN_PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     let done = false;
     const finish = (target: string): boolean => {
@@ -603,7 +606,13 @@ export function registerIpc(
       const code = await captureXboxCode(getWindow(), login.url, login.state);
       return xbox.finishLogin(code, login.verifier);
     },
-    xboxLogout: async () => (xbox?.logout ? xbox.logout() : { state: 'unavailable', updatedAt: null }),
+    xboxLogout: async () => {
+      if (!xbox?.logout) return { state: 'unavailable', updatedAt: null };
+      const status = await xbox.logout();
+      // Sans ça, la fenêtre Microsoft resterait connectée : « Se connecter » reprendrait le même compte sans rien demander.
+      await session.fromPartition(XBOX_LOGIN_PARTITION).clearStorageData().catch(() => undefined);
+      return status;
+    },
     getXboxFriends: async () => {
       if (!xbox) return { state: 'signed-out', friends: [], updatedAt: null };
       await xbox.ready();
