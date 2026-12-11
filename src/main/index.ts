@@ -1,7 +1,7 @@
 import { app, BrowserWindow, Menu, nativeImage, net, Notification, protocol, safeStorage, screen, shell, Tray } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { basename, dirname, join } from 'node:path';
-import { access, mkdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import trayIconPath from '../../build/icon.png?asset';
 import type { Game, LaunchCommand, LibrarySnapshot, SystemPrefs } from '@shared/types';
@@ -47,6 +47,9 @@ import { createStoreEnv } from './stores/env';
 import { loadStoreGames } from './stores/index';
 import { runLaunchCommand, storeLaunchCommand, type LaunchDeps } from './stores/launch';
 import { ManualGamesStore, manualGameToGame } from './stores/manual';
+import { XBOX_CLIENT_ID } from './xbox/client-id';
+import { withXboxAccount } from './xbox/library';
+import { XboxService } from './xbox/service';
 import { detectSalonInfo, hasSalonArg } from './salon';
 import { windowChromeOptions } from './window-chrome';
 import { initialBounds, MIN_SIZE, WindowStateStore, type WindowState } from './window-state';
@@ -278,11 +281,37 @@ else app.whenReady().then(async () => {
   const manualGames = new ManualGamesStore(app.getPath('userData'));
   let storePrefs: () => Pick<SystemPrefs, 'stores'> = () => ({});
   const fileExists = (p: string) => access(p).then(() => true, () => false);
-  const loadStores = () =>
-    loadStoreGames(createStoreEnv(), {
-      enabled: (p) => storeEnabled(storePrefs(), p),
-      manual: async () => Promise.all((await manualGames.list()).map(async (m) => manualGameToGame(m, await fileExists(m.path)))),
-    });
+  // Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : caches dans cache/, effacés par « Vider le cache ».
+  const cacheDir = join(app.getPath('userData'), 'cache');
+  const readCacheFile = async (name: string): Promise<unknown> => JSON.parse(await readFile(join(cacheDir, name), 'utf8')) as unknown;
+  const writeCacheFile = async (name: string, v: unknown): Promise<void> => {
+    await mkdir(cacheDir, { recursive: true });
+    await writeFile(join(cacheDir, `${name}.tmp`), JSON.stringify(v));
+    await rename(join(cacheDir, `${name}.tmp`), join(cacheDir, name));
+  };
+  const xbox = new XboxService({
+    clientId: XBOX_CLIENT_ID,
+    readSecrets: () => storage.readSecrets(),
+    writeSecrets: (s) => storage.writeSecrets(s),
+    readCache: readCacheFile,
+    writeCache: writeCacheFile,
+    removeCache: async (prefix) => {
+      const names = await readdir(cacheDir).catch(() => [] as string[]);
+      await Promise.all(names.filter((n) => n.startsWith(prefix)).map((n) => rm(join(cacheDir, n), { force: true })));
+    },
+    isDemo: () => service.demoMode(),
+    visible: () => !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized(),
+    language: () => getLanguage(),
+    onChange: () => service.refreshSoon(),
+  });
+  const loadStores = async () =>
+    withXboxAccount(
+      await loadStoreGames(createStoreEnv(), {
+        enabled: (p) => storeEnabled(storePrefs(), p),
+        manual: async () => Promise.all((await manualGames.list()).map(async (m) => manualGameToGame(m, await fileExists(m.path)))),
+      }),
+      await xbox.libraryData().catch(() => null),
+    );
   const launchDeps: LaunchDeps = {
     openExternal: (url) => shell.openExternal(url),
     openPath: (p) => shell.openPath(p),
@@ -496,6 +525,7 @@ else app.whenReady().then(async () => {
     steamId: async () => (await storage.readSecrets()).steam?.steamId,
   });
   const diagnostics = new DiagnosticsService({
+    platformLines: () => xbox.diagnostics(),
     userDataDir: app.getPath('userData'),
     appVersion: app.getVersion(),
     execPath: process.execPath,
@@ -537,6 +567,7 @@ else app.whenReady().then(async () => {
     saves,
     diagnostics,
     { run: runStoreCommand, manual: manualGames, platform: process.platform },
+    { xbox },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =
@@ -730,6 +761,7 @@ else app.whenReady().then(async () => {
     lastSteamTickAt = now;
     void service.tickSteamUpdates();
   }, 1_500);
+  setInterval(() => void xbox.tick(), 30_000);
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;

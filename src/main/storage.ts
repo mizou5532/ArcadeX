@@ -42,6 +42,8 @@ export interface Secrets {
   igdb?: { clientId: string; clientSecret: string };
   /** N° 35 : clé API SteamGridDB (facultative). */
   steamgriddb?: { apiKey: string };
+  /** Compte Xbox : jeton de renouvellement Microsoft et identité (jetons Xbox courts : en mémoire seulement). */
+  xbox?: { refreshToken: string; xuid: string; gamertag: string; avatarUrl?: string };
 }
 export interface CachedLibrary { games: Game[]; refreshedAt: string | null }
 /** N° 41 : historique quotidien du temps de jeu et dernière session Epic déduite. */

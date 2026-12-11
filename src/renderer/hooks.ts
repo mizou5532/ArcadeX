@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { openInstallDialog } from './install-dialog';
-import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot, LinkedFriend } from '@shared/types';
+import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot, LinkedFriend, XboxFriendProfile, XboxFriendsSnapshot, XboxStatus } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
 import { t } from '@shared/i18n';
@@ -102,6 +102,31 @@ export function useFriendProfile(steamId: string) {
  * change quand ses jeux changent, pour relancer). Les succès n'attendent pas la boutique (genres).
  */
 /** Amis multi-plateformes : fiches (une par personne, avec ses comptes). */
+/** Compte Xbox (spec 2026-12-07-connexion-xbox-riot). */
+export function useXboxStatus() {
+  return useQuery<XboxStatus>({ queryKey: ['xbox-status'], queryFn: () => api.getXboxStatus() });
+}
+export function useXboxFriends() {
+  return useQuery<XboxFriendsSnapshot>({ queryKey: ['xbox-friends'], queryFn: () => api.getXboxFriends(), refetchInterval: 60_000 });
+}
+export function useXboxFriendProfile(xuid: string) {
+  return useQuery<XboxFriendProfile | null>({ queryKey: ['xbox-profile', xuid], queryFn: () => api.getXboxFriendProfile(xuid), enabled: !!xuid });
+}
+/** Après une connexion ou une déconnexion Xbox : état, amis, profils et bibliothèque relus. */
+function xboxChanged(client: QueryClient, status: XboxStatus): void {
+  client.setQueryData(['xbox-status'], status);
+  void client.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('xbox-') && q.queryKey[0] !== 'xbox-status' });
+  void client.invalidateQueries({ queryKey: ['library'] });
+}
+export function useXboxLogin() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: () => api.xboxLogin(), onSuccess: (s) => xboxChanged(client, s), onError: (e) => emitToast(actionErrorMessage(e)) });
+}
+export function useXboxLogout() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: () => api.xboxLogout(), onSuccess: (s) => xboxChanged(client, s), onError: (e) => emitToast(actionErrorMessage(e)) });
+}
+
 export function useFriendLinks() {
   return useQuery<LinkedFriend[]>({ queryKey: ['friend-links'], queryFn: () => api.getFriendLinks() });
 }

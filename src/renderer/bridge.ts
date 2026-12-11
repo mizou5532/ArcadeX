@@ -1,5 +1,6 @@
 import { DEMO_GAMES, localizeDemoGame, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
 import { demoFriendLinks, demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
+import { DEMO_XBOX_FRIENDS, DEMO_XBOX_STATUS, demoXboxProfile } from '@shared/demo-platforms';
 import { cleanFriendLinks } from '@shared/friend-links';
 import { demoWishlistItems } from '@shared/demo-wishlist';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
@@ -11,7 +12,7 @@ import { storeStatusFromGames } from '@shared/platforms';
 import { cleanLinks } from '@shared/links';
 import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
-import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot, XboxStatus } from '@shared/types';
 import { version } from '../../package.json';
 import { DEFAULT_LANGUAGE, isLanguage, t, type Language } from '@shared/i18n';
 import { demoMessage, emitToast } from './toast';
@@ -115,6 +116,9 @@ export function createDemoApi(): SteammmApi {
     steamgriddb: { configured: true },
     demo: true,
   };
+  /** Xbox : « Se déconnecter » de l'aperçu dure jusqu'au rechargement de la page. */
+  let xboxSignedOut = false;
+  const xboxStatus = (): XboxStatus => (xboxSignedOut ? { state: 'signed-out', updatedAt: null, demo: true } : DEMO_XBOX_STATUS);
   let systemPrefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, backupFolder: 'D:\\Backups\\ArcadeX', supported: true, language: demoLanguage() };
   let demoGameBarDisabled = false;
   // N° 75 : sauvegardes simulées en mémoire pour l'aperçu démo.
@@ -790,6 +794,18 @@ export function createDemoApi(): SteammmApi {
       return part === 'genres' ? { genres: d.genres, achievements: {} } : { genres: {}, achievements: d.achievements };
     },
     getFriendLinks: async () => friendLinks,
+    getXboxStatus: async () => xboxStatus(),
+    xboxLogin: async () => {
+      xboxSignedOut = false;
+      return xboxStatus();
+    },
+    xboxLogout: async () => {
+      xboxSignedOut = true;
+      return xboxStatus();
+    },
+    getXboxFriends: async () =>
+      xboxSignedOut ? { state: 'signed-out', friends: [], updatedAt: null, demo: true } : { state: 'ok', friends: DEMO_XBOX_FRIENDS, updatedAt: DEMO_XBOX_STATUS.updatedAt, demo: true },
+    getXboxFriendProfile: async (xuid) => (xboxSignedOut ? null : demoXboxProfile(xuid)),
     setFriendLinks: async (list) => {
       friendLinks = cleanFriendLinks(list);
       return friendLinks;

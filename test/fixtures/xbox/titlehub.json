@@ -1,0 +1,18 @@
+{
+  "xuid": "2533274800000000",
+  "titles": [
+    { "titleId": "2030093255", "pfn": "Microsoft.624F8B84B80_8wekyb3d8bbwe", "type": "Game", "name": "Forza Horizon 5",
+      "devices": ["PC", "XboxSeries"], "displayImage": "https://store-images.s-microsoft.com/image/fh5.png",
+      "achievement": { "currentAchievements": 42, "totalAchievements": 160, "currentGamerscore": 610, "totalGamerscore": 2000, "progressPercentage": 30 },
+      "titleHistory": { "lastTimePlayed": "2026-12-01T20:15:00.000Z", "visible": true },
+      "detail": { "productId": "9NKX70BBCDRN" } },
+    { "titleId": "1144039928", "pfn": null, "type": "Game", "name": "Halo: The Master Chief Collection",
+      "devices": ["XboxOne", "XboxSeries"], "displayImage": "https://store-images.s-microsoft.com/image/mcc.png",
+      "achievement": { "currentAchievements": 10, "totalAchievements": 700, "currentGamerscore": 120, "totalGamerscore": 7000 },
+      "titleHistory": { "lastTimePlayed": "2026-10-03T18:00:00.000Z" } },
+    { "titleId": "1700000001", "pfn": null, "type": "Game", "name": "Some Steam Game",
+      "devices": ["PC"], "titleHistory": { "lastTimePlayed": "2026-11-11T11:00:00.000Z" } },
+    { "titleId": "750323071", "pfn": "Microsoft.XboxApp_8wekyb3d8bbwe", "type": "App", "name": "Xbox",
+      "devices": ["PC"], "titleHistory": { "lastTimePlayed": "2026-12-06T10:00:00.000Z" } }
+  ]
+}

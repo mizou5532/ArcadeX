@@ -1,0 +1,15 @@
+{
+  "people": [
+    { "xuid": "2533274811111111", "gamertag": "SarahPlays", "modernGamertag": "SarahPlays", "modernGamertagSuffix": "", "uniqueModernGamertag": "SarahPlays",
+      "displayPicRaw": "https://images-eds-ssl.xboxlive.com/image?url=sarah", "presenceState": "Online", "presenceText": "Forza Horizon 5",
+      "presenceDetails": [
+        { "IsBroadcasting": false, "Device": "PC", "PresenceText": "Racing in Mexico", "State": "Active", "TitleId": "2030093255", "TitleType": null, "IsPrimary": true, "IsGame": true }
+      ] },
+    { "xuid": "2533274822222222", "gamertag": "Noa", "modernGamertag": "Noa", "modernGamertagSuffix": "123", "uniqueModernGamertag": "Noa#123",
+      "displayPicRaw": "https://images-eds-ssl.xboxlive.com/image?url=noa", "presenceState": "Online", "presenceText": "Online",
+      "presenceDetails": [ { "Device": "XboxSeries", "PresenceText": "Home", "State": "Active", "TitleId": "750323071", "IsPrimary": true, "IsGame": false } ] },
+    { "xuid": "2533274833333333", "gamertag": "Old Friend", "presenceState": "Offline", "presenceText": "Last seen 2d ago: Xbox App", "presenceDetails": [] },
+    { "xuid": "2533274833333333", "gamertag": "Old Friend", "presenceState": "Offline", "presenceText": "duplicate" },
+    { "gamertag": "No xuid" }
+  ]
+}

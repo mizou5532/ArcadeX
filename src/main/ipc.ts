@@ -23,6 +23,8 @@ import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 import { storeLaunchCommand } from './stores/launch';
 import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
+import { redirectResult, XBOX_REDIRECT } from './xbox/auth';
+import type { XboxService } from './xbox/service';
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
 export interface StoresIpc {
@@ -104,6 +106,58 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
   });
 }
 
+/** Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : ce que l'IPC utilise du service. */
+export interface PlatformsIpc {
+  xbox?: Pick<XboxService, 'ready' | 'status' | 'friends' | 'friendProfile'> & Partial<Pick<XboxService, 'loginUrl' | 'finishLogin' | 'logout'>>;
+}
+
+/** xuid Xbox (chiffres) ou ami Xbox du mode démo. */
+const isXuid = (v: unknown): v is string => typeof v === 'string' && /^(\d{1,20}|demo-x-[a-z]+)$/.test(v);
+
+/**
+ * Ouvre la connexion Microsoft dans une fenêtre à part et attend la redirection vers XBOX_REDIRECT
+ * (interceptée : aucun serveur local). Fermer la fenêtre avant annule.
+ */
+function captureXboxCode(parent: BrowserWindow | null, url: string, state: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const win = new BrowserWindow({
+      width: 520,
+      height: 720,
+      parent: parent ?? undefined,
+      modal: parent !== null,
+      autoHideMenuBar: true,
+      title: t('Connexion à Xbox'),
+      backgroundColor: '#121212',
+      webPreferences: { partition: 'xbox-login', contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    let done = false;
+    const finish = (target: string): boolean => {
+      const r = redirectResult(target, state);
+      if (!r || done) return false;
+      done = true;
+      if ('code' in r) resolve(r.code);
+      else reject(new Error(r.error === 'access_denied' ? t('Connexion annulée') : t('Connexion Xbox refusée. Réessaie.')));
+      if (!win.isDestroyed()) win.close();
+      return true;
+    };
+    win.webContents.session.webRequest.onBeforeRequest({ urls: [`${XBOX_REDIRECT}*`] }, (details, cb) => {
+      cb({ cancel: true });
+      finish(details.url);
+    });
+    win.webContents.on('will-redirect', (e, target) => {
+      if (finish(target)) e.preventDefault();
+    });
+    win.webContents.on('will-navigate', (e, target) => {
+      if (finish(target)) e.preventDefault();
+    });
+    win.on('closed', () => {
+      if (!done) reject(new Error(t('Connexion annulée')));
+      done = true;
+    });
+    void win.loadURL(url);
+  });
+}
+
 /** Binds every SteammmApi method to the `steammm:<name>` channel. */
 /** SteamID64 (17 chiffres) ou ami du mode démo. */
 const isFriendId = (v: unknown): v is string => typeof v === 'string' && /^(\d{17}|demo-[a-z]+)$/.test(v);
@@ -123,7 +177,9 @@ export function registerIpc(
   saves?: SaveBackupService,
   diagnostics?: DiagnosticsService,
   stores?: StoresIpc,
+  platforms?: PlatformsIpc,
 ): void {
+  const xbox = platforms?.xbox;
   const notDemo = async (): Promise<void> => {
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
@@ -527,6 +583,26 @@ export function registerIpc(
     getFriendLinks: async (): Promise<LinkedFriend[]> => service.friendLinks(),
     // La bibliothèque revérifie chaque fiche ; ici, seule une liste passe.
     setFriendLinks: async (list: unknown): Promise<LinkedFriend[]> => service.setFriendLinks(Array.isArray(list) ? list : []),
+    getXboxStatus: async () => {
+      if (!xbox) return { state: 'unavailable', updatedAt: null };
+      await xbox.ready();
+      return xbox.status();
+    },
+    xboxLogin: async () => {
+      if (!xbox?.loginUrl || !xbox.finishLogin) return { state: 'unavailable', updatedAt: null };
+      await xbox.ready();
+      const login = xbox.loginUrl();
+      if (!login) return xbox.status();
+      const code = await captureXboxCode(getWindow(), login.url, login.state);
+      return xbox.finishLogin(code, login.verifier);
+    },
+    xboxLogout: async () => (xbox?.logout ? xbox.logout() : { state: 'unavailable', updatedAt: null }),
+    getXboxFriends: async () => {
+      if (!xbox) return { state: 'signed-out', friends: [], updatedAt: null };
+      await xbox.ready();
+      return xbox.friends();
+    },
+    getXboxFriendProfile: async (xuid: unknown) => (xbox && isXuid(xuid) ? xbox.friendProfile(xuid) : null),
     getFriendsForGame: async (appId: unknown, withAchievements: unknown): Promise<GameFriends> =>
       friends && typeof appId === 'string' && /^\d+$/.test(appId) ? friends.forGame(appId, withAchievements === true) : { status: 'unavailable', owners: [], privateCount: 0 },
     getTelemetry: async (): Promise<TelemetrySnapshot> => {

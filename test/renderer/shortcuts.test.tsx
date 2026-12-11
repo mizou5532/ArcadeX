@@ -104,6 +104,8 @@ describe('raccourcis clavier et souris (n° 11)', () => {
 describe('grille au clavier (n° 11)', () => {
   it('les flèches déplacent le focus entre les jaquettes, Ctrl+Entrée lance le jeu', async () => {
     const play = vi.spyOn(api, 'play').mockResolvedValue();
+    const install = vi.spyOn(api, 'install').mockResolvedValue();
+    const update = vi.spyOn(api, 'update').mockResolvedValue();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
@@ -126,6 +128,7 @@ describe('grille au clavier (n° 11)', () => {
     act(() => {
       fireEvent.keyDown(document.activeElement!, { key: 'Enter', ctrlKey: true });
     });
-    expect(play).toHaveBeenCalled();
+    // Action principale de la jaquette : jouer, mettre à jour ou installer selon le jeu.
+    expect(play.mock.calls.length + install.mock.calls.length + update.mock.calls.length).toBe(1);
   });
 });
