@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 // le README et les liens vers l'ancien dépôt. Le nom visible devient ArcadeX ; ce qui garde la
 // mise à jour automatique et les données des installations existantes ne bouge pas.
 const root = join(__dirname, '../..');
-const read = (p: string) => readFileSync(join(root, p), 'utf8');
+// Sous Windows, git peut sortir les fichiers avec des fins de ligne CRLF.
+const read = (p: string) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
 const builder = read('electron-builder.yml');
 
 describe('nom ArcadeX (n° 21)', () => {

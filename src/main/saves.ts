@@ -390,7 +390,8 @@ export class SaveBackupService {
 
   private restoreContext(backupRoot: string | null): RestoreTargetContext {
     return {
-      platform: this.deps.detectEnv?.platform ?? process.platform,
+      // Les vrais chemins du disque suivent le vrai système, même quand la détection est simulée.
+      platform: process.platform,
       homeDir: this.deps.detectEnv?.homeDir ?? homedir(),
       userDataDir: this.deps.userDataDir,
       backupRoot,
