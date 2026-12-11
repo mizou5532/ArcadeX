@@ -279,7 +279,7 @@ export default function Wishlist() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
-          <Bell size={14} className="text-accent" aria-hidden />
+          <Bell size={14} className="text-accent-ink" aria-hidden />
           <span>{t('Alerte dès :')}</span>
           {THRESHOLDS.map((pct) => (
             <button
@@ -374,7 +374,7 @@ export default function Wishlist() {
                             placeholder={t('Ex. 25')}
                             className="h-7 w-20 rounded-lg border border-fg/20 bg-bg px-2 text-xs text-text outline-none focus:border-accent"
                           />
-                          <button type="submit" className="cursor-pointer font-semibold text-accent">
+                          <button type="submit" className="cursor-pointer font-semibold text-accent-ink">
                             OK
                           </button>
                         </form>
@@ -408,7 +408,7 @@ export default function Wishlist() {
                       </button>
                     </div>
                     {discount === 0 && soonSale && (
-                      <span className="inline-flex items-center gap-1 text-xs text-accent">
+                      <span className="inline-flex items-center gap-1 text-xs text-accent-ink">
                         <Calendar size={12} aria-hidden />
                         {t('{name} dans {daysUntil} jours — pense à attendre', { name: soonSale.sale.name, daysUntil: soonSale.daysUntil })}
                       </span>

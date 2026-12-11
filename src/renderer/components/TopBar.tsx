@@ -132,7 +132,7 @@ export function TopBar({
           <button
             type="button"
             aria-label={t('Accueil')}
-            className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent' : ''}`}
+            className={`${ICON_BTN} ${glass} ${pathname === '/' ? 'text-accent-ink' : ''}`}
             onClick={() => navigate('/')}
           >
             <Home size={18} />
@@ -180,7 +180,7 @@ export function TopBar({
             type="button"
             aria-label={wishlistAlerts > 0 ? plural(wishlistAlerts, 'Liste de souhaits : {n} alerte rabais', 'Liste de souhaits : {n} alertes rabais') : t('Liste de souhaits')}
             title={wishlistAlerts > 0 ? plural(wishlistAlerts, 'Liste de souhaits · {n} alerte rabais', 'Liste de souhaits · {n} alertes rabais') : t('Liste de souhaits')}
-            className={`${ICON_BTN} ${glass} ${pathname === '/wishlist' ? 'text-accent' : ''}`}
+            className={`${ICON_BTN} ${glass} ${pathname === '/wishlist' ? 'text-accent-ink' : ''}`}
             onClick={() => navigate('/wishlist')}
           >
             <Tag size={17} />
@@ -207,7 +207,7 @@ export function TopBar({
           aria-label={fullScreen ? t('Quitter le plein écran') : t('Plein écran')}
           aria-pressed={fullScreen}
           title={fullScreen ? t('Quitter le plein écran (F11)') : t('Plein écran (F11)')}
-          className={`${ICON_BTN} ${glass} ${fullScreen ? 'text-accent' : ''}`}
+          className={`${ICON_BTN} ${glass} ${fullScreen ? 'text-accent-ink' : ''}`}
           onClick={toggleFullScreen}
         >
           {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}

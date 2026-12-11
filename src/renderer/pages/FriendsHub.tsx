@@ -346,7 +346,7 @@ export default function FriendsHub() {
                 ? t('Chargement de tes amis… Ça prend une minute la première fois.')
                 : t("Amis indisponibles : vérifie dans les Réglages que Steam est connecté, que « Afficher mes amis Steam » est activé et que ta liste d'amis Steam est publique.")}
             </p>
-            <Link to="/settings" className="self-start text-sm font-semibold text-accent hover:underline">
+            <Link to="/settings" className="self-start text-sm font-semibold text-accent-ink hover:underline">
               {t('Ouvrir les Réglages')}
             </Link>
           </div>

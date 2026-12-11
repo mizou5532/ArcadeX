@@ -57,7 +57,7 @@ describe('routes inconnues', () => {
   it("redirige vers l'accueil", async () => {
     setup('/nope');
     await screen.findByRole('main');
-    expect(screen.getByRole('button', { name: 'Accueil' })).toHaveClass('text-accent');
+    expect(screen.getByRole('button', { name: 'Accueil' })).toHaveClass('text-accent-ink');
   });
 });
 

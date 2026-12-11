@@ -311,7 +311,7 @@ export function BadgesBlock({ games, activity, sessions }: { games: Game[]; acti
               <span className="text-sm font-bold text-text">{b.label}</span>
               <span className="text-xs text-subtle">{b.description}</span>
               {b.unlocked ? (
-                <span className="text-[11px] font-semibold text-accent">{dates[b.id] ? t('Débloqué le {date}', { date: dateFmt().format(new Date(dates[b.id])) }) : t('Débloqué')}</span>
+                <span className="text-[11px] font-semibold text-accent-ink">{dates[b.id] ? t('Débloqué le {date}', { date: dateFmt().format(new Date(dates[b.id])) }) : t('Débloqué')}</span>
               ) : (
                 <div className="mt-0.5 flex items-center gap-2" aria-label={t('{value} sur {goal}', { value: b.progress.value, goal: b.progress.goal })}>
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/10"><div className="h-full rounded-full bg-subtle" style={{ width: `${(b.progress.value / b.progress.goal) * 100}%` }} /></div>

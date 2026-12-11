@@ -183,7 +183,7 @@ function FriendsPopover({ snap, onClose }: { snap: FriendsSnapshot; onClose: () 
             onClose();
             navigate('/friends');
           }}
-          className="cursor-pointer self-start text-sm font-semibold text-accent hover:underline"
+          className="cursor-pointer self-start text-sm font-semibold text-accent-ink hover:underline"
         >
           {t('Tout voir : classements et activité')}
         </button>

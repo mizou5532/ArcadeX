@@ -201,7 +201,7 @@ export function DiagnosticModal({
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/15 text-accent-ink">
               <AlertTriangle size={24} aria-hidden />
             </span>
             <div>

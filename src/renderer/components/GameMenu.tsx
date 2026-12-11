@@ -109,7 +109,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
       <button type="button" role="menuitem" onClick={toggleFavorite} className={btnCls}>
         <Star
           size={15}
-          className={game.favorite ? 'fill-accent text-accent' : 'text-subtle'}
+          className={game.favorite ? 'fill-accent text-accent-ink' : 'text-subtle'}
           aria-hidden
         />
         {game.favorite ? t('Retirer des favoris') : t('Favori')}
@@ -155,7 +155,7 @@ export function GameMenu({ game, allCollections, position, onClose, hideOpenDeta
             className={btnCls}
           >
             <span className="flex h-4 w-4 items-center justify-center rounded border border-fg/20">
-              {checked && <Check size={12} className="text-accent" aria-hidden />}
+              {checked && <Check size={12} className="text-accent-ink" aria-hidden />}
             </span>
             <span className="flex-1 truncate">{name}</span>
           </button>
