@@ -8,6 +8,7 @@ import { HttpError } from '../../src/main/http';
 import type { EpicSession } from '../../src/main/epic/auth';
 import type { IgdbClient } from '../../src/main/igdb/client';
 import { Storage, type UserData } from '../../src/main/storage';
+import type { CefDownloadsSnapshot } from '../../src/main/steam/cef-bridge';
 import { LibraryService, type LibraryDeps } from '../../src/main/library-service';
 
 const NOW = new Date('2026-11-28T12:00:00.000Z');
@@ -1348,6 +1349,60 @@ describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', (
     // Désactivation sans redémarrage : supprime le marqueur.
     await service.setSteamDirectControl(false, false);
     expect(marker).toBe(false);
+  });
+
+  it("n'envoie qu'une demande par jeu quand on clique deux fois (#8)", async () => {
+    let snap: CefDownloadsSnapshot = {
+      overview: { paused: false },
+      items: [],
+      methods: ['QueueAppUpdate'],
+    };
+    const cef = {
+      isConnected: true,
+      poll: vi.fn(async () => snap),
+      dispatchStartUpdate: vi.fn(async (id: string) => {
+        snap = {
+          overview: { update_appid: Number(id), update_state: 'Downloading', update_network_bytes_per_second: 1_000 },
+          items: [{ appid: Number(id), active: true, downloaded_bytes: 1, total_bytes: 1000, queue_index: 0 }],
+          methods: ['QueueAppUpdate'],
+        };
+        return true;
+      }),
+      dispatchQueueUpdate: vi.fn(async () => true),
+      pauseApp: vi.fn(async () => true),
+      resumeApp: vi.fn(async () => true),
+      prioritizeApp: vi.fn(async () => true),
+      moveUp: vi.fn(async () => true),
+      moveDown: vi.fn(async () => true),
+      removeFromQueue: vi.fn(async () => true),
+      setAllPaused: vi.fn(async () => true),
+      setThrottlingSuspended: vi.fn(async () => true),
+      setLaunchOnComplete: vi.fn(async () => true),
+      dispose: vi.fn(),
+    };
+    const quiet = vi.fn(async () => undefined);
+    const { storage, service } = setup({
+      steamPath: async () => '/steam',
+      steamLog: async () => [],
+      steamCef: cef,
+      steamQuiet: quiet,
+      hasCefMarker: async () => true,
+    });
+    await storage.writeCache({
+      games: [game('steam:5', { installed: true }), game('steam:6', { installed: true })],
+      refreshedAt: null,
+    });
+    await service.tickSteamUpdates();
+    const [a, b] = await Promise.all([service.updateSteam(['steam:5']), service.updateSteam(['steam:5'])]);
+    expect(cef.dispatchStartUpdate).toHaveBeenCalledTimes(1);
+    expect(cef.dispatchQueueUpdate).not.toHaveBeenCalled();
+    expect(a).toEqual(b);
+    expect(a[0]).toMatchObject({ gameId: 'steam:5', status: 'started' });
+
+    // Vérification des fichiers : un double clic n'envoie qu'un seul ordre à Steam.
+    const [v1, v2] = await Promise.all([service.verifySteamFiles('steam:6'), service.verifySteamFiles('steam:6')]);
+    expect(quiet).toHaveBeenCalledTimes(1);
+    expect(v1).toEqual(v2);
   });
 
   it('relaie pause/reprise/priorité/déplacement/débridage/lancement auto vers la file Steam', async () => {

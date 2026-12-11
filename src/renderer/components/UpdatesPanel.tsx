@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import type { DownloadMonitorState, DownloadSpeedSample, Game, UpdatePhase, Upda
 import { api } from '../bridge';
 import { useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
+import { beginUpdateRequest, endUpdateRequest } from '../update-requests';
 import { PlatformBadge } from './PlatformBadge';
 import { CoverArt } from './ArtImage';
 import { useReducedMotionPref } from '../appearance';
@@ -181,10 +182,13 @@ export function UpdatesPanel({
   }, []);
   const steamAvailable = available.filter((g) => g.platform === 'steam' || epicBySteammm);
   const [updatingAll, setUpdatingAll] = useState(false);
+  const updatingAllRef = useRef(false);
   const [updatingIds, setUpdatingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [enablingCef, setEnablingCef] = useState(false);
 
   const updateOne = async (id: string) => {
+    // Double clic : une seule demande à la fois par jeu (le bouton reste grisé jusqu'à la réponse).
+    if (updatingAllRef.current || !beginUpdateRequest(id)) return;
     setUpdatingIds((prev) => new Set(prev).add(id));
     try {
       const res = await api.update(id);
@@ -197,6 +201,7 @@ export function UpdatesPanel({
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
+      endUpdateRequest(id);
       setUpdatingIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -207,6 +212,7 @@ export function UpdatesPanel({
 
   // Seul chemin qui fait vérifier les fichiers par Steam (steam://validate) : jamais automatique, toujours ce clic.
   const verifyOne = async (id: string) => {
+    if (updatingAllRef.current || !beginUpdateRequest(id)) return;
     setUpdatingIds((prev) => new Set(prev).add(id));
     try {
       const res = await api.verifySteamFiles(id);
@@ -216,6 +222,7 @@ export function UpdatesPanel({
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
+      endUpdateRequest(id);
       setUpdatingIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
@@ -225,6 +232,9 @@ export function UpdatesPanel({
   };
 
   const updateAll = async () => {
+    // Double clic sur « Tout mettre à jour » : la 2e demande est ignorée.
+    if (updatingAllRef.current) return;
+    updatingAllRef.current = true;
     setUpdatingAll(true);
     try {
       let confirmed = 0;
@@ -232,7 +242,14 @@ export function UpdatesPanel({
       let pending = 0;
       let firstRefusalError: string | undefined;
       for (const g of steamAvailable) {
-        const res = await api.update(g.id);
+        // Déjà demandé (clic sur sa ligne) : pas renvoyé.
+        if (!beginUpdateRequest(g.id)) continue;
+        let res: Awaited<ReturnType<typeof api.update>>;
+        try {
+          res = await api.update(g.id);
+        } finally {
+          endUpdateRequest(g.id);
+        }
         if (!res) {
           pending++;
         } else if (res.status === 'started' || res.status === 'queued-verified') {
@@ -276,6 +293,7 @@ export function UpdatesPanel({
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
+      updatingAllRef.current = false;
       setUpdatingAll(false);
     }
   };
