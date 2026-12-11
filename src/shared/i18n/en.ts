@@ -1825,6 +1825,9 @@ export const en = {
   "Profil Steam introuvable": "Steam profile not found",
   // src/renderer/bridge.ts
   "Avant restauration": "Before restore",
+  "Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.": "This copy is incomplete (backup was interrupted): some files may be missing.",
+  "Incomplète": "Incomplete",
+  "Restaurer quand même": "Restore anyway",
   "Impossible de copier le lien « {name} » : copie arrêtée pour ne rien perdre.": "Couldn’t copy the link “{name}”: copy stopped so nothing is lost.",
   "Dossier trop profond (plus de {max} niveaux) : copie arrêtée pour ne rien perdre.": "Folder too deep (more than {max} levels): copy stopped so nothing is lost.",
   "Impossible de mettre de côté le dossier actuel (le jeu est peut-être ouvert). Rien n’a été modifié.": "Couldn’t set the current folder aside (the game may be open). Nothing was changed.",

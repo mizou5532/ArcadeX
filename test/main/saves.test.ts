@@ -166,4 +166,65 @@ describe('sauvegarde des parties (n° 75)', () => {
       expect((await readdir(root)).filter((n) => n.includes('avant-restauration'))).toHaveLength(0);
     });
   });
+
+  // N° 11 (audit) : une sauvegarde coupée en plein milieu ne doit pas passer pour complète.
+  describe('sauvegarde interrompue (n° 11)', () => {
+    const game = { id: 'steam:367520', platform: 'steam' as const, platformId: '367520', title: 'Hollow Knight', meta: null };
+    let saveDir: string;
+    let svc: SaveBackupService;
+    const gameBackups = () => path.join(backupRoot, 'steam_367520');
+
+    beforeEach(async () => {
+      saveDir = path.join(root, 'game-save');
+      await mkdir(saveDir, { recursive: true });
+      await writeFile(path.join(saveDir, 'slot1.sav'), 'version-1');
+      let tick = 0;
+      svc = new SaveBackupService({
+        userDataDir,
+        getBackupRoot: () => backupRoot,
+        steamPath: async () => steamPath,
+        now: () => new Date(Date.UTC(2026, 10, 29, 15, 0, tick++)),
+        detectEnv: { homeDir, platform: 'linux' },
+      });
+      await svc.setCustomSavePath(game.id, saveDir);
+    });
+
+    it('n’ajoute rien à la liste si la copie échoue en cours de route', async () => {
+      const tooDeep = path.join(saveDir, ...Array.from({ length: 80 }, () => 'd'));
+      await mkdir(tooDeep, { recursive: true });
+      await writeFile(path.join(tooDeep, 'x.sav'), 'x');
+      await expect(svc.backup(game)).rejects.toThrow(/profond/i);
+      const info = await svc.getGameSaveInfo(game);
+      expect(info.backups).toHaveLength(0);
+      // Le dossier temporaire est nettoyé : aucun dossier de copie ne reste derrière.
+      expect(await readdir(gameBackups())).toEqual([]);
+    });
+
+    it('écrit la copie complète d’un coup : meta.json présent dès que le dossier final existe', async () => {
+      const { backups } = await svc.backup(game);
+      expect(backups).toHaveLength(1);
+      expect(backups[0].incomplete).toBeUndefined();
+      expect(await readdir(gameBackups())).toEqual([backups[0].id]);
+      const meta = JSON.parse(await readFile(path.join(gameBackups(), backups[0].id, 'meta.json'), 'utf8'));
+      expect(meta.fileCount).toBe(1);
+    });
+
+    it('montre une ancienne copie sans meta.json comme « incomplète », après les copies complètes', async () => {
+      const { backups } = await svc.backup(game);
+      // Copie interrompue laissée par une ancienne version : plus récente, mais sans meta.json.
+      const broken = path.join(gameBackups(), '2026-12-01_10-00-00', 'files');
+      await mkdir(broken, { recursive: true });
+      await writeFile(path.join(broken, 'partiel.sav'), 'p');
+
+      const info = await svc.getGameSaveInfo(game);
+      expect(info.backups.map((b) => b.id)).toEqual([backups[0].id, '2026-12-01_10-00-00']);
+      expect(info.backups[1].incomplete).toBe(true);
+
+      // La restaurer demande une confirmation explicite.
+      await expect(svc.restore(game, '2026-12-01_10-00-00')).rejects.toThrow(/incomplète/i);
+      expect(await readFile(path.join(saveDir, 'slot1.sav'), 'utf8')).toBe('version-1');
+      await svc.restore(game, '2026-12-01_10-00-00', { allowIncomplete: true });
+      expect(await readFile(path.join(saveDir, 'partiel.sav'), 'utf8')).toBe('p');
+    });
+  });
 });

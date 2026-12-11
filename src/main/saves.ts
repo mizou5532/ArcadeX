@@ -243,6 +243,23 @@ interface BackupMetaFile {
   note?: string;
 }
 
+/** Lit meta.json ; null si absent ou illisible (copie incomplète). */
+async function readBackupMeta(dir: string): Promise<BackupMetaFile | null> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')) as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const meta = raw as BackupMetaFile;
+    return typeof meta.createdAt === 'string' ? meta : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Préfixe des dossiers de copie en cours d'écriture (jamais listés comme sauvegardes). */
+const TEMP_PREFIX = '.en-cours-';
+/** Un dossier temporaire plus vieux que ça vient d'une copie interrompue : on peut le retirer. */
+const STALE_TEMP_MS = 24 * 60 * 60 * 1000;
+
 export interface SaveBackupDeps {
   /** Dossier userData local (pour stocker save-paths.json). */
   userDataDir: string;
@@ -314,12 +331,7 @@ export class SaveBackupService {
       if (!SAFE_BACKUP_ID_RE.test(id)) continue;
       const dir = path.join(gameDir, id);
       if (!(await isDir(dir))) continue;
-      let meta: BackupMetaFile | null = null;
-      try {
-        meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')) as BackupMetaFile;
-      } catch {
-        meta = null;
-      }
+      const meta = await readBackupMeta(dir);
       const filesDir = path.join(dir, 'files');
       let sizeBytes = meta?.sizeBytes;
       let fileCount = meta?.fileCount;
@@ -340,9 +352,17 @@ export class SaveBackupService {
         fileCount,
         ...(meta?.sourcePath ? { sourcePath: meta.sourcePath } : {}),
         ...(meta?.note ? { note: meta.note } : {}),
+        // N° 11 : meta.json est écrit en dernier ; sans lui, la copie a été coupée en cours de route.
+        ...(meta ? {} : { incomplete: true }),
       });
     }
-    items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+    // Les copies complètes d'abord (la plus récente en tête), les incomplètes à la fin.
+    items.sort(
+      (a, b) =>
+        Number(Boolean(a.incomplete)) - Number(Boolean(b.incomplete)) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+        b.id.localeCompare(a.id),
+    );
     return items;
   }
 
@@ -371,6 +391,24 @@ export class SaveBackupService {
     };
   }
 
+  /** Retire les dossiers temporaires laissés par une copie interrompue il y a longtemps. */
+  private async removeStaleTemps(gameDir: string, now: Date): Promise<void> {
+    let names: string[];
+    try {
+      names = await readdir(gameDir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (!name.startsWith(TEMP_PREFIX)) continue;
+      const full = path.join(gameDir, name);
+      const st = await lstat(full).catch(() => null);
+      if (st && now.getTime() - st.mtime.getTime() > STALE_TEMP_MS) {
+        await rm(full, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+  }
+
   private async createBackupInternal(
     game: Pick<Game, 'id' | 'title'>,
     backupRoot: string,
@@ -381,26 +419,48 @@ export class SaveBackupService {
     await mkdir(gameDir, { recursive: true });
     const now = this.now();
     const baseId = formatBackupId(now);
+    await this.removeStaleTemps(gameDir, now);
+    // N° 11 : tout est écrit dans un dossier temporaire (ignoré par la liste), meta.json en dernier,
+    // puis renommé d'un coup : une copie coupée en plein milieu n'apparaît jamais comme complète.
+    // Le dossier temporaire est créé sans `recursive` : deux copies lancées la même seconde ne se marchent pas dessus.
     let id = baseId;
     let suffix = 1;
-    while (await isDir(path.join(gameDir, id))) {
+    let tempDir = '';
+    for (;;) {
+      if (!(await pathExists(path.join(gameDir, id)))) {
+        tempDir = path.join(gameDir, `${TEMP_PREFIX}${id}`);
+        try {
+          await mkdir(tempDir);
+          break;
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        }
+      }
       id = `${baseId}-${++suffix}`;
     }
     const targetDir = path.join(gameDir, id);
-    const filesDir = path.join(targetDir, 'files');
-    await copyTree(sourcePath, filesDir);
-    const stats = await dirStats(filesDir);
-    const meta: BackupMetaFile = {
-      id,
-      gameId: game.id,
-      gameTitle: game.title,
-      createdAt: now.toISOString(),
-      sourcePath,
-      sizeBytes: stats.sizeBytes,
-      fileCount: stats.fileCount,
-      ...(note ? { note } : {}),
-    };
-    await writeFile(path.join(targetDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    const filesDir = path.join(tempDir, 'files');
+    let meta: BackupMetaFile;
+    let stats: { sizeBytes: number; fileCount: number };
+    try {
+      await copyTree(sourcePath, filesDir);
+      stats = await dirStats(filesDir);
+      meta = {
+        id,
+        gameId: game.id,
+        gameTitle: game.title,
+        createdAt: now.toISOString(),
+        sourcePath,
+        sizeBytes: stats.sizeBytes,
+        fileCount: stats.fileCount,
+        ...(note ? { note } : {}),
+      };
+      await writeFile(path.join(tempDir, 'meta.json'), JSON.stringify(meta, null, 2));
+      await rename(tempDir, targetDir);
+    } catch (e) {
+      await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+      throw e;
+    }
     return {
       id,
       createdAt: meta.createdAt,
@@ -427,7 +487,11 @@ export class SaveBackupService {
     return this.getGameSaveInfo(game);
   }
 
-  async restore(game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>, backupId: string): Promise<GameSaveInfo> {
+  async restore(
+    game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>,
+    backupId: string,
+    options: { allowIncomplete?: boolean } = {},
+  ): Promise<GameSaveInfo> {
     if (!SAFE_BACKUP_ID_RE.test(backupId)) {
       throw new Error(t('Identifiant de sauvegarde invalide.'));
     }
@@ -440,13 +504,11 @@ export class SaveBackupService {
     if (!(await isDir(filesDir))) {
       throw new Error(t('Sauvegarde introuvable.'));
     }
-    let metaSourcePath: string | undefined;
-    try {
-      const meta = JSON.parse(await readFile(path.join(backupDir, 'meta.json'), 'utf8')) as BackupMetaFile;
-      if (typeof meta.sourcePath === 'string' && meta.sourcePath.trim()) metaSourcePath = meta.sourcePath.trim();
-    } catch {
-      /* meta facultatif */
+    const meta = await readBackupMeta(backupDir);
+    if (!meta && !options.allowIncomplete) {
+      throw new Error(t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.'));
     }
+    const metaSourcePath = typeof meta?.sourcePath === 'string' && meta.sourcePath.trim() ? meta.sourcePath.trim() : undefined;
     const destination = current.savePath ?? metaSourcePath;
     if (!destination) {
       throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));

@@ -433,10 +433,11 @@ export function registerIpc(
       const game = await service.game(str(id));
       return saves.backup(game);
     },
-    restoreGameSaves: async (id, backupId) => {
+    restoreGameSaves: async (id, backupId, options) => {
       if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
-      return saves.restore(game, str(backupId));
+      const allowIncomplete = Boolean(options && typeof options === 'object' && options.allowIncomplete === true);
+      return saves.restore(game, str(backupId), { allowIncomplete });
     },
     deleteGameSaveBackup: async (id, backupId) => {
       if (!saves) throw new Error(t('Non pris en charge'));
