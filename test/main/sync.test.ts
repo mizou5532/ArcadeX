@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { flattenUserData, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, unflattenUserData, type SyncFile } from '../../src/main/sync-merge';
+import { ancestorsAfter, descendsFrom, flattenUserData, MAX_ANCESTORS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, unflattenUserData, type SyncFile } from '../../src/main/sync-merge';
 import type { FriendAccount, LinkedFriend } from '@shared/types';
 import { SYNC_FILE, SyncService, type SyncDeps } from '../../src/main/sync-service';
 import type { PlaytimeHistory, UserData } from '../../src/main/storage';
@@ -98,9 +98,9 @@ describe('fichier de synchro', () => {
   });
 });
 
-function setup(opts: { folder?: string | null; remote?: string | null; local?: UserData; history?: PlaytimeHistory; exists?: boolean; demo?: boolean; damaged?: boolean } = {}) {
+function setup(opts: { folder?: string | null; remote?: string | null; local?: UserData; history?: PlaytimeHistory; exists?: boolean; demo?: boolean; damaged?: boolean; files?: Map<string, string>; device?: string } = {}) {
   let folder = opts.folder === undefined ? '/cloud' : opts.folder;
-  const files = new Map<string, string>();
+  const files = opts.files ?? new Map<string, string>();
   if (opts.remote !== undefined && opts.remote !== null && folder) files.set(path.join(folder, SYNC_FILE), opts.remote);
   let base: unknown = null;
   let localData = { userData: opts.local ?? ud(), history: opts.history ?? hist() };
@@ -130,7 +130,7 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
     writeBase: async (v) => {
       base = JSON.parse(JSON.stringify(v));
     },
-    device: 'PC-de-test',
+    device: opts.device ?? 'PC-de-test',
     now: () => t,
   };
   const service = new SyncService(deps);
@@ -398,5 +398,40 @@ describe('enregistrement local raté (n° 3 de l’audit)', () => {
     expect(s.base()).toBeNull();
     expect((await s.service.syncNow()).status).toBe('ok');
     s.service.stop();
+  });
+});
+
+describe('suppressions qui reviennent (n° 2 de l’audit)', () => {
+  it('keeps a favorite deleted on A deleted on B too, even when A synced twice while B was off', async () => {
+    const files = new Map<string, string>();
+    const a = setup({ files, device: 'A', local: ud({ favorites: ['steam:x', 'steam:y'] }) });
+    await a.service.syncNow();
+    const b = setup({ files, device: 'B', local: ud({ favorites: ['steam:x', 'steam:y'] }) });
+    await b.service.syncNow();
+    b.service.stop(); // B éteint
+    a.edit(ud({ favorites: ['steam:y'] })); // A supprime X…
+    await a.service.syncNow();
+    a.edit(ud({ favorites: ['steam:y', 'steam:z'] })); // …puis synchronise une 2e fois
+    await a.service.syncNow();
+    expect((JSON.parse(a.file()!) as { ancestors: string[] }).ancestors.length).toBeGreaterThanOrEqual(2);
+    await b.service.syncNow(); // B redémarre
+    expect(b.local().userData.favorites.sort()).toEqual(['steam:y', 'steam:z']);
+    expect(fileFavorites(b.file()!)).toEqual(['fav:steam:y', 'fav:steam:z']);
+    await a.service.syncNow();
+    expect(a.local().userData.favorites.sort()).toEqual(['steam:y', 'steam:z']);
+    a.service.stop();
+  });
+
+  it('keeps the list of earlier versions short and reads old files without it', () => {
+    const f = parseSyncFile({ v: 1, updatedAt: 'x', items: {}, history: EMPTY_HISTORY, rev: 'r3', parent: 'r2', ancestors: ['r2', 'r1', 7] }) as SyncFile;
+    expect(f.ancestors).toEqual(['r2', 'r1']);
+    expect(descendsFrom(f, 'r1')).toBe(true);
+    expect(descendsFrom(f, 'autre')).toBe(false);
+    expect(ancestorsAfter(f)).toEqual(['r3', 'r2', 'r1']);
+    const old = parseSyncFile({ v: 1, updatedAt: 'x', items: {}, history: EMPTY_HISTORY, rev: 'r3', parent: 'r2' }) as SyncFile;
+    expect(descendsFrom(old, 'r2')).toBe(true);
+    expect(ancestorsAfter(old)).toEqual(['r3', 'r2']);
+    const long = { ...f, ancestors: Array.from({ length: 400 }, (_, i) => `r${i}`) };
+    expect(ancestorsAfter(long)).toHaveLength(MAX_ANCESTORS);
   });
 });

@@ -220,6 +220,12 @@ export interface SyncFile {
   v: 1; updatedAt: string; device: string; items: SyncItems; history: PlaytimeHistory;
   /** Identifiant de cette version du fichier, et de celle dont elle est issue (détection des écritures croisées). */
   rev?: string; parent?: string | null;
+  /**
+   * Révisions précédentes du fichier (la plus récente d'abord, `parent` compris) : un ordinateur resté éteint pendant que
+   * l'autre a écrit plusieurs fois reconnaît ainsi sa dernière version synchronisée, et ne fait pas revenir ce qui a été
+   * supprimé entre-temps. Absent des fichiers écrits par les anciennes versions (on retombe alors sur `parent`).
+   */
+  ancestors?: string[];
   /** Types d'éléments récents (`LATE_KINDS`) que connaît la version qui a écrit le fichier. */
   kinds?: string[];
 }
@@ -237,6 +243,21 @@ export function remoteItemsFor(remote: SyncFile, base: SyncItems): SyncItems {
   return out;
 }
 
+/** Nombre de révisions précédentes gardées dans le fichier (environ 11 Ko). */
+export const MAX_ANCESTORS = 300;
+
+/** La version `rev` est-elle `remote` ou l'une de celles dont il descend ? */
+export function descendsFrom(remote: SyncFile, rev: string): boolean {
+  return remote.rev === rev || remote.parent === rev || (remote.ancestors ?? []).includes(rev);
+}
+
+/** Révisions précédentes à écrire dans un fichier qui remplace `remote`. */
+export function ancestorsAfter(remote: SyncFile | null): string[] {
+  if (!remote?.rev) return [];
+  const older = remote.ancestors ?? (remote.parent ? [remote.parent] : []);
+  return [...new Set([remote.rev, ...older])].slice(0, MAX_ANCESTORS);
+}
+
 export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
   if (typeof v !== 'object' || v === null) return null;
   const o = v as Record<string, unknown>;
@@ -250,6 +271,7 @@ export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
     items: o.items as SyncItems,
     ...(typeof o.rev === 'string' ? { rev: o.rev } : {}),
     ...(typeof o.parent === 'string' ? { parent: o.parent } : {}),
+    ...(Array.isArray(o.ancestors) ? { ancestors: o.ancestors.filter((r): r is string => typeof r === 'string').slice(0, MAX_ANCESTORS) } : {}),
     ...(Array.isArray(o.kinds) ? { kinds: o.kinds.filter((k): k is string => typeof k === 'string') } : {}),
     history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
   };

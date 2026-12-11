@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { SyncState } from '@shared/types';
 import type { PlaytimeHistory, UserData } from './storage';
 import { randomUUID } from 'node:crypto';
-import { flattenUserData, LATE_KINDS, massLoss, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
+import { ancestorsAfter, descendsFrom, flattenUserData, LATE_KINDS, massLoss, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, same, unflattenUserData, type SyncFile, type SyncItems } from './sync-merge';
 import { t } from '@shared/i18n';
 
 /**
@@ -177,9 +177,10 @@ export class SyncService extends EventEmitter {
       let history = local.history;
       let warning: string | undefined;
       if (remote) {
-        // La base ne vaut que si le fichier est celui qu'on a écrit/lu en dernier, ou en descend. Sinon
-        // (écritures croisées des deux machines avant que le cloud ne les échange) : union, rien n'est perdu.
-        const baseValid = !!base?.rev && (remote.rev === base.rev || remote.parent === base.rev);
+        // La base ne vaut que si le fichier est celui qu'on a écrit/lu en dernier, ou en descend (même après plusieurs
+        // écritures de l'autre ordinateur pendant que celui-ci était éteint). Sinon (écritures croisées des deux
+        // machines avant que le cloud ne les échange) : union, rien n'est perdu.
+        const baseValid = !!base?.rev && descendsFrom(remote, base.rev);
         const localWins = this.localModifiedAt > Date.parse(remote.updatedAt);
         const baseItems = baseValid ? base!.items : {};
         const remoteItems = remoteItemsFor(remote, baseItems);
@@ -211,7 +212,7 @@ export class SyncService extends EventEmitter {
       let rev = remote?.rev;
       if (!remote || !same(items, remote.items) || !same(shared, remote.history)) {
         rev = randomUUID();
-        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null, kinds: [...LATE_KINDS] };
+        const out: SyncFile = { v: 1, updatedAt: new Date(this.now()).toISOString(), device: this.deps.device, items, history: shared, rev, parent: remote?.rev ?? null, ancestors: ancestorsAfter(remote), kinds: [...LATE_KINDS] };
         await this.deps.writeFile(file, JSON.stringify(out));
       }
       await this.deps.writeBase({ folder, items, localModifiedAt: this.localModifiedAt, ...(rev ? { rev } : {}) });
