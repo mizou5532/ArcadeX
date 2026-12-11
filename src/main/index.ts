@@ -307,7 +307,7 @@ else app.whenReady().then(async () => {
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();
-  const settings = new SettingsService({ storage, library: service, steamPath });
+  const settings = new SettingsService({ storage, library: service, steamPath, legendaryLogout: () => epicUpdater.logout() });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({

@@ -143,6 +143,18 @@ describe('SettingsService', () => {
     expect((await storage.readSecrets()).epic).toBeUndefined();
   });
 
+  it('epicLogout ferme aussi la session de Legendary (#6), même si elle échoue', async () => {
+    const legendaryLogout = vi.fn(async () => undefined);
+    const { storage, settings } = setup({ legendaryLogout });
+    await storage.writeSecrets({ epic: session(1) });
+    expect((await settings.epicLogout()).epic).toEqual({ loggedIn: false });
+    expect(legendaryLogout).toHaveBeenCalledTimes(1);
+    const failing = setup({ legendaryLogout: async () => { throw new Error('boom'); } });
+    await failing.storage.writeSecrets({ epic: session(1) });
+    expect((await failing.settings.epicLogout()).epic).toEqual({ loggedIn: false });
+    expect((await failing.storage.readSecrets()).epic).toBeUndefined();
+  });
+
   it('saveIgdb stores the credentials and retries enrichment with them', async () => {
     const igdbFactory = vi.fn<LibraryDeps['igdbFactory']>(() => ({ findGame: async () => null }) as unknown as IgdbClient);
     const { storage, library, settings } = setup({}, { igdbFactory });
