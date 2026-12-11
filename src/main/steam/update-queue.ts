@@ -266,6 +266,8 @@ export class SteamUpdateQueue {
   private cefVerifying = new Set<string>();
   private cefThrottlingSuspended = false;
   private cefAllPaused = false;
+  /** Jeu pour lequel ArcadeX a mis Steam en pause globale (seul jeu actif) : sa reprise la défait. */
+  private globalPauseFor: string | null = null;
   private lastCefSnap: CefDownloadsSnapshot | null = null;
   /** Lectures CEF ratées d'affilée (sondage régulier). */
   private cefMisses = 0;
@@ -382,6 +384,7 @@ export class SteamUpdateQueue {
 
   /** Met en pause toutes les mises à jour (CEF : pause Steam réelle ; repli : pause la file). */
   async pauseAll(): Promise<void> {
+    this.globalPauseFor = null;
     this.pause();
     if (this.cefConnected && this.deps.cef) {
       const ok = await this.deps.cef.setAllPaused(true).catch(() => false);
@@ -394,6 +397,7 @@ export class SteamUpdateQueue {
 
   /** Reprend toutes les mises à jour en pause. */
   async resumeAll(): Promise<void> {
+    this.globalPauseFor = null;
     this.pausedApps.clear();
     this.cefPausedByUser.clear();
     this.failed.clear();
@@ -427,7 +431,8 @@ export class SteamUpdateQueue {
       const onlyActive = activeId === appId && queuedOthers.length === 0;
       const ok = await this.deps.cef.pauseApp(appId, onlyActive).catch(() => false);
       if (ok) {
-        if (!onlyActive) this.cefPausedByUser.add(appId);
+        if (onlyActive) this.globalPauseFor = appId;
+        else this.cefPausedByUser.add(appId);
         await this.syncCefNow();
         return;
       }
@@ -471,8 +476,11 @@ export class SteamUpdateQueue {
         Boolean(snapItem?.paused) ||
         (typeof snapItem?.queue_index === 'number' && snapItem.queue_index >= 0);
       if (isInCefQueue) {
-        const ok = await this.deps.cef.resumeApp(appId).catch(() => false);
+        // Ne relance que ce jeu : la pause globale n'est défaite que si ArcadeX l'a faite pour lui.
+        const reenableAll = this.globalPauseFor === appId;
+        const ok = await this.deps.cef.resumeApp(appId, reenableAll).catch(() => false);
         if (ok) {
+          if (reenableAll) this.globalPauseFor = null;
           await this.syncCefNow();
           return;
         }
@@ -508,9 +516,11 @@ export class SteamUpdateQueue {
     this.gaveUp.delete(appId);
 
     if (this.cefConnected && this.deps.cef) {
+      if (this.globalPauseFor === appId) {
+        if (await this.deps.cef.resumeApp(appId, true).catch(() => false)) this.globalPauseFor = null;
+      }
       const ok = await this.deps.cef.prioritizeApp(appId).catch(() => false);
       if (ok) {
-        this.cefAllPaused = false;
         this.paused = false;
         await this.syncCefNow();
         return;

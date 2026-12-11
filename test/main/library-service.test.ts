@@ -1389,7 +1389,7 @@ describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', (
     await service.pauseUpdate('steam:1');
     expect(cef.pauseApp).toHaveBeenCalledWith('1', false);
     await service.resumeUpdate('steam:1');
-    expect(cef.resumeApp).toHaveBeenCalledWith('1');
+    expect(cef.resumeApp).toHaveBeenCalledWith('1', false);
     await service.prioritizeUpdate('steam:2');
     expect(cef.prioritizeApp).toHaveBeenCalledWith('2');
     await service.moveUpdateInQueue('steam:2', 'up');

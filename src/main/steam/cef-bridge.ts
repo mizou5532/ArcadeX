@@ -106,7 +106,8 @@ export interface SteamCefBridgeLike {
   /** Expédie une mise en file vers Steam. `true` = appel livré, JAMAIS preuve de mise en file. */
   dispatchQueueUpdate(appId: string): Promise<boolean>;
   pauseApp(appId: string, onlyActive?: boolean): Promise<boolean>;
-  resumeApp(appId: string): Promise<boolean>;
+  /** `reenableAll` : défait aussi une pause globale qu'ArcadeX a faite pour ce seul jeu. */
+  resumeApp(appId: string, reenableAll?: boolean): Promise<boolean>;
   /** Expédie une priorisation (`SetQueueIndex(id, 0)`). `true` = appel livré, JAMAIS preuve de démarrage. */
   prioritizeApp(appId: string): Promise<boolean>;
   moveUp(appId: string): Promise<boolean>;
@@ -499,7 +500,8 @@ export class SteamCefBridge implements SteamCefBridgeLike {
   }
 
   /**
-   * Expédie une demande de démarrage vers Steam (`EnableAllDownloads(true)` + `QueueAppUpdate` + `ResumeAppUpdate`).
+   * Expédie une demande de démarrage vers Steam (`QueueAppUpdate` + `ResumeAppUpdate`), pour ce seul jeu :
+   * jamais de réactivation globale, qui relancerait aussi tout ce que l'utilisateur a mis en pause.
    * Retourne `true` uniquement si l'appel JS a été livré sans exception — JAMAIS comme preuve que Steam a démarré.
    */
   async dispatchStartUpdate(appId: string): Promise<boolean> {
@@ -507,7 +509,6 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { await dl.QueueAppUpdate(${id}); acted = true; }
       if (typeof dl.ResumeAppUpdate === 'function') { try { await dl.ResumeAppUpdate(${id}); acted = true; } catch {} }
@@ -559,12 +560,19 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     })()`);
   }
 
-  async resumeApp(appId: string): Promise<boolean> {
+  /**
+   * Reprend ce seul jeu. `reenableAll` (seulement quand ArcadeX a mis Steam en pause globale pour ce
+   * jeu-là) réactive aussi les téléchargements ; sinon les autres pauses de l'utilisateur sont gardées.
+   */
+  async resumeApp(appId: string, reenableAll = false): Promise<boolean> {
     const id = parseAppId(appId);
+    const reenable = reenableAll
+      ? "if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }"
+      : '';
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
+      ${reenable}
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { try { await dl.QueueAppUpdate(${id}); acted = true; } catch {} }
       if (typeof dl.ResumeAppUpdate === 'function') { try { await dl.ResumeAppUpdate(${id}); acted = true; } catch {} }
@@ -578,7 +586,6 @@ export class SteamCefBridge implements SteamCefBridgeLike {
     return this.runAction(`(async () => {
       const dl = window.SteamClient && window.SteamClient.Downloads;
       if (!dl) return false;
-      if (typeof dl.EnableAllDownloads === 'function') { try { await dl.EnableAllDownloads(true); } catch {} }
       let acted = false;
       if (typeof dl.QueueAppUpdate === 'function') { try { await dl.QueueAppUpdate(${id}); acted = true; } catch {} }
       if (typeof dl.SetQueueIndex === 'function') { await dl.SetQueueIndex(${id}, 0); acted = true; }

@@ -236,6 +236,27 @@ describe('SteamCefBridge — surnoms des amis', () => {
     return bridge;
   };
 
+  it('ne réactive jamais TOUS les téléchargements Steam pour lancer, reprendre ou prioriser un seul jeu (#7)', async () => {
+    const expressions: string[] = [];
+    const bridge = await bridgeWith((expr) => {
+      expressions.push(expr);
+      return true;
+    });
+    expect(await bridge.dispatchStartUpdate('960090')).toBe(true);
+    expect(await bridge.resumeApp('960090')).toBe(true);
+    expect(await bridge.prioritizeApp('2767030')).toBe(true);
+    expect(expressions.length).toBe(3);
+    expect(expressions.some((e) => e.includes('EnableAllDownloads(true)'))).toBe(false);
+    expect(expressions.some((e) => e.includes('ResumeAppUpdate(960090)'))).toBe(true);
+
+    // Seuls « Reprendre tout » et la reprise d'une pause globale faite par ArcadeX pour ce jeu les réactivent.
+    expressions.length = 0;
+    expect(await bridge.resumeApp('960090', true)).toBe(true);
+    expect(await bridge.setAllPaused(false)).toBe(true);
+    expect(expressions.filter((e) => e.includes('EnableAllDownloads(true)'))).toHaveLength(2);
+    bridge.dispose();
+  });
+
   it("n'ouvre jamais de connexion vers Steam pour lire les surnoms (rien si le pont n'est pas déjà connecté)", async () => {
     const fetchJson = vi.fn(async () => [{ title: 'SharedJSContext', webSocketDebuggerUrl: 'ws://127.0.0.1:8080/devtools/page/shared' }]);
     const createWebSocket = vi.fn(() => new FakeSocket(() => []));

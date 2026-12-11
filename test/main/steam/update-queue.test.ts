@@ -793,6 +793,45 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(sFlaky.last('440')).toMatchObject({ status: 'available', verifyNeeded: true, error: "Steam n'a pas démarré la mise à jour" });
   });
 
+  it('#7 — reprendre ou prioriser un jeu ne relance que lui ; la pause globale faite par ArcadeX pour ce jeu seul est défaite à sa reprise', async () => {
+    const cef = mockCef({
+      overview: { update_appid: 440, update_state: 'Downloading', paused: false },
+      items: [{ appid: 440, active: true, deferred_time: 0, queue_index: 0, total_bytes: 100 }],
+      methods: ['EnableAllDownloads'],
+    });
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+
+    // 440 est le seul actif : ArcadeX le met en pause via une pause globale de Steam…
+    await s.q.pauseGame('440');
+    expect(cef.pauseApp).toHaveBeenCalledWith('440', true);
+    cef.setSnap({
+      overview: { update_appid: 440, paused: true },
+      items: [{ appid: 440, active: true, paused: true, deferred_time: 0, queue_index: 0, total_bytes: 100 }],
+      methods: ['EnableAllDownloads'],
+    });
+    await s.q.tick();
+    // … donc sa reprise défait cette pause-là.
+    await s.q.resumeGame('440');
+    expect(cef.resumeApp).toHaveBeenLastCalledWith('440', true);
+
+    // Un autre jeu repris ou priorisé : jamais de réactivation globale.
+    cef.setSnap({
+      overview: { update_appid: 440, paused: false },
+      items: [
+        { appid: 440, active: true, deferred_time: 0, queue_index: 0, total_bytes: 100 },
+        { appid: 730, active: false, paused: true, deferred_time: 0, queue_index: 1, total_bytes: 100 },
+      ],
+      methods: ['EnableAllDownloads'],
+    });
+    await s.q.tick();
+    await s.q.resumeGame('730');
+    expect(cef.resumeApp).toHaveBeenLastCalledWith('730', false);
+    await s.q.resumeGame('440');
+    expect(cef.resumeApp).toHaveBeenLastCalledWith('440', false);
+    expect(cef.setAllPaused).not.toHaveBeenCalled();
+  });
+
   it('verifyCefProgress interdit toute confirmation tant que deferred_time > 0 et queue_index = -1 (ou pause)', () => {
     expect(
       verifyCefProgress('440', {
