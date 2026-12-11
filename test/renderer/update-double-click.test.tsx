@@ -34,7 +34,7 @@ describe('double clic sur « Mettre à jour » (#8)', () => {
     fireEvent.click(btn);
     fireEvent.click(btn);
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(await screen.findByRole('button', { name: 'Vérification…' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'En attente de Steam' })).toBeDisabled();
 
     // « Tout mettre à jour » pendant ce temps : le jeu déjà demandé n'est pas renvoyé, et un 2e clic ne relance rien.
     const all = screen.getByRole('button', { name: 'Tout mettre à jour (2)' });

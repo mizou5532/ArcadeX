@@ -166,6 +166,7 @@ export function verifyCefProgress(
   appId: string,
   snap: CefDownloadsSnapshot,
   baselineBytes?: number,
+  completedBefore = true,
 ): 'started' | 'queued-verified' | null {
   const idNum = Number(appId);
   if (!Number.isSafeInteger(idNum) || idNum <= 0) return null;
@@ -175,7 +176,9 @@ export function verifyCefProgress(
   const itemPaused = Boolean(item?.paused);
   if (globalPaused || itemPaused) return null;
 
-  if (item?.completed) return 'started';
+  // Une entrée « terminée » d'une mise à jour précédente ne prouve rien (#9) : seule une fin observée
+  // après la demande (`completedBefore` faux) compte, sinon seul un téléchargement actif est « lancé ».
+  if (item?.completed) return completedBefore ? null : 'started';
 
   const isActiveByOverview = Boolean(ov?.update_appid && Number(ov.update_appid) === idNum);
   const isActive = Boolean(item?.active) || isActiveByOverview;
@@ -746,6 +749,8 @@ export class SteamUpdateQueue {
 
     const prevItem = this.lastCefSnap?.items.find((it) => String(it.appid) === id);
     const baselineBytes = prevItem?.downloaded_bytes ?? 0;
+    // Sans état connu avant la demande, une entrée « terminée » est supposée ancienne.
+    const completedBefore = !this.lastCefSnap || Boolean(prevItem?.completed);
     const initialScheduledAt = prevItem?.deferred_time && prevItem.deferred_time > 0
       ? new Date(prevItem.deferred_time * 1000).toISOString()
       : undefined;
@@ -781,7 +786,7 @@ export class SteamUpdateQueue {
           if (!snap) return { kind: 'cef-lost' };
         }
         lastSnap = snap;
-        const verified = verifyCefProgress(id, snap, baselineBytes);
+        const verified = verifyCefProgress(id, snap, baselineBytes, completedBefore);
         if (verified) return { kind: verified, snap };
       }
       return { kind: 'unconfirmed' };

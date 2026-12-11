@@ -300,4 +300,35 @@ describe('mises à jour (n° 67, 68)', () => {
       off();
     }
   });
+
+  it('#9 — compte à part les mises à jour lancées et celles en file d’attente (jamais « lancées » pour une file)', async () => {
+    const user = userEvent.setup();
+    const { onToast } = await import('../../src/renderer/toast');
+    const toasts: string[] = [];
+    const off = onToast((m) => toasts.push(m));
+    try {
+      vi.spyOn(api, 'update')
+        .mockResolvedValueOnce({ gameId: 'steam:2', status: 'started', tier: 1 })
+        .mockResolvedValueOnce({ gameId: 'steam:3', status: 'queued-verified', tier: 1 });
+      const r = render(<UpdatesPanel onClose={() => undefined} games={[g('steam:2', { status: 'available' }), g('steam:3', { status: 'available' })]} />);
+      await user.click(screen.getByRole('button', { name: 'Tout mettre à jour (2)' }));
+      expect(toasts.at(-1)).toBe('1 lancée, 1 en file d’attente');
+      r.unmount();
+
+      toasts.length = 0;
+      vi.spyOn(api, 'update').mockResolvedValue({ gameId: 'steam:2', status: 'queued-verified', tier: 1 });
+      render(<UpdatesPanel onClose={() => undefined} games={[g('steam:2', { status: 'available' }), g('steam:3', { status: 'available' })]} />);
+      await user.click(screen.getByRole('button', { name: 'Tout mettre à jour (2)' }));
+      expect(toasts.at(-1)).toBe('2 mises à jour en file d’attente');
+      expect(toasts.some((m) => /lancées?/.test(m))).toBe(false);
+    } finally {
+      off();
+    }
+  });
+
+  it('C6 — tant que Steam n’a pas confirmé, affiche « En attente de Steam » et non « Vérification »', () => {
+    render(<UpdatesPanel onClose={() => undefined} games={[g('steam:2', { status: 'queued', phase: 'starting', queuePosition: 0 })]} />);
+    expect(screen.getByText('En attente de Steam')).toBeInTheDocument();
+    expect(screen.queryByText(/Vérification/)).toBeNull();
+  });
 });

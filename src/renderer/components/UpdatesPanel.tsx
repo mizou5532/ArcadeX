@@ -237,7 +237,8 @@ export function UpdatesPanel({
     updatingAllRef.current = true;
     setUpdatingAll(true);
     try {
-      let confirmed = 0;
+      let started = 0;
+      let queued = 0;
       let refused = 0;
       let pending = 0;
       let firstRefusalError: string | undefined;
@@ -252,8 +253,11 @@ export function UpdatesPanel({
         }
         if (!res) {
           pending++;
-        } else if (res.status === 'started' || res.status === 'queued-verified') {
-          confirmed++;
+        } else if (res.status === 'started') {
+          started++;
+        } else if (res.status === 'queued-verified') {
+          // #9 : en file chez Steam, pas encore lancée.
+          queued++;
         } else if (res.status === 'fallback-started' || res.status === 'cef-lost') {
           pending++;
         } else {
@@ -261,7 +265,20 @@ export function UpdatesPanel({
           if (!firstRefusalError && res.error) firstRefusalError = res.error;
         }
       }
-      if (confirmed > 0 && refused === 0 && pending === 0) {
+      const confirmed = started;
+      if (queued > 0) {
+        if (started === 0 && refused === 0 && pending === 0) {
+          toast(queued === 1 ? t('1 mise à jour en file d’attente') : t('{queued} mises à jour en file d’attente', { queued }));
+        } else {
+          const parts = [
+            started === 1 ? t('{n} lancée', { n: started }) : started > 1 ? t('{n} lancées', { n: started }) : '',
+            t('{n} en file d’attente', { n: queued }),
+            pending > 0 ? t('{n} en attente de confirmation Steam', { n: pending }) : '',
+            refused === 1 ? t('{n} gardée en planification par Steam', { n: refused }) : refused > 1 ? t('{n} gardées en planification par Steam', { n: refused }) : '',
+          ];
+          toast(parts.filter(Boolean).join(', '));
+        }
+      } else if (confirmed > 0 && refused === 0 && pending === 0) {
         toast(
           confirmed === 1
             ? t("1 mise à jour lancée : la progression s'affiche ici")
@@ -486,16 +503,17 @@ export function UpdatesPanel({
                     ? t('{bytesDone} téléchargés', { bytesDone: formatBytes(u.bytesDone!) })
                     : '';
                 const queueIdx = queuedGames.findIndex((x) => x.id === g.id);
+                // C6 : tant que Steam n'a rien confirmé, on attend Steam (pas de « Vérification » qui n'a pas lieu).
                 const statusText =
-                  status === 'downloading'
+                  phase === 'starting' && status !== 'paused'
+                    ? t('En attente de Steam')
+                    : status === 'downloading'
                     ? `${phase ? `${PHASE_LABEL[phase]} · ` : ''}${hasBytes && phase !== 'starting' ? `${pct} %` : ''}`.replace(/ · $/, '') || t('En cours')
                     : status === 'paused'
                       ? hasBytes
                         ? t('En pause · {pct} %', { pct })
                         : t('En pause')
-                      : phase === 'starting'
-                        ? t('Vérification…')
-                        : u.queuePosition !== undefined && u.queuePosition > 0
+                      : u.queuePosition !== undefined && u.queuePosition > 0
                           ? t('En file · #{queuePosition}', { queuePosition: u.queuePosition })
                           : t("En file d'attente");
                 const stagePct =
@@ -805,7 +823,7 @@ export function UpdatesPanel({
                           onClick={() => void updateOne(g.id)}
                           className="h-9 shrink-0 cursor-pointer rounded-full bg-accent px-3.5 text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03] disabled:opacity-60"
                         >
-                          {updatingIds.has(g.id) ? t('Vérification…') : btnLabel}
+                          {updatingIds.has(g.id) ? t('En attente de Steam') : btnLabel}
                         </button>
                       </div>
                     </div>

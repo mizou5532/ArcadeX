@@ -832,6 +832,35 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(cef.setAllPaused).not.toHaveBeenCalled();
   });
 
+  it('#9 — une ancienne entrée « terminée » ou une entrée en file ne compte jamais comme lancée', async () => {
+    // Entrée terminée d'une mise à jour précédente : pas une preuve de démarrage.
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false },
+        items: [{ appid: 440, completed: true, active: false, queue_index: -1 }],
+        methods: [],
+      }),
+    ).toBeNull();
+    // En file derrière un autre jeu : « en file d'attente », pas « lancée ».
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false, update_appid: 730, update_network_bytes_per_second: 5_000 },
+        items: [
+          { appid: 730, active: true, queue_index: 0 },
+          { appid: 440, active: false, deferred_time: 0, queue_index: 1 },
+        ],
+        methods: [],
+      }),
+    ).toBe('queued-verified');
+
+    const cef = mockCef({ overview: { paused: false }, items: [{ appid: 440, completed: true, queue_index: -1 }], methods: ['QueueAppUpdate'] });
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+    const [res] = await s.q.enqueue(['440']);
+    expect(res.status).not.toBe('started');
+    expect(s.states.filter(([id]) => id === '440').some(([, st]) => st?.status === 'downloading')).toBe(false);
+  });
+
   it('verifyCefProgress interdit toute confirmation tant que deferred_time > 0 et queue_index = -1 (ou pause)', () => {
     expect(
       verifyCefProgress('440', {
