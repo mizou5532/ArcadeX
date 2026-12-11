@@ -1872,5 +1872,7 @@ export const en = {
   "Connecte ton compte Microsoft : tous tes jeux Xbox, tes heures, ton Gamerscore et tes amis.": "Connect your Microsoft account: all your Xbox games, your hours, your Gamerscore and your friends.",
   "Connecté en tant que {gamertag}": "Signed in as {gamertag}",
   "Compte Xbox": "Xbox account",
+  // src/renderer/toast.ts
+  "Ce jeu a été joué sur console : il ne se lance pas sur ce PC.": "This game was played on console: it can’t be launched on this PC.",
   "Tes heures, tes jeux et ce que font tes amis. Rien n’est publié : ArcadeX lit seulement.": "Your hours, your games and what your friends are up to. Nothing is posted: ArcadeX only reads.",
 } satisfies Record<string, string>;
