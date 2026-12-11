@@ -29,10 +29,14 @@ describe('textes non traduits', () => {
     const keys = Object.keys(en).filter((k) => k.length >= 3 && !SAME.has(k) && /\p{L}/u.test(k));
     const found: string[] = [];
     for (const f of ROOTS.flatMap(files)) {
-      const lines = readFileSync(f, 'utf8').split('\n');
+      const text = readFileSync(f, 'utf8');
+      // On ne cherche ligne par ligne que les textes présents dans le fichier (sinon le test est lent sous Windows).
+      const inFile = keys.filter((k) => text.includes(k));
+      if (!inFile.length) continue;
+      const lines = text.split('\n');
       lines.forEach((line, i) => {
         if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-        for (const k of keys) {
+        for (const k of inFile) {
           if (!line.includes(k)) continue;
           const re = new RegExp(`(['"\`])${esc(k)}\\1|>\\s*${esc(k)}\\s*<`, 'g');
           for (const m of line.matchAll(re)) {
@@ -45,5 +49,6 @@ describe('textes non traduits', () => {
       });
     }
     expect(found).toEqual([]);
-  });
+    // Ce test lit tout le code source : on lui laisse plus que les 5 s par défaut sur les machines lentes.
+  }, 30_000);
 });
