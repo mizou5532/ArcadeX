@@ -6,16 +6,56 @@ const electron = vi.hoisted(() => ({
   openExternal: vi.fn(async () => undefined),
   showOpenDialog: vi.fn(async (): Promise<{ canceled: boolean; filePaths: string[] }> => ({ canceled: true, filePaths: [] })),
   readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
+  openPath: vi.fn(async (_p: string) => ''),
+  showItemInFolder: vi.fn((_p: string) => undefined),
 }));
 
+/** Fausse fenêtre de connexion Epic : on la fait « naviguer » à la main (#15). */
+const loginWindow = vi.hoisted(() => {
+  type Fn = (...a: unknown[]) => void;
+  const state = { last: null as null | FakeWin };
+  class FakeWin {
+    static fromWebContents = () => null;
+    url = '';
+    body = '';
+    closed = false;
+    private readonly own = new Map<string, Fn[]>();
+    private readonly wc = new Map<string, Fn[]>();
+    webContents = {
+      getURL: () => this.url,
+      on: (ev: string, fn: Fn) => void this.wc.set(ev, [...(this.wc.get(ev) ?? []), fn]),
+      executeJavaScript: async () => this.body,
+    };
+    constructor() { state.last = this; }
+    on(ev: string, fn: Fn) { this.own.set(ev, [...(this.own.get(ev) ?? []), fn]); }
+    isDestroyed() { return this.closed; }
+    close() { if (this.closed) return; this.closed = true; for (const f of this.own.get('closed') ?? []) f(); }
+    async loadURL(u: string) { this.url = u; }
+    /** Navigation demandée : renvoie true si la fenêtre l'a bloquée. */
+    navigate(url: string, event = 'will-navigate') {
+      let prevented = false;
+      const e = { url, preventDefault: () => { prevented = true; } };
+      for (const f of this.wc.get(event) ?? []) f(e, url);
+      return prevented;
+    }
+    async finishLoad(url: string, body: string) {
+      this.url = url;
+      this.body = body;
+      for (const f of this.wc.get('did-finish-load') ?? []) f();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  return { FakeWin, state };
+});
+
 vi.mock('electron', () => ({
-  BrowserWindow: { fromWebContents: () => null },
+  BrowserWindow: loginWindow.FakeWin,
   ipcMain: {
     handle: (channel: string, fn: (e: unknown, ...args: unknown[]) => Promise<unknown>) => electron.handlers.set(channel, fn),
     on: () => undefined,
   },
   dialog: { showOpenDialog: electron.showOpenDialog },
-  shell: { openExternal: electron.openExternal, openPath: async () => '', readShortcutLink: electron.readShortcutLink },
+  shell: { openExternal: electron.openExternal, openPath: electron.openPath, showItemInFolder: electron.showItemInFolder, readShortcutLink: electron.readShortcutLink },
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
@@ -337,3 +377,72 @@ describe('registerIpc — validation catégorie diagnostic (m-7)', () => {
     expect(await call('startDiagnosticRecording', 123)).toMatchObject({ category: 'other' });
   });
 });
+
+describe('connexion Epic dans sa fenêtre (#15)', () => {
+  it("ignore un code présenté par un autre site et ne quitte pas le https", async () => {
+    const epicLoginWithCode = vi.fn(async (_code: string) => ({}));
+    registerIpc(fakeService(false), { epicLoginWithCode } as unknown as Settings, noUpdates(), () => null);
+    const pending = call('epicLogin');
+    const win = loginWindow.state.last!;
+    expect(win.navigate('http://www.epicgames.com/id/login')).toBe(true);
+    expect(win.navigate('file:///C:/Windows/', 'will-redirect')).toBe(true);
+    expect(win.navigate('https://www.epicgames.com/id/login')).toBe(false);
+    const fake = '{"redirectUrl":"x","authorizationCode":"0123456789abcdef0123456789abcdef"}';
+    await win.finishLoad('https://evil.example/id/api/redirect', fake);
+    await win.finishLoad('https://epicgames.com.evil.example/id/api/redirect', fake);
+    expect(epicLoginWithCode).not.toHaveBeenCalled();
+    expect(win.closed).toBe(false);
+    await win.finishLoad('https://www.epicgames.com/id/api/redirect?clientId=x', fake);
+    await pending;
+    expect(epicLoginWithCode).toHaveBeenCalledWith('0123456789abcdef0123456789abcdef');
+    expect(win.closed).toBe(true);
+  });
+});
+
+describe('openExternalUrl', () => {
+  it("n'ouvre que les liens autorisés, vérifiés par l'hôte exact", async () => {
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);
+    await call('openExternalUrl', 'https://store.steampowered.com/app/367520');
+    expect(electron.openExternal).toHaveBeenCalledWith('https://store.steampowered.com/app/367520');
+    for (const u of ['https://localhost:47990@evil.example/', 'https://github.com/LizardByte/Sunshine.evil/', 'https://a:b@steamcommunity.com/']) {
+      await expect(call('openExternalUrl', u)).rejects.toThrow();
+    }
+    expect(electron.openExternal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('« Ouvrir le dossier » (carte 22)', () => {
+  const manualGame = (installPath: string): Game => ({ ...steamGame, id: 'manual:0123456789ab', platform: 'manual' as Game['platform'], platformId: '0123456789ab', title: 'Celeste', installPath });
+  const register = (game: Game, platform: NodeJS.Platform) => {
+    const snap: LibrarySnapshot = { games: [game], refreshedAt: null, refreshing: false, errors: [], steamRunning: true, demo: false };
+    const service = { game: async () => game, snapshot: async () => snap, on: () => undefined } as unknown as Service;
+    const stores = { run: vi.fn(async () => undefined), manual: { add: vi.fn(), remove: vi.fn() }, platform } as unknown as Parameters<typeof registerIpc>[13];
+    registerIpc(service, {} as Settings, noUpdates(), () => null, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, stores);
+  };
+  beforeEach(() => {
+    electron.openPath.mockClear();
+    electron.showItemInFolder.mockClear();
+  });
+
+  it("sur Mac, montre l'appli (.app) dans le Finder au lieu de la lancer", async () => {
+    register(manualGame('/Applications/Celeste.app'), 'darwin');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.showItemInFolder).toHaveBeenCalledWith('/Applications/Celeste.app');
+    expect(electron.openPath).not.toHaveBeenCalled();
+  });
+
+  it('sur Mac, un vrai dossier de jeu s’ouvre toujours normalement', async () => {
+    register(manualGame('/Users/moi/Jeux/Celeste'), 'darwin');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.openPath).toHaveBeenCalledWith('/Users/moi/Jeux/Celeste');
+    expect(electron.showItemInFolder).not.toHaveBeenCalled();
+  });
+
+  it('sous Windows, rien ne change : le dossier s’ouvre', async () => {
+    register(manualGame('D:\\Jeux\\Celeste'), 'win32');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.openPath).toHaveBeenCalledWith('D:\\Jeux\\Celeste');
+    expect(electron.showItemInFolder).not.toHaveBeenCalled();
+  });
+});
+

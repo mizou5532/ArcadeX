@@ -1,5 +1,5 @@
 import { spawn as nodeSpawn } from 'node:child_process';
-import { access, copyFile, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, copyFile, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 /** Legendary ne sert que sous Windows : chemins Windows partout (tests compris, même lancés sur Mac). */
 const winPath = path.win32;
@@ -150,6 +150,8 @@ export interface LegendaryDeps {
   /** Dossier des fiches du lanceur Epic (défaut : ProgramData). */
   eglManifestsDir?: string;
   fs?: FsLike;
+  /** Suppression d'un fichier (tests : faux disque). */
+  unlink?: (file: string) => Promise<void>;
 }
 
 const fileExists = (f: string) => access(f).then(() => true, () => false);
@@ -253,6 +255,17 @@ export class LegendaryUpdater {
     // Le lanceur Epic doit voir la nouvelle version (sinon il croirait le jeu encore à mettre à jour).
     const done = (await this.readInstalled())[appName];
     if (done?.version) await exportToEgl(appName, done.version, egl, this.deps.configDir, this.deps.fs).catch(() => undefined);
+  }
+
+  /**
+   * #6 : déconnexion Epic. Legendary garde sa propre session (`user.json`, jeton de rafraîchissement
+   * en clair) : on lui demande de se déconnecter (`auth --delete`, fenêtre cachée) s'il est là, puis on
+   * efface `user.json` dans tous les cas (Legendary absent, en échec ou fichier déjà parti).
+   */
+  async logout(): Promise<void> {
+    if (this.deps.exePath) await this.run(['auth', '--delete']).catch(() => undefined);
+    await (this.deps.unlink ?? unlink)(winPath.join(this.deps.configDir, 'user.json')).catch(() => undefined);
+    this.synced = false; // un autre compte peut se connecter ensuite : sa liste de jeux sera relue
   }
 
   private readonly cancelled = new Set<string>();

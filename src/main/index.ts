@@ -15,7 +15,7 @@ import { enrichGame } from './enrich';
 import { loadEpicGames } from './epic/provider';
 import { LocalScreenshotRegistry, readLocalEpicScreenshots } from './epic/screenshots';
 import { IgdbClient } from './igdb/client';
-import { ImageCache } from './image-cache';
+import { ImageCache, manualRedirectFetch } from './image-cache';
 import { registerIpc } from './ipc';
 import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
@@ -74,7 +74,7 @@ function registerImageProtocol(
   customArt: CustomArtFiles,
   localShots: LocalScreenshotRegistry,
 ): void {
-  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: (url, init) => net.fetch(url, init) });
+  const cache = new ImageCache({ dir: join(app.getPath('userData'), 'cache', 'images'), fetch: manualRedirectFetch((opts) => net.request(opts)) });
   void cache.prune();
   protocol.handle(IMAGE_SCHEME, async (request) => {
     const u = new URL(request.url);
@@ -307,7 +307,7 @@ else app.whenReady().then(async () => {
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();
-  const settings = new SettingsService({ storage, library: service, steamPath });
+  const settings = new SettingsService({ storage, library: service, steamPath, legendaryLogout: () => epicUpdater.logout() });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({

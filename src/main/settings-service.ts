@@ -15,6 +15,8 @@ export interface SettingsDeps {
   detectSteamId?: (steamPath: string) => Promise<string | null>;
   resolveSteamId?: typeof resolveSteamId;
   exchangeAuthCode?: typeof exchangeAuthCode;
+  /** #6 : ferme aussi la session de Legendary (outil des mises à jour Epic) à la déconnexion. */
+  legendaryLogout?: () => Promise<void>;
 }
 
 /**
@@ -129,6 +131,8 @@ export class SettingsService {
 
   async epicLogout(): Promise<SettingsView> {
     await this.deps.library.updateSecrets(({ epic: _e, epicExpired: _x, ...s }) => s);
+    // Legendary a sa propre session sur le disque : sans ça, la déconnexion n'en serait pas une.
+    await this.deps.legendaryLogout?.().catch(() => undefined);
     this.deps.library.refreshSoon();
     return this.getSettings();
   }

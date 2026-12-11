@@ -5,6 +5,7 @@ import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { isStorePlatform } from '@shared/platforms';
 import { EPIC_LOGIN_URL } from './epic/constants';
+import { isAllowedExternalLink, isEpicLoginNavigation, isEpicRedirectUrl } from './navigation';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
@@ -77,13 +78,8 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
     let done = false;
     const check = async (): Promise<void> => {
       if (done || win.isDestroyed()) return;
-      let path: string;
-      try {
-        path = new URL(win.webContents.getURL()).pathname;
-      } catch {
-        return;
-      }
-      if (!path.startsWith('/id/api/redirect')) return;
+      // #15 : le code n'est lu que sur la page de redirection d'Epic (hôte vérifié, pas seulement le chemin).
+      if (!isEpicRedirectUrl(win.webContents.getURL())) return;
       try {
         const text: unknown = await win.webContents.executeJavaScript('document.body ? document.body.innerText : ""');
         const code = typeof text === 'string' ? extractAuthCode(text) : null;
@@ -95,6 +91,12 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
         /* page navigated away meanwhile */
       }
     };
+    // #15 : la fenêtre ne quitte jamais le https (ni fichier local, ni lien vers une autre appli).
+    const guard = (e: { url: string; preventDefault(): void }) => {
+      if (!isEpicLoginNavigation(e.url)) e.preventDefault();
+    };
+    win.webContents.on('will-navigate', guard);
+    win.webContents.on('will-redirect', guard);
     win.webContents.on('did-finish-load', () => void check());
     win.on('closed', () => {
       if (!done) reject(new Error(t('Connexion annulée')));
@@ -174,18 +176,7 @@ export function registerIpc(
     setWishlistSettings: (patch) => (wishlist ? wishlist.setSettings(patch as Partial<WishlistSettings>) : Promise.resolve(emptyWishlist)),
     openExternalUrl: async (raw) => {
       const u = str(raw);
-      if (
-        !u.startsWith('https://store.epicgames.com/') &&
-        !u.startsWith('https://store.steampowered.com/') &&
-        !u.startsWith('https://isthereanydeal.com/') &&
-        !u.startsWith('https://steamcommunity.com/') &&
-        !u.startsWith('https://www.pcgamingwiki.com/') &&
-        !u.startsWith('https://github.com/LizardByte/Sunshine') &&
-        !u.startsWith('https://moonlight-stream.org/') &&
-        !u.startsWith('https://localhost:47990')
-      ) {
-        throw new Error(t('Lien non autorisé'));
-      }
+      if (!isAllowedExternalLink(u)) throw new Error(t('Lien non autorisé'));
       await shell.openExternal(u);
     },
     play: async (id) => {
@@ -323,6 +314,11 @@ export function registerIpc(
     openFolder: async (id) => {
       const game = await service.game(str(id));
       if (!game.installPath) throw new Error(t("Ce jeu n'est pas installé."));
+      // Carte 22 : sur Mac, « ouvrir » une appli (.app) la lance ; on la montre plutôt dans le Finder.
+      if ((stores?.platform ?? process.platform) === 'darwin' && /\.app\/?$/i.test(game.installPath)) {
+        shell.showItemInFolder(game.installPath);
+        return;
+      }
       const err = await shell.openPath(game.installPath);
       if (err) throw new Error(err);
     },
