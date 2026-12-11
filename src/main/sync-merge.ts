@@ -146,6 +146,22 @@ export function mergeItems(base: SyncItems, local: SyncItems, remote: SyncItems,
   return out;
 }
 
+/** Seuil de la garde « perte massive » : à partir de combien d'éléments synchronisés, et ce qu'il doit en rester. */
+export const MASS_LOSS_MIN_ITEMS = 20;
+const MASS_LOSS_KEPT_RATIO = 0.1;
+
+/**
+ * Vrai si un côté a perdu presque tout ce que contenait la dernière version synchronisée (fichier abîmé, données
+ * effacées par erreur, ancienne version…) : ces « suppressions » ne doivent pas être propagées sans que l'utilisateur
+ * agisse, on garde alors tout ce qui existe des deux côtés.
+ */
+export function massLoss(base: SyncItems, side: SyncItems): boolean {
+  const keys = Object.keys(base);
+  if (keys.length < MASS_LOSS_MIN_ITEMS) return false;
+  const kept = keys.filter((k) => k in side).length;
+  return kept < keys.length * MASS_LOSS_KEPT_RATIO;
+}
+
 const maxIso = (a?: string, b?: string) => (!a ? b : !b ? a : Date.parse(a) >= Date.parse(b) ? a : b);
 const minIso = (a?: string, b?: string) => (!a ? b : !b ? a : Date.parse(a) <= Date.parse(b) ? a : b);
 const MAX_SESSIONS = 200;

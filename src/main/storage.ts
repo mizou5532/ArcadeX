@@ -61,8 +61,112 @@ export interface PlaytimeHistory {
 export interface Crypto { encrypt(s: string): Buffer; decrypt(b: Buffer): string }
 
 let tmpCounter = 0;
+/** JSON lu, ou undefined s'il est illisible (vide, coupé, abîmé). */
+const parseJson = (buf: Buffer): unknown => {
+  try {
+    return JSON.parse(buf.toString('utf8'));
+  } catch {
+    return undefined;
+  }
+};
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** Données perso revérifiées (types, valeurs permises) : ce qui ne convient pas est ignoré. */
+export function cleanUserData(v: unknown): UserData {
+  const o = isObject(v) ? v : {};
+  const collections: Record<string, string[]> = {};
+  if (isObject(o.collections)) {
+    for (const [id, list] of Object.entries(o.collections)) if (isStringArray(list)) collections[id] = list;
+  }
+  const collectionStyles: CollectionStyles = {};
+  if (isObject(o.collectionStyles)) {
+    for (const [name, st] of Object.entries(o.collectionStyles)) {
+      if (isObject(st) && typeof st.color === 'string') collectionStyles[name] = { color: st.color };
+    }
+  }
+  const VALID_STATUS = new Set<GameStatus>(['backlog', 'playing', 'completed', '100%', 'abandoned']);
+  const notes: Record<string, GameUserNote> = {};
+  if (isObject(o.notes)) {
+    for (const [id, raw] of Object.entries(o.notes)) {
+      if (!isObject(raw)) continue;
+      const entry: GameUserNote = {};
+      if (typeof raw.status === 'string' && VALID_STATUS.has(raw.status as GameStatus)) entry.status = raw.status as GameStatus;
+      if (typeof raw.rating === 'number' && raw.rating >= 1 && raw.rating <= 5) entry.rating = Math.round(raw.rating);
+      if (typeof raw.note === 'string' && raw.note.trim()) entry.note = raw.note;
+      if (entry.status || entry.rating || entry.note) notes[id] = entry;
+    }
+  }
+  const out: UserData = {
+    favorites: isStringArray(o.favorites) ? o.favorites : [],
+    hidden: isStringArray(o.hidden) ? o.hidden : [],
+    collections,
+    demo: o.demo === true,
+    collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],
+    collectionStyles,
+  };
+  if (Array.isArray(o.smartCollections)) {
+    const smart: SmartCollection[] = [];
+    for (const raw of o.smartCollections) {
+      if (!isObject(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || !raw.name.trim()) continue;
+      smart.push({ id: raw.id.slice(0, 80), name: raw.name.trim().slice(0, 60), rules: sanitizeSmartRules(raw.rules) });
+    }
+    if (smart.length > 0) out.smartCollections = smart;
+  }
+  if (isObject(o.purchases)) {
+    const purchases: NonNullable<UserData['purchases']> = {};
+    for (const [id, raw] of Object.entries(o.purchases)) {
+      if (!isObject(raw)) continue;
+      const entry: { paidPrice?: number; purchasedAt?: string } = {};
+      if (typeof raw.paidPrice === 'number' && Number.isFinite(raw.paidPrice) && raw.paidPrice >= 0) {
+        entry.paidPrice = Math.round(raw.paidPrice);
+      }
+      if (typeof raw.purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.purchasedAt)) {
+        entry.purchasedAt = raw.purchasedAt;
+      }
+      if (entry.paidPrice !== undefined || entry.purchasedAt !== undefined) purchases[id] = entry;
+    }
+    if (Object.keys(purchases).length > 0) out.purchases = purchases;
+  }
+  if (Object.keys(notes).length > 0) out.notes = notes;
+  const artMap = (v: unknown): Record<string, CustomArt> => {
+    const map: Record<string, CustomArt> = {};
+    if (!isObject(v)) return map;
+    for (const [id, raw] of Object.entries(v)) {
+      if (!isObject(raw)) continue;
+      const entry: CustomArt = {};
+      for (const k of ['cover', 'hero', 'logo'] as const) if (typeof raw[k] === 'string' && raw[k]) entry[k] = raw[k] as string;
+      if (Object.keys(entry).length > 0) map[id] = entry;
+    }
+    return map;
+  };
+  const customArt = artMap(o.customArt);
+  if (Object.keys(customArt).length > 0) out.customArt = customArt;
+  const links: Record<string, GameLink[]> = {};
+  if (isObject(o.links)) {
+    for (const [id, list] of Object.entries(o.links)) {
+      const clean = cleanLinks(list);
+      if (clean.length > 0) links[id] = clean;
+    }
+  }
+  if (Object.keys(links).length > 0) out.links = links;
+  for (const [key, clean] of [['journal', cleanJournal], ['todos', cleanTodos]] as const) {
+    const map: Record<string, unknown[]> = {};
+    const src = o[key];
+    if (isObject(src)) {
+      for (const [id, list] of Object.entries(src)) {
+        const c = clean(list);
+        if (c.length > 0) map[id] = c;
+      }
+    }
+    if (Object.keys(map).length > 0) (out as unknown as Record<string, unknown>)[key] = map;
+  }
+  const autoArt = artMap(o.autoArt);
+  if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
+  const friendLinks = cleanFriendLinks(o.friendLinks);
+  if (friendLinks.length > 0) out.friendLinks = friendLinks;
+  return out;
+}
 
 /**
  * Files under the app data dir: cache/library.json (disposable), user-data.json (collections,
@@ -140,104 +244,42 @@ export class Storage {
     await rm(this.cacheDir, { recursive: true, force: true });
   }
 
+  /**
+   * État de la dernière lecture de user-data.json : `restored` = fichier abîmé (coupure de courant…) remplacé par la
+   * dernière copie saine (`user-data.json.bak`) ; `damaged` = ni le fichier ni sa copie ne se lisent : les données
+   * rendues (vides) ne sont pas fiables, la synchro ne doit surtout pas les propager.
+   */
+  userDataHealth: 'ok' | 'restored' | 'damaged' = 'ok';
+
   async readUserData(): Promise<UserData> {
-    const v = await this.readJson(path.join(this.dir, 'user-data.json'), true);
-    const o = isObject(v) ? v : {};
-    const collections: Record<string, string[]> = {};
-    if (isObject(o.collections)) {
-      for (const [id, list] of Object.entries(o.collections)) if (isStringArray(list)) collections[id] = list;
+    const file = path.join(this.dir, 'user-data.json');
+    const bak = `${file}.bak`;
+    this.userDataHealth = 'ok';
+    const buf = await this.read(file);
+    if (!buf) return cleanUserData(null);
+    const parsed = parseJson(buf);
+    if (parsed !== undefined) return cleanUserData(parsed);
+    // Fichier présent mais illisible (même vide : écriture coupée) : il est mis de côté, jamais écrasé.
+    const aside = `${file}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    await copyFile(file, aside).catch(() => undefined);
+    const backup = await this.read(bak);
+    const fromBak = backup ? parseJson(backup) : undefined;
+    if (fromBak !== undefined && isObject(fromBak)) {
+      await this.write(file, backup!).catch(() => undefined);
+      this.userDataHealth = 'restored';
+      console.warn(`[storage] user-data.json illisible (copie gardée : ${path.basename(aside)}) : dernière copie saine restaurée`);
+      return cleanUserData(fromBak);
     }
-    const collectionStyles: CollectionStyles = {};
-    if (isObject(o.collectionStyles)) {
-      for (const [name, st] of Object.entries(o.collectionStyles)) {
-        if (isObject(st) && typeof st.color === 'string') collectionStyles[name] = { color: st.color };
-      }
-    }
-    const VALID_STATUS = new Set<GameStatus>(['backlog', 'playing', 'completed', '100%', 'abandoned']);
-    const notes: Record<string, GameUserNote> = {};
-    if (isObject(o.notes)) {
-      for (const [id, raw] of Object.entries(o.notes)) {
-        if (!isObject(raw)) continue;
-        const entry: GameUserNote = {};
-        if (typeof raw.status === 'string' && VALID_STATUS.has(raw.status as GameStatus)) entry.status = raw.status as GameStatus;
-        if (typeof raw.rating === 'number' && raw.rating >= 1 && raw.rating <= 5) entry.rating = Math.round(raw.rating);
-        if (typeof raw.note === 'string' && raw.note.trim()) entry.note = raw.note;
-        if (entry.status || entry.rating || entry.note) notes[id] = entry;
-      }
-    }
-    const out: UserData = {
-      favorites: isStringArray(o.favorites) ? o.favorites : [],
-      hidden: isStringArray(o.hidden) ? o.hidden : [],
-      collections,
-      demo: o.demo === true,
-      collectionOrder: isStringArray(o.collectionOrder) ? o.collectionOrder : [],
-      collectionStyles,
-    };
-    if (Array.isArray(o.smartCollections)) {
-      const smart: SmartCollection[] = [];
-      for (const raw of o.smartCollections) {
-        if (!isObject(raw) || typeof raw.id !== 'string' || !raw.id || typeof raw.name !== 'string' || !raw.name.trim()) continue;
-        smart.push({ id: raw.id.slice(0, 80), name: raw.name.trim().slice(0, 60), rules: sanitizeSmartRules(raw.rules) });
-      }
-      if (smart.length > 0) out.smartCollections = smart;
-    }
-    if (isObject(o.purchases)) {
-      const purchases: NonNullable<UserData['purchases']> = {};
-      for (const [id, raw] of Object.entries(o.purchases)) {
-        if (!isObject(raw)) continue;
-        const entry: { paidPrice?: number; purchasedAt?: string } = {};
-        if (typeof raw.paidPrice === 'number' && Number.isFinite(raw.paidPrice) && raw.paidPrice >= 0) {
-          entry.paidPrice = Math.round(raw.paidPrice);
-        }
-        if (typeof raw.purchasedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.purchasedAt)) {
-          entry.purchasedAt = raw.purchasedAt;
-        }
-        if (entry.paidPrice !== undefined || entry.purchasedAt !== undefined) purchases[id] = entry;
-      }
-      if (Object.keys(purchases).length > 0) out.purchases = purchases;
-    }
-    if (Object.keys(notes).length > 0) out.notes = notes;
-    const artMap = (v: unknown): Record<string, CustomArt> => {
-      const map: Record<string, CustomArt> = {};
-      if (!isObject(v)) return map;
-      for (const [id, raw] of Object.entries(v)) {
-        if (!isObject(raw)) continue;
-        const entry: CustomArt = {};
-        for (const k of ['cover', 'hero', 'logo'] as const) if (typeof raw[k] === 'string' && raw[k]) entry[k] = raw[k] as string;
-        if (Object.keys(entry).length > 0) map[id] = entry;
-      }
-      return map;
-    };
-    const customArt = artMap(o.customArt);
-    if (Object.keys(customArt).length > 0) out.customArt = customArt;
-    const links: Record<string, GameLink[]> = {};
-    if (isObject(o.links)) {
-      for (const [id, list] of Object.entries(o.links)) {
-        const clean = cleanLinks(list);
-        if (clean.length > 0) links[id] = clean;
-      }
-    }
-    if (Object.keys(links).length > 0) out.links = links;
-    for (const [key, clean] of [['journal', cleanJournal], ['todos', cleanTodos]] as const) {
-      const map: Record<string, unknown[]> = {};
-      const src = o[key];
-      if (isObject(src)) {
-        for (const [id, list] of Object.entries(src)) {
-          const c = clean(list);
-          if (c.length > 0) map[id] = c;
-        }
-      }
-      if (Object.keys(map).length > 0) (out as unknown as Record<string, unknown>)[key] = map;
-    }
-    const autoArt = artMap(o.autoArt);
-    if (Object.keys(autoArt).length > 0) out.autoArt = autoArt;
-    const friendLinks = cleanFriendLinks(o.friendLinks);
-    if (friendLinks.length > 0) out.friendLinks = friendLinks;
-    return out;
+    this.userDataHealth = 'damaged';
+    console.warn(`[storage] user-data.json illisible (copie gardée : ${path.basename(aside)}) et aucune copie saine : données perso non fiables`);
+    return cleanUserData(null);
   }
 
   async writeUserData(u: UserData): Promise<void> {
-    await this.write(path.join(this.dir, 'user-data.json'), JSON.stringify(u, null, 2));
+    const text = JSON.stringify(u, null, 2);
+    await this.write(path.join(this.dir, 'user-data.json'), text);
+    // Dernière copie saine, relue si le fichier principal est un jour abîmé.
+    await this.write(path.join(this.dir, 'user-data.json.bak'), text).catch((e) => console.warn('[storage] copie user-data.json.bak non écrite', e));
   }
 
   async readHistory(): Promise<PlaytimeHistory> {

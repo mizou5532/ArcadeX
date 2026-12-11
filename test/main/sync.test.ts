@@ -98,7 +98,7 @@ describe('fichier de synchro', () => {
   });
 });
 
-function setup(opts: { folder?: string | null; remote?: string | null; local?: UserData; history?: PlaytimeHistory; exists?: boolean; demo?: boolean } = {}) {
+function setup(opts: { folder?: string | null; remote?: string | null; local?: UserData; history?: PlaytimeHistory; exists?: boolean; demo?: boolean; damaged?: boolean } = {}) {
   let folder = opts.folder === undefined ? '/cloud' : opts.folder;
   const files = new Map<string, string>();
   if (opts.remote !== undefined && opts.remote !== null && folder) files.set(path.join(folder, SYNC_FILE), opts.remote);
@@ -106,7 +106,7 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
   let localData = { userData: opts.local ?? ud(), history: opts.history ?? hist() };
   const listeners: (() => void)[] = [];
   const library = {
-    syncData: vi.fn(async () => localData),
+    syncData: vi.fn(async () => (opts.damaged ? { ...localData, damaged: true } : localData)),
     applySyncData: vi.fn(async (u: UserData, h: PlaytimeHistory) => {
       localData = { userData: u, history: h };
       return true;
@@ -134,7 +134,9 @@ function setup(opts: { folder?: string | null; remote?: string | null; local?: U
     now: () => t,
   };
   const service = new SyncService(deps);
-  return { service, deps, library, files, setRemote: (text: string) => files.set(path.join('/cloud', SYNC_FILE), text), file: () => files.get(path.join('/cloud', SYNC_FILE)), local: () => localData, edit: (u: UserData) => {
+  const notices: string[] = [];
+  service.on('notice', (m: string) => notices.push(m));
+  return { service, deps, library, files, notices, base: () => base as Record<string, unknown> | null, setRemote: (text: string) => files.set(path.join('/cloud', SYNC_FILE), text), file: () => files.get(path.join('/cloud', SYNC_FILE)), local: () => localData, edit: (u: UserData) => {
     localData = { ...localData, userData: u };
     t += 1000;
     listeners.forEach((l) => l());
@@ -282,4 +284,84 @@ describe('historique : total du jour', () => {
     expect(m.days.d).toEqual({ minutes: 90, games: ['a', 'b'] });
   });
 
+});
+
+const many = (n: number, prefix = 'steam:') => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
+const fileFavorites = (text: string) => Object.keys((JSON.parse(text) as { items: Record<string, unknown> }).items).filter((k) => k.startsWith('fav:')).sort();
+
+describe('données perso abîmées (n° 1 de l’audit)', () => {
+  it('never empties the other computer when the local file was lost: everything comes back from the sync file', async () => {
+    const remote = JSON.stringify({ v: 1, updatedAt: '2026-11-29T11:00:00.000Z', device: 'MacBook', rev: 'r1', items: { 'fav:steam:1': true, 'fav:steam:2': true }, history: EMPTY_HISTORY });
+    const s = setup({ remote, local: ud(), damaged: true });
+    const st = await s.service.syncNow();
+    expect(st.status).toBe('ok');
+    expect(st.warning).toMatch(/abîmées/);
+    expect(s.notices).toHaveLength(1);
+    expect(s.local().userData.favorites.sort()).toEqual(['steam:1', 'steam:2']);
+    expect(fileFavorites(s.file()!)).toEqual(['fav:steam:1', 'fav:steam:2']);
+    expect(s.deps.writeFile).not.toHaveBeenCalled();
+    s.service.stop();
+  });
+
+  it('even with an older base: a damaged local side is never read as “everything deleted”', async () => {
+    const s = setup({ local: ud({ favorites: ['steam:1', 'steam:2'] }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    // Relance : fichier local illisible, données vides ; le fichier de synchro est toujours le nôtre.
+    const again = setup({ remote: s.file()!, local: ud(), damaged: true });
+    await again.deps.writeBase({ folder: '/cloud', items: { 'fav:steam:1': true, 'fav:steam:2': true }, localModifiedAt: 0, rev: mine.rev });
+    await again.service.syncNow();
+    expect(again.local().userData.favorites.sort()).toEqual(['steam:1', 'steam:2']);
+    expect(again.deps.writeFile).not.toHaveBeenCalled();
+    s.service.stop();
+    again.service.stop();
+  });
+
+  it('pauses (no file written) when the local data is damaged and there is no sync file to recover from, then recovers once it shows up', async () => {
+    const s = setup({ local: ud(), damaged: true });
+    const st = await s.service.syncNow();
+    expect(st.status).toBe('error');
+    expect(st.error).toMatch(/abîmées/);
+    expect(s.notices).toEqual([st.error]);
+    expect(s.deps.writeFile).not.toHaveBeenCalled();
+    expect(s.base()).toMatchObject({ recover: true });
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T11:00:00.000Z', device: 'MacBook', rev: 'r1', items: { 'fav:steam:7': true }, history: EMPTY_HISTORY }));
+    expect((await s.service.syncNow()).status).toBe('ok');
+    expect(s.local().userData.favorites).toEqual(['steam:7']);
+    expect(s.base()!.recover).toBeUndefined();
+    s.service.stop();
+  });
+
+  it('does not propagate a mass deletion vs the last synced version (local side), and says so', async () => {
+    const s = setup({ local: ud({ favorites: many(25) }) });
+    await s.service.syncNow();
+    s.edit(ud({ favorites: ['steam:1'] }));
+    const st = await s.service.syncNow();
+    expect(st.warning).toMatch(/par prudence/);
+    expect(fileFavorites(s.file()!)).toHaveLength(25);
+    expect(s.local().userData.favorites).toHaveLength(25);
+    s.service.stop();
+  });
+
+  it('does not apply a mass deletion coming from the other computer either', async () => {
+    const s = setup({ local: ud({ favorites: many(25) }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, kinds: ['friend'], items: {}, history: EMPTY_HISTORY }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.favorites).toHaveLength(25);
+    expect(fileFavorites(s.file()!)).toHaveLength(25);
+    s.service.stop();
+  });
+
+  it('still propagates ordinary deletions (a few items, or a small library)', async () => {
+    const s = setup({ local: ud({ favorites: many(25) }) });
+    await s.service.syncNow();
+    s.edit(ud({ favorites: many(20) }));
+    const st = await s.service.syncNow();
+    expect(st.warning).toBeUndefined();
+    expect(fileFavorites(s.file()!)).toHaveLength(20);
+    s.service.stop();
+  });
 });

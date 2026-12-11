@@ -625,6 +625,8 @@ export interface SyncState {
   /** Nom de l'autre ordinateur vu dans le fichier de synchro. */
   otherDevice?: string;
   error?: string;
+  /** Synchro faite, mais avec une précaution à signaler (données récupérées, suppressions massives ignorées…). */
+  warning?: string;
 }
 
 /** Télémétrie temps réel (Mode salon / HUD TV) et rapports de diagnostic d'incident. */

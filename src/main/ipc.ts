@@ -615,4 +615,5 @@ export function registerIpc(
   appUpdate.on('changed', (s: AppUpdateState) => send('steammm:appUpdate', s));
   friends?.on('changed', (s: FriendsSnapshot) => send('steammm:friendsChanged', s));
   sync?.on('changed', (s: SyncState) => send('steammm:syncChanged', s));
+  sync?.on('notice', (m: string) => send('steammm:toast', m));
 }

@@ -638,27 +638,59 @@ describe('Storage', () => {
     expect(await storage.readSecrets()).toEqual({ epic: session(1) });
   });
 
-  it('keeps an unreadable user-data.json or history.json as .bak, so replacing it loses nothing for good', async () => {
-    const { readFile, writeFile, access } = await import('node:fs/promises');
+  it('keeps an unreadable user-data.json aside (and history.json as .bak), so replacing it loses nothing for good', async () => {
+    const { readFile, writeFile, readdir } = await import('node:fs/promises');
     const storage = new Storage(dir, crypto);
     const damaged = '{"friendLinks":[{"id":"ami:aaaaaaaaaaaa","name":"Zoé","accounts":[{"platform":"riot","id":"Zoe#FRA"}]}],"notes":{"steam:1":{"note":"très';
     await writeFile(path.join(dir, 'user-data.json'), damaged);
     await writeFile(path.join(dir, 'history.json'), '{"lastSeen":{"steam:1":');
     expect(await storage.readUserData()).toEqual({ favorites: [], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect(storage.userDataHealth).toBe('damaged');
     expect((await storage.readHistory()).lastSeen).toEqual({});
     await storage.writeUserData({ favorites: ['steam:2'], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
     await storage.writeHistory(await storage.readHistory());
-    expect((await readFile(path.join(dir, 'user-data.json.bak'))).toString('utf8')).toBe(damaged);
+    const aside = (await readdir(dir)).filter((f) => f.startsWith('user-data.json.corrupt-'));
+    expect(aside).toHaveLength(1);
+    expect((await readFile(path.join(dir, aside[0]))).toString('utf8')).toBe(damaged);
     expect((await readFile(path.join(dir, 'history.json.bak'))).toString('utf8')).toBe('{"lastSeen":{"steam:1":');
 
-    // Un fichier lisible (ou absent) n'est jamais copié.
+    // Un fichier lisible (ou absent) n'est jamais mis de côté.
     const fresh = await mkdtemp(path.join(os.tmpdir(), 'arcadex-bak-'));
     const other = new Storage(fresh, crypto);
     await other.readUserData();
     await other.writeUserData({ favorites: ['steam:3'], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
     await other.readUserData();
-    await expect(access(path.join(fresh, 'user-data.json.bak'))).rejects.toThrow();
+    expect(other.userDataHealth).toBe('ok');
+    expect((await readdir(fresh)).filter((f) => f.includes('corrupt'))).toEqual([]);
     await rm(fresh, { recursive: true, force: true });
+  });
+
+  it('restores user-data.json from its last good copy when a write was cut (power loss), keeping the damaged file aside', async () => {
+    const { readFile, writeFile, readdir } = await import('node:fs/promises');
+    const storage = new Storage(dir, crypto);
+    const data: UserData = { favorites: ['steam:1', 'steam:2'], hidden: [], collections: { 'steam:1': ['À finir'] }, demo: false, collectionOrder: ['À finir'], collectionStyles: {} };
+    await storage.writeUserData(data);
+    for (const cut of ['', '{"favorites":["steam:1"']) {
+      await writeFile(path.join(dir, 'user-data.json'), cut);
+      expect(await storage.readUserData()).toEqual(data);
+      expect(storage.userDataHealth).toBe('restored');
+      expect(JSON.parse((await readFile(path.join(dir, 'user-data.json'))).toString('utf8'))).toEqual(data);
+      expect(await storage.readUserData()).toEqual(data);
+      expect(storage.userDataHealth).toBe('ok');
+    }
+    expect((await readdir(dir)).filter((f) => f.startsWith('user-data.json.corrupt-')).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('tells the sync that personal data is not trustworthy when neither user-data.json nor its copy can be read', async () => {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(path.join(dir, 'user-data.json'), '');
+    const { service } = setup();
+    const d = await service.syncData();
+    expect(d.damaged).toBe(true);
+    expect(d.userData.favorites).toEqual([]);
+    const { service: healthy } = setup();
+    await new Storage(dir, crypto).writeUserData({ favorites: ['steam:1'], hidden: [], collections: {}, demo: false, collectionOrder: [], collectionStyles: {} });
+    expect((await healthy.syncData()).damaged).toBeUndefined();
   });
 
   it('persists personal game status, rating, and notes via setGameNote (n° 40)', async () => {

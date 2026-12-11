@@ -284,6 +284,8 @@ export class LibraryService extends EventEmitter {
         storage.readUserData(),
         storage.readHistory(),
       ]);
+      // Données perso illisibles sans copie saine : rendues vides, mais signalées à la synchro (jamais propagées).
+      this.userDataDamaged = storage.userDataHealth === 'damaged';
       this.userData = migrateNotesToJournal(userData, this.now());
       if (this.userData !== userData) await storage.writeUserData(this.userData).catch(() => undefined);
       this.history = history;
@@ -554,10 +556,13 @@ export class LibraryService extends EventEmitter {
     return this.queue(() => this.deps.storage.writeUserData(this.userData));
   }
 
-  /** Synchronisation : données perso et historique actuels. */
-  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory }> {
+  /** Vrai si user-data.json était illisible au lancement, sans copie saine : les données perso ne sont pas fiables. */
+  private userDataDamaged = false;
+
+  /** Synchronisation : données perso et historique actuels (`damaged` : données locales perdues, à ne pas propager). */
+  async syncData(): Promise<{ userData: UserData; history: PlaytimeHistory; damaged?: boolean }> {
     await this.init();
-    return { userData: this.userData, history: this.history };
+    return { userData: this.userData, history: this.history, ...(this.userDataDamaged ? { damaged: true } : {}) };
   }
 
   /**
