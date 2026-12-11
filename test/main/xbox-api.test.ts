@@ -16,6 +16,10 @@ describe('Xbox Live : lecteurs', () => {
     });
     expect(t[2]).toMatchObject({ pfn: null, productId: null, achievements: null, gamerscore: null });
     expect(parseTitles(null)).toEqual([]);
+    // Xbox donne souvent ses images en http : on demande la même en https (seul accepté par l'appli).
+    const http = parseTitles({ titles: [{ type: 'Game', titleId: '1', name: 'A', displayImage: 'http://store-images.s-microsoft.com/image/a.png' }] });
+    expect(http[0].image).toBe('https://store-images.s-microsoft.com/image/a.png');
+    expect(parsePeople({ people: [{ xuid: '1', gamertag: 'A', displayPicRaw: 'http://images-eds.xboxlive.com/image?url=a' }] })[0].avatarUrl).toBe('https://images-eds-ssl.xboxlive.com/image?url=a');
     expect(parseTitles({ titles: [{ type: 'Game' }] })).toEqual([]);
   });
   it('minutes jouées', () => {

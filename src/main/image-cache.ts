@@ -11,7 +11,14 @@ import path from 'node:path';
 /** Hôtes d'images autorisés (suffixes exacts) : le protocole ne doit pas servir de proxy ouvert. */
 const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com'];
 /** CDN Akamai officiels de Valve utilisés notamment pour les icônes de succès et avatars Steam. */
-const ALLOWED_EXACT_HOSTS = new Set(['steamcdn-a.akamaihd.net', 'steamcommunity-a.akamaihd.net', 'steamuserimages-a.akamaihd.net']);
+const ALLOWED_EXACT_HOSTS = new Set([
+  'steamcdn-a.akamaihd.net',
+  'steamcommunity-a.akamaihd.net',
+  'steamuserimages-a.akamaihd.net',
+  // Compte Xbox : jaquettes (titlehub) et avatars (profil, amis), CDN officiels de Microsoft.
+  'store-images.s-microsoft.com',
+  'images-eds-ssl.xboxlive.com',
+]);
 
 export function isAllowedImageUrl(url: string): boolean {
   let u: URL;

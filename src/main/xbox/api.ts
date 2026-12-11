@@ -21,6 +21,23 @@ const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+/** Image Xbox en https : Xbox donne souvent `http://` (et `images-eds`, dont la version https est `images-eds-ssl`). */
+export function httpsImage(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if (u.protocol === 'http:') {
+    u.protocol = 'https:';
+    if (u.hostname.toLowerCase() === 'images-eds.xboxlive.com') u.hostname = 'images-eds-ssl.xboxlive.com';
+  }
+  return u.protocol === 'https:' ? u.toString() : null;
+}
+
 export function parseTitles(json: unknown): XboxTitle[] {
   const out: XboxTitle[] = [];
   for (const raw of arr(rec(json).titles)) {
@@ -33,7 +50,7 @@ export function parseTitles(json: unknown): XboxTitle[] {
     const total = num(a.totalAchievements);
     const gs = num(a.currentGamerscore);
     const gsTotal = num(a.totalGamerscore);
-    const image = str(t.displayImage);
+    const image = httpsImage(t.displayImage);
     out.push({
       titleId,
       name,
@@ -81,7 +98,7 @@ export function parsePeople(json: unknown): XboxPerson[] {
     const details = arr(p.presenceDetails).map(rec);
     const game = String(p.presenceState ?? '').toLowerCase() === 'online' ? details.find((d) => d.IsGame === true && d.IsPrimary !== false) : undefined;
     const unique = str(p.uniqueModernGamertag);
-    const avatarUrl = str(p.displayPicRaw);
+    const avatarUrl = httpsImage(p.displayPicRaw);
     const top = str(p.presenceText);
     const rich = game ? str(game.PresenceText) : null;
     // En jeu, le texte de présence de la personne est le nom du jeu ; celui du jeu, sa présence enrichie.
@@ -165,7 +182,7 @@ export function createXboxApi(
       const json = await request(`https://profile.xboxlive.com/users/xuid(${xuid})/profile/settings?settings=GameDisplayPicRaw`, '3');
       const users = arr(rec(json).profileUsers);
       const setting = arr(rec(users[0]).settings).map(rec).find((s) => s.id === 'GameDisplayPicRaw');
-      return str(setting?.value) ?? undefined;
+      return httpsImage(setting?.value) ?? undefined;
     },
   };
 }
