@@ -1887,4 +1887,32 @@ export const en = {
   "Recharger l’interface": "Reload interface",
   // m-8 CEF local port note
   "Note : ouvre le port de débogage local de Steam (127.0.0.1:8080), accessible aux autres programmes de cet ordinateur. Désactiver retire le marqueur.": "Note: opens Steam’s local debugging port (127.0.0.1:8080), accessible to other programs on this computer. Turning it off removes the marker.",
+  // src/main/xbox/service.ts
+  "Ce compte Microsoft n’a pas de profil Xbox.": "This Microsoft account has no Xbox profile.",
+  "Compte enfant : un adulte doit autoriser l’accès à Xbox Live.": "Child account: an adult must allow access to Xbox Live.",
+  "Reconnecte-toi à Xbox.": "Sign in to Xbox again.",
+  "Xbox ne répond pas pour le moment. Réessaie plus tard.": "Xbox is not responding right now. Try again later.",
+  // src/main/ipc.ts
+  "Connexion à Xbox": "Sign in to Xbox",
+  "Connexion Xbox refusée. Réessaie.": "Xbox sign-in was refused. Try again.",
+  // src/renderer/components/PlatformAccountsCard.tsx
+  "Mis à jour à l’instant": "Updated just now",
+  "Mis à jour il y a {min} min": "Updated {min} min ago",
+  "Mis à jour il y a {h} h": "Updated {h} h ago",
+  "Mis à jour il y a {d} j": "Updated {d} d ago",
+  "Se connecter à Xbox": "Sign in to Xbox",
+  "Connexion Xbox pas encore activée dans cette version": "Xbox sign-in isn’t enabled in this version yet",
+  "Connecte ton compte Microsoft : tous tes jeux Xbox, tes heures, ton Gamerscore et tes amis.": "Connect your Microsoft account: all your Xbox games, your hours, your Gamerscore and your friends.",
+  "Connecté en tant que {gamertag}": "Signed in as {gamertag}",
+  "Compte Xbox": "Xbox account",
+  // src/renderer/components/XboxFriends.tsx
+  "Amis Xbox": "Xbox friends",
+  "Amis Xbox ({length})": "Xbox friends ({length})",
+  "Jeux privés sur Xbox": "Games private on Xbox",
+  "Chargement de tes amis Xbox…": "Loading your Xbox friends…",
+  "Amis Xbox indisponibles pour le moment. Vérifie la connexion Xbox dans les Réglages.": "Xbox friends are unavailable right now. Check the Xbox connection in Settings.",
+  "Aucun ami sur ton compte Xbox.": "No friends on your Xbox account.",
+  // src/renderer/toast.ts
+  "Ce jeu a été joué sur console : il ne se lance pas sur ce PC.": "This game was played on console: it can’t be launched on this PC.",
+  "Tes heures, tes jeux et ce que font tes amis. Rien n’est publié : ArcadeX lit seulement.": "Your hours, your games and what your friends are up to. Nothing is posted: ArcadeX only reads.",
 } satisfies Record<string, string>;

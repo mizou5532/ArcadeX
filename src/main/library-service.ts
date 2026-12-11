@@ -165,7 +165,9 @@ function mergeSource(prev: Game[], fresh: Game[], partial: boolean): Game[] {
 function mergeStores(prev: Game[], res: StoreLoadResult): Game[] {
   return res.status.flatMap((s) => {
     if (!s.enabled) return [];
-    const before = prev.filter((g) => g.platform === s.platform);
+    let before = prev.filter((g) => g.platform === s.platform);
+    // Compte Xbox déconnecté : ses jeux et ses heures partent (les jeux installés reviennent par la lecture du PC).
+    if (s.platform === 'xbox' && res.xboxAccount === false) before = before.filter((g) => !g.xbox);
     if (s.error) return before;
     return mergeSource(before, res.games.filter((g) => g.platform === s.platform), s.platform !== 'manual');
   });
@@ -470,7 +472,14 @@ export class LibraryService extends EventEmitter {
     const perGame = this.history.perGame ?? {};
     const sessions = this.history.sessions ?? {};
     return games.map((g) => {
-      if (g.platform === 'steam' || g.playtimeMinutes !== null) return g;
+      if (g.platform === 'steam') return g;
+      if (g.playtimeMinutes !== null) {
+        // Heures Xbox : elles priment, mais la dernière partie chronométrée peut être plus récente.
+        const last = g.xbox ? sessions[g.id]?.at(-1) : undefined;
+        if (!last) return g;
+        const end = new Date(Date.parse(last.start) + last.minutes * 60_000).toISOString();
+        return !g.lastPlayed || Date.parse(end) > Date.parse(g.lastPlayed) ? { ...g, lastPlayed: end } : g;
+      }
       const days = perGame[g.id];
       const minutes = days ? Object.values(days).reduce((a, b) => a + b, 0) : 0;
       if (minutes <= 0) return g;

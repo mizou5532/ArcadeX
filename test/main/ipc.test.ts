@@ -8,6 +8,8 @@ const electron = vi.hoisted(() => ({
   readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
   openPath: vi.fn(async (_p: string) => ''),
   showItemInFolder: vi.fn((_p: string) => undefined),
+  clearStorageData: vi.fn(async () => undefined),
+  fromPartition: vi.fn(),
 }));
 
 /** Fausse fenêtre de connexion Epic : on la fait « naviguer » à la main (#15). */
@@ -56,6 +58,7 @@ vi.mock('electron', () => ({
   },
   dialog: { showOpenDialog: electron.showOpenDialog },
   shell: { openExternal: electron.openExternal, openPath: electron.openPath, showItemInFolder: electron.showItemInFolder, readShortcutLink: electron.readShortcutLink },
+  session: { fromPartition: electron.fromPartition },
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
@@ -446,3 +449,34 @@ describe('« Ouvrir le dossier » (carte 22)', () => {
   });
 });
 
+describe('registerIpc — Xbox', () => {
+  it('profil d’un ami Xbox : identifiant vérifié avant le service', async () => {
+    const friendProfile = vi.fn(async () => null);
+    const xbox = { ready: async () => undefined, status: () => ({ state: 'ok', updatedAt: null }), friends: () => ({ state: 'ok', friends: [], updatedAt: null }), friendProfile };
+    const args = Array<undefined>(10).fill(undefined) as [];
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null, ...args, { xbox } as never);
+    expect(await call('getXboxFriendProfile', 'abc')).toBeNull();
+    expect(await call('getXboxFriendProfile', '1)/x')).toBeNull();
+    expect(friendProfile).not.toHaveBeenCalled();
+    await call('getXboxFriendProfile', '2533274811111111');
+    await call('getXboxFriendProfile', 'demo-x-sarah');
+    expect(friendProfile.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['2533274811111111', 'demo-x-sarah']);
+    expect(await call('getXboxStatus')).toEqual({ state: 'ok', updatedAt: null });
+  });
+  it('« Se déconnecter » efface aussi la session Microsoft de la fenêtre de connexion', async () => {
+    electron.fromPartition.mockReturnValue({ clearStorageData: electron.clearStorageData });
+    const logout = vi.fn(async () => ({ state: 'signed-out', updatedAt: null }));
+    const xbox = { ready: async () => undefined, status: () => ({ state: 'ok', updatedAt: null }), friends: () => ({ state: 'ok', friends: [], updatedAt: null }), friendProfile: async () => null, logout };
+    const args = Array<undefined>(10).fill(undefined) as [];
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null, ...args, { xbox } as never);
+    expect(await call('xboxLogout')).toEqual({ state: 'signed-out', updatedAt: null });
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(electron.fromPartition).toHaveBeenCalledWith('xbox-login');
+    expect(electron.clearStorageData).toHaveBeenCalledTimes(1);
+  });
+  it('sans service Xbox : indisponible', async () => {
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);
+    expect(await call('getXboxStatus')).toEqual({ state: 'unavailable', updatedAt: null });
+    expect(await call('getXboxFriends')).toEqual({ state: 'signed-out', friends: [], updatedAt: null });
+  });
+});

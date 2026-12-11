@@ -78,6 +78,6 @@ describe('page Stats et autres plateformes (connecteurs)', () => {
     // VALORANT (4 380 min) + League of Legends (12 600 min), temps suivi par ArcadeX.
     expect(within(platforms).getByText(/^283 h ·/)).toBeInTheDocument();
     expect(screen.getByText('Toutes tes plateformes réunies')).toBeInTheDocument();
-    expect(screen.getByText('+ 10 sur d’autres plateformes')).toBeInTheDocument();
+    expect(screen.getByText('+ 17 sur d’autres plateformes')).toBeInTheDocument();
   });
 });

@@ -52,6 +52,8 @@ export interface DiagnosticsDeps {
   probeSunshine?: () => Promise<{ running: boolean; latencyMs: number | null }>;
   readSunshineLogTail?: () => Promise<string[]>;
   detectNetworkType?: () => 'ethernet' | 'wifi' | 'other';
+  /** Compte Xbox : lignes d'état sans jeton ni identifiant. */
+  platformLines?: () => string[];
 }
 
 interface CpuTotals {
@@ -219,6 +221,7 @@ function formatReportMarkdown(data: {
   clientSamples: ClientMetricsSample[];
   events: DiagnosticEvent[];
   sunshineLogTail: string[];
+  platformLines?: string[];
 }): string {
   const latest = data.telemetry[data.telemetry.length - 1];
   const latestClient = data.clientSamples[data.clientSamples.length - 1];
@@ -287,6 +290,8 @@ function formatReportMarkdown(data: {
       lines.push(`- **${p.id}** (${extras.join(', ')})`);
     }
   }
+
+  if (data.platformLines?.length) lines.push('', '## Compte Xbox', ...data.platformLines);
 
   if (data.events.length > 0) {
     lines.push('', '## Événements récents ArcadeX');
@@ -558,6 +563,13 @@ export class DiagnosticsService {
       category: params.category,
       note: params.note,
       durationSec: params.durationSec,
+      platformLines: (() => {
+        try {
+          return this.deps.platformLines?.() ?? [];
+        } catch {
+          return [];
+        }
+      })(),
       telemetry: params.telemetry,
       clientSamples: params.clientSamples,
       events: params.events,

@@ -52,6 +52,7 @@ describe('actionErrorMessage', () => {
     expect(actionErrorMessage(new Error('no-launch'))).toBe('ArcadeX ne peut pas faire cette action pour ce jeu : passe par son lanceur.');
     expect(actionErrorMessage(new Error('launch-refused'))).toBe('Lancement refusé : la commande enregistrée pour ce jeu n’est pas sûre. Actualise la bibliothèque.');
     expect(actionErrorMessage(new Error('no-store'))).toBe('Aucune page boutique connue pour ce jeu.');
+    expect(actionErrorMessage(new Error('console-only'))).toBe('Ce jeu a été joué sur console : il ne se lance pas sur ce PC.');
     expect(actionErrorMessage(new Error('manual-path-refused'))).toBe('Ce fichier ne peut pas être ajouté : choisis un programme, un raccourci ou une application.');
   });
 });

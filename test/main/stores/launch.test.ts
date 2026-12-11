@@ -152,4 +152,12 @@ describe('commande d’un jeu des connecteurs pour une action', () => {
     expect(() => storeLaunchCommand(storeGame('ea', 'x', 'X'), 'play')).toThrow(/^no-launch$/);
     expect(() => storeLaunchCommand(storeGame('gog', '1', 'Y', { launch: { play: { exe: 'C:\\x.bat' } } }), 'play')).toThrow(/^launch-refused$/);
   });
+
+  it('jeu Xbox joué seulement sur console : Jouer et Installer l’expliquent (« console-only »)', () => {
+    const halo = storeGame('xbox', 't1144039928', 'Halo MCC', { installed: false, xbox: { titleId: '1144039928', consoleOnly: true } });
+    expect(() => storeLaunchCommand(halo, 'play')).toThrow(/^console-only$/);
+    expect(() => storeLaunchCommand(halo, 'install')).toThrow(/^console-only$/);
+    const pc = storeGame('xbox', 't1', 'PC', { installed: false, xbox: { titleId: '1' }, launch: { install: { url: 'msxbox://game/?productId=9NKX70BBCDRN' } } });
+    expect(storeLaunchCommand(pc, 'install')).toEqual({ url: 'msxbox://game/?productId=9NKX70BBCDRN' });
+  });
 });

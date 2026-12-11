@@ -66,7 +66,8 @@ describe('DEMO_GAMES › autres plateformes', () => {
   });
 
   it('les décrit comme leurs connecteurs : ni mise à jour, ni succès, ni taille, et des commandes valides', () => {
-    const store = DEMO_GAMES.filter((g) => isStorePlatform(g.platform));
+    // Jeux lus sur le PC par un connecteur (les jeux du compte Xbox seulement, eux, ont leur propre test).
+    const store = DEMO_GAMES.filter((g) => isStorePlatform(g.platform) && !g.id.startsWith('xbox:t'));
     expect(store.length).toBeGreaterThanOrEqual(10);
     for (const g of store) {
       expect(g.update, g.id).toBeNull();
@@ -89,6 +90,20 @@ describe('DEMO_GAMES › autres plateformes', () => {
     expect(DEMO_GAMES.find((g) => g.id === 'riot:valorant')?.launch?.processNames).toEqual(['VALORANT-Win64-Shipping']);
     expect(storeUrl(DEMO_GAMES.find((g) => g.platform === 'xbox')!)).toMatch(/^https:\/\/www\.xbox\.com\//);
     expect(DEMO_GAMES.filter((g) => g.platform === 'manual').map((g) => g.id)).toEqual([expect.stringMatching(/^manual:[0-9a-f]{12}$/)]);
+  });
+
+  it('montre les jeux du compte Xbox comme la connexion Xbox : pas installés, succès du compte, lien d’installation hors console', () => {
+    const account = DEMO_GAMES.filter((g) => g.id.startsWith('xbox:t'));
+    expect(account).toHaveLength(7);
+    for (const g of account) {
+      expect(g.installed, g.id).toBe(false);
+      expect(g.update, g.id).toBeNull();
+      expect(g.xbox?.titleId, g.id).toBe(g.platformId.slice(1));
+      expect(g.achievements?.total, g.id).toBeGreaterThan(0);
+      expect(g.launch?.play, g.id).toBeUndefined();
+      if (g.xbox?.consoleOnly) expect(g.launch?.install, g.id).toBeUndefined();
+      else expect(g.launch?.install, g.id).toEqual({ url: expect.stringMatching(/^msxbox:\/\/game\/\?productId=9[A-Z0-9]{11}$/) });
+    }
   });
 
   it('laisse sans image les jeux absents de Steam et garde le temps suivi par ArcadeX', () => {

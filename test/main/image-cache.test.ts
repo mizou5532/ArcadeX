@@ -35,6 +35,13 @@ describe('isAllowedImageUrl (n° 9)', () => {
     expect(isAllowedImageUrl('https://steamstatic.com.evil.net/x.jpg')).toBe(false);
     expect(isAllowedImageUrl('file:///C:/secret.txt')).toBe(false);
   });
+  it('accepte les images Xbox (jaquettes du compte, avatars des amis) de Microsoft seulement', () => {
+    expect(isAllowedImageUrl('https://store-images.s-microsoft.com/image/apps.123.png')).toBe(true);
+    expect(isAllowedImageUrl('https://images-eds-ssl.xboxlive.com/image?url=abc')).toBe(true);
+    expect(isAllowedImageUrl('http://store-images.s-microsoft.com/image/apps.123.png')).toBe(false);
+    expect(isAllowedImageUrl('https://evil.s-microsoft.com/x.png')).toBe(false);
+    expect(isAllowedImageUrl('https://images-eds-ssl.xboxlive.com.evil.net/x.png')).toBe(false);
+  });
 });
 
 describe('ImageCache (n° 9)', () => {

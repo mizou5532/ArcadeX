@@ -200,7 +200,11 @@ export interface Game {
   purchasedAt?: string;
   /** N° 81 : nombre de mods Steam Workshop souscrits localement pour ce jeu. */
   workshopModCount?: number;
+  /** Compte Xbox connecté : titre, gamerscore, jeu joué seulement sur console. */
+  xbox?: XboxGameInfo;
 }
+/** Données du compte Xbox pour un jeu (spec 2026-12-07-connexion-xbox-riot §5.2). */
+export interface XboxGameInfo { titleId: string; gamerscore?: { current: number; total: number }; consoleOnly?: boolean }
 /** N° 80 : prix payé et date d'achat saisis par l'utilisateur. */
 export interface GamePurchase {
   paidPrice?: number | null;
@@ -535,6 +539,12 @@ export interface SteammmApi {
   getFriendLinks(): Promise<LinkedFriend[]>;
   /** Remplace les fiches ; la liste est revérifiée et rendue telle qu'enregistrée. */
   setFriendLinks(list: LinkedFriend[]): Promise<LinkedFriend[]>;
+  /** Compte Xbox (spec 2026-12-07-connexion-xbox-riot) : état, connexion (fenêtre Microsoft), amis, profil d'un ami. */
+  getXboxStatus(): Promise<XboxStatus>;
+  xboxLogin(): Promise<XboxStatus>;
+  xboxLogout(): Promise<XboxStatus>;
+  getXboxFriends(): Promise<XboxFriendsSnapshot>;
+  getXboxFriendProfile(xuid: string): Promise<XboxFriendProfile | null>;
   /** Messages courts du processus principal à afficher en toast (ex. échec d'une mise à jour Epic). */
   onNotice(cb: (message: string) => void): () => void;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
@@ -629,6 +639,29 @@ export type FriendAccountPlatform = Extract<Platform, 'steam' | 'epic' | 'xbox' 
 export interface FriendAccount { platform: FriendAccountPlatform; id: string }
 /** Une personne et ses comptes sur plusieurs plateformes (au plus un compte Steam). */
 export interface LinkedFriend { id: string; name: string; accounts: FriendAccount[]; createdAt: string }
+
+/** Compte Xbox (spec 2026-12-07-connexion-xbox-riot-design). */
+export interface XboxStatus {
+  /** unavailable : connexion pas encore activée dans cette version ; expired : à reconnecter. */
+  state: 'unavailable' | 'signed-out' | 'ok' | 'expired' | 'error';
+  gamertag?: string; avatarUrl?: string; updatedAt: string | null; error?: string; demo?: boolean;
+}
+export interface XboxFriendGame {
+  titleId: string; name: string; minutes: number | null; lastPlayed: string | null;
+  achievements: { unlocked: number; total: number } | null;
+  gamerscore: { current: number; total: number } | null;
+  image?: string;
+}
+export interface XboxFriend {
+  xuid: string; gamertag: string;
+  /** Gamertag moderne avec son suffixe (« Noa#123 »). */
+  uniqueGamertag?: string;
+  avatarUrl?: string; status: FriendStatus; gameName?: string; presenceText?: string;
+  /** Heures et jeux connus ; 'private' : jeux privés ; null : pas encore lus. */
+  totals: { minutes: number; owned: number } | 'private' | null;
+}
+export interface XboxFriendsSnapshot { state: 'signed-out' | 'loading' | 'ok' | 'error'; friends: XboxFriend[]; updatedAt: string | null; demo?: boolean }
+export interface XboxFriendProfile { friend: XboxFriend; games: XboxFriendGame[] | 'private' | null; gamerscore: number | null }
 
 /** Synchronisation PC ↔ Mac par un dossier cloud (spec 2026-11-29-macos-sync-design §6). */
 export interface SyncState {
