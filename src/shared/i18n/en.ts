@@ -1844,6 +1844,18 @@ export const en = {
   "Profil Steam introuvable": "Steam profile not found",
   // src/renderer/bridge.ts
   "Avant restauration": "Before restore",
+  "Le dossier de destination n’existe pas (ou n’est pas un dossier). Choisis-le de nouveau.": "The destination folder doesn’t exist (or isn’t a folder). Choose it again.",
+  "Impossible de restaurer à la racine d’un disque. Choisis le dossier de sauvegarde du jeu.": "Can’t restore to the root of a drive. Choose the game’s save folder.",
+  "Impossible de restaurer dans un dossier système. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into a system folder. Choose the game’s save folder.",
+  "Impossible de restaurer dans ton dossier personnel ou un dossier qui le contient. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into your home folder or a folder that contains it. Choose the game’s save folder.",
+  "Impossible de restaurer dans les données d’ArcadeX ou le dossier des backups. Choisis le dossier de sauvegarde du jeu.": "Can’t restore into ArcadeX’s data or the backups folder. Choose the game’s save folder.",
+  "Choisir le dossier et restaurer": "Choose the folder and restore",
+  "Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.": "This copy is incomplete (backup was interrupted): some files may be missing.",
+  "Incomplète": "Incomplete",
+  "Restaurer quand même": "Restore anyway",
+  "Impossible de copier le lien « {name} » : copie arrêtée pour ne rien perdre.": "Couldn’t copy the link “{name}”: copy stopped so nothing is lost.",
+  "Dossier trop profond (plus de {max} niveaux) : copie arrêtée pour ne rien perdre.": "Folder too deep (more than {max} levels): copy stopped so nothing is lost.",
+  "Impossible de mettre de côté le dossier actuel (le jeu est peut-être ouvert). Rien n’a été modifié.": "Couldn’t set the current folder aside (the game may be open). Nothing was changed.",
   // src/main/steam/update-queue.ts
   "Espace disque insuffisant": "Not enough disk space",
   "Steam a gardé cette mise à jour en planification (prévue le {date})": "Steam kept this update scheduled (scheduled for {date})",

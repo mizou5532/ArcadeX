@@ -362,6 +362,8 @@ export interface SaveBackupEntry {
   fileCount: number;
   sourcePath?: string;
   note?: string;
+  /** Copie coupée en cours de route (pas de meta.json) : à restaurer seulement après un avertissement. */
+  incomplete?: boolean;
 }
 /** N° 75 : état des sauvegardes pour un jeu (dossier source + liste des backups). */
 export interface GameSaveInfo {
@@ -466,7 +468,7 @@ export interface SteammmApi {
   chooseGameSavePath(id: string): Promise<GameSaveInfo | null>;
   clearGameSavePath(id: string): Promise<GameSaveInfo>;
   backupGameSaves(id: string): Promise<GameSaveInfo>;
-  restoreGameSaves(id: string, backupId: string): Promise<GameSaveInfo>;
+  restoreGameSaves(id: string, backupId: string, options?: { allowIncomplete?: boolean }): Promise<GameSaveInfo>;
   deleteGameSaveBackup(id: string, backupId: string): Promise<GameSaveInfo>;
   openGameSaveFolder(id: string): Promise<void>;
   getSettings(): Promise<SettingsView>;

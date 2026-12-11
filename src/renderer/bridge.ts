@@ -677,9 +677,14 @@ export function createDemoApi(): SteammmApi {
       ]);
       return demoSaveInfo(id);
     },
-    restoreGameSaves: async (id, backupId) => {
+    restoreGameSaves: async (id, backupId, options) => {
       const info = demoSaveInfo(id);
-      if (!info.backups.some((b) => b.id === backupId)) throw new Error(t('Sauvegarde introuvable.'));
+      const target = info.backups.find((b) => b.id === backupId);
+      if (!target) throw new Error(t('Sauvegarde introuvable.'));
+      if (!info.savePath) throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
+      if (target.incomplete && !options?.allowIncomplete) {
+        throw new Error(t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.'));
+      }
       const now = new Date();
       const pad = (n: number) => String(n).padStart(2, '0');
       const bid = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}-safe`;

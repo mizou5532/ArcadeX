@@ -73,6 +73,29 @@ export function GameSavesCard({ game }: { game: Game }) {
   };
 
   const canBackup = Boolean(info?.backupRoot && info?.savePath && info?.sourceExists);
+  // N° 12 : sans dossier du jeu connu sur ce PC, on demande où restaurer (jamais le chemin noté dans la copie).
+  const needsDestination = !info?.savePath || !info?.sourceExists;
+
+  const restoreBackup = async (backupId: string, allowIncomplete: boolean) => {
+    const restore = () =>
+      allowIncomplete ? api.restoreGameSaves(game.id, backupId, { allowIncomplete: true }) : api.restoreGameSaves(game.id, backupId);
+    if (!needsDestination) {
+      await run(restore, t('Sauvegarde restaurée'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const chosen = await api.chooseGameSavePath(game.id);
+      if (!chosen) return;
+      setInfo(chosen);
+      setInfo(await restore());
+      toast(t('Sauvegarde restaurée'));
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <aside aria-label={t('Sauvegardes')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
@@ -209,7 +232,14 @@ export function GameSavesCard({ game }: { game: Game }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
-                    <span className="truncate text-xs font-semibold text-text">{label}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold text-text">{label}</span>
+                      {b.incomplete && (
+                        <span className="shrink-0 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-500">
+                          {t('Incomplète')}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-[11px] text-subtle tabular-nums">
                       {formatBytes(b.sizeBytes)} · {plural(b.fileCount, '{n} fichier', '{n} fichiers')}
                       {b.note ? ` · ${b.note}` : ''}
@@ -248,18 +278,29 @@ export function GameSavesCard({ game }: { game: Game }) {
 
                 {confirmingRestore && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
-                    <span className="text-soft">{t('Copie de sécurité auto créée avant restauration.')}</span>
+                    <span className="flex flex-col gap-1 text-soft">
+                      {needsDestination && <span>{t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.')}</span>}
+                      {b.incomplete ? (
+                        <span>{t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.')}</span>
+                      ) : (
+                        !needsDestination && <span>{t('Copie de sécurité auto créée avant restauration.')}</span>
+                      )}
+                    </span>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => {
                           setConfirmRestoreId(null);
-                          void run(() => api.restoreGameSaves(game.id, b.id), t('Sauvegarde restaurée'));
+                          void restoreBackup(b.id, Boolean(b.incomplete));
                         }}
                         className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent"
                       >
-                        {t('Confirmer')}
+                        {needsDestination
+                          ? t('Choisir le dossier et restaurer')
+                          : b.incomplete
+                            ? t('Restaurer quand même')
+                            : t('Confirmer')}
                       </button>
                       <button
                         type="button"

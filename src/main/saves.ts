@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Game, GameSaveInfo, SaveBackupEntry } from '@shared/types';
@@ -11,7 +11,11 @@ import { t } from '@shared/i18n';
  */
 
 const SAFE_BACKUP_ID_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9]{1,8})?$/;
-const MAX_DEPTH = 12;
+/**
+ * Limite de sécurité contre les boucles de dossiers. Une copie qui la dépasse échoue avec un message clair :
+ * on ne saute jamais un fichier en silence (audit n° 10, l'ancienne limite à 12 niveaux perdait des fichiers).
+ */
+const MAX_DEPTH = 64;
 
 export function sanitizeGameDir(gameId: string): string {
   const cleaned = gameId
@@ -91,17 +95,44 @@ export async function dirStats(dir: string, depth = 0): Promise<{ sizeBytes: num
   return { sizeBytes, fileCount };
 }
 
-/** Copie récursive sécurisée (ignore les liens symboliques). */
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await lstat(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Recopie un lien symbolique tel quel (sans suivre sa cible). */
+async function copySymlink(from: string, to: string): Promise<void> {
+  const target = await readlink(from);
+  const targetIsDir = await stat(from).then((st) => st.isDirectory()).catch(() => false);
+  const type = targetIsDir ? (process.platform === 'win32' ? 'junction' : 'dir') : 'file';
+  try {
+    await symlink(target, to, type);
+  } catch {
+    throw new Error(t('Impossible de copier le lien « {name} » : copie arrêtée pour ne rien perdre.', { name: path.basename(from) }));
+  }
+}
+
+/**
+ * Copie récursive. Les liens symboliques sont recopiés comme liens (jamais suivis).
+ * Au-delà de MAX_DEPTH niveaux, la copie échoue au lieu d'ignorer des fichiers.
+ */
 async function copyTree(src: string, dest: string, depth = 0): Promise<void> {
-  if (depth > MAX_DEPTH) return;
+  if (depth > MAX_DEPTH) {
+    throw new Error(t('Dossier trop profond (plus de {max} niveaux) : copie arrêtée pour ne rien perdre.', { max: MAX_DEPTH }));
+  }
   await mkdir(dest, { recursive: true });
   const entries = await readdir(src, { withFileTypes: true });
   for (const entry of entries) {
     const from = path.join(src, entry.name);
     const to = path.join(dest, entry.name);
     const st = await lstat(from);
-    if (st.isSymbolicLink()) continue;
-    if (st.isDirectory()) {
+    if (st.isSymbolicLink()) {
+      await copySymlink(from, to);
+    } else if (st.isDirectory()) {
       await copyTree(from, to, depth + 1);
     } else if (st.isFile()) {
       await cp(from, to, { force: true });
@@ -201,6 +232,86 @@ export async function detectGameSavePath(
   return null;
 }
 
+/** N° 12 : pourquoi un dossier ne peut pas recevoir une restauration (null = d'accord). */
+export type RestoreTargetProblem = 'root' | 'system' | 'home' | 'app';
+
+export interface RestoreTargetContext {
+  platform: NodeJS.Platform;
+  homeDir: string;
+  /** Données d'ArcadeX (userData). */
+  userDataDir: string;
+  /** Dossier global des backups. */
+  backupRoot: string | null;
+  /** Dossier Windows (%SystemRoot%), C:\Windows par défaut. */
+  systemRoot?: string;
+}
+
+/**
+ * Refuse les dossiers qu'une restauration ne doit jamais viser (elle déplace le dossier entier de côté) :
+ * racine d'un disque, dossiers système, dossier personnel ou un de ses parents, données d'ArcadeX et dossier de backups.
+ */
+export function restoreTargetProblem(target: string, ctx: RestoreTargetContext): RestoreTargetProblem | null {
+  const win = ctx.platform === 'win32';
+  const p = win ? path.win32 : path.posix;
+  const norm = (x: string) => {
+    const r = p.resolve(x);
+    return win ? r.toLowerCase() : r;
+  };
+  const inside = (child: string, parent: string) => {
+    const rel = p.relative(parent, child);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
+  };
+  const dest = norm(target);
+  if (p.parse(dest).root === dest) return 'root';
+
+  if (win) {
+    const sysRoot = norm(ctx.systemRoot || 'C:\\Windows');
+    const drive = p.parse(sysRoot).root;
+    if (inside(dest, sysRoot)) return 'system';
+    const exact = ['Program Files', 'Program Files (x86)', 'ProgramData'].map((n) => norm(p.join(drive, n)));
+    if (exact.includes(dest)) return 'system';
+  } else {
+    const insideSys = ['/bin', '/sbin', '/usr', '/etc', '/System', '/proc', '/sys', '/dev', '/boot', '/lib', '/lib64'];
+    const exactSys = ['/Applications', '/Library', '/opt', '/var', '/private', '/tmp', '/home', '/Users', '/Volumes', '/mnt', '/media'];
+    if (insideSys.some((d) => inside(dest, d)) || exactSys.includes(dest)) return 'system';
+  }
+
+  // Le dossier personnel lui-même ou un de ses parents (ex. C:\Users).
+  if (inside(norm(ctx.homeDir), dest)) return 'home';
+
+  // Les données d'ArcadeX et le dossier de backups : ni dedans, ni un de leurs parents.
+  for (const own of [ctx.userDataDir, ctx.backupRoot]) {
+    if (!own) continue;
+    const o = norm(own);
+    if (inside(dest, o) || inside(o, dest)) return 'app';
+  }
+  return null;
+}
+
+async function realOr(p: string): Promise<string> {
+  return realpath(p).catch(() => path.resolve(p));
+}
+
+/** Vérifie qu'un dossier existe, est bien un dossier et peut recevoir une restauration ; lève une erreur claire sinon. */
+export async function assertRestoreTarget(target: string, ctx: RestoreTargetContext): Promise<void> {
+  const st = await stat(target).catch(() => null);
+  if (!st || !st.isDirectory()) {
+    throw new Error(t('Le dossier de destination n’existe pas (ou n’est pas un dossier). Choisis-le de nouveau.'));
+  }
+  const real = await realOr(target);
+  const realCtx: RestoreTargetContext = {
+    ...ctx,
+    homeDir: await realOr(ctx.homeDir),
+    userDataDir: await realOr(ctx.userDataDir),
+    backupRoot: ctx.backupRoot ? await realOr(ctx.backupRoot) : null,
+  };
+  const problem = restoreTargetProblem(target, ctx) ?? restoreTargetProblem(real, realCtx);
+  if (problem === 'root') throw new Error(t('Impossible de restaurer à la racine d’un disque. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'system') throw new Error(t('Impossible de restaurer dans un dossier système. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'home') throw new Error(t('Impossible de restaurer dans ton dossier personnel ou un dossier qui le contient. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'app') throw new Error(t('Impossible de restaurer dans les données d’ArcadeX ou le dossier des backups. Choisis le dossier de sauvegarde du jeu.'));
+}
+
 interface BackupMetaFile {
   id: string;
   gameId: string;
@@ -211,6 +322,23 @@ interface BackupMetaFile {
   fileCount?: number;
   note?: string;
 }
+
+/** Lit meta.json ; null si absent ou illisible (copie incomplète). */
+async function readBackupMeta(dir: string): Promise<BackupMetaFile | null> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')) as unknown;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const meta = raw as BackupMetaFile;
+    return typeof meta.createdAt === 'string' ? meta : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Préfixe des dossiers de copie en cours d'écriture (jamais listés comme sauvegardes). */
+const TEMP_PREFIX = '.en-cours-';
+/** Un dossier temporaire plus vieux que ça vient d'une copie interrompue : on peut le retirer. */
+const STALE_TEMP_MS = 24 * 60 * 60 * 1000;
 
 export interface SaveBackupDeps {
   /** Dossier userData local (pour stocker save-paths.json). */
@@ -260,6 +388,21 @@ export class SaveBackupService {
     await rename(tmp, this.pathsFile);
   }
 
+  private restoreContext(backupRoot: string | null): RestoreTargetContext {
+    return {
+      platform: this.deps.detectEnv?.platform ?? process.platform,
+      homeDir: this.deps.detectEnv?.homeDir ?? homedir(),
+      userDataDir: this.deps.userDataDir,
+      backupRoot,
+      systemRoot: process.env.SystemRoot || process.env.windir,
+    };
+  }
+
+  /** N° 12 : refuse un dossier choisi à la main qui ne peut pas servir de dossier de sauvegarde du jeu. */
+  async checkSaveFolder(folder: string): Promise<void> {
+    await assertRestoreTarget(folder, this.restoreContext(this.deps.getBackupRoot()));
+  }
+
   async setCustomSavePath(gameId: string, folder: string | null): Promise<void> {
     const map = await this.loadPaths();
     if (!folder || !folder.trim()) {
@@ -283,12 +426,7 @@ export class SaveBackupService {
       if (!SAFE_BACKUP_ID_RE.test(id)) continue;
       const dir = path.join(gameDir, id);
       if (!(await isDir(dir))) continue;
-      let meta: BackupMetaFile | null = null;
-      try {
-        meta = JSON.parse(await readFile(path.join(dir, 'meta.json'), 'utf8')) as BackupMetaFile;
-      } catch {
-        meta = null;
-      }
+      const meta = await readBackupMeta(dir);
       const filesDir = path.join(dir, 'files');
       let sizeBytes = meta?.sizeBytes;
       let fileCount = meta?.fileCount;
@@ -309,9 +447,17 @@ export class SaveBackupService {
         fileCount,
         ...(meta?.sourcePath ? { sourcePath: meta.sourcePath } : {}),
         ...(meta?.note ? { note: meta.note } : {}),
+        // N° 11 : meta.json est écrit en dernier ; sans lui, la copie a été coupée en cours de route.
+        ...(meta ? {} : { incomplete: true }),
       });
     }
-    items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id));
+    // Les copies complètes d'abord (la plus récente en tête), les incomplètes à la fin.
+    items.sort(
+      (a, b) =>
+        Number(Boolean(a.incomplete)) - Number(Boolean(b.incomplete)) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt) ||
+        b.id.localeCompare(a.id),
+    );
     return items;
   }
 
@@ -340,6 +486,24 @@ export class SaveBackupService {
     };
   }
 
+  /** Retire les dossiers temporaires laissés par une copie interrompue il y a longtemps. */
+  private async removeStaleTemps(gameDir: string, now: Date): Promise<void> {
+    let names: string[];
+    try {
+      names = await readdir(gameDir);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (!name.startsWith(TEMP_PREFIX)) continue;
+      const full = path.join(gameDir, name);
+      const st = await lstat(full).catch(() => null);
+      if (st && now.getTime() - st.mtime.getTime() > STALE_TEMP_MS) {
+        await rm(full, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+  }
+
   private async createBackupInternal(
     game: Pick<Game, 'id' | 'title'>,
     backupRoot: string,
@@ -350,26 +514,48 @@ export class SaveBackupService {
     await mkdir(gameDir, { recursive: true });
     const now = this.now();
     const baseId = formatBackupId(now);
+    await this.removeStaleTemps(gameDir, now);
+    // N° 11 : tout est écrit dans un dossier temporaire (ignoré par la liste), meta.json en dernier,
+    // puis renommé d'un coup : une copie coupée en plein milieu n'apparaît jamais comme complète.
+    // Le dossier temporaire est créé sans `recursive` : deux copies lancées la même seconde ne se marchent pas dessus.
     let id = baseId;
     let suffix = 1;
-    while (await isDir(path.join(gameDir, id))) {
+    let tempDir = '';
+    for (;;) {
+      if (!(await pathExists(path.join(gameDir, id)))) {
+        tempDir = path.join(gameDir, `${TEMP_PREFIX}${id}`);
+        try {
+          await mkdir(tempDir);
+          break;
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+        }
+      }
       id = `${baseId}-${++suffix}`;
     }
     const targetDir = path.join(gameDir, id);
-    const filesDir = path.join(targetDir, 'files');
-    await copyTree(sourcePath, filesDir);
-    const stats = await dirStats(filesDir);
-    const meta: BackupMetaFile = {
-      id,
-      gameId: game.id,
-      gameTitle: game.title,
-      createdAt: now.toISOString(),
-      sourcePath,
-      sizeBytes: stats.sizeBytes,
-      fileCount: stats.fileCount,
-      ...(note ? { note } : {}),
-    };
-    await writeFile(path.join(targetDir, 'meta.json'), JSON.stringify(meta, null, 2));
+    const filesDir = path.join(tempDir, 'files');
+    let meta: BackupMetaFile;
+    let stats: { sizeBytes: number; fileCount: number };
+    try {
+      await copyTree(sourcePath, filesDir);
+      stats = await dirStats(filesDir);
+      meta = {
+        id,
+        gameId: game.id,
+        gameTitle: game.title,
+        createdAt: now.toISOString(),
+        sourcePath,
+        sizeBytes: stats.sizeBytes,
+        fileCount: stats.fileCount,
+        ...(note ? { note } : {}),
+      };
+      await writeFile(path.join(tempDir, 'meta.json'), JSON.stringify(meta, null, 2));
+      await rename(tempDir, targetDir);
+    } catch (e) {
+      await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+      throw e;
+    }
     return {
       id,
       createdAt: meta.createdAt,
@@ -396,7 +582,11 @@ export class SaveBackupService {
     return this.getGameSaveInfo(game);
   }
 
-  async restore(game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>, backupId: string): Promise<GameSaveInfo> {
+  async restore(
+    game: Pick<Game, 'id' | 'platform' | 'platformId' | 'title' | 'meta'>,
+    backupId: string,
+    options: { allowIncomplete?: boolean } = {},
+  ): Promise<GameSaveInfo> {
     if (!SAFE_BACKUP_ID_RE.test(backupId)) {
       throw new Error(t('Identifiant de sauvegarde invalide.'));
     }
@@ -409,30 +599,48 @@ export class SaveBackupService {
     if (!(await isDir(filesDir))) {
       throw new Error(t('Sauvegarde introuvable.'));
     }
-    let metaSourcePath: string | undefined;
-    try {
-      const meta = JSON.parse(await readFile(path.join(backupDir, 'meta.json'), 'utf8')) as BackupMetaFile;
-      if (typeof meta.sourcePath === 'string' && meta.sourcePath.trim()) metaSourcePath = meta.sourcePath.trim();
-    } catch {
-      /* meta facultatif */
+    const meta = await readBackupMeta(backupDir);
+    if (!meta && !options.allowIncomplete) {
+      throw new Error(t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.'));
     }
-    const destination = current.savePath ?? metaSourcePath;
+    // N° 12 : seulement le dossier du jeu connu sur CE PC. Le chemin noté dans la copie (meta.sourcePath)
+    // peut venir d'un autre PC ou être abîmé : il n'est jamais utilisé comme destination.
+    const destination = current.savePath;
     if (!destination) {
       throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
     }
-    // Filet de sécurité : sauvegarde automatique de l'état actuel avant d'écraser.
-    if (await isDir(destination)) {
-      const existing = await dirStats(destination);
-      if (existing.fileCount > 0) {
-        await this.createBackupInternal(game, current.backupRoot, destination, t('Avant restauration'));
-      }
-      // Nettoie les fichiers existants pour éviter les conflits entre anciennes et nouvelles sauvegardes.
-      const entries = await readdir(destination);
-      for (const e of entries) {
-        await rm(path.join(destination, e), { recursive: true, force: true });
+    await assertRestoreTarget(destination, this.restoreContext(current.backupRoot));
+    // Filet de sécurité n° 1 : copie « Avant restauration » visible dans la liste.
+    // Si elle échoue (dossier trop profond, lien impossible à copier…), on s'arrête avant de toucher à quoi que ce soit.
+    const destExists = await pathExists(destination);
+    const destHadEntries = destExists && (await hasAnyEntry(destination));
+    if (destHadEntries) {
+      await this.createBackupInternal(game, current.backupRoot, destination, t('Avant restauration'));
+    }
+    // Filet de sécurité n° 2 : le dossier actuel est déplacé tel quel (même disque, rien n'est effacé)
+    // dans un dossier voisin daté « avant-restauration », puis la copie choisie est recopiée à sa place.
+    let aside: string | null = null;
+    if (destExists) {
+      const base = `${path.resolve(destination)}.avant-restauration-${formatBackupId(this.now())}`;
+      aside = base;
+      let n = 1;
+      while (await pathExists(aside)) aside = `${base}-${++n}`;
+      try {
+        await rename(destination, aside);
+      } catch {
+        throw new Error(t('Impossible de mettre de côté le dossier actuel (le jeu est peut-être ouvert). Rien n’a été modifié.'));
       }
     }
-    await copyTree(filesDir, destination);
+    try {
+      await copyTree(filesDir, destination);
+    } catch (e) {
+      // Retour en arrière : on retire la copie partielle et on remet le dossier d'origine.
+      await rm(destination, { recursive: true, force: true }).catch(() => undefined);
+      if (aside) await rename(aside, destination);
+      throw e;
+    }
+    // Un dossier d'origine vide n'a rien à garder : on ne laisse pas traîner un dossier vide.
+    if (aside && !destHadEntries) await rmdir(aside).catch(() => undefined);
     return this.getGameSaveInfo(game);
   }
 

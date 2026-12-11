@@ -418,10 +418,12 @@ export function registerIpc(
       const win = getWindow();
       const opts = {
         title: t('Dossier de sauvegarde de {title}', { title: game.title }),
-        properties: ['openDirectory'] as ('openDirectory')[],
+        properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       if (r.canceled || !r.filePaths[0]) return null;
+      // N° 12 : pas de racine de disque, dossier système, dossier personnel ni données d'ArcadeX.
+      await saves.checkSaveFolder(r.filePaths[0]);
       await saves.setCustomSavePath(gid, r.filePaths[0]);
       return saves.getGameSaveInfo(game);
     },
@@ -437,10 +439,11 @@ export function registerIpc(
       const game = await service.game(str(id));
       return saves.backup(game);
     },
-    restoreGameSaves: async (id, backupId) => {
+    restoreGameSaves: async (id, backupId, options) => {
       if (!saves) throw new Error(t('Non pris en charge'));
       const game = await service.game(str(id));
-      return saves.restore(game, str(backupId));
+      const allowIncomplete = Boolean(options && typeof options === 'object' && options.allowIncomplete === true);
+      return saves.restore(game, str(backupId), { allowIncomplete });
     },
     deleteGameSaveBackup: async (id, backupId) => {
       if (!saves) throw new Error(t('Non pris en charge'));
