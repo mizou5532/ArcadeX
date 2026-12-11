@@ -73,6 +73,29 @@ export function GameSavesCard({ game }: { game: Game }) {
   };
 
   const canBackup = Boolean(info?.backupRoot && info?.savePath && info?.sourceExists);
+  // N° 12 : sans dossier du jeu connu sur ce PC, on demande où restaurer (jamais le chemin noté dans la copie).
+  const needsDestination = !info?.savePath || !info?.sourceExists;
+
+  const restoreBackup = async (backupId: string, allowIncomplete: boolean) => {
+    const restore = () =>
+      allowIncomplete ? api.restoreGameSaves(game.id, backupId, { allowIncomplete: true }) : api.restoreGameSaves(game.id, backupId);
+    if (!needsDestination) {
+      await run(restore, t('Sauvegarde restaurée'));
+      return;
+    }
+    setBusy(true);
+    try {
+      const chosen = await api.chooseGameSavePath(game.id);
+      if (!chosen) return;
+      setInfo(chosen);
+      setInfo(await restore());
+      toast(t('Sauvegarde restaurée'));
+    } catch (e: unknown) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <aside aria-label={t('Sauvegardes')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface p-[26px]">
@@ -255,10 +278,13 @@ export function GameSavesCard({ game }: { game: Game }) {
 
                 {confirmingRestore && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-bg/60 px-2.5 py-2 text-xs">
-                    <span className="text-soft">
-                      {b.incomplete
-                        ? t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.')
-                        : t('Copie de sécurité auto créée avant restauration.')}
+                    <span className="flex flex-col gap-1 text-soft">
+                      {needsDestination && <span>{t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.')}</span>}
+                      {b.incomplete ? (
+                        <span>{t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.')}</span>
+                      ) : (
+                        !needsDestination && <span>{t('Copie de sécurité auto créée avant restauration.')}</span>
+                      )}
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -266,17 +292,15 @@ export function GameSavesCard({ game }: { game: Game }) {
                         disabled={busy}
                         onClick={() => {
                           setConfirmRestoreId(null);
-                          void run(
-                            () =>
-                              b.incomplete
-                                ? api.restoreGameSaves(game.id, b.id, { allowIncomplete: true })
-                                : api.restoreGameSaves(game.id, b.id),
-                            t('Sauvegarde restaurée'),
-                          );
+                          void restoreBackup(b.id, Boolean(b.incomplete));
                         }}
                         className="h-7 cursor-pointer rounded-full bg-accent px-3 text-xs font-bold text-on-accent"
                       >
-                        {b.incomplete ? t('Restaurer quand même') : t('Confirmer')}
+                        {needsDestination
+                          ? t('Choisir le dossier et restaurer')
+                          : b.incomplete
+                            ? t('Restaurer quand même')
+                            : t('Confirmer')}
                       </button>
                       <button
                         type="button"

@@ -73,4 +73,35 @@ describe('GameSavesCard (n° 75)', () => {
     await user.click(screen.getByRole('button', { name: 'Restaurer quand même' }));
     await waitFor(() => expect(restore).toHaveBeenCalledWith('steam:367520', '2026-12-01_10-00-00', { allowIncomplete: true }));
   });
+
+  it('demande où restaurer quand le dossier du jeu est inconnu sur ce PC (n° 12)', async () => {
+    const user = userEvent.setup();
+    const unknown = {
+      gameId: 'steam:367520',
+      backupRoot: 'D:\\Backups',
+      savePath: null,
+      detectedPath: null,
+      customPath: null,
+      sourceExists: false,
+      backups: [{ id: '2026-11-28_21-15-00', createdAt: '2026-11-28T21:15:00.000Z', sizeBytes: 10, fileCount: 1, sourcePath: 'E:\\Autre PC\\HK' }],
+    };
+    vi.spyOn(api, 'getGameSaves').mockResolvedValue(unknown);
+    const choose = vi
+      .spyOn(api, 'chooseGameSavePath')
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...unknown, savePath: 'C:\\Saves\\HK', customPath: 'C:\\Saves\\HK', sourceExists: true });
+    const restore = vi.spyOn(api, 'restoreGameSaves').mockResolvedValue({ ...unknown, savePath: 'C:\\Saves\\HK', customPath: 'C:\\Saves\\HK', sourceExists: true });
+    renderCard();
+    await user.click(await screen.findByRole('button', { name: /Restaurer la sauvegarde/i }));
+    expect(screen.getByText(/Choisis d’abord le dossier/i)).toBeInTheDocument();
+
+    // Fenêtre fermée sans choix : rien n'est restauré.
+    await user.click(screen.getByRole('button', { name: 'Choisir le dossier et restaurer' }));
+    await waitFor(() => expect(choose).toHaveBeenCalledTimes(1));
+    expect(restore).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Restaurer la sauvegarde/i }));
+    await user.click(screen.getByRole('button', { name: 'Choisir le dossier et restaurer' }));
+    await waitFor(() => expect(restore).toHaveBeenCalledWith('steam:367520', '2026-11-28_21-15-00'));
+  });
 });

@@ -414,10 +414,12 @@ export function registerIpc(
       const win = getWindow();
       const opts = {
         title: t('Dossier de sauvegarde de {title}', { title: game.title }),
-        properties: ['openDirectory'] as ('openDirectory')[],
+        properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[],
       };
       const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
       if (r.canceled || !r.filePaths[0]) return null;
+      // N° 12 : pas de racine de disque, dossier système, dossier personnel ni données d'ArcadeX.
+      await saves.checkSaveFolder(r.filePaths[0]);
       await saves.setCustomSavePath(gid, r.filePaths[0]);
       return saves.getGameSaveInfo(game);
     },

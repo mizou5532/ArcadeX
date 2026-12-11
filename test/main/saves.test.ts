@@ -2,7 +2,7 @@ import { lstat, mkdtemp, mkdir, readdir, readFile, readlink, rm, symlink, writeF
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SaveBackupService, detectGameSavePath, sanitizeGameDir, steamAccountIdFromSteamId64 } from '../../src/main/saves';
+import { SaveBackupService, detectGameSavePath, restoreTargetProblem, sanitizeGameDir, steamAccountIdFromSteamId64 } from '../../src/main/saves';
 
 describe('sauvegarde des parties (n° 75)', () => {
   let root: string;
@@ -225,6 +225,86 @@ describe('sauvegarde des parties (n° 75)', () => {
       expect(await readFile(path.join(saveDir, 'slot1.sav'), 'utf8')).toBe('version-1');
       await svc.restore(game, '2026-12-01_10-00-00', { allowIncomplete: true });
       expect(await readFile(path.join(saveDir, 'partiel.sav'), 'utf8')).toBe('p');
+    });
+  });
+
+  // N° 12 (audit) : la restauration ne vise que le dossier connu sur ce PC, jamais un chemin lu dans la copie.
+  describe('dossier de destination de la restauration (n° 12)', () => {
+    const game = { id: 'steam:367520', platform: 'steam' as const, platformId: '367520', title: 'Hollow Knight', meta: null };
+    let saveDir: string;
+    let svc: SaveBackupService;
+
+    beforeEach(async () => {
+      saveDir = path.join(root, 'game-save');
+      await mkdir(saveDir, { recursive: true });
+      await mkdir(homeDir, { recursive: true });
+      await writeFile(path.join(saveDir, 'slot1.sav'), 'version-1');
+      let tick = 0;
+      svc = new SaveBackupService({
+        userDataDir,
+        getBackupRoot: () => backupRoot,
+        steamPath: async () => steamPath,
+        now: () => new Date(Date.UTC(2026, 10, 29, 15, 0, tick++)),
+        detectEnv: { homeDir, platform: 'linux' },
+      });
+      await svc.setCustomSavePath(game.id, saveDir);
+    });
+
+    it('n’utilise jamais le chemin noté dans la copie quand le dossier du jeu est inconnu sur ce PC', async () => {
+      const { backups } = await svc.backup(game);
+      // La copie vient d'un autre PC (ou son meta.json est abîmé) : sourcePath pointe vers un autre dossier.
+      const victim = path.join(root, 'autre-dossier');
+      await mkdir(victim, { recursive: true });
+      await writeFile(path.join(victim, 'important.doc'), 'ne pas toucher');
+      const metaFile = path.join(backupRoot, 'steam_367520', backups[0].id, 'meta.json');
+      const meta = JSON.parse(await readFile(metaFile, 'utf8'));
+      await writeFile(metaFile, JSON.stringify({ ...meta, sourcePath: victim }));
+      await svc.setCustomSavePath(game.id, null);
+
+      await expect(svc.restore(game, backups[0].id)).rejects.toThrow(/Choisis d’abord le dossier/);
+      expect(await readdir(victim)).toEqual(['important.doc']);
+      expect((await readdir(root)).filter((n) => n.includes('avant-restauration'))).toHaveLength(0);
+    });
+
+    it('refuse un dossier de destination dangereux ou absent', async () => {
+      const { backups } = await svc.backup(game);
+      await writeFile(path.join(homeDir, 'perso.txt'), 'perso');
+      const cases: [string, RegExp][] = [
+        [homeDir, /dossier personnel/i],
+        [root, /dossier personnel/i], // parent du dossier personnel
+        [userDataDir, /ArcadeX/],
+        [path.join(backupRoot, 'steam_367520'), /ArcadeX/],
+        [path.join(root, 'nexiste-pas'), /n’existe pas/i],
+      ];
+      for (const [dest, re] of cases) {
+        await svc.setCustomSavePath(game.id, dest);
+        await expect(svc.restore(game, backups[0].id), dest).rejects.toThrow(re);
+      }
+      expect(await readFile(path.join(homeDir, 'perso.txt'), 'utf8')).toBe('perso');
+      expect((await readdir(root)).filter((n) => n.includes('avant-restauration'))).toHaveLength(0);
+      // Un fichier n'est pas un dossier.
+      await svc.setCustomSavePath(game.id, path.join(homeDir, 'perso.txt'));
+      await expect(svc.restore(game, backups[0].id)).rejects.toThrow(/n’existe pas/i);
+    });
+
+    it('reconnaît les racines de disque et les dossiers système sous Windows', () => {
+      const ctx = {
+        platform: 'win32' as const,
+        homeDir: 'C:\\Users\\joueur',
+        userDataDir: 'C:\\Users\\joueur\\AppData\\Roaming\\ArcadeX',
+        backupRoot: 'D:\\Backups',
+        systemRoot: 'C:\\Windows',
+      };
+      expect(restoreTargetProblem('C:\\', ctx)).toBe('root');
+      expect(restoreTargetProblem('D:\\', ctx)).toBe('root');
+      expect(restoreTargetProblem('C:\\Windows\\System32\\config', ctx)).toBe('system');
+      expect(restoreTargetProblem('C:\\Program Files', ctx)).toBe('system');
+      expect(restoreTargetProblem('c:\\users', ctx)).toBe('home');
+      expect(restoreTargetProblem('C:\\Users\\Joueur', ctx)).toBe('home');
+      expect(restoreTargetProblem('C:\\Users\\joueur\\AppData\\Roaming\\ArcadeX\\cache', ctx)).toBe('app');
+      expect(restoreTargetProblem('D:\\Backups\\steam_1', ctx)).toBe('app');
+      expect(restoreTargetProblem('C:\\Users\\joueur\\Saved Games\\Hades', ctx)).toBeNull();
+      expect(restoreTargetProblem('C:\\Program Files (x86)\\Steam\\userdata\\1\\2\\remote', ctx)).toBeNull();
     });
   });
 });

@@ -1,4 +1,4 @@
-import { cp, lstat, mkdir, readdir, readFile, readlink, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { Game, GameSaveInfo, SaveBackupEntry } from '@shared/types';
@@ -232,6 +232,86 @@ export async function detectGameSavePath(
   return null;
 }
 
+/** N° 12 : pourquoi un dossier ne peut pas recevoir une restauration (null = d'accord). */
+export type RestoreTargetProblem = 'root' | 'system' | 'home' | 'app';
+
+export interface RestoreTargetContext {
+  platform: NodeJS.Platform;
+  homeDir: string;
+  /** Données d'ArcadeX (userData). */
+  userDataDir: string;
+  /** Dossier global des backups. */
+  backupRoot: string | null;
+  /** Dossier Windows (%SystemRoot%), C:\Windows par défaut. */
+  systemRoot?: string;
+}
+
+/**
+ * Refuse les dossiers qu'une restauration ne doit jamais viser (elle déplace le dossier entier de côté) :
+ * racine d'un disque, dossiers système, dossier personnel ou un de ses parents, données d'ArcadeX et dossier de backups.
+ */
+export function restoreTargetProblem(target: string, ctx: RestoreTargetContext): RestoreTargetProblem | null {
+  const win = ctx.platform === 'win32';
+  const p = win ? path.win32 : path.posix;
+  const norm = (x: string) => {
+    const r = p.resolve(x);
+    return win ? r.toLowerCase() : r;
+  };
+  const inside = (child: string, parent: string) => {
+    const rel = p.relative(parent, child);
+    return rel === '' || (rel !== '..' && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
+  };
+  const dest = norm(target);
+  if (p.parse(dest).root === dest) return 'root';
+
+  if (win) {
+    const sysRoot = norm(ctx.systemRoot || 'C:\\Windows');
+    const drive = p.parse(sysRoot).root;
+    if (inside(dest, sysRoot)) return 'system';
+    const exact = ['Program Files', 'Program Files (x86)', 'ProgramData'].map((n) => norm(p.join(drive, n)));
+    if (exact.includes(dest)) return 'system';
+  } else {
+    const insideSys = ['/bin', '/sbin', '/usr', '/etc', '/System', '/proc', '/sys', '/dev', '/boot', '/lib', '/lib64'];
+    const exactSys = ['/Applications', '/Library', '/opt', '/var', '/private', '/tmp', '/home', '/Users', '/Volumes', '/mnt', '/media'];
+    if (insideSys.some((d) => inside(dest, d)) || exactSys.includes(dest)) return 'system';
+  }
+
+  // Le dossier personnel lui-même ou un de ses parents (ex. C:\Users).
+  if (inside(norm(ctx.homeDir), dest)) return 'home';
+
+  // Les données d'ArcadeX et le dossier de backups : ni dedans, ni un de leurs parents.
+  for (const own of [ctx.userDataDir, ctx.backupRoot]) {
+    if (!own) continue;
+    const o = norm(own);
+    if (inside(dest, o) || inside(o, dest)) return 'app';
+  }
+  return null;
+}
+
+async function realOr(p: string): Promise<string> {
+  return realpath(p).catch(() => path.resolve(p));
+}
+
+/** Vérifie qu'un dossier existe, est bien un dossier et peut recevoir une restauration ; lève une erreur claire sinon. */
+export async function assertRestoreTarget(target: string, ctx: RestoreTargetContext): Promise<void> {
+  const st = await stat(target).catch(() => null);
+  if (!st || !st.isDirectory()) {
+    throw new Error(t('Le dossier de destination n’existe pas (ou n’est pas un dossier). Choisis-le de nouveau.'));
+  }
+  const real = await realOr(target);
+  const realCtx: RestoreTargetContext = {
+    ...ctx,
+    homeDir: await realOr(ctx.homeDir),
+    userDataDir: await realOr(ctx.userDataDir),
+    backupRoot: ctx.backupRoot ? await realOr(ctx.backupRoot) : null,
+  };
+  const problem = restoreTargetProblem(target, ctx) ?? restoreTargetProblem(real, realCtx);
+  if (problem === 'root') throw new Error(t('Impossible de restaurer à la racine d’un disque. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'system') throw new Error(t('Impossible de restaurer dans un dossier système. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'home') throw new Error(t('Impossible de restaurer dans ton dossier personnel ou un dossier qui le contient. Choisis le dossier de sauvegarde du jeu.'));
+  if (problem === 'app') throw new Error(t('Impossible de restaurer dans les données d’ArcadeX ou le dossier des backups. Choisis le dossier de sauvegarde du jeu.'));
+}
+
 interface BackupMetaFile {
   id: string;
   gameId: string;
@@ -306,6 +386,21 @@ export class SaveBackupService {
     const tmp = `${this.pathsFile}.tmp`;
     await writeFile(tmp, JSON.stringify(map, null, 2));
     await rename(tmp, this.pathsFile);
+  }
+
+  private restoreContext(backupRoot: string | null): RestoreTargetContext {
+    return {
+      platform: this.deps.detectEnv?.platform ?? process.platform,
+      homeDir: this.deps.detectEnv?.homeDir ?? homedir(),
+      userDataDir: this.deps.userDataDir,
+      backupRoot,
+      systemRoot: process.env.SystemRoot || process.env.windir,
+    };
+  }
+
+  /** N° 12 : refuse un dossier choisi à la main qui ne peut pas servir de dossier de sauvegarde du jeu. */
+  async checkSaveFolder(folder: string): Promise<void> {
+    await assertRestoreTarget(folder, this.restoreContext(this.deps.getBackupRoot()));
   }
 
   async setCustomSavePath(gameId: string, folder: string | null): Promise<void> {
@@ -508,11 +603,13 @@ export class SaveBackupService {
     if (!meta && !options.allowIncomplete) {
       throw new Error(t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.'));
     }
-    const metaSourcePath = typeof meta?.sourcePath === 'string' && meta.sourcePath.trim() ? meta.sourcePath.trim() : undefined;
-    const destination = current.savePath ?? metaSourcePath;
+    // N° 12 : seulement le dossier du jeu connu sur CE PC. Le chemin noté dans la copie (meta.sourcePath)
+    // peut venir d'un autre PC ou être abîmé : il n'est jamais utilisé comme destination.
+    const destination = current.savePath;
     if (!destination) {
       throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
     }
+    await assertRestoreTarget(destination, this.restoreContext(current.backupRoot));
     // Filet de sécurité n° 1 : copie « Avant restauration » visible dans la liste.
     // Si elle échoue (dossier trop profond, lien impossible à copier…), on s'arrête avant de toucher à quoi que ce soit.
     const destExists = await pathExists(destination);

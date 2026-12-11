@@ -681,6 +681,7 @@ export function createDemoApi(): SteammmApi {
       const info = demoSaveInfo(id);
       const target = info.backups.find((b) => b.id === backupId);
       if (!target) throw new Error(t('Sauvegarde introuvable.'));
+      if (!info.savePath) throw new Error(t('Choisis d’abord le dossier de sauvegarde du jeu pour restaurer.'));
       if (target.incomplete && !options?.allowIncomplete) {
         throw new Error(t('Cette copie est incomplète (sauvegarde interrompue) : des fichiers peuvent manquer.'));
       }
