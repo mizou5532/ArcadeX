@@ -1701,8 +1701,12 @@ export const en = {
   "Fichiers corrompus détectés": "Corrupted files detected",
   "Serveurs de contenu Steam injoignables": "Steam content servers unreachable",
   "Steam n'a pas démarré la mise à jour": "Steam didn’t start the update",
-  // Aucune commande Steam sans clic (fenêtre Steam qui apparaît et disparaît)
-  "À relancer : clique sur « Mettre à jour »": "Needs a restart: click “Update”",
+  // Aucune commande Steam sans clic ; vérification des fichiers seulement sur demande
+  "En attente : un jeu est en cours": "Waiting: a game is running",
+  "En mode standard, ArcadeX ne peut lancer cette mise à jour qu’en faisant vérifier les fichiers du jeu par Steam": "In standard mode, ArcadeX can only start this update by having Steam verify the game files",
+  "Vérifier les fichiers du jeu (long)": "Verify game files (long)",
+  "Steam relit tous les fichiers du jeu : 10 à 30 min d’activité disque.": "Steam rereads every game file: 10 to 30 min of disk activity.",
+  "Vérification des fichiers demandée à Steam : suivi dans le panneau": "File verification requested from Steam: progress shows in the panel",
   // src/main/steam/provider.ts
   "Clé API Steam refusée : vérifie ta clé dans les réglages.": "Steam API key rejected: check your key in Settings.",
   "Impossible de joindre Steam. Réessaie plus tard.": "Couldn’t reach Steam. Try again later.",

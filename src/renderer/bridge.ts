@@ -831,6 +831,7 @@ export function createDemoApi(): SteammmApi {
       demoDownloads = { ...demoDownloads, allPaused: false, activeGameId: id, networkBytesPerSecond: 45_000_000, diskBytesPerSecond: 60_000_000 };
       emit();
     },
+    verifySteamFiles: (id) => simulated('verifySteamFiles', id),
     moveUpdateInQueue: async (id, direction) => {
       const g = demoGames().find((x) => x.id === id);
       if (g?.update) {

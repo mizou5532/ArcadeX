@@ -268,4 +268,36 @@ describe('mises à jour (n° 67, 68)', () => {
       off();
     }
   });
+
+  it('propose « Vérifier les fichiers du jeu (long) » seulement quand c’est nécessaire, et ne l’envoie que sur ce clic', async () => {
+    const user = userEvent.setup();
+    const { onToast } = await import('../../src/renderer/toast');
+    const toasts: string[] = [];
+    const off = onToast((m) => toasts.push(m));
+    try {
+      const update = vi.spyOn(api, 'update').mockResolvedValue();
+      const verify = vi.spyOn(api, 'verifySteamFiles').mockResolvedValue({ gameId: 'steam:2', status: 'verify-sent', tier: 3 });
+      render(
+        <UpdatesPanel
+          onClose={() => undefined}
+          games={[
+            g('steam:2', { status: 'available', error: "Steam n'a pas démarré la mise à jour", verifyNeeded: true }),
+            g('steam:3', { status: 'available', error: 'En attente : un jeu est en cours' }),
+          ]}
+        />,
+      );
+      // Un seul bouton : le jeu bloqué par une partie en cours n'en a pas.
+      const btns = screen.getAllByRole('button', { name: 'Vérifier les fichiers du jeu (long)' });
+      expect(btns).toHaveLength(1);
+      expect(screen.getByText('Steam relit tous les fichiers du jeu : 10 à 30 min d’activité disque.')).toBeInTheDocument();
+      expect(screen.getByText('En attente : un jeu est en cours')).toBeInTheDocument();
+      expect(verify).not.toHaveBeenCalled();
+      await user.click(btns[0]);
+      expect(verify).toHaveBeenCalledWith('steam:2');
+      expect(update).not.toHaveBeenCalled();
+      expect(toasts.at(-1)).toBe('Vérification des fichiers demandée à Steam : suivi dans le panneau');
+    } finally {
+      off();
+    }
+  });
 });

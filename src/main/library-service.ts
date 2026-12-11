@@ -1258,6 +1258,20 @@ export class LibraryService extends EventEmitter {
   }
 
   /**
+   * Clic « Vérifier les fichiers du jeu (long) » : seul chemin qui demande `steam://validate` à Steam
+   * (refusé avec la raison pendant un jeu, si les téléchargements sont en pause ou « seulement au lancement »).
+   */
+  async verifySteamFiles(id: string): Promise<UpdateRequestResult> {
+    await this.init();
+    if (this.isDemo) throw new Error('demo');
+    const steamPath = await this.steamPath();
+    if (!steamPath) throw new Error('steam-missing');
+    const g = this.rawGame(id);
+    if (!g || g.platform !== 'steam' || !g.installed || !/^\d+$/.test(g.platformId)) throw new Error('not-found');
+    return this.ensureSteamQueue(steamPath).verify(g.platformId);
+  }
+
+  /**
    * « Jouer » sans que Steam ou le lanceur Epic passe au premier plan. Rend false quand ce n'est pas
    * possible (mode démo, autre système que Windows, Steam introuvable) : l'appelant lance alors normalement.
    */
@@ -1323,7 +1337,7 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) throw new Error('demo');
     const g = this.rawGame(id);
-    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error(t('Jeu Steam introuvable'));
+    if (!g || g.platform !== 'steam' || !/^\d+$/.test(g.platformId)) throw new Error('not-found');
     if (g.installed) throw new Error('already-installed');
     const steamPath = await this.steamPath();
     if (!steamPath) throw new Error('steam-missing');

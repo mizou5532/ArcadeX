@@ -189,11 +189,30 @@ export function UpdatesPanel({
     try {
       const res = await api.update(id);
       if (!res) return;
-      if (res.status.startsWith('refused')) {
+      if (res.status.startsWith('refused') || res.status === 'needs-verify') {
         toast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
       } else if (res.status === 'cef-lost') {
         toast(t('Contrôle direct perdu : bascule vers le suivi standard'));
       }
+    } catch (e) {
+      toast(actionErrorMessage(e));
+    } finally {
+      setUpdatingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  // Seul chemin qui fait vérifier les fichiers par Steam (steam://validate) : jamais automatique, toujours ce clic.
+  const verifyOne = async (id: string) => {
+    setUpdatingIds((prev) => new Set(prev).add(id));
+    try {
+      const res = await api.verifySteamFiles(id);
+      if (!res) return;
+      if (res.status === 'verify-sent') toast(t('Vérification des fichiers demandée à Steam : suivi dans le panneau'));
+      else toast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
     } catch (e) {
       toast(actionErrorMessage(e));
     } finally {
@@ -786,6 +805,19 @@ export function UpdatesPanel({
                         >
                           <RefreshCw size={11} aria-hidden />
                           {t('Réessayer')}
+                        </button>
+                      </div>
+                    )}
+                    {g.update?.verifyNeeded && g.platform === 'steam' && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-200">
+                        <span className="min-w-0 break-words">{t('Steam relit tous les fichiers du jeu : 10 à 30 min d’activité disque.')}</span>
+                        <button
+                          type="button"
+                          disabled={busyOne}
+                          onClick={() => void verifyOne(g.id)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 font-bold text-amber-100 hover:bg-amber-500/30 disabled:opacity-60"
+                        >
+                          {t('Vérifier les fichiers du jeu (long)')}
                         </button>
                       </div>
                     )}

@@ -236,6 +236,10 @@ export function registerIpc(
     pauseUpdate: (id) => service.pauseUpdate(str(id)),
     resumeUpdate: (id) => service.resumeUpdate(str(id)),
     prioritizeUpdate: (id) => service.prioritizeUpdate(str(id)),
+    verifySteamFiles: async (id) => {
+      if ((await service.snapshot()).demo) throw new Error('demo');
+      return service.verifySteamFiles(str(id));
+    },
     moveUpdateInQueue: (id, direction) => {
       if (direction !== 'up' && direction !== 'down') throw new Error('Argument invalide');
       return service.moveUpdateInQueue(str(id), direction);

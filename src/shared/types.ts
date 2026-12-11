@@ -53,6 +53,11 @@ export interface UpdateState {
   launchOnComplete?: boolean;
   /** Message d'erreur lisible si Steam a refusé ou n'a pas réagi. */
   error?: string;
+  /**
+   * Steam n'a pas lancé la mise à jour : ArcadeX peut lui demander de vérifier les fichiers du jeu
+   * (`steam://validate`, long), seulement sur un clic explicite (« Vérifier les fichiers du jeu »).
+   */
+  verifyNeeded?: boolean;
   /** Source des statistiques en direct. */
   source?: 'cef' | 'log' | 'acf' | 'epic';
   /** Mise à jour de shaders ou Workshop. */
@@ -74,11 +79,15 @@ export type SteamUpdateOutcomeStatus =
   | 'refused-game-running'
   | 'refused-only-on-launch'
   | 'refused-steam-not-ready'
-  | 'refused';
+  | 'refused'
+  /** Steam n'a pas lancé la mise à jour : la vérification des fichiers (longue) attend un clic. */
+  | 'needs-verify'
+  /** Vérification des fichiers demandée à Steam sur un clic (pas encore confirmée par Steam). */
+  | 'verify-sent';
 export interface UpdateRequestResult {
   gameId: string;
   status: SteamUpdateOutcomeStatus;
-  /** Échelon ayant confirmé ou tenté la demande (1 : CEF, 2 : priorisation, 3 : steam://validate). */
+  /** Échelon ayant confirmé ou tenté la demande (1 : CEF, 2 : priorisation, 3 : diagnostic / vérification demandée). */
   tier?: 1 | 2 | 3;
   error?: string;
   scheduledAt?: string;
@@ -477,6 +486,8 @@ export interface SteammmApi {
   resumeUpdate(id: string): Promise<void>;
   /** Passe un jeu en tête de file immédiatement (met le jeu en cours en attente). */
   prioritizeUpdate(id: string): Promise<void>;
+  /** Jeu Steam : demande à Steam de vérifier les fichiers du jeu (long), seulement sur un clic explicite. */
+  verifySteamFiles(id: string): Promise<UpdateRequestResult | void>;
   /** Déplace un jeu dans la file d'attente (monter / descendre). */
   moveUpdateInQueue(id: string, direction: 'up' | 'down'): Promise<void>;
   /** Retire un jeu de la file d'attente (Steam ou Epic). */

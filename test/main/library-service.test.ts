@@ -1007,7 +1007,7 @@ describe('LibraryService — temps de jeu Epic chronométré (A2)', () => {
 });
 
 describe('LibraryService — mises à jour Steam en arrière-plan', () => {
-  it('met les jeux en file, prévient Steam discrètement un jeu à la fois et suit la progression', async () => {
+  it("ne fait vérifier les fichiers par Steam que sur clic, un jeu à la fois, et suit la progression", async () => {
     const log: string[] = [];
     const quiet = vi.fn(async () => undefined);
     let acfStatus: 'available' | 'up-to-date' = 'available';
@@ -1030,11 +1030,16 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
       games: [game('steam:1', { installed: true, installPath: '/lib/steamapps/common/j1' }), game('steam:2', { installed: true, installPath: '/lib/steamapps/common/j2' })],
       refreshedAt: null,
     });
-    await service.updateSteam(['steam:1', 'steam:2']);
+    const res = await service.updateSteam(['steam:1', 'steam:2']);
+    // « Mettre à jour » en mode standard : jamais de vérification des fichiers sans le clic dédié.
+    expect(res.map((r) => r.status)).toEqual(['needs-verify', 'needs-verify']);
+    expect(quiet).not.toHaveBeenCalled();
+    let s = await service.snapshot();
+    expect(s.games.find((g) => g.id === 'steam:2')!.update).toMatchObject({ status: 'available', verifyNeeded: true });
+    // Clic « Vérifier les fichiers du jeu (long) ».
+    expect(await service.verifySteamFiles('steam:1')).toMatchObject({ status: 'verify-sent' });
     expect(quiet).toHaveBeenCalledTimes(1);
     expect(quiet).toHaveBeenCalledWith('steam://validate/1', '/steam', expect.any(Boolean));
-    let s = await service.snapshot();
-    expect(s.games.find((g) => g.id === 'steam:2')!.update).toMatchObject({ status: 'queued', queuePosition: 1 });
 
     log.push('[x] AppID 1 update started : download 0/800, store 0/0, reuse 0/0, delta 0/0, stage 0/1000');
     await service.tickSteamUpdates();
@@ -1051,7 +1056,7 @@ describe('LibraryService — mises à jour Steam en arrière-plan', () => {
     await service.idle();
     expect(quiet).toHaveBeenCalledTimes(1);
     s = await service.snapshot();
-    expect(s.games.find((g) => g.id === 'steam:2')!.update).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(s.games.find((g) => g.id === 'steam:2')!.update).toMatchObject({ status: 'available', verifyNeeded: true });
     // Terminée : reste visible un moment dans le panneau (« Terminée »).
     expect(s.games.find((g) => g.id === 'steam:1')!.update).toEqual({ status: 'up-to-date', finishedAt: expect.any(String) });
     // Effacer la liste des terminées nettoie finishedAt.

@@ -109,19 +109,28 @@ function setup(
 }
 
 describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
-  it('envoie directement validate pour un jeu installé, démarre en phase starting et met les autres en file', async () => {
+  it("n'envoie JAMAIS validate tout seul : propose la vérification des fichiers, envoyée seulement sur clic", async () => {
     const s = setup();
-    await s.q.enqueue(['440', '730', '440']);
-    expect(s.triggered).toEqual(['validate:440']);
-    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'starting', queuePosition: 0 });
-    expect(s.last('440')?.bytesTotal).toBeUndefined();
-    expect(s.last('730')).toMatchObject({ status: 'queued', queuePosition: 1 });
-    expect(s.q.pending).toEqual(['440', '730']);
-  });
+    const res = await s.q.enqueue(['440', '730']);
+    expect(s.triggered).toEqual([]);
+    expect(res.map((r) => r.status)).toEqual(['needs-verify', 'needs-verify']);
+    expect(s.last('440')).toMatchObject({ status: 'available', verifyNeeded: true, error: 'En mode standard, ArcadeX ne peut lancer cette mise à jour qu’en faisant vérifier les fichiers du jeu par Steam' });
+    expect(s.q.pending).toEqual([]);
 
-  it('compte le téléchargement + disque + pic + ETA + sparkline, attend 1,5 s après la fin puis lance le suivant', async () => {
+    // Clic « Vérifier les fichiers du jeu (long) » : un seul ordre, pour ce jeu-là.
+    expect(await s.q.verify('440')).toMatchObject({ status: 'verify-sent' });
+    expect(s.triggered).toEqual(['validate:440']);
+    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'starting' });
+    expect(s.last('440')?.bytesTotal).toBeUndefined();
+    expect(s.q.pending).toEqual(['440']);
+    // Double clic : rien n'est renvoyé.
+    expect(await s.q.verify('440')).toMatchObject({ status: 'verify-sent' });
+    expect(s.triggered).toEqual(['validate:440']);
+  });
+  it('compte le téléchargement + disque + pic + ETA + sparkline, sans jamais lancer le suivant tout seul', async () => {
     const s = setup();
     await s.q.enqueue(['440', '730']);
+    await s.q.verify('440');
     s.log.push('[x] AppID 440 update started : download 0/15000, store 0/0, reuse 0/0, delta 0/0, stage 0/23000');
     s.log.push('[x] AppID 440 App update changed : Running Update,Downloading,Staging,');
     await s.q.tick();
@@ -175,13 +184,14 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     s.advance(1_600);
     await s.q.tick();
     expect(s.triggered).toEqual(['validate:440']);
-    expect(s.last('730')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(s.last('730')).toMatchObject({ status: 'available', verifyNeeded: true });
     expect(s.q.pending).toEqual([]);
   });
 
   it('ne se laisse JAMAIS tromper par Update delayed / Update Queued, ne réessaie jamais tout seul et signale une erreur claire', async () => {
     const s = setup();
     await s.q.enqueue(['960090', '2767030']);
+    await s.q.verify('960090');
     expect(s.triggered).toEqual(['validate:960090']);
 
     // Steam reporte le jeu (exactement le bug observé sur Bloons TD 6 !) : ce n'est pas un démarrage.
@@ -191,23 +201,24 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     await s.q.tick();
     expect(s.last('960090')?.phase).toBe('starting');
 
-    // +12 s : toujours muet -> erreur explicite, sans aucun réessai automatique (pas de fenêtre Steam).
-    s.advance(8_000);
+    // +30 s : toujours muet -> erreur explicite, sans aucun réessai automatique (pas de fenêtre Steam).
+    s.advance(26_000);
     await s.q.tick();
     expect(s.triggered).toEqual(['validate:960090']);
     expect(s.last('960090')).toMatchObject({ status: 'paused', error: "Steam n'a pas démarré la mise à jour" });
 
-    // Le suivant attend un clic : aucune commande envoyée.
+    // L'autre jeu attend toujours un clic : aucune commande envoyée.
     s.advance(1_600);
     await s.q.tick();
     expect(s.triggered).toEqual(['validate:960090']);
-    expect(s.last('2767030')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(s.last('2767030')).toMatchObject({ status: 'available', verifyNeeded: true });
   });
-
   it("les tâches périodiques n'envoient JAMAIS de commande Steam (fenêtre Steam qui apparaît puis disparaît)", async () => {
     const s = setup();
-    // Un seul clic : un seul ordre envoyé.
+    // Un seul clic sur « Vérifier les fichiers » : un seul ordre envoyé.
     await s.q.enqueue(['10', '20', '30']);
+    await s.q.enqueue(['50'], { noTrigger: true, graceMs: 90_000 });
+    await s.q.verify('10');
     expect(s.triggered).toEqual(['validate:10']);
     // Des heures de sondage régulier : réessais, abandon, jeu suivant, pause/reprise autour d'une partie.
     for (let i = 0; i < 2_400; i++) {
@@ -266,7 +277,7 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
 
   it("n'est pas trompé par les lignes d'un autre jeu", async () => {
     const s = setup();
-    await s.q.enqueue(['440']);
+    await s.q.verify('440');
     s.log.push('[x] AppID 228980 scheduler finished : removed from schedule (result No Error, state 0xc)');
     await s.q.tick();
     expect(s.q.pending).toEqual(['440']);
@@ -274,17 +285,17 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
 
   it('termine un jeu silencieux dont le manifeste est déjà à jour', async () => {
     const s = setup({ upToDate: true });
-    await s.q.enqueue(['440']);
+    await s.q.verify('440');
     s.advance(5_000);
     await s.q.tick();
     expect(s.q.pending).toEqual(['440']);
-    s.advance(10_000);
+    s.advance(16_000);
     await s.q.tick();
     expect(s.q.pending).toEqual([]);
     expect(s.last('440')).toBeNull();
   });
 
-  it('passe au suivant si le lancement échoue, et retire un jeu en attente', async () => {
+  it("signale l'échec de l'envoi de la vérification sans rien relancer, et retire un jeu en attente", async () => {
     const s = setup();
     const q = new SteamUpdateQueue({
       trigger: async (id) => {
@@ -295,34 +306,52 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
       isUpToDate: async () => false,
       onState: (id, st) => void s.states.push([id, st]),
     });
-    await q.enqueue(['1', '2', '3']);
-    expect(s.triggered).toEqual(['2']);
+    expect(await q.verify('1')).toMatchObject({ status: 'refused' });
+    expect(s.last('1')).toMatchObject({ status: 'available', verifyNeeded: true });
+    expect(s.triggered).toEqual([]);
+    await q.enqueue(['2', '3'], { noTrigger: true });
+    expect(q.pending).toEqual(['2', '3']);
     await q.remove('3');
     expect(q.pending).toEqual(['2']);
     expect(s.last('3')).toBeNull();
+    expect(s.triggered).toEqual([]);
   });
-
-  it('met en pause les jeux en attente pendant le jeu puis reprend à la fin (n° 89)', async () => {
+  it('pendant un jeu : refuse la vérification avec « En attente : un jeu est en cours », et ne relance rien à la fin (n° 89)', async () => {
     const s = setup();
     s.q.pause();
     expect(s.q.isPaused).toBe(true);
-    await s.q.enqueue(['10', '20']);
+    const res = await s.q.enqueue(['10', '20']);
+    expect(res.map((r) => r.status)).toEqual(['refused-game-running', 'refused-game-running']);
+    expect(s.last('10')).toMatchObject({ status: 'available', error: 'En attente : un jeu est en cours' });
+    expect(s.last('10')?.verifyNeeded).toBeUndefined();
+    // Même sur clic : pas de vérification des fichiers pendant une partie.
+    expect(await s.q.verify('10')).toMatchObject({ status: 'refused-game-running', error: 'En attente : un jeu est en cours' });
     expect(s.triggered).toEqual([]);
-    expect(s.last('10')?.status).toBe('paused');
-    expect(s.last('20')?.status).toBe('paused');
 
     // Fin de partie : rien n'est envoyé à Steam tout seul (sa fenêtre apparaîtrait sans clic).
     await s.q.resume();
     expect(s.q.isPaused).toBe(false);
     expect(s.triggered).toEqual([]);
-    expect(s.last('10')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
-    expect(s.last('20')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
   });
 
-  it('permet pause individuelle, priorisation (switch), réorganisation et reprise en mode standard', async () => {
-    const s = setup();
-    await s.q.enqueue(['10', '20', '30']);
+  it('refuse la vérification si un jeu tourne, si Steam est en pause ou si le jeu se met à jour seulement au lancement', async () => {
+    let running = true;
+    let behavior: number | null = 0;
+    const s = setup({ isGameRunning: async () => running, appAutoUpdateBehavior: async () => behavior });
+    expect(await s.q.verify('10')).toMatchObject({ status: 'refused-game-running', error: 'En attente : un jeu est en cours' });
+    running = false;
+    behavior = 1;
+    expect(await s.q.verify('10')).toMatchObject({ status: 'refused-only-on-launch' });
+    expect(s.last('10')).toMatchObject({ status: 'available' });
+    expect(s.triggered).toEqual([]);
+    behavior = 0;
+    expect(await s.q.verify('10')).toMatchObject({ status: 'verify-sent' });
     expect(s.triggered).toEqual(['validate:10']);
+  });
+  it('permet pause individuelle, priorisation, réorganisation et reprise en mode standard, sans aucune commande Steam', async () => {
+    const s = setup();
+    await s.q.enqueue(['10', '20', '30'], { noTrigger: true, graceMs: 90_000 });
+    expect(s.q.pending).toEqual(['10', '20', '30']);
 
     // Met 20 en pause individuellement : 30 reste en file.
     await s.q.pauseGame('20');
@@ -332,17 +361,22 @@ describe('SteamUpdateQueue — mode standard (repli fiable)', () => {
     await s.q.move('30', 'up');
     expect(s.q.pending).toEqual(['10', '30', '20']);
 
-    // Priorise 30 : 30 démarre immédiatement et 10 repasse en file !
+    // Priorise 30 : il passe en tête de la file sans déloger le jeu suivi ni rien envoyer à Steam.
     await s.q.prioritize('30');
-    expect(s.triggered).toEqual(['validate:10', 'validate:30']);
-    expect(s.q.pending).toEqual(['30', '10', '20']);
-    expect(s.last('10')?.status).toBe('queued');
+    expect(s.q.pending).toEqual(['10', '30', '20']);
+    await s.q.prioritize('20');
+    expect(s.q.pending).toEqual(['10', '20', '30']);
+    expect(s.last('10')?.status).toBe('downloading');
+
+    // Un jeu hors file : la priorisation propose la vérification (sur clic) au lieu de l'envoyer.
+    await s.q.prioritize('40');
+    expect(s.last('40')).toMatchObject({ status: 'available', verifyNeeded: true });
 
     // Reprend 20 : il repasse en file.
     await s.q.resumeGame('20');
     expect(s.last('20')?.status).toBe('queued');
+    expect(s.triggered).toEqual([]);
   });
-
   it('suit ce que Steam fait de lui-même (pause et erreur comprises), puis le signale terminé', async () => {
     const s = setup();
     s.log.push('[x] AppID 730 state changed : Update Required,Update Queued,');
@@ -541,15 +575,19 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(s.finished).toEqual(['960090']);
     expect(s.last('960090')).toBeNull();
 
-    // Déconnexion CEF -> bascule sans erreur vers le mode standard.
+    // Une seule lecture ratée (Steam occupé) ne fait pas basculer (C5)…
     cef.setSnap(null);
+    s.advance(1_500);
+    await s.q.tick();
+    expect(s.q.isCefConnected).toBe(true);
+    // … deux d'affilée : bascule sans erreur vers le mode standard.
     s.advance(1_500);
     await s.q.tick();
     expect(s.q.isCefConnected).toBe(false);
     expect(s.q.getMonitorState().mode).toBe('fallback');
   });
 
-  it('§4.4.1 — refus persistant : ne déclare jamais downloading, tente les 3 échelons (dont validate) et garde l’erreur stable', async () => {
+  it('§4.4.1 — refus persistant : ne déclare jamais downloading, tente les 2 échelons CEF, n’envoie JAMAIS validate tout seul et propose la vérification au clic', async () => {
     const deferredSnap: CefDownloadsSnapshot = {
       overview: { paused: false, update_network_bytes_per_second: 0 },
       items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
@@ -565,11 +603,11 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
 
     expect(cef.dispatchStartUpdate).toHaveBeenCalledWith('440');
     expect(cef.prioritizeApp).toHaveBeenCalledWith('440');
-    expect(s.triggered).toEqual(['validate:440']);
+    expect(s.triggered).toEqual([]);
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({
       gameId: 'steam:440',
-      status: 'refused-scheduled',
+      status: 'needs-verify',
       tier: 3,
       error: expect.stringMatching(/gardé cette mise à jour en planification/),
     });
@@ -582,17 +620,25 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
       status: 'available',
       source: 'cef',
       scheduledAt: expect.any(String),
+      verifyNeeded: true,
       error: expect.stringMatching(/gardé cette mise à jour en planification/),
     });
 
     // S9 (tenue dans le temps) : un tick ultérieur ne fait ni réessai silencieux ni effacement de l'erreur.
-    s.advance(10_000);
-    await s.q.tick();
-    expect(s.triggered).toEqual(['validate:440']);
+    for (let k = 0; k < 40; k++) {
+      s.advance(10_000);
+      await s.q.tick();
+    }
+    expect(s.triggered).toEqual([]);
     expect(s.last('440')).toMatchObject({
       status: 'available',
+      verifyNeeded: true,
       error: expect.stringMatching(/gardé cette mise à jour en planification/),
     });
+
+    // Seul le clic « Vérifier les fichiers du jeu (long) » envoie validate.
+    expect(await s.q.verify('440')).toMatchObject({ status: 'verify-sent' });
+    expect(s.triggered).toEqual(['validate:440']);
   });
 
   it('§4.4.2 — démarrage différé : confirme uniquement à partir du 2e sondage quand l’item quitte l’état planifié', async () => {
@@ -656,7 +702,7 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(s.last('440')).toMatchObject({ status: 'downloading', source: 'cef', bytesPerSecond: 12_000_000 });
   });
 
-  it('échelon 3 (repli validate) : confirme sur content_log `update started` et ignore `Update delayed`', async () => {
+  it('vérification sur clic (mode CEF) : suit content_log `update started` et ignore `Update delayed`', async () => {
     const deferredSnap: CefDownloadsSnapshot = {
       overview: { paused: false },
       items: [{ appid: 440, active: false, deferred_time: 1_796_000_000, total_bytes: 500_000_000, queue_index: -1 }],
@@ -666,26 +712,42 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     const s = setup({ cef, cefMarker: true });
     await s.q.tick();
 
+    const refused = await s.q.enqueue(['440']);
+    expect(refused[0].status).toBe('needs-verify');
+    expect(s.triggered).toEqual([]);
+
+    expect(await s.q.verify('440')).toMatchObject({ status: 'verify-sent' });
+    expect(s.triggered).toEqual(['validate:440']);
+
     // Un `Update delayed` dans le journal ne doit JAMAIS compter comme un démarrage.
     s.log.push('[x] AppID 440 scheduler update : Update delayed for 24500 seconds');
-    const refused = await s.q.enqueue(['440']);
-    expect(refused[0].status).toBe('refused-scheduled');
+    s.advance(1_500);
+    await s.q.tick();
+    expect(s.last('440')).toMatchObject({ status: 'downloading', phase: 'starting' });
 
-    // Si `validate` provoque réellement `update started` dans le journal, l'échelon 3 confirme !
-    let logInjected = false;
-    const origPoll = cef.poll as ReturnType<typeof vi.fn>;
-    origPoll.mockImplementation(async () => {
-      if (s.triggered.length >= 2 && !logInjected) {
-        logInjected = true;
-        s.log.push('[x] AppID 440 update started : download 0/500000000, stage 0/500000000');
-      }
-      return deferredSnap;
-    });
-    const started = await s.q.enqueue(['440']);
-    expect(started).toEqual([{ gameId: 'steam:440', status: 'started', tier: 3 }]);
+    s.log.push('[x] AppID 440 update started : download 0/500000000, stage 0/500000000');
+    s.advance(1_500);
+    await s.q.tick();
     expect(s.last('440')).toMatchObject({ status: 'downloading', source: 'log', bytesTotal: 500_000_000 });
+    expect(s.triggered).toEqual(['validate:440']);
   });
 
+  it('C5 — une lecture CEF ratée pendant la vérification ne bascule pas : il en faut deux d’affilée', async () => {
+    const startedSnap: CefDownloadsSnapshot = {
+      overview: { update_appid: 440, update_state: 'Downloading', update_network_bytes_per_second: 12_000_000, paused: false },
+      items: [{ appid: 440, active: true, deferred_time: 0, downloaded_bytes: 2_000_000, total_bytes: 500_000_000, queue_index: 0 }],
+      methods: ['QueueAppUpdate'],
+    };
+    const cef = mockCef({ overview: { paused: false }, items: [], methods: ['QueueAppUpdate'] });
+    const s = setup({ cef, cefMarker: true });
+    await s.q.tick();
+    let calls = 0;
+    (cef.poll as ReturnType<typeof vi.fn>).mockImplementation(async () => (++calls === 1 ? null : startedSnap));
+    const res = await s.q.enqueue(['440']);
+    expect(res).toEqual([{ gameId: 'steam:440', status: 'started', tier: 1 }]);
+    expect(s.q.isCefConnected).toBe(true);
+    expect(s.triggered).toEqual([]);
+  });
   it('nomme les causes de refus (pause globale, jeu en cours, seulement au lancement) et dégrade si CEF se déconnecte', async () => {
     // 1) Pause globale dans Steam (S3)
     const pausedCef = mockCef({
@@ -707,7 +769,7 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     const sRun = setup({ cef: mockCef(deferredSnap), cefMarker: true, isGameRunning: async () => true });
     await sRun.q.tick();
     const rRun = await sRun.q.enqueue(['440']);
-    expect(rRun[0]).toMatchObject({ status: 'refused-game-running', error: 'Un jeu est en cours : Steam suspend les téléchargements' });
+    expect(rRun[0]).toMatchObject({ status: 'refused-game-running', error: 'En attente : un jeu est en cours' });
 
     // 3) Réglage par jeu « Mettre à jour seulement au lancement » (S7)
     const sLaunchOnly = setup({ cef: mockCef(deferredSnap), cefMarker: true, appAutoUpdateBehavior: async () => 1 });
@@ -728,7 +790,7 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
     expect(sFlaky.q.isCefConnected).toBe(false);
     // Bascule automatique : aucune commande Steam envoyée toute seule (pas de fenêtre Steam sans clic).
     expect(sFlaky.triggered).toEqual([]);
-    expect(sFlaky.last('440')).toMatchObject({ status: 'available', error: 'À relancer : clique sur « Mettre à jour »' });
+    expect(sFlaky.last('440')).toMatchObject({ status: 'available', verifyNeeded: true, error: "Steam n'a pas démarré la mise à jour" });
   });
 
   it('verifyCefProgress interdit toute confirmation tant que deferred_time > 0 et queue_index = -1 (ou pause)', () => {
