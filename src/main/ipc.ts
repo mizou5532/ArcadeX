@@ -310,6 +310,11 @@ export function registerIpc(
     openFolder: async (id) => {
       const game = await service.game(str(id));
       if (!game.installPath) throw new Error(t("Ce jeu n'est pas installé."));
+      // Carte 22 : sur Mac, « ouvrir » une appli (.app) la lance ; on la montre plutôt dans le Finder.
+      if ((stores?.platform ?? process.platform) === 'darwin' && /\.app\/?$/i.test(game.installPath)) {
+        shell.showItemInFolder(game.installPath);
+        return;
+      }
       const err = await shell.openPath(game.installPath);
       if (err) throw new Error(err);
     },

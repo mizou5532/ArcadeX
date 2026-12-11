@@ -6,6 +6,8 @@ const electron = vi.hoisted(() => ({
   openExternal: vi.fn(async () => undefined),
   showOpenDialog: vi.fn(async (): Promise<{ canceled: boolean; filePaths: string[] }> => ({ canceled: true, filePaths: [] })),
   readShortcutLink: vi.fn((): { target: string } => ({ target: '' })),
+  openPath: vi.fn(async (_p: string) => ''),
+  showItemInFolder: vi.fn((_p: string) => undefined),
 }));
 
 /** Fausse fenêtre de connexion Epic : on la fait « naviguer » à la main (#15). */
@@ -53,7 +55,7 @@ vi.mock('electron', () => ({
     on: () => undefined,
   },
   dialog: { showOpenDialog: electron.showOpenDialog },
-  shell: { openExternal: electron.openExternal, openPath: async () => '', readShortcutLink: electron.readShortcutLink },
+  shell: { openExternal: electron.openExternal, openPath: electron.openPath, showItemInFolder: electron.showItemInFolder, readShortcutLink: electron.readShortcutLink },
 }));
 
 const { registerIpc } = await import('../../src/main/ipc');
@@ -406,6 +408,41 @@ describe('openExternalUrl', () => {
       await expect(call('openExternalUrl', u)).rejects.toThrow();
     }
     expect(electron.openExternal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('« Ouvrir le dossier » (carte 22)', () => {
+  const manualGame = (installPath: string): Game => ({ ...steamGame, id: 'manual:0123456789ab', platform: 'manual' as Game['platform'], platformId: '0123456789ab', title: 'Celeste', installPath });
+  const register = (game: Game, platform: NodeJS.Platform) => {
+    const snap: LibrarySnapshot = { games: [game], refreshedAt: null, refreshing: false, errors: [], steamRunning: true, demo: false };
+    const service = { game: async () => game, snapshot: async () => snap, on: () => undefined } as unknown as Service;
+    const stores = { run: vi.fn(async () => undefined), manual: { add: vi.fn(), remove: vi.fn() }, platform } as unknown as Parameters<typeof registerIpc>[13];
+    registerIpc(service, {} as Settings, noUpdates(), () => null, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, stores);
+  };
+  beforeEach(() => {
+    electron.openPath.mockClear();
+    electron.showItemInFolder.mockClear();
+  });
+
+  it("sur Mac, montre l'appli (.app) dans le Finder au lieu de la lancer", async () => {
+    register(manualGame('/Applications/Celeste.app'), 'darwin');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.showItemInFolder).toHaveBeenCalledWith('/Applications/Celeste.app');
+    expect(electron.openPath).not.toHaveBeenCalled();
+  });
+
+  it('sur Mac, un vrai dossier de jeu s’ouvre toujours normalement', async () => {
+    register(manualGame('/Users/moi/Jeux/Celeste'), 'darwin');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.openPath).toHaveBeenCalledWith('/Users/moi/Jeux/Celeste');
+    expect(electron.showItemInFolder).not.toHaveBeenCalled();
+  });
+
+  it('sous Windows, rien ne change : le dossier s’ouvre', async () => {
+    register(manualGame('D:\\Jeux\\Celeste'), 'win32');
+    await call('openFolder', 'manual:0123456789ab');
+    expect(electron.openPath).toHaveBeenCalledWith('D:\\Jeux\\Celeste');
+    expect(electron.showItemInFolder).not.toHaveBeenCalled();
   });
 });
 
