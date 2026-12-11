@@ -5,6 +5,7 @@ import type { Game } from '@shared/types';
 import { ArtImage, LogoFallback, MissingArtReporter, heroSrcs, logoSrcs, titleGradient } from './ArtImage';
 import { PlatformBadge } from './PlatformBadge';
 import { primaryGameAction, type GameAction } from './GameCover';
+import { useUpdateRequestInFlight } from '../update-requests';
 import { useAppearance, useReducedMotionPref } from '../appearance';
 import { AMBIENT_GLOW, ambientStyle, useAmbientColor } from '../ambient';
 import { t } from '@shared/i18n';
@@ -64,6 +65,8 @@ export function Hero({
   const ambientVars = ambientStyle(ambientColor, { ambient, accent });
 
   const { action, label } = primaryGameAction(game);
+  const updateInFlight = useUpdateRequestInFlight(game.id);
+  const actionBusy = action === 'update' && updateInFlight;
   const lastPlayedLabel = formatLastPlayed(game.lastPlayed, game.playtimeMinutes);
   const playtimeLabel = formatPlaytime(game.playtimeMinutes);
   const isDetail = variant === 'detail';
@@ -211,8 +214,10 @@ export function Hero({
           <button
             type="button"
             data-nav-default
+            disabled={actionBusy}
+            aria-busy={actionBusy || undefined}
             onClick={() => onAction(action, game)}
-            className={`btn-primary inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 ${
+            className={`btn-primary inline-flex cursor-pointer items-center gap-2.5 rounded-full bg-accent font-bold text-on-accent shadow-[0_10px_30px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all duration-200 hover:scale-[1.03] hover:brightness-105 disabled:cursor-default disabled:opacity-60 ${
               isDetail ? 'h-[60px] px-[34px] text-lg' : 'h-[56px] px-[30px] text-[17px]'
             }`}
           >

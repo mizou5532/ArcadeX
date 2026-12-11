@@ -126,6 +126,7 @@ const api: SteammmApi = {
   pauseUpdate: invoke('pauseUpdate'),
   resumeUpdate: invoke('resumeUpdate'),
   prioritizeUpdate: invoke('prioritizeUpdate'),
+  verifySteamFiles: invoke('verifySteamFiles'),
   moveUpdateInQueue: invoke('moveUpdateInQueue'),
   removeUpdateFromQueue: invoke('removeUpdateFromQueue'),
   pauseAllUpdates: invoke('pauseAllUpdates'),

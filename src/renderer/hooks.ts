@@ -4,6 +4,7 @@ import { openInstallDialog } from './install-dialog';
 import type { AppUpdateState, FriendProfile, FriendProfileExtras, FriendsOverview, FriendsSnapshot, GameDetails, GameFriends, HistoricalLow, LibrarySnapshot, LinkedFriend } from '@shared/types';
 import { api } from './bridge';
 import { actionErrorMessage, emitToast } from './toast';
+import { beginUpdateRequest, endUpdateRequest } from './update-requests';
 import { t } from '@shared/i18n';
 
 export function useLibrary(): { data?: LibrarySnapshot; isLoading: boolean } {
@@ -183,12 +184,18 @@ export function useAction() {
     // Fenêtre « Installer » de l'appli (taille, dossier, licence) au lieu de celle du lanceur.
     install: (id: string) => openInstallDialog(id),
     update: run(async (id) => {
-      const res = await api.update(id);
-      if (!res) return;
-      if (res.status.startsWith('refused')) {
-        emitToast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
-      } else if (res.status === 'cef-lost') {
-        emitToast(t('Contrôle direct perdu : bascule vers le suivi standard'));
+      // Double clic : une seule demande à la fois par jeu.
+      if (!beginUpdateRequest(id)) return;
+      try {
+        const res = await api.update(id);
+        if (!res) return;
+        if (res.status.startsWith('refused') || res.status === 'needs-verify') {
+          emitToast(res.error ?? t("Steam n'a pas démarré la mise à jour"));
+        } else if (res.status === 'cef-lost') {
+          emitToast(t('Contrôle direct perdu : bascule vers le suivi standard'));
+        }
+      } finally {
+        endUpdateRequest(id);
       }
     }),
   };

@@ -1,5 +1,11 @@
 import { parseNicknames } from '@shared/steam-nicknames';
 
+/**
+ * Relecture automatique des surnoms : au plus une fois par heure (avant : toutes les 10 min). La lecture
+ * passe par le contrôle direct déjà connecté et n'envoie aucune commande à Steam.
+ */
+export const NICKNAMES_REFRESH_MS = 60 * 60_000;
+
 /** Dernier relevé des surnoms Steam, gardé dans `cache/steam-nicknames.json`. */
 export interface NicknameCache { v: 1; at: string; list: [string, string][] }
 
