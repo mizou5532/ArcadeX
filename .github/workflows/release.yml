@@ -85,7 +85,7 @@ jobs:
       - name: Run tests
         run: npm test
 
-      # N° 69 : Legendary (mises à jour Epic par Steammm), vérifié par son empreinte SHA-256.
+      # N° 69 : Legendary (mises à jour Epic par ArcadeX), vérifié par son empreinte SHA-256.
       - name: Download Legendary
         shell: bash
         run: |
@@ -159,7 +159,7 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
           assets="$(gh release view "v$VERSION" --repo mizou5532/ArcadeX --json assets --jq '.assets[].name')"
           echo "$assets"
-          for f in "Steammm-Setup-$VERSION.exe" "Steammm-Setup-$VERSION.exe.blockmap" "latest.yml" "ArcadeX-$VERSION-arm64.dmg" "ArcadeX-$VERSION-x64.dmg" "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" "ArcadeX-$VERSION-mac-sha256.txt"; do
+          for f in "ArcadeX-Setup-$VERSION.exe" "ArcadeX-Setup-$VERSION.exe.blockmap" "latest.yml" "ArcadeX-$VERSION-arm64.dmg" "ArcadeX-$VERSION-x64.dmg" "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" "ArcadeX-$VERSION-mac-sha256.txt"; do
             if ! grep -qxF "$f" <<< "$assets"; then
               echo "::error::Fichier manquant sur la release v$VERSION : $f"
               exit 1
