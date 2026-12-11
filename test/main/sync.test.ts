@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { ancestorsAfter, descendsFrom, flattenUserData, MAX_ANCESTORS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, unflattenUserData, type SyncFile } from '../../src/main/sync-merge';
+import { ancestorsAfter, descendsFrom, flattenUserData, MAX_ANCESTORS, mergeHistory, mergeItems, parseSyncFile, remoteItemsFor, remoteTimeOf, unflattenUserData, type SyncFile } from '../../src/main/sync-merge';
 import type { FriendAccount, LinkedFriend } from '@shared/types';
 import { SYNC_FILE, SyncService, type SyncDeps } from '../../src/main/sync-service';
 import type { PlaytimeHistory, UserData } from '../../src/main/storage';
@@ -433,5 +433,71 @@ describe('suppressions qui reviennent (n° 2 de l’audit)', () => {
     expect(ancestorsAfter(old)).toEqual(['r3', 'r2']);
     const long = { ...f, ancestors: Array.from({ length: 400 }, (_, i) => `r${i}`) };
     expect(ancestorsAfter(long)).toHaveLength(MAX_ANCESTORS);
+  });
+});
+
+describe('conflits : heure par élément (n° 13 de l’audit)', () => {
+  const at = (iso: string) => Date.parse(iso);
+  const note = (rating: number) => ({ 'steam:1': { rating } });
+
+  it('decides a conflict with the time of that item, not the time the whole file was written', async () => {
+    const s = setup({ local: ud({ notes: note(1) }) });
+    await s.service.syncNow(); // 12:00:00
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.edit(ud({ notes: note(3) })); // ici, à 12:00:01 (synchro pas encore faite : dossier hors ligne…)
+    // Le Mac a changé la même note à 12:00:00,5, puis autre chose à 17:00 : son fichier est daté de 17:00.
+    s.setRemote(JSON.stringify({
+      v: 1, updatedAt: '2026-11-29T17:00:00.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, kinds: ['friend'],
+      items: { 'note:steam:1': { rating: 2 }, 'fav:steam:9': true }, history: EMPTY_HISTORY,
+      times: { 'note:steam:1': at('2026-11-29T12:00:00.500Z'), 'fav:steam:9': at('2026-11-29T17:00:00.000Z') },
+    }));
+    s.advance(5.5 * 3600_000);
+    await s.service.syncNow();
+    expect(s.local().userData.notes).toEqual(note(3));
+    expect(s.local().userData.favorites).toEqual(['steam:9']);
+    const out = JSON.parse(s.file()!) as { items: Record<string, unknown>; times: Record<string, number> };
+    expect(out.items['note:steam:1']).toEqual({ rating: 3 });
+    expect(out.times['note:steam:1']).toBe(at('2026-11-29T12:00:01.000Z'));
+    expect(out.times['fav:steam:9']).toBe(at('2026-11-29T17:00:00.000Z'));
+    s.service.stop();
+  });
+
+  it('a computer whose clock runs days ahead no longer wins with older data', async () => {
+    const s = setup({ local: ud({ notes: note(1) }) });
+    await s.service.syncNow(); // 12:00:00 ici
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.advance(10 * 60_000);
+    s.edit(ud({ notes: note(3) })); // modifié ici à 12:10:01, la dernière modification réelle
+    // Le Mac (horloge en avance de 3 jours) a modifié la note à 12:05 et écrit son fichier à 12:06, heures réelles.
+    const ahead = 3 * 24 * 3600_000;
+    s.setRemote(JSON.stringify({
+      v: 1, updatedAt: new Date(at('2026-11-29T12:06:00.000Z') + ahead).toISOString(), device: 'MacBook', rev: 'mac-2', parent: mine.rev, kinds: ['friend'],
+      items: { 'note:steam:1': { rating: 2 } }, history: EMPTY_HISTORY, times: { 'note:steam:1': at('2026-11-29T12:05:00.000Z') + ahead },
+    }));
+    await s.service.syncNow();
+    expect(s.local().userData.notes).toEqual(note(3));
+    expect((JSON.parse(s.file()!) as { items: Record<string, unknown> }).items['note:steam:1']).toEqual({ rating: 3 });
+    s.service.stop();
+  });
+
+  it('never trusts an item time later than the file itself', () => {
+    const f = parseSyncFile({ v: 1, updatedAt: '2026-11-29T12:00:00.000Z', items: {}, history: EMPTY_HISTORY, times: { a: at('2030-01-01T00:00:00.000Z'), b: 'x', c: at('2026-11-29T11:00:00.000Z') } }) as SyncFile;
+    expect(f.times).toEqual({ a: at('2030-01-01T00:00:00.000Z'), c: at('2026-11-29T11:00:00.000Z') });
+    const time = remoteTimeOf(f, at('2026-11-29T13:00:00.000Z'));
+    expect(time('a')).toBe(at('2026-11-29T12:00:00.000Z'));
+    expect(time('c')).toBe(at('2026-11-29T11:00:00.000Z'));
+    expect(time('sans-heure')).toBe(at('2026-11-29T12:00:00.000Z')); // ancien fichier : heure d'écriture
+  });
+
+  it('still merges old files without per-item times (newest file wins a real conflict, as before)', async () => {
+    const s = setup({ local: ud({ notes: note(1) }) });
+    await s.service.syncNow();
+    const mine = JSON.parse(s.file()!) as { rev: string };
+    s.edit(ud({ notes: note(3) })); // 12:00:01
+    s.setRemote(JSON.stringify({ v: 1, updatedAt: '2026-11-29T12:00:30.000Z', device: 'MacBook', rev: 'mac-2', parent: mine.rev, items: { 'note:steam:1': { rating: 2 } }, history: EMPTY_HISTORY }));
+    s.advance(60_000);
+    await s.service.syncNow();
+    expect(s.local().userData.notes).toEqual(note(2));
+    s.service.stop();
   });
 });

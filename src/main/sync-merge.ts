@@ -126,11 +126,16 @@ export function canonical(v: unknown): string {
 }
 export const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
+/** Heure de dernière modification (ms) de chaque élément. */
+export type SyncTimes = Record<string, number>;
+
 /**
  * Fusion à trois branches. Pour chaque élément : seul un côté a changé depuis la base → ce côté ;
- * les deux ont changé (différemment) → `localWins` décide (le plus récent). Absent = supprimé.
+ * les deux ont changé (différemment) → `localWins` décide, élément par élément (la modification la plus récente).
+ * Absent = supprimé.
  */
-export function mergeItems(base: SyncItems, local: SyncItems, remote: SyncItems, localWins: boolean): SyncItems {
+export function mergeItems(base: SyncItems, local: SyncItems, remote: SyncItems, localWins: boolean | ((key: string) => boolean)): SyncItems {
+  const wins = typeof localWins === 'function' ? localWins : () => localWins;
   const out: SyncItems = {};
   for (const key of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(remote)])) {
     const b = base[key];
@@ -140,7 +145,7 @@ export function mergeItems(base: SyncItems, local: SyncItems, remote: SyncItems,
     if (same(l, r)) v = l;
     else if (same(l, b)) v = r;
     else if (same(r, b)) v = l;
-    else v = localWins ? l : r;
+    else v = wins(key) ? l : r;
     if (v !== undefined) out[key] = v;
   }
   return out;
@@ -226,6 +231,8 @@ export interface SyncFile {
    * supprimé entre-temps. Absent des fichiers écrits par les anciennes versions (on retombe alors sur `parent`).
    */
   ancestors?: string[];
+  /** Heure de dernière modification de chaque élément (horloge de l'ordinateur qui l'a modifié). */
+  times?: SyncTimes;
   /** Types d'éléments récents (`LATE_KINDS`) que connaît la version qui a écrit le fichier. */
   kinds?: string[];
 }
@@ -240,6 +247,27 @@ export function remoteItemsFor(remote: SyncFile, base: SyncItems): SyncItems {
   const out: SyncItems = {};
   for (const [k, v] of Object.entries(remote.items)) if (!ignored(k)) out[k] = v;
   for (const [k, v] of Object.entries(base)) if (ignored(k)) out[k] = v;
+  return out;
+}
+
+/**
+ * Heure de modification d'un élément du fichier, ramenée à l'horloge de cet ordinateur : jamais après l'écriture du
+ * fichier lui-même, et si le fichier semble écrit dans le futur, l'horloge de l'autre ordinateur avance d'au moins
+ * cet écart : on le retire (une horloge en avance ne gagne plus les conflits avec de vieilles données).
+ * Anciens fichiers sans heure par élément : l'heure d'écriture du fichier.
+ */
+export function remoteTimeOf(remote: SyncFile, now: number): (key: string) => number {
+  const parsed = Date.parse(remote.updatedAt);
+  const written = Number.isFinite(parsed) ? parsed : now;
+  const skew = Math.max(0, written - now);
+  return (key) => Math.min(remote.times?.[key] ?? written, written) - skew;
+}
+
+/** Heures par élément lues dans un fichier ou la base : seulement des nombres valides. */
+export function parseTimes(v: unknown): SyncTimes | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const out: SyncTimes = {};
+  for (const [k, n] of Object.entries(v)) if (typeof n === 'number' && Number.isFinite(n) && n > 0) out[k] = n;
   return out;
 }
 
@@ -272,6 +300,7 @@ export function parseSyncFile(v: unknown): SyncFile | 'future' | null {
     ...(typeof o.rev === 'string' ? { rev: o.rev } : {}),
     ...(typeof o.parent === 'string' ? { parent: o.parent } : {}),
     ...(Array.isArray(o.ancestors) ? { ancestors: o.ancestors.filter((r): r is string => typeof r === 'string').slice(0, MAX_ANCESTORS) } : {}),
+    ...(parseTimes(o.times) ? { times: parseTimes(o.times) } : {}),
     ...(Array.isArray(o.kinds) ? { kinds: o.kinds.filter((k): k is string => typeof k === 'string') } : {}),
     history: { lastSeen: h.lastSeen ?? {}, epicLastPlayed: h.epicLastPlayed ?? {}, days: h.days ?? {}, ...(h.firstSeen ? { firstSeen: h.firstSeen } : {}), ...(h.perGame ? { perGame: h.perGame } : {}), ...(h.sessions ? { sessions: h.sessions } : {}) },
   };
