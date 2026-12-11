@@ -39,6 +39,22 @@ export function authorizeUrl(clientId: string, challenge: string, state: string)
   return `${AUTHORIZE}?${q.toString()}`;
 }
 
+/** Sites où la fenêtre de connexion peut aller : ceux de Microsoft et de Xbox (suffixe exact). */
+const LOGIN_HOST_SUFFIXES = ['live.com', 'microsoft.com', 'microsoftonline.com', 'xboxlive.com', 'xbox.com'];
+
+/** Page qu'on laisse ouvrir dans la fenêtre de connexion : https, port par défaut, hôte de Microsoft ou de Xbox. */
+export function isXboxLoginPage(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.port !== '' || u.username !== '' || u.password !== '') return false;
+  const host = u.hostname.toLowerCase();
+  return LOGIN_HOST_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));
+}
+
 /** Résultat de la redirection vers XBOX_REDIRECT ; null : ce n'est pas elle. */
 export function redirectResult(url: string, state: string): { code: string } | { error: string } | null {
   let u: URL;
@@ -136,7 +152,8 @@ export async function xboxLiveSession(msAccessToken: string, fetchImpl: typeof f
   const c = claims(xsts.body);
   const uhs = str(c.uhs);
   const xuid = str(c.xid);
-  if (xsts.status !== 200 || !token || !uhs || !xuid) throw new XboxAuthError('network', `Xbox Live XSTS failed (HTTP ${xsts.status})`);
+  // Le xuid sert aussi de nom de fichier de cache : des chiffres seulement.
+  if (xsts.status !== 200 || !token || !uhs || !xuid || !/^\d{1,20}$/.test(xuid)) throw new XboxAuthError('network', `Xbox Live XSTS failed (HTTP ${xsts.status})`);
   const notAfter = Date.parse(str(rec(xsts.body).NotAfter) ?? '');
   return { header: `XBL3.0 x=${uhs};${token}`, xuid, gamertag: str(c.gtg) ?? '', expiresAt: Number.isFinite(notAfter) ? notAfter : Date.now() + 3600_000 };
 }

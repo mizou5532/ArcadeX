@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { XBOX_REDIRECT, XboxAuthError, authorizeUrl, exchangeCode, pkcePair, redirectResult, refreshMs, xboxLiveSession } from '../../src/main/xbox/auth';
+import { XBOX_REDIRECT, XboxAuthError, authorizeUrl, exchangeCode, isXboxLoginPage, pkcePair, redirectResult, refreshMs, xboxLiveSession } from '../../src/main/xbox/auth';
 
 type Call = { url: string; init: RequestInit };
 function fakeFetch(responses: ((c: Call) => { status?: number; body: unknown })[]) {
@@ -79,5 +79,39 @@ describe('connexion Xbox : jetons', () => {
     expect(((await xboxLiveSession('t', noAcc.impl).catch((e: unknown) => e)) as XboxAuthError).kind).toBe('no-account');
     const child = fakeFetch([user, () => ({ status: 401, body: { XErr: 2148916238 } })]);
     expect(((await xboxLiveSession('t', child.impl).catch((e: unknown) => e)) as XboxAuthError).kind).toBe('child');
+  });
+  it('refuse un identifiant Xbox (xuid) qui n’est pas fait de chiffres : il sert de nom de fichier', async () => {
+    const f = fakeFetch([
+      () => ({ body: { Token: 'U', DisplayClaims: { xui: [{ uhs: 'H' }] } } }),
+      () => ({ body: { Token: 'X', DisplayClaims: { xui: [{ uhs: 'H', xid: '../../secrets', gtg: 'Moi' }] } } }),
+    ]);
+    expect(((await xboxLiveSession('t', f.impl).catch((e: unknown) => e)) as XboxAuthError).kind).toBe('network');
+  });
+});
+
+describe('fenêtre de connexion Xbox : seulement les pages de Microsoft', () => {
+  it('accepte les pages de connexion Microsoft en https', () => {
+    for (const url of [
+      authorizeUrl('cid', 'ch', 'st'),
+      'https://login.live.com/ppsecure/post.srf?x=1',
+      'https://account.live.com/consent/Update',
+      'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',
+      'https://account.microsoft.com/',
+      'https://sisu.xboxlive.com/connect',
+      'https://www.xbox.com/fr-CA/',
+    ]) expect(isXboxLoginPage(url), url).toBe(true);
+  });
+  it('refuse tout autre site, le http et les adresses trompeuses', () => {
+    for (const url of [
+      'http://login.live.com/oauth20_authorize.srf',
+      'https://login.live.com.evil.example/',
+      'https://evil-live.com/',
+      'https://live.com@evil.example/',
+      'https://login.live.com:8443/',
+      'https://example.com/?u=https://login.live.com',
+      'file:///C:/Windows/win.ini',
+      'javascript:alert(1)',
+      'pas une adresse',
+    ]) expect(isXboxLoginPage(url), url).toBe(false);
   });
 });

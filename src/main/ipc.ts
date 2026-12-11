@@ -23,7 +23,7 @@ import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 import { storeLaunchCommand } from './stores/launch';
 import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
-import { redirectResult, XBOX_REDIRECT } from './xbox/auth';
+import { isXboxLoginPage, redirectResult, XBOX_REDIRECT } from './xbox/auth';
 import type { XboxService } from './xbox/service';
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
@@ -144,16 +144,23 @@ function captureXboxCode(parent: BrowserWindow | null, url: string, state: strin
       cb({ cancel: true });
       finish(details.url);
     });
-    win.webContents.on('will-redirect', (e, target) => {
-      if (finish(target)) e.preventDefault();
-    });
-    win.webContents.on('will-navigate', (e, target) => {
-      if (finish(target)) e.preventDefault();
-    });
+    // Seulement les pages de Microsoft et de Xbox : tout autre site est bloqué, et aucune fenêtre ne s'ouvre.
+    const guard = (e: { preventDefault(): void }, target: string) => {
+      if (finish(target) || !isXboxLoginPage(target)) e.preventDefault();
+    };
+    win.webContents.on('will-redirect', guard);
+    win.webContents.on('will-navigate', guard);
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.on('closed', () => {
       if (!done) reject(new Error(t('Connexion annulée')));
       done = true;
     });
+    if (!isXboxLoginPage(url)) {
+      done = true;
+      win.close();
+      reject(new Error(t('Connexion Xbox refusée. Réessaie.')));
+      return;
+    }
     void win.loadURL(url);
   });
 }
