@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideNavigation, isEpicHostUrl, isEpicLoginNavigation, isEpicRedirectUrl, isExternalUrl } from '../../src/main/navigation';
+import { decideNavigation, isAllowedExternalLink, isEpicHostUrl, isEpicLoginNavigation, isEpicRedirectUrl, isExternalUrl } from '../../src/main/navigation';
 
 describe('decideNavigation', () => {
   const DEV = 'http://localhost:5173/';
@@ -66,3 +66,41 @@ describe('fenêtre de connexion Epic (#15)', () => {
     expect(isEpicLoginNavigation('javascript:alert(1)')).toBe(false);
   });
 });
+
+describe('liens ouverts dans le navigateur (openExternalUrl)', () => {
+  it('accepte les sites prévus, en https', () => {
+    for (const u of [
+      'https://store.epicgames.com/fr/free-games',
+      'https://store.steampowered.com/app/367520',
+      'https://isthereanydeal.com/game/hollowknight/info/',
+      'https://steamcommunity.com/sharedfiles/filedetails/?id=1',
+      'https://www.pcgamingwiki.com/wiki/Hollow_Knight',
+      'https://github.com/LizardByte/Sunshine',
+      'https://github.com/LizardByte/Sunshine/releases',
+      'https://moonlight-stream.org/',
+      'https://localhost:47990/',
+    ]) expect(isAllowedExternalLink(u), u).toBe(true);
+  });
+
+  it('refuse les contournements du vieux contrôle par début de texte', () => {
+    for (const u of [
+      'https://localhost:47990@evil.example/',
+      'https://store.steampowered.com@evil.example/',
+      'https://user:pw@store.steampowered.com/app/1',
+      'https://github.com/LizardByte/Sunshine.evil/x',
+      'https://github.com/LizardByte/SunshineFake',
+      'https://github.com/evil/repo',
+      'https://store.steampowered.com.evil.example/',
+      'https://evil.store.epicgames.com.example/',
+      'http://store.steampowered.com/app/1',
+      'https://store.steampowered.com:8443/app/1',
+      'https://localhost:8080/',
+      'https://127.0.0.1:47990/',
+      'javascript:alert(1)',
+      'file:///C:/Windows/System32/calc.exe',
+      'steam://run/1',
+      'pas une adresse',
+    ]) expect(isAllowedExternalLink(u), u).toBe(false);
+  });
+});
+

@@ -396,3 +396,16 @@ describe('connexion Epic dans sa fenêtre (#15)', () => {
     expect(win.closed).toBe(true);
   });
 });
+
+describe('openExternalUrl', () => {
+  it("n'ouvre que les liens autorisés, vérifiés par l'hôte exact", async () => {
+    registerIpc(fakeService(false), {} as Settings, noUpdates(), () => null);
+    await call('openExternalUrl', 'https://store.steampowered.com/app/367520');
+    expect(electron.openExternal).toHaveBeenCalledWith('https://store.steampowered.com/app/367520');
+    for (const u of ['https://localhost:47990@evil.example/', 'https://github.com/LizardByte/Sunshine.evil/', 'https://a:b@steamcommunity.com/']) {
+      await expect(call('openExternalUrl', u)).rejects.toThrow();
+    }
+    expect(electron.openExternal).toHaveBeenCalledTimes(1);
+  });
+});
+

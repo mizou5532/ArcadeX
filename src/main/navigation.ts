@@ -62,3 +62,29 @@ export function isEpicLoginNavigation(url: string): boolean {
   return parseHttps(url) !== null;
 }
 
+/** Sites que l'appli peut ouvrir dans le navigateur (hôtes exacts, port par défaut). */
+const EXTERNAL_HOSTS = new Set([
+  'store.epicgames.com',
+  'store.steampowered.com',
+  'isthereanydeal.com',
+  'steamcommunity.com',
+  'www.pcgamingwiki.com',
+  'moonlight-stream.org',
+]);
+
+/**
+ * Lien que `openExternalUrl` peut ouvrir. L'adresse est décortiquée (protocole https exact, aucun
+ * identifiant, hôte exact) : l'ancien contrôle par début de texte laissait passer par exemple
+ * « https://localhost:47990@autre-site/ », qui mène en fait à « autre-site ».
+ */
+export function isAllowedExternalLink(url: string): boolean {
+  const u = parseHttps(url);
+  if (!u) return false;
+  const host = u.hostname.toLowerCase();
+  if (EXTERNAL_HOSTS.has(host)) return u.port === '';
+  // Sunshine (diffusion vers la télé) : sa page GitHub et son interface locale.
+  if (host === 'github.com') return u.port === '' && (u.pathname === '/LizardByte/Sunshine' || u.pathname.startsWith('/LizardByte/Sunshine/'));
+  if (host === 'localhost') return u.port === '47990';
+  return false;
+}
+

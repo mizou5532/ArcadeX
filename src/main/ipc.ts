@@ -5,7 +5,7 @@ import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
 import { isStorePlatform } from '@shared/platforms';
 import { EPIC_LOGIN_URL } from './epic/constants';
-import { isEpicLoginNavigation, isEpicRedirectUrl } from './navigation';
+import { isAllowedExternalLink, isEpicLoginNavigation, isEpicRedirectUrl } from './navigation';
 import { extractAuthCode } from './epic/auth';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
@@ -176,18 +176,7 @@ export function registerIpc(
     setWishlistSettings: (patch) => (wishlist ? wishlist.setSettings(patch as Partial<WishlistSettings>) : Promise.resolve(emptyWishlist)),
     openExternalUrl: async (raw) => {
       const u = str(raw);
-      if (
-        !u.startsWith('https://store.epicgames.com/') &&
-        !u.startsWith('https://store.steampowered.com/') &&
-        !u.startsWith('https://isthereanydeal.com/') &&
-        !u.startsWith('https://steamcommunity.com/') &&
-        !u.startsWith('https://www.pcgamingwiki.com/') &&
-        !u.startsWith('https://github.com/LizardByte/Sunshine') &&
-        !u.startsWith('https://moonlight-stream.org/') &&
-        !u.startsWith('https://localhost:47990')
-      ) {
-        throw new Error(t('Lien non autorisé'));
-      }
+      if (!isAllowedExternalLink(u)) throw new Error(t('Lien non autorisé'));
       await shell.openExternal(u);
     },
     play: async (id) => {
