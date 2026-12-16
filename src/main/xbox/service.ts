@@ -238,12 +238,17 @@ export class XboxService {
       this.libraryTry = now;
       try {
         const titles = await this.api.titles(acc.xuid);
-        const list = titles === 'private' ? [] : titles;
-        const minutes = await this.api.minutes(acc.xuid, list.map((x) => x.titleId));
-        this.library = { titles: list, minutes: minutes === 'private' ? [] : [...minutes], at: now };
-        this.state = 'ok';
-        this.error = undefined;
-        await this.deps.writeCache(`xbox-${acc.xuid}.json`, this.library).catch(() => undefined);
+        if (titles === 'private') {
+          // Historique devenu privé (ou 403) : comme pour un échec, on garde les dernières données
+          // (mémoire et cache) et on le signale — jamais une bibliothèque vide affichée « ok ».
+          this.error = t('Ton historique de jeux Xbox est devenu privé : la bibliothèque affichée est la dernière connue.');
+        } else {
+          const minutes = await this.api.minutes(acc.xuid, titles.map((x) => x.titleId));
+          this.library = { titles, minutes: minutes === 'private' ? [] : [...minutes], at: now };
+          this.state = 'ok';
+          this.error = undefined;
+          await this.deps.writeCache(`xbox-${acc.xuid}.json`, this.library).catch(() => undefined);
+        }
       } catch (e) {
         this.fail(e);
       }
