@@ -55,7 +55,12 @@ export function installScript(opts: { pid: number; newApp: string; oldApp: strin
     // Attendre la fin d'ArcadeX (30 s au plus).
     'for i in $(seq 1 60); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done',
     'rm -rf "$OLD.old"',
-    'if mv "$OLD" "$OLD.old" && ditto "$NEW" "$OLD"; then',
+    // Le déplacement initial et la copie n'ont pas le même remède : si `mv` échoue, l'ancienne appli
+    // est toujours en place et intacte — il ne faut surtout pas la supprimer (la relance finale la
+    // rouvre telle quelle). La restauration ne vaut que si `mv` a réussi et que `ditto` a échoué.
+    'if ! mv "$OLD" "$OLD.old"; then',
+    '  :',
+    'elif ditto "$NEW" "$OLD"; then',
     '  rm -rf "$OLD.old"',
     'else',
     '  rm -rf "$OLD"; mv "$OLD.old" "$OLD"',

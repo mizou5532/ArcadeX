@@ -14,9 +14,11 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf
   const w = () => cur.win;
   const profile = R.tmpProfile('pkg');
 
-  await step('packaged demo: starts and shows Home with the 40 demo games', async () => {
+  await step('packaged demo: starts and shows Home with the 47 demo games', async () => {
     await R.launch(profile, { demo: true, exe: EXE, args: [] });
     await visible(w().getByText(/Reprendre/i), 20000);
+    // Le compteur de la barre de recherche affirme le nombre réel de jeux du catalogue démo (47).
+    await visible(w().getByText(/Rechercher parmi tes 47 jeux/), 10000);
     const version = await cur.app.evaluate(({ app }) => app.getVersion());
     assert(version === VERSION, 'version ' + version + ', attendu ' + VERSION);
     const packaged = await cur.app.evaluate(({ app }) => app.isPackaged);

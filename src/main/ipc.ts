@@ -104,7 +104,9 @@ function captureEpicCode(parent: BrowserWindow | null): Promise<string> {
       if (!done) reject(new Error(t('Connexion annulée')));
       done = true;
     });
-    void win.loadURL(EPIC_LOGIN_URL);
+    // Hors ligne, le chargement rejette : la fenêtre reste ouverte (page d'erreur du navigateur)
+    // et la fermeture rejette proprement — jamais de rejet non géré.
+    void win.loadURL(EPIC_LOGIN_URL).catch(() => undefined);
   });
 }
 
@@ -166,7 +168,7 @@ function captureXboxCode(parent: BrowserWindow | null, url: string, state: strin
       reject(new Error(t('Connexion Xbox refusée. Réessaie.')));
       return;
     }
-    void win.loadURL(url);
+    void win.loadURL(url).catch(() => undefined);
   });
 }
 

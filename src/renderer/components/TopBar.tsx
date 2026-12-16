@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Download, Home, Maximize2, Minimize2, RefreshCw, Search, Tag, Tv } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { formatPlaytime, formatRefreshedAt } from '@shared/format';
+import { groupDuplicateGames } from '@shared/game-groups';
 import { hasUpdate } from '@shared/library';
 import { api } from '../bridge';
+import { useGameGrouping } from '../game-grouping';
 import { gamePath, isFriendsPath, useFriends, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { actionErrorMessage, emitToast } from '../toast';
@@ -87,7 +89,12 @@ export function TopBar({
     return () => document.removeEventListener('mousedown', onDown);
   }, [updatesOpen]);
 
-  const count = data?.games.length ?? 0;
+  // Même ensemble que la palette de recherche : jeux non masqués, regroupés selon le réglage actif.
+  const grouping = useGameGrouping();
+  const count = useMemo(
+    () => groupDuplicateGames((data?.games ?? []).filter((g) => !g.hidden), grouping).games.length,
+    [data?.games, grouping],
+  );
   const updates = data?.games.filter(hasUpdate).length ?? 0;
   const refreshing = data?.refreshing ?? false;
   // N° 10 : depuis quand et, pendant la récupération des infos des jeux, où elle en est.

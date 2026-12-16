@@ -207,7 +207,11 @@ export function addAccount(
     if (!('steamId' in target)) return [...links];
     person = { id: freshId(links, rand), name: cleanName(target.name) || t('Ami Steam'), accounts: [{ platform: 'steam', id: target.steamId }], createdAt: now.toISOString() };
   }
-  if (person.accounts.some((x) => sameAccount(x, a))) return [...links];
+  if (person.accounts.some((x) => sameAccount(x, a))) {
+    // Fiche créée à l'instant pour cet ami Steam avec ce compte même : elle est déjà complète,
+    // il faut la garder (la jeter ferait disparaître l'association demandée).
+    return created ? [...links, person] : [...links];
+  }
   const kept = person.accounts.filter((x) => !(a.platform === 'steam' && x.platform === 'steam'));
   if (kept.length >= MAX_ACCOUNTS) return [...links];
   const updated: LinkedFriend = { ...person, accounts: [...kept, a] };

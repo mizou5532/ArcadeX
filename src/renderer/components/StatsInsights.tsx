@@ -65,7 +65,7 @@ export function HabitsBlock({ activity, sessions }: { activity: ActivityDay[]; s
         <Tile label={t('Série en cours')} value={plural(h.currentStreak, '{n} jour', '{n} jours')} hint={h.currentStreak > 0 ? t('Ne la casse pas !') : t('Lance un jeu pour en démarrer une')} />
         <Tile label={t('Session moyenne')} value={h.averageSession !== null ? formatPlaytime(h.averageSession) : '—'} />
         <Tile label={t('Mois record')} value={h.recordMonth ? monthFmt().format(new Date(`${h.recordMonth.month}-15T12:00:00Z`)) : '—'} hint={h.recordMonth ? pt(h.recordMonth.minutes) : undefined} />
-        <Tile label={t('Heure habituelle')} value={h.usualHour !== null ? `vers ${h.usualHour} h` : '—'} />
+        <Tile label={t('Heure habituelle')} value={h.usualHour !== null ? t('vers {hour} h', { hour: h.usualHour }) : '—'} />
         <Tile label={t('Fin la plus tardive')} value={late ? `${late.getHours()} h ${String(late.getMinutes()).padStart(2, '0')}` : '—'} />
         <Tile label={t('Jours joués')} value={intFmt().format(h.activeDays)} />
       </div>
@@ -390,7 +390,7 @@ export function MoneyBlock({ games }: { games: Game[] }) {
           value={eur(m.customPaidCount > 0 ? m.spent : m.value)}
           hint={
             m.customPaidCount > 0
-              ? `Valeur actuelle : ${eur(m.value)}`
+              ? t('Valeur actuelle : {value}', { value: eur(m.value) })
               : t('{priced} jeux payants · {free} gratuits', { priced: intFmt().format(m.priced), free: intFmt().format(m.free) })
           }
         />

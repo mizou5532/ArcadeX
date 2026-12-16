@@ -67,4 +67,12 @@ describe('installation Steam depuis ArcadeX', () => {
     await restartSteamQuietly('C:\\Steam', { platform: 'win32', isRunning: async () => false, run: vi.fn(async () => undefined), start: start3, wait: async () => undefined, extraArgs: ['-cef-enable-debugging'] });
     expect(start3).toHaveBeenCalledWith(path.join('C:\\Steam', 'steam.exe'), ['-silent', '-cef-enable-debugging']);
   });
+
+  it('ne relance pas Steam s’il ne s’est jamais fermé, et signale l’échec (audit m4)', async () => {
+    const start = vi.fn();
+    await expect(
+      restartSteamQuietly('C:\\Steam', { platform: 'win32', isRunning: async () => true, run: vi.fn(async () => undefined), start, wait: async () => undefined }),
+    ).rejects.toThrow('steam-still-running');
+    expect(start).not.toHaveBeenCalled();
+  });
 });

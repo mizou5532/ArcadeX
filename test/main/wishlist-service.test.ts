@@ -118,4 +118,34 @@ describe('WishlistService (n° 72)', () => {
     const snap2 = await svc2.get();
     expect(snap2.items.find((i) => i.id === 'steam:730')?.image).toContain('/730/z/header.jpg');
   });
+
+  it('appels concurrents dès la création : aucune erreur, les deux modifications sont sur le disque', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    dirs.push(dir);
+
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => null,
+      isDemo: async () => false,
+      fetch: (async () => ({})) as never,
+      steamPrices: async () => new Map(),
+      now: () => new Date('2026-11-29T12:00:00Z'),
+    });
+
+    // Les deux opérations partent dans le même tick, avant la fin du premier chargement.
+    const [snapAdd, snapTarget] = await Promise.all([
+      svc.addItem({ title: 'Alan Wake 2', platform: 'epic', platformId: 'alan-wake-2' }),
+      svc.updateTarget('epic:alan-wake-2', 1999),
+    ]);
+    expect(snapAdd.items.map((i) => i.id)).toContain('epic:alan-wake-2');
+    expect(snapTarget.items.find((i) => i.id === 'epic:alan-wake-2')?.targetPrice).toBe(1999);
+
+    const { readFile } = await import('node:fs/promises');
+    const persisted = JSON.parse(await readFile(path.join(dir, 'wishlist-user.json'), 'utf8')) as {
+      manualItems: { id: string }[];
+      targets: Record<string, { targetPrice?: number }>;
+    };
+    expect(persisted.manualItems.map((i) => i.id)).toContain('epic:alan-wake-2');
+    expect(persisted.targets['epic:alan-wake-2']?.targetPrice).toBe(1999);
+  });
 });

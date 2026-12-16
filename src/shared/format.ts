@@ -45,7 +45,7 @@ export function formatBytes(n: number): string {
 export function isRecentlyPlayed(iso: string | null, now: Date = new Date()): boolean {
   if (!iso) return false;
   const elapsed = now.getTime() - new Date(iso).getTime();
-  return elapsed <= 14 * DAY_MS;
+  return elapsed >= 0 && elapsed <= 14 * DAY_MS;
 }
 
 const dayMonth = () => dateFormat({ day: 'numeric', month: 'long' });

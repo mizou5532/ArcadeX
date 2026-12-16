@@ -48,8 +48,9 @@ function formatNewsDate(iso: string): string {
   const diffDays = Math.floor((Date.now() - ts) / 86_400_000);
   if (diffDays <= 6) {
     const label = formatLastPlayed(iso, 1);
-    if (label.startsWith(t('Joué '))) {
-      const rest = label.slice(5);
+    const played = t('Joué ');
+    if (label.startsWith(played)) {
+      const rest = label.slice(played.length);
       return rest.charAt(0).toUpperCase() + rest.slice(1);
     }
   }

@@ -24,6 +24,13 @@ describe('argent (n° 66)', () => {
     expect(m.worst[0].game.id).toBe('b');
   });
 
+  it('coût par heure des pires investissements : pas de plafond à 1 h sous 60 minutes (audit M7)', () => {
+    // A : 40,00 $ joué 30 min → vrai coût 80 $/h. B : 50,00 $ joué 60 min → 50 $/h. A est le pire.
+    const m = computeMoney([g('a', 30, 4000), g('b', 60, 5000)]);
+    expect(m.worst.map((x) => x.game.id)).toEqual(['a', 'b']);
+    expect(m.worst[0].perHour).toBe(8000);
+  });
+
   it('distingue valeur actuelle et total réellement dépensé avec paidPrice (n° 80)', () => {
     const discounted = { ...g('a', 600, 6000), paidPrice: 1500, purchasedAt: '2025-11-28' };
     const gifted = { ...g('b', 120, 4000), paidPrice: 0 };

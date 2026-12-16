@@ -48,7 +48,7 @@ export function primaryGameAction(game: Game): { action: GameAction; label: stri
 export function formatCoverMeta(game: Game): string {
   const last = formatLastPlayed(game.lastPlayed, game.playtimeMinutes);
   const playtime = formatPlaytime(game.playtimeMinutes);
-  if (last === 'Jamais joué') return last;
+  if (last === t('Jamais joué')) return last;
   if (last === '—' && playtime === '—') return '—';
   if (last === '—') return playtime;
   if (playtime === '—') return last;

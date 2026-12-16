@@ -32,6 +32,12 @@ function scan(re: RegExp, allowed: (m: string) => boolean): string[] {
 }
 
 describe('aucune donnée personnelle dans le dépôt public (n° 17)', () => {
+  it('la liste des fichiers suivis n’est pas vide (sinon les scans passeraient à vide)', () => {
+    // Audit 16 déc. (m26) : si `git ls-files` échoue ou retourne vide, trackedTextFiles()
+    // rend [] et les trois scans ci-dessous « passent » sans rien vérifier. Échec explicite.
+    expect(trackedTextFiles().length).toBeGreaterThan(0);
+  });
+
   it('pas de dossier utilisateur Windows nommé (écrire %USERPROFILE%)', () => {
     // Noms d'exemple des tests et des données de démo.
     const PLACEHOLDERS = new Set(['d', 'demo', 'me', 'moi', 'x', 'public', 'default', 'joueur']);

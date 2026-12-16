@@ -383,7 +383,7 @@ export default function Home() {
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
 
-  const { heroPool, resume, playing, updates, almostDone, dusty, favorites, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
+  const { heroPool, resume, playing, updates, almostDone, dusty, favorites, favoritesTotal, topUnplayed, topUnplayedTotal, installed } = useMemo(() => {
     const byRecent = sortGames(games, 'recent');
     const pool = byRecent.slice(0, 4);
     const primaryHero = pool[0] ?? null;
@@ -394,7 +394,8 @@ export default function Home() {
     const updatesList = games.filter(hasUpdate);
     const almostList = almostFinished(games, 10);
     const dustyList = longTimeNoPlay(games, new Date(), 60, 10);
-    const favList = byRecent.filter((g) => g.favorite).slice(0, 12);
+    const favAll = byRecent.filter((g) => g.favorite);
+    const favList = favAll.slice(0, 12);
     const unplayed = bestUnplayed(games, TOP_UNPLAYED_LIMIT);
     const installedList = byRecent.filter((g) => g.installed).slice(0, 12);
     return {
@@ -405,6 +406,7 @@ export default function Home() {
       almostDone: almostList,
       dusty: dustyList,
       favorites: favList,
+      favoritesTotal: favAll.length,
       topUnplayed: unplayed.list,
       topUnplayedTotal: unplayed.total,
       installed: installedList,
@@ -735,7 +737,19 @@ export default function Home() {
       {favorites.length > 0 && (
         <RowSection
           title={t('Favoris')}
-          right={<span className="text-sm text-subtle">{plural(favorites.length, '{n} jeu', '{n} jeux')}</span>}
+          right={
+            favoritesTotal > favorites.length ? (
+              <Link
+                to="/library"
+                state={{ favorites: true }}
+                className="text-[15px] font-semibold text-soft hover:text-fg"
+              >
+                {t('Tout voir ({favoritesTotal}) →', { favoritesTotal })}
+              </Link>
+            ) : (
+              <span className="text-sm text-subtle">{plural(favoritesTotal, '{n} jeu', '{n} jeux')}</span>
+            )
+          }
         >
           {favorites.map((g, i) => (
             <LandscapeCard key={g.id} game={g} index={i} reduced={reduced} onOpen={openGame} />

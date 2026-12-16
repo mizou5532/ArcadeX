@@ -6,8 +6,9 @@ import { locale, t } from '@shared/i18n';
 
 function shortLastPlayed(iso: string | null, playtime: number | null): string {
   const full = formatLastPlayed(iso, playtime);
-  if (full.startsWith(t('Joué '))) {
-    const rest = full.slice(5);
+  const played = t('Joué ');
+  if (full.startsWith(played)) {
+    const rest = full.slice(played.length);
     return rest.charAt(0).toUpperCase() + rest.slice(1);
   }
   return full;

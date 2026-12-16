@@ -27,16 +27,25 @@ export async function listLibraryItems(s: EpicSession): Promise<EpicLibraryItem[
     responseMetadata?: { nextCursor?: string };
   }
   const out: EpicLibraryItem[] = [];
+  // Bornes de sécurité : si l'API renvoie un curseur déjà vu (ou ne s'arrête jamais), on garde
+  // les pages déjà lues plutôt que de boucler indéfiniment en accumulant en mémoire.
+  const MAX_PAGES = 100;
+  const seenCursors = new Set<string>();
   let cursor: string | undefined;
+  let pages = 0;
   do {
     const url = `${LIBRARY}/items?includeMetadata=true${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
     const page = await fetchJson<Page>(url, auth(s));
+    pages++;
     for (const r of page.records ?? []) {
       if (r.sandboxType === 'PRIVATE' || !r.appName || !r.namespace || !r.catalogItemId) continue;
       out.push({ namespace: r.namespace, catalogItemId: r.catalogItemId, appName: r.appName });
     }
-    cursor = page.responseMetadata?.nextCursor || undefined;
-  } while (cursor);
+    const next = page.responseMetadata?.nextCursor || undefined;
+    if (next && seenCursors.has(next)) break;
+    if (next) seenCursors.add(next);
+    cursor = next;
+  } while (cursor && pages < MAX_PAGES);
   return out;
 }
 

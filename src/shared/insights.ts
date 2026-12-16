@@ -365,6 +365,8 @@ export function presetPeriods(preset: PeriodPreset, now: Date): [Period, Period]
 export function beatProgress(g: Game): number | null {
   const main = g.meta?.timeToBeat?.main ?? g.meta?.timeToBeat?.extra;
   if (!main) return null;
+  // Temps de jeu inconnu : progression inconnue (« — »), jamais 0 %.
+  if (g.playtimeMinutes === null) return null;
   return Math.min(100, Math.round((playtime(g) / main) * 100));
 }
 

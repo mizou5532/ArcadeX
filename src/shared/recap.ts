@@ -58,7 +58,8 @@ export function buildYearRecap(games: Game[], activity: ActivityDay[], year: num
 
   for (const d of activity) {
     if (!d.date.startsWith(`${year}-`)) continue;
-    activeDaySet.add(d.date);
+    // Un jour sans minute ni jeu n'est pas un jour actif (même règle que activity.ts et insights.ts).
+    if (d.minutes > 0 || d.games.length > 0) activeDaySet.add(d.date);
     recordedMinutes += Math.max(0, d.minutes);
     const share = d.games.length > 0 ? d.minutes / d.games.length : 0;
     for (const id of d.games) {

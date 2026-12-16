@@ -91,6 +91,17 @@ describe('api', () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(items.map((i) => i.appName)).toEqual(['AlphaApp', 'UEApp', 'AlphaDLC', 'BetaApp']);
   });
+  it('stops paginating when the API keeps returning the same cursor', async () => {
+    const page = JSON.stringify({
+      records: [{ namespace: 'nsA', catalogItemId: 'catA', appName: 'AlphaApp', sandboxType: 'PUBLIC' }],
+      responseMetadata: { nextCursor: 'SAME' },
+    });
+    const f = vi.fn(async () => json(page));
+    vi.stubGlobal('fetch', f);
+    const items = await listLibraryItems(session);
+    expect(f.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(items.map((i) => i.appName)).toEqual(['AlphaApp', 'AlphaApp']);
+  });
   it('converts playtime seconds to minutes and swallows failures', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(api('playtime.json'))));
     expect(await getPlaytime(session)).toEqual({ AlphaApp: 121, BetaApp: 0 });

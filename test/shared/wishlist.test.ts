@@ -43,6 +43,20 @@ describe('logique pure wishlist (n° 72 et 83)', () => {
     });
   });
 
+  it('une offre gratuite est candidate, gagne et déclenche l’alerte (audit m11)', () => {
+    const itemFree: WishlistItem = {
+      id: 'epic:9',
+      title: 'Jeu devenu gratuit',
+      platform: 'epic',
+      platformId: '9',
+      steamPrice: { currency: 'EUR', initial: 2999, final: 2999, discount: 0 },
+      epicPrice: { currency: 'EUR', initial: 2999, final: 0, discount: 100, free: true },
+    };
+    expect(bestWishlistOffer(itemFree)?.platform).toBe('epic');
+    expect(bestWishlistOffer(itemFree)?.price.final).toBe(0);
+    expect(isWishlistAlert(itemFree, { defaultDiscountThreshold: 50 })).toBe(true);
+  });
+
   it('déclenche une alerte selon le seuil % ou le prix cible', () => {
     expect(isWishlistAlert(itemA, { defaultDiscountThreshold: 50 })).toBe(true);
     expect(isWishlistAlert(itemB, { defaultDiscountThreshold: 50 })).toBe(false);
