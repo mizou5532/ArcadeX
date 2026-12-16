@@ -213,14 +213,18 @@ export class LegendaryUpdater {
   async update(appName: string, onProgress: (p: LegendaryProgress) => void): Promise<void> {
     if (!/^[\w.-]{1,120}$/.test(appName)) throw new Error('Argument invalide');
     if (this.running.has(appName)) return;
+    // Un marqueur d'annulation d'une tentative précédente ne doit pas survivre à celle-ci :
+    // sinon un échec franc plus tard serait rapporté « cancelled » à tort.
+    this.cancelled.delete(appName);
     onProgress({ phase: 'preallocating' });
     const egl = await findEglInstall(appName, this.deps.eglManifestsDir ?? epicManifestsDir('win32'), this.deps.fs);
     if (!egl) throw new Error('epic-not-installed');
     await this.ensureLoggedIn();
     if (!this.synced) {
       // Base de Legendary (métadonnées des jeux possédés), nécessaire à l'import.
-      await this.run(['list-games', '--json']);
-      this.synced = true;
+      // Marquée synchronisée seulement si la commande a réussi : un échec transitoire ne doit
+      // pas figer l'état pour toute la vie de l'instance.
+      if ((await this.run(['list-games', '--json'])) === 0) this.synced = true;
     }
 
     let known = (await this.readInstalled())[appName];
@@ -251,6 +255,7 @@ export class LegendaryUpdater {
       appName,
     );
     if (code !== 0) throw new Error(this.cancelled.delete(appName) ? 'cancelled' : 'legendary-update');
+    this.cancelled.delete(appName);
     onProgress({ ...state, phase: 'finishing', percent: 100 });
     // Le lanceur Epic doit voir la nouvelle version (sinon il croirait le jeu encore à mettre à jour).
     const done = (await this.readInstalled())[appName];
