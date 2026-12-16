@@ -370,7 +370,7 @@ export class LibraryService extends EventEmitter {
     const state: DownloadMonitorState = base ?? {
       mode: 'fallback',
       cefMarkerPresent: false,
-      allPaused: this.pausedEpicUpdates.size > 0 && this.activeEpicUpdates.size === 0,
+      allPaused: (this.pausedEpicUpdates.size > 0 || this.autoPausedEpicUpdates.size > 0) && this.activeEpicUpdates.size === 0,
       throttlingSuspended: false,
       networkBytesPerSecond: 0,
       peakNetworkBytesPerSecond: 0,
@@ -1589,6 +1589,7 @@ export class LibraryService extends EventEmitter {
     }
     if (g.platform === 'epic' && this.canUpdateEpic) {
       this.pausedEpicUpdates.delete(id);
+      this.autoPausedEpicUpdates.delete(id);
       void this.updateEpic(id).catch(() => undefined);
     }
   }
@@ -1608,6 +1609,7 @@ export class LibraryService extends EventEmitter {
     }
     if (g.platform === 'epic' && this.canUpdateEpic && !this.activeEpicUpdates.has(id)) {
       this.pausedEpicUpdates.delete(id);
+      this.autoPausedEpicUpdates.delete(id);
       void this.updateEpic(id).catch(() => undefined);
     }
   }
@@ -1661,8 +1663,9 @@ export class LibraryService extends EventEmitter {
     await this.init();
     if (this.isDemo) throw new Error('demo');
     if (this.steamQueue) await this.steamQueue.resumeAll();
-    const toResume = [...this.pausedEpicUpdates];
+    const toResume = [...new Set([...this.pausedEpicUpdates, ...this.autoPausedEpicUpdates])];
     this.pausedEpicUpdates.clear();
+    this.autoPausedEpicUpdates.clear();
     for (const id of toResume) {
       void this.updateEpic(id).catch(() => undefined);
     }
@@ -1744,9 +1747,12 @@ export class LibraryService extends EventEmitter {
     return !!this.deps.epicUpdater?.available && !this.isDemo;
   }
 
-  /** N° 89 : mises à jour Epic actives et mises en pause automatiquement pendant le jeu. */
+  /** N° 89 : mises à jour Epic actives. Deux ensembles de pause distincts : celle de l'utilisateur
+   *  (`pausedEpicUpdates`, manuelle) ne doit jamais être relancée par la fin d'une session de jeu ;
+   *  seule la pause automatique pendant le jeu (`autoPausedEpicUpdates`) repart toute seule. */
   private readonly activeEpicUpdates = new Set<string>();
   private readonly pausedEpicUpdates = new Set<string>();
+  private readonly autoPausedEpicUpdates = new Set<string>();
 
   /**
    * N° 69 : met à jour un jeu Epic avec Legendary ; la progression s'affiche comme celle d'un jeu
@@ -1770,6 +1776,7 @@ export class LibraryService extends EventEmitter {
       }
     };
     this.pausedEpicUpdates.delete(id);
+    this.autoPausedEpicUpdates.delete(id);
     this.activeEpicUpdates.add(id);
     setState({ status: 'downloading', phase: 'preallocating', source: 'epic', startedAt }, true);
     try {
@@ -1796,7 +1803,7 @@ export class LibraryService extends EventEmitter {
       await this.persistCache();
       this.refreshSoon();
     } catch (e) {
-      if (this.pausedEpicUpdates.has(id)) {
+      if (this.pausedEpicUpdates.has(id) || this.autoPausedEpicUpdates.has(id)) {
         setState({ status: 'paused', source: 'epic' }, true);
         return;
       }
@@ -1822,6 +1829,7 @@ export class LibraryService extends EventEmitter {
 
   cancelEpicUpdate(id: string): void {
     this.pausedEpicUpdates.delete(id);
+    this.autoPausedEpicUpdates.delete(id);
     const g = this.rawGame(id);
     if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
   }
@@ -1830,18 +1838,19 @@ export class LibraryService extends EventEmitter {
   pauseUpdatesForGame(): void {
     this.steamQueue?.pause();
     for (const id of [...this.activeEpicUpdates]) {
-      this.pausedEpicUpdates.add(id);
+      this.autoPausedEpicUpdates.add(id);
       const g = this.rawGame(id);
       if (g?.epic) this.deps.epicUpdater?.cancel(g.epic.appName);
       this.patch(id, (x) => ({ ...x, update: { status: 'paused' } }));
     }
   }
 
-  /** N° 89 : reprend automatiquement les mises à jour suspendues à la fin de la session. */
+  /** N° 89 : reprend automatiquement les mises à jour suspendues à la fin de la session.
+   *  Les pauses manuelles de l'utilisateur ne sont jamais relancées ici. */
   resumeUpdatesAfterGame(): void {
     void this.steamQueue?.resume();
-    const toResume = [...this.pausedEpicUpdates];
-    this.pausedEpicUpdates.clear();
+    const toResume = [...this.autoPausedEpicUpdates];
+    this.autoPausedEpicUpdates.clear();
     for (const id of toResume) {
       void this.updateEpic(id).catch(() => undefined);
     }
