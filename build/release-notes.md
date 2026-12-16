@@ -1,61 +1,41 @@
-## What’s new in 0.3.65
+## What’s new in 0.3.66
 
-### No more Steam window flashing
-- **The Steam window no longer pops up for half a second**: ArcadeX used to send commands to Steam on its own (to start updates), which briefly showed the Steam window. It now sends nothing to Steam unless you click.
-- **Steam friend nicknames** are read every 60 minutes instead of 10, without opening Steam.
-- **What changes for you**: without Steam direct control, ArcadeX follows Steam instead of starting updates itself. A new **Verify game files (long)** button forces it when you need to.
+### A full check-up release
+- **37 fixes from a complete audit**: every connector, screen and shared calculation in ArcadeX was reviewed end to end. Each fix ships with its own regression test — **1,356 tests, all passing**.
 
-### Steam updates
-- **Resume** and **Start now** now act on one game only; **Resume all** is the only button that restarts everything.
-- A double-click no longer sends two requests for the same game.
-- The counter tells you what was started and what is queued, and shows **Waiting for Steam** until Steam confirms.
+### Your library can’t be wiped by accident
+- **Mac updates are safer**: if moving the app fails during a self-update, your current copy stays intact and relaunches. The old copy is deleted only after the new one is safely in place.
+- **Xbox history going private no longer erases anything**: if your Xbox play history becomes private, ArcadeX keeps your last known library and its cache, and shows a clear message instead of emptying your library.
 
-### Safer sync between PC and Mac
-- A damaged data file is set aside and the last good copy comes back.
-- If one side suddenly loses almost all its games, ArcadeX keeps everything and warns you instead of erasing.
-- A failed save is never sent to the other computer, and changes made on both computers merge better, even when their clocks differ.
+### Epic & wishlist
+- **A manual Epic pause stays paused**: pausing Epic updates by hand no longer restarts them when a game session ends.
+- **Epic library refresh always finishes**: paging is now capped, and a repeating cursor stops the refresh with a partial result instead of looping forever.
+- **Wishlist changes can’t be lost**, even if several edits land at the exact same moment.
 
-### Safer save backups
-- Before a restore, your current save folder is kept aside (“before-restore”) instead of being overwritten.
-- An unfinished backup is marked as incomplete and listed last.
-- ArcadeX asks you for the right folder when it doesn’t know it, and refuses dangerous places like your user folder or a disk root.
-
-### Epic, covers, links and more
-- Signing out of Epic really removes the sign-in.
-- Images and links can no longer be redirected to another site, and the Epic sign-in only accepts Epic pages over https.
-- Gold text is easier to read in the light theme, the app starts faster, and “today”, “tomorrow” and weekdays are translated.
-- The Windows installer is now named **ArcadeX-Setup**. The first update after this change downloads in full.
-- **Xbox** is added but stays off until a Microsoft app registration is set up.
+### Numbers & polish
+- **Cost per hour is right for short sessions**: games played under an hour no longer get their cost divided by a full hour — your best and worst investment rankings are correct again.
+- Linking a friend whose Steam account is also yours now creates their card as expected.
+- Fixed truncated dates in English (“Played today”, not “Ed today”), the search counter, the Favourites row total, and several plurals and labels in both languages.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.65
+## Nouveautés de la version 0.3.66
 
-### Fini la fenêtre de Steam qui flashe
-- **La fenêtre de Steam n’apparaît plus une demi-seconde** : ArcadeX envoyait des commandes à Steam tout seul (pour lancer des mises à jour), ce qui faisait apparaître sa fenêtre. Maintenant, il n’envoie rien à Steam sans que tu cliques.
-- **Les surnoms de tes amis Steam** sont relus aux 60 minutes au lieu de 10, sans ouvrir Steam.
-- **Ce qui change pour toi** : sans le contrôle direct de Steam, ArcadeX suit Steam au lieu de lancer les mises à jour lui-même. Un nouveau bouton **Vérifier les fichiers du jeu (long)** sert à les forcer.
+### Une version de vérification complète
+- **37 correctifs issus d’un audit complet** : chaque connecteur, chaque écran et chaque calcul partagé d’ArcadeX a été revu de bout en bout. Chaque correctif arrive avec son propre test de régression — **1 356 tests, tous au vert**.
 
-### Mises à jour Steam
-- **Reprendre** et **Lancer maintenant** agissent sur un seul jeu ; seul **Reprendre tout** relance tout.
-- Un double-clic n’envoie plus deux demandes pour le même jeu.
-- Le compteur dit ce qui est lancé et ce qui attend, et affiche **En attente de Steam** tant que Steam n’a pas confirmé.
+### Ta bibliothèque ne peut plus être effacée par accident
+- **Mises à jour Mac plus sûres** : si le déplacement de l’appli échoue pendant une mise à jour automatique, ta copie actuelle reste intacte et se relance. L’ancienne copie n’est supprimée qu’une fois la nouvelle bien en place.
+- **Un historique Xbox devenu privé n’efface plus rien** : si ton historique de jeu Xbox devient privé, ArcadeX garde ta dernière bibliothèque connue et son cache, et affiche un message clair au lieu de vider ta bibliothèque.
 
-### Synchro PC ↔ Mac plus sûre
-- Un fichier de données abîmé est mis de côté et la dernière bonne copie revient.
-- Si un côté perd presque tous ses jeux d’un coup, ArcadeX garde tout et t’avertit au lieu d’effacer.
-- Une sauvegarde ratée n’est jamais envoyée à l’autre ordi, et les changements faits sur les deux ordis se mélangent mieux, même si leurs horloges ne sont pas à la même heure.
+### Epic et liste de souhaits
+- **Une pause Epic manuelle reste en pause** : mettre les mises à jour Epic en pause à la main ne les relance plus à la fin d’une partie.
+- **L’actualisation de la bibliothèque Epic se termine toujours** : la pagination est plafonnée, et un curseur qui se répète arrête l’actualisation avec un résultat partiel au lieu de boucler sans fin.
+- **Les modifications de la liste de souhaits ne peuvent plus se perdre**, même si plusieurs changements arrivent exactement au même moment.
 
-### Sauvegardes de parties plus sûres
-- Avant une restauration, ton dossier actuel est mis de côté (« avant-restauration ») au lieu d’être écrasé.
-- Une copie pas finie est marquée « incomplète » et placée en dernier.
-- ArcadeX te demande le bon dossier quand il ne le connaît pas, et refuse les endroits dangereux comme ton dossier personnel ou la racine d’un disque.
-
-### Epic, jaquettes, liens et le reste
-- Se déconnecter d’Epic efface vraiment la connexion.
-- Les images et les liens ne peuvent plus être redirigés vers un autre site, et la connexion Epic n’accepte que les pages d’Epic en https.
-- Le texte doré est plus lisible en thème clair, l’appli démarre plus vite, et « aujourd’hui », « demain » et les jours de la semaine sont traduits.
-- L’installeur Windows s’appelle maintenant **ArcadeX-Setup**. La première mise à jour après ce changement se télécharge au complet.
-- **Xbox** est ajouté, mais reste éteint tant que l’accès Microsoft n’est pas créé.
+### Chiffres et finition
+- **Le coût par heure est juste pour les courtes sessions** : les jeux joués moins d’une heure ne voient plus leur coût divisé par une heure complète — tes classements des meilleurs et des pires investissements sont de nouveau exacts.
+- Associer un ami dont le compte Steam est aussi le tien crée maintenant sa fiche comme prévu.
+- Dates tronquées en anglais corrigées (« Played today », pas « Ed today »), compteur de recherche, total de la rangée Favoris, et plusieurs pluriels et libellés dans les deux langues.

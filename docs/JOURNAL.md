@@ -12,3 +12,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Release `v0.3.65` publiée sous `mizou5532/ArcadeX` (commit `1513b14`) avec notes bilingues EN/FR : ArcadeX n'envoie plus rien à Steam sans un clic (fini la fenêtre qui flashe), surnoms Steam relus aux 60 min, boutons Reprendre/Commencer par jeu, synchro PC ↔ Mac et sauvegardes restaurées plus sûres, installeur Windows renommé **ArcadeX-Setup**, Xbox présent mais inactif en attendant l'enregistrement Microsoft.
 - Artefacts vérifiés dans la release : `ArcadeX-Setup-0.3.65.exe`, `.exe.blockmap`, `latest.yml`, zips et dmg Mac (arm64 et x64) avec empreintes SHA-256.
 - Entrée ajoutée le 2026-12-16 (audit complet) : ETAT.md et ce journal étaient restés à la 0.3.64.
+
+## 2026-12-16 15:49 — Publication 0.3.66 (boucle de correction de l'audit complet : 37 correctifs)
+- Release `v0.3.66` préparée avec notes bilingues EN/FR (`build/release-notes.md`) : les 37 correctifs de l'audit complet du 2026-12-16 (11 Majeurs + 26 Mineurs), fusionnés dans `main` par la PR nº 55 (commit `60cd5d7f`). Ré-audit du code corrigé : aucun problème confirmé restant ; 2 points laissés au propriétaire (m22 réglage Vercel « Ignored Build Step », m25 Legendary sur Mac).
+- Faits saillants : le script de mise à jour Mac ne peut plus supprimer l'appli si le déplacement initial échoue ; un historique Xbox devenu privé garde la dernière bibliothèque connue ; une pause Epic manuelle reste en pause après une partie ; coûts par heure justes sous 60 minutes.
+- Tests : 1 356 / 1 356 au vert (179 fichiers), `npm run typecheck` 0 erreur, revérifiés sur la branche de la release.
