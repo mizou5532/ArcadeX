@@ -124,6 +124,8 @@ export class DiscordRpcService {
   private ready = false;
   private lastKey: string | null = null;
   private connecting: Promise<boolean> | null = null;
+  /** Jeton de génération : invalide un sync encore en connexion quand un effacement survient. */
+  private generation = 0;
   private readonly clientId: string;
   private readonly connectFn: (socketPath: string) => Promise<IpcSocket>;
   private readonly pathsFn: () => string[];
@@ -141,6 +143,7 @@ export class DiscordRpcService {
     session: LiveSession | null | undefined,
     game: { title: string; platform: Platform } | null | undefined,
   ): Promise<void> {
+    const gen = ++this.generation;
     if (!this.deps.enabled() || !session || !game) {
       this.clearAndDisconnect();
       return;
@@ -150,6 +153,9 @@ export class DiscordRpcService {
 
     const ok = await this.ensureConnected();
     if (!ok || !this.socket) return;
+    // Pendant la connexion, un effacement (ou un sync plus récent) a pu arriver : ne pas
+    // réafficher un jeu déjà quitté.
+    if (gen !== this.generation) return;
 
     const activity = buildDiscordActivity(game, session.startedAt);
     try {
@@ -171,6 +177,7 @@ export class DiscordRpcService {
   }
 
   private clearAndDisconnect(): void {
+    this.generation++;
     if (this.socket) {
       try {
         this.socket.write(
