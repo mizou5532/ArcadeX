@@ -30,9 +30,9 @@ const CATEGORIES: { id: DiagnosticCategory; label: string }[] = [
   { id: 'other', get label() { return t('Autre'); } },
 ];
 
-const CATEGORY_LABEL: Record<DiagnosticCategory, string> = Object.fromEntries(
-  CATEGORIES.map((c) => [c.id, c.label]),
-) as Record<DiagnosticCategory, string>;
+// Résolu au rendu, pas à l'import du module : initLanguage() arrive après les imports,
+// un libellé figé à l'import resterait dans la langue de démarrage (audit m20).
+const categoryLabel = (id: DiagnosticCategory): string => CATEGORIES.find((c) => c.id === id)?.label ?? id;
 
 const dateFmt = () => dateFormat({
   day: 'numeric',
@@ -367,7 +367,7 @@ export function DiagnosticModal({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-text">
-                        <span>{CATEGORY_LABEL[r.category] ?? r.category}</span>
+                        <span>{categoryLabel(r.category)}</span>
                         <span className="text-xs font-medium text-subtle tabular-nums">
                           {dateFmt().format(new Date(r.createdAt))} · {r.durationSec > 0 ? `${r.durationSec} s` : t('Instantané')}
                         </span>
