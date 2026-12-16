@@ -41,8 +41,8 @@ function formatEta(seconds: number): string {
   return `${Math.floor(sec / 3600)} h ${String(Math.round((sec % 3600) / 60)).padStart(2, '0')}`;
 }
 
-function formatRate(bytesPerSecond: number): string {
-  if (!bytesPerSecond || bytesPerSecond <= 0) return '0 o/s';
+export function formatRate(bytesPerSecond: number): string {
+  if (!bytesPerSecond || bytesPerSecond <= 0) return `${formatBytes(0)}/s`;
   return `${formatBytes(bytesPerSecond)}/s`;
 }
 

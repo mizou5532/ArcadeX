@@ -93,6 +93,19 @@ describe('XboxService', () => {
     expect(api.titles).toHaveBeenCalledTimes(3);
   });
 
+  it('bibliothèque : un historique devenu privé garde les derniers titres et le cache, et le signale', async () => {
+    const { service, api, files } = setup();
+    const a = await service.libraryData();
+    expect(a?.titles.map((x) => x.titleId)).toEqual(['10', '20']);
+    const cached = files.get('xbox-999.json');
+    expect(cached).toBeTruthy();
+    vi.mocked(api.titles).mockImplementation(async () => 'private' as const);
+    const b = await service.libraryData(true);
+    expect(b?.titles.map((x) => x.titleId)).toEqual(['10', '20']);
+    expect(files.get('xbox-999.json')).toEqual(cached);
+    expect(service.status()).toMatchObject({ state: 'ok', error: expect.stringContaining('privé') });
+  });
+
   it('relit le cache au démarrage', async () => {
     const first = setup();
     await first.service.libraryData();

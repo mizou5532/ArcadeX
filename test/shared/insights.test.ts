@@ -112,6 +112,8 @@ describe('durées et backlog (n° 64, 65)', () => {
     ];
     expect(beatProgress(games[0])).toBe(50);
     expect(beatProgress(games[3])).toBeNull();
+    // Temps de jeu inconnu (null) : progression inconnue, jamais 0 % (audit m9).
+    expect(beatProgress(game('steam:9', { playtimeMinutes: null, meta: m(600) }))).toBeNull();
     const b = computeBacklog(games, [{ date: '2026-11-20', minutes: 900, games: [] }], NOW);
     expect(b).toMatchObject({ games: 3, withDuration: 2, remainingMinutes: 420, dailyPace: 10 });
     expect(b.finishDate).toBe('2027-01-09'); // 420 min à 10 min par jour = 42 jours

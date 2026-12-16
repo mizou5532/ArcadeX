@@ -1,3 +1,8 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 import { appBundleFromExe, checksumFor, installBlocker, installScript, MacSelfUpdater, macChecksumsName, macZipName, type MacUpdaterDeps } from '../../src/main/mac-self-update';
 import { AppUpdateService } from '../../src/main/updater';
@@ -89,5 +94,59 @@ describe('mise à jour intégrée sur Mac', () => {
     expect(s).toContain(`OLD='/Applications/Arcade X'\\''s.app'`);
     expect(s).toContain('mv "$OLD.old" "$OLD"');
     expect(s).toContain('open "$OLD"');
+  });
+});
+
+// Audit 16 déc. 2026, M1 : le script est exécuté pour de vrai (bash + commandes simulées) —
+// un échec du déplacement initial ne doit jamais supprimer l'appli en place.
+describe.skipIf(process.platform === 'win32')('install script, run for real', () => {
+  const run = promisify(execFile);
+
+  async function sandbox(stubs: Record<string, string>) {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'arcadex-macupd-'));
+    const bin = path.join(dir, 'bin');
+    mkdirSync(bin);
+    for (const [name, body] of Object.entries({ open: 'exit 0', xattr: 'exit 0', ...stubs })) {
+      writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    }
+    const oldApp = path.join(dir, 'ArcadeX.app');
+    const newApp = path.join(dir, 'New.app');
+    mkdirSync(oldApp);
+    mkdirSync(newApp);
+    writeFileSync(path.join(oldApp, 'marker.txt'), 'ancienne');
+    writeFileSync(path.join(newApp, 'marker.txt'), 'nouvelle');
+    const script = path.join(dir, 'install.sh');
+    // PID hors plage : la boucle d'attente sort tout de suite (le processus est déjà fermé).
+    writeFileSync(script, installScript({ pid: 2147483647, newApp, oldApp }));
+    await run('bash', [script], { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    return { dir, oldApp };
+  }
+
+  it('keeps the installed app when the initial move fails', async () => {
+    const { dir, oldApp } = await sandbox({ mv: 'exit 1', ditto: 'exit 0' });
+    try {
+      expect(readFileSync(path.join(oldApp, 'marker.txt'), 'utf8')).toBe('ancienne');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('restores the old app when the copy fails after a successful move', async () => {
+    const { dir, oldApp } = await sandbox({ ditto: 'exit 1' });
+    try {
+      expect(readFileSync(path.join(oldApp, 'marker.txt'), 'utf8')).toBe('ancienne');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('installs the new app when everything succeeds', async () => {
+    const { dir, oldApp } = await sandbox({ ditto: 'cp -R "$1" "$2"' });
+    try {
+      expect(readFileSync(path.join(oldApp, 'marker.txt'), 'utf8')).toBe('nouvelle');
+      expect(existsSync(`${oldApp}.old`)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1367,6 +1367,41 @@ describe('LibraryService — mises à jour Epic par Legendary (n° 69)', () => {
     service.cancelEpicUpdate('epic:Fort');
     expect(epicUpdater.cancel).toHaveBeenCalledWith('Fort');
   });
+
+  it('une pause manuelle survit à une session de jeu ; une pause automatique repart (n° 89, audit M2)', async () => {
+    let rejectPending: ((e: Error) => void) | null = null;
+    const epicUpdater = {
+      available: true,
+      cancel: vi.fn(() => rejectPending?.(new Error('cancelled'))),
+      update: vi.fn(() => new Promise<void>((_resolve, reject) => { rejectPending = reject; })),
+    };
+    const { storage, service } = setup({ epicUpdater });
+    await storage.writeCache({ games: [epicGame()], refreshedAt: null });
+
+    // Pause manuelle pendant un téléchargement en cours.
+    const first = service.updateEpic('epic:Fort');
+    await vi.waitFor(() => expect(epicUpdater.update).toHaveBeenCalledTimes(1));
+    await service.pauseUpdate('epic:Fort');
+    await first;
+    expect((await service.snapshot()).games[0].update?.status).toBe('paused');
+
+    // Une session de jeu commence et se termine : la pause manuelle ne doit pas repartir.
+    service.pauseUpdatesForGame();
+    service.resumeUpdatesAfterGame();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(epicUpdater.update).toHaveBeenCalledTimes(1);
+    expect((await service.snapshot()).games[0].update?.status).toBe('paused');
+
+    // Reprise explicite, puis pause automatique pendant le jeu : elle repart à la fin de la session.
+    await service.resumeUpdate('epic:Fort');
+    await vi.waitFor(() => expect(epicUpdater.update).toHaveBeenCalledTimes(2));
+    service.pauseUpdatesForGame();
+    await new Promise((r) => setTimeout(r, 20));
+    service.resumeUpdatesAfterGame();
+    await vi.waitFor(() => expect(epicUpdater.update).toHaveBeenCalledTimes(3));
+    service.cancelEpicUpdate('epic:Fort');
+    await new Promise((r) => setTimeout(r, 20));
+  });
 });
 
 describe('LibraryService — contrôle direct Steam (CEF) et gestion de file', () => {

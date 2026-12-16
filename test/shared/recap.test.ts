@@ -72,6 +72,12 @@ describe('buildYearRecap (n° 44)', () => {
     expect(recap.availableYears).toEqual([2026, 2024]);
   });
 
+  it('un jour à 0 minute et sans jeu ne compte pas comme jour actif (audit m7)', () => {
+    const recap = buildYearRecap([], [{ date: '2026-01-05', minutes: 0, games: [] }], 2026);
+    expect(recap.activeDays).toBe(0);
+    expect(recap.mostActiveMonth).toBeNull();
+  });
+
   it('se replie sur playtimeMinutes si aucun historique quotidien n’est enregistré', () => {
     const games = [g({ id: 'steam:1', title: 'Celeste', playtimeMinutes: 240, lastPlayed: '2026-06-05T10:00:00Z' })];
     const recap = buildYearRecap(games, [], 2026);

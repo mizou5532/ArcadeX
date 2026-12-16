@@ -127,6 +127,55 @@ describe('Legendary (n° 69)', () => {
     expect(JSON.parse(w.files.get(ITEM)!).AppVersionString).toBe('1.0');
     expect(new LegendaryUpdater({ exePath: null, configDir: 'd', getAccessToken: async () => null }).available).toBe(false);
   });
+  it('list-games en échec ne fige pas synced : la tentative suivante réessaie (audit m5)', async () => {
+    const codes: Record<string, number> = { 'list-games': 1 };
+    const w = world({ codes, installed: { Sol: { install_path: 'D:\\Epic Games\\Sol', version: '1.0', egl_guid: GUID } } });
+    await w.u.update('Sol', () => undefined);
+    codes['list-games'] = 0;
+    await w.u.update('Sol', () => undefined);
+    expect(w.calls.filter((c) => c[0] === 'list-games')).toHaveLength(2);
+  });
+
+  it('annulation suivie d’un succès : l’échec franc suivant n’est pas rapporté « cancelled » (audit m6)', async () => {
+    const files = new Map<string, string>();
+    files.set(ITEM, JSON.stringify({ AppName: 'Sol', InstallationGuid: GUID, InstallLocation: 'D:\\Epic Games\\Sol', AppVersionString: '1.0', MainGameAppName: '' }));
+    files.set(INSTALLED, JSON.stringify({ Sol: { install_path: 'D:\\Epic Games\\Sol', version: '1.0', egl_guid: GUID } }));
+    const fs = {
+      readFile: async (f: string) => {
+        const v = files.get(f);
+        if (v === undefined) throw new Error('ENOENT');
+        return v;
+      },
+      writeFile: async (f: string, d: string) => void files.set(f, d),
+      readdir: async (d: string) => (d === EGL_DIR ? [`${GUID}.item`] : d === `${CFG}\\manifests` ? ['Sol_Windows_1.0.manifest'] : []),
+      copyFile: async () => undefined,
+    };
+    let mainStarted: (() => void) | null = null;
+    let finishMain: ((code: number) => void) | null = null;
+    let mainCode: number | null = null;
+    const spawn: SpawnFn = (_exe, args, _env, onLine) => {
+      const a = args.filter((x) => x !== '-y');
+      if (a[0] === 'update' || a[0] === 'repair') {
+        onLine('= Progress: 50.00% (5/10), Running for 00:00:05, ETA: 00:00:05');
+        if (mainCode !== null) return { done: Promise.resolve(mainCode), kill: vi.fn() };
+        const started = new Promise<void>((res) => { mainStarted = res; });
+        void started;
+        return { done: new Promise<number>((res) => { finishMain = res; mainStarted?.(); }), kill: vi.fn() };
+      }
+      return { done: Promise.resolve(0), kill: vi.fn() };
+    };
+    const u = new LegendaryUpdater({ exePath: 'C:\\app\\legendary.exe', configDir: CFG, getAccessToken: async () => 'ACC', spawn, exchange: async () => 'EX', exists: async () => true, eglManifestsDir: EGL_DIR, fs });
+
+    const first = u.update('Sol', () => undefined);
+    await vi.waitFor(() => expect(finishMain).not.toBeNull());
+    u.cancel('Sol'); // l'utilisateur annule…
+    finishMain!(0); // …mais le processus se termine quand même en succès (course kill/fin normale)
+    await first;
+
+    mainCode = 1;
+    await expect(u.update('Sol', () => undefined)).rejects.toThrow('legendary-update');
+  });
+
   it('déconnexion Epic (#6) : déconnecte Legendary et efface son user.json (jeton de rafraîchissement)', async () => {
     const calls: { args: string[]; env: Record<string, string> }[] = [];
     const unlink = vi.fn(async (_f: string) => undefined);

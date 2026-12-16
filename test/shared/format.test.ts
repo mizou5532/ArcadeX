@@ -48,6 +48,9 @@ describe('isRecentlyPlayed', () => {
     expect(isRecentlyPlayed('2026-11-13T11:00:00', now)).toBe(false);
     expect(isRecentlyPlayed(null, now)).toBe(false);
   });
+  it('is false for a future date, even a far one (audit m10)', () => {
+    expect(isRecentlyPlayed('2027-06-01T12:00:00', now)).toBe(false);
+  });
 });
 
 describe('formatRefreshedAt (n° 10)', () => {

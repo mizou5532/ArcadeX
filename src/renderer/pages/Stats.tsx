@@ -47,7 +47,7 @@ function formatHoursWhole(minutes: number): string {
 
 function formatDaysSubtitle(minutes: number): string {
   const days = minutes / 60 / 24;
-  if (days < 1) return `soit ${formatPlaytime(minutes)}`;
+  if (days < 1) return t('soit {duration}', { duration: formatPlaytime(minutes) });
   return t('soit {days} jours', { days: decFmt().format(days) });
 }
 
@@ -138,7 +138,7 @@ export default function Stats() {
           </span>
           {stats.neverPlayedCount > 0 && (
             <span className="text-xs text-muted">
-              {t('{neverPlayedCount} jamais lancé', { neverPlayedCount: intFmt().format(stats.neverPlayedCount) })}{stats.neverPlayedCount > 1 ? 's' : ''} ({neverPlayedPct} %)
+              {plural(stats.neverPlayedCount, '{neverPlayedCount} jamais lancé', '{neverPlayedCount} jamais lancés', { neverPlayedCount: intFmt().format(stats.neverPlayedCount) })} ({neverPlayedPct} %)
             </span>
           )}
         </div>
@@ -156,7 +156,7 @@ export default function Stats() {
           )}
           {stats.unknownPlaytimeCount > 0 && (
             <span className="text-xs text-muted">
-              {t('Temps non communiqué pour {unknownPlaytimeCount} jeu', { unknownPlaytimeCount: intFmt().format(stats.unknownPlaytimeCount) })}{stats.unknownPlaytimeCount > 1 ? 'x' : ''}
+              {plural(stats.unknownPlaytimeCount, 'Temps non communiqué pour {unknownPlaytimeCount} jeu', 'Temps non communiqué pour {unknownPlaytimeCount} jeux', { unknownPlaytimeCount: intFmt().format(stats.unknownPlaytimeCount) })}
             </span>
           )}
         </div>

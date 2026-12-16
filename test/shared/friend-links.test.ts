@@ -224,6 +224,13 @@ describe('associer et retirer des comptes', () => {
     expect(personOfSteam(next, STEAM_B)).toBeUndefined();
   });
 
+  it('crée la fiche quand le compte associé est le compte Steam même de l’ami (audit M8)', () => {
+    const next = addAccount([], { steamId: STEAM_A, name: 'Karim' }, steam(STEAM_A), NOW, seq(0.1));
+    expect(next).toHaveLength(1);
+    expect(next[0].name).toBe('Karim');
+    expect(next[0].accounts).toEqual([steam(STEAM_A)]);
+  });
+
   it('ajoute à la fiche existante sans doublon', () => {
     const start = [person('ami:0123456789ab', 'Karim', [steam(STEAM_A), riot('Karim#EUW')])];
     const next = addAccount(start, { steamId: STEAM_A, name: 'Karim' }, bnet('Karim#2194'), NOW);

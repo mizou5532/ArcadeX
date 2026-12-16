@@ -891,4 +891,23 @@ describe('SteamUpdateQueue — mode contrôle direct Steam (CEF)', () => {
       }),
     ).toBe('started');
   });
+
+  it('verifyCefProgress : un élément actif mais planifié (deferred, queue_index = -1) sans progression reste null', () => {
+    // Actif selon l'item ET selon l'overview, mais planifié et sans aucun octet ni réseau : null.
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false, update_appid: 440, update_network_bytes_per_second: 0, update_bytes_downloaded: 500 },
+        items: [{ appid: 440, active: true, deferred_time: 1_796_000_000, queue_index: -1, downloaded_bytes: 500 }],
+        methods: [],
+      }, 500),
+    ).toBeNull();
+    // Même élément, mais les octets ont réellement avancé depuis la référence : « lancé ».
+    expect(
+      verifyCefProgress('440', {
+        overview: { paused: false, update_appid: 440, update_network_bytes_per_second: 0, update_bytes_downloaded: 500 },
+        items: [{ appid: 440, active: true, deferred_time: 1_796_000_000, queue_index: -1, downloaded_bytes: 900 }],
+        methods: [],
+      }, 500),
+    ).toBe('started');
+  });
 });

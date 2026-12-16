@@ -113,4 +113,10 @@ describe('groupDuplicateGames', () => {
     const e = g({ id: 'epic:3', title: 'Hades', platform: 'epic' });
     expect(editionLabel(s, [s, e])).toBe('');
   });
+
+  it('libellé d’édition quand la base contient une apostrophe (audit m8)', () => {
+    const base = g({ id: 'steam:10', title: "Assassin's Creed Valhalla", platform: 'steam', playtimeMinutes: 500 });
+    const enh = g({ id: 'steam:11', title: "Assassin's Creed Valhalla Enhanced", platform: 'steam', playtimeMinutes: 50 });
+    expect(editionLabel(enh, [base, enh])).toBe('Enhanced');
+  });
 });

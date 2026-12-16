@@ -258,6 +258,20 @@ describe('prix et DLC (n° 66)', () => {
       { id: '598190', name: 'OST & Art', image: 'https://shared.akamai.steamstatic.com/x.jpg', price: { currency: 'EUR', initial: 999, final: 499, discount: 50 } },
     ]);
   });
+
+  it('une entité numérique hors plage Unicode ne fait pas échouer le décodage (audit m3)', async () => {
+    const { getDlcs } = await import('../../../src/main/steam/api');
+    const fetch = vi.fn(async () => ({
+      status: 1,
+      dlc: [
+        { id: 1, name: 'Pack &#1114112; X' },
+        { id: 2, name: 'Pack &#x110000; Y' },
+        { id: 3, name: 'Pack &#233;dition' },
+      ],
+    }));
+    const dlcs = await getDlcs('367520', fetch as never);
+    expect(dlcs.map((d) => d.name)).toEqual(['Pack &#1114112; X', 'Pack &#x110000; Y', 'Pack édition']);
+  });
 });
 
 describe('diskRequirementBytes', () => {

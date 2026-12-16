@@ -73,7 +73,7 @@ export function computeMoney(games: Game[]): MoneyInsights {
     best: [...ratio].sort((a, b) => a.perHour - b.perHour).slice(0, 3),
     worst: paidEffective
       .filter((x) => (x.game.playtimeMinutes ?? 0) > 0)
-      .map((x) => ({ game: x.game, perHour: Math.round(x.cost / Math.max(1, (x.game.playtimeMinutes ?? 0) / 60)) }))
+      .map((x) => ({ game: x.game, perHour: Math.round(x.cost / ((x.game.playtimeMinutes ?? 0) / 60)) }))
       .sort((a, b) => b.perHour - a.perHour)
       .slice(0, 3),
   };

@@ -109,4 +109,28 @@ describe('Discord Rich Presence IPC (n° 76)', () => {
     });
     expect(mock.isDestroyed()).toBe(true);
   });
+
+  it('un effacement pendant une connexion lente empêche l’envoi de l’activité (audit m1)', async () => {
+    const mock = makeMockSocket();
+    let resolveConnect: ((s: typeof mock.sock) => void) | null = null;
+    const connect = vi.fn(() => new Promise<typeof mock.sock>((res) => { resolveConnect = res; }));
+    const rpc = new DiscordRpcService({
+      enabled: () => true,
+      clientId: '999',
+      connect,
+      paths: () => ['/tmp/discord-ipc-0'],
+      pid: 4242,
+    });
+    const session = { gameId: 'steam:1030300', startedAt: '2026-11-29T12:00:00Z' };
+    const game = { title: 'Hollow Knight: Silksong', platform: 'steam' as const };
+
+    const pending = rpc.sync(session, game);
+    // Le jeu est quitté avant même que la connexion aboutisse.
+    await rpc.sync(null, null);
+    resolveConnect!(mock.sock);
+    await pending;
+
+    const activities = mock.sent.filter((f) => (f.data as { cmd?: string })?.cmd === 'SET_ACTIVITY');
+    expect(activities).toEqual([]);
+  });
 });

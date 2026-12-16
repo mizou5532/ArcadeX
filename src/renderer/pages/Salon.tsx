@@ -17,6 +17,7 @@ import {
   Play,
   RefreshCw,
   ShieldCheck,
+  Star,
   Tv,
   X,
 } from 'lucide-react';
@@ -1037,8 +1038,9 @@ export default function Salon() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => {
+                          // Consultation seulement : la version principale par défaut ne change
+                          // que par le bouton explicite ci-dessous, comme sur la fiche bureau.
                           setDetailsVersionId(ver.id);
-                          setGroupPrimaryOverride(currentGroup.key, ver.id);
                         }}
                         className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-bold outline-none focus:ring-4 focus:ring-accent ${
                           active
@@ -1055,6 +1057,24 @@ export default function Salon() {
                     );
                   })}
                 </div>
+                {detailGame.id === currentGroup.primary.id ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-subtle">
+                    <Star size={12} aria-hidden />
+                    {t('Version principale')}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroupPrimaryOverride(currentGroup.key, detailGame.id);
+                      toast(t('Version mise en avant par défaut'));
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 self-start rounded-full border border-fg/15 bg-surface-2 px-3.5 py-1.5 text-xs font-bold text-text outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent"
+                  >
+                    <Star size={12} aria-hidden />
+                    {t('Mettre en avant par défaut')}
+                  </button>
+                )}
               </div>
             )}
 

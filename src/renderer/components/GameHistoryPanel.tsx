@@ -31,7 +31,7 @@ export function GameHistoryPanel({ history }: { history: GameHistory | undefined
     [t('Cette semaine'), formatPlaytime(s.weekMinutes || null).replace('—', '0 min')],
     [t('Ce mois-ci'), formatPlaytime(s.monthMinutes || null).replace('—', '0 min')],
     ['Sessions', String(s.sessions)],
-    ['Moyenne / session', s.averageMinutes !== null ? formatPlaytime(s.averageMinutes) : '—'],
+    [t('Moyenne / session'), s.averageMinutes !== null ? formatPlaytime(s.averageMinutes) : '—'],
     [t('Plus longue session'), s.longest ? formatPlaytime(s.longest.minutes) : '—'],
     [t('Temps enregistré'), formatPlaytime(s.totalRecorded || null)],
   ];

@@ -4,20 +4,24 @@ export const DEFAULT_WISHLIST_SETTINGS: WishlistSettings = {
   defaultDiscountThreshold: 50,
 };
 
-/** Retourne la meilleure offre active (prix le plus bas, ou rabais le plus fort) entre Steam et Epic. */
+/** Retourne la meilleure offre active (prix le plus bas, ou rabais le plus fort) entre Steam et Epic.
+ *  Une offre gratuite (0 $) est une offre comme une autre : c'est même la meilleure possible. */
 export function bestWishlistOffer(item: WishlistItem): { platform: Platform; price: Price } | null {
   const candidates: { platform: Platform; price: Price }[] = [];
-  if (item.steamPrice && !item.steamPrice.free) candidates.push({ platform: 'steam', price: item.steamPrice });
-  if (item.epicPrice && !item.epicPrice.free) candidates.push({ platform: 'epic', price: item.epicPrice });
+  if (item.steamPrice) candidates.push({ platform: 'steam', price: item.steamPrice });
+  if (item.epicPrice) candidates.push({ platform: 'epic', price: item.epicPrice });
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => a.price.final - b.price.final || b.price.discount - a.price.discount);
   return candidates[0];
 }
 
+/** Rabais effectif d'un prix : un jeu devenu gratuit vaut 100 % de rabais. */
+const effectiveDiscount = (p: Price): number => ((p.free || p.final === 0) && p.initial > 0 ? 100 : p.discount);
+
 /** Retourne le plus fort pourcentage de réduction disponible sur Steam ou Epic. */
 export function maxWishlistDiscount(item: WishlistItem): number {
-  const s = item.steamPrice && !item.steamPrice.free ? item.steamPrice.discount : 0;
-  const e = item.epicPrice && !item.epicPrice.free ? item.epicPrice.discount : 0;
+  const s = item.steamPrice ? effectiveDiscount(item.steamPrice) : 0;
+  const e = item.epicPrice ? effectiveDiscount(item.epicPrice) : 0;
   return Math.max(s, e);
 }
 

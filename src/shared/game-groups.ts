@@ -271,7 +271,8 @@ export function editionLabel(game: Game, versions: readonly Game[]): string {
 
   if (normTitle.startsWith(`${baseKey} `)) {
     const baseWordCount = baseKey.split(' ').length;
-    const rawTokens = game.title.replace(/[™®©]/g, '').split(/[\s:–—-]+/).filter(Boolean);
+    // Même tokenisation que cleanCanonical (l'apostrophe sépare : « Assassin's » = 2 mots des deux côtés).
+    const rawTokens = game.title.replace(/[™®©]/g, ' ').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const suffix = rawTokens.slice(baseWordCount).join(' ').trim();
     if (suffix) return suffix;
   }

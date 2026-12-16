@@ -88,7 +88,7 @@ function StickVisual({ label, x, y, pressed }: { label: string; x: number; y: nu
             ? t('Léger décalage au repos ({toFixed})', { toFixed: mag.toFixed(2) })
             : mag <= 0.08
               ? t('Centré OK')
-              : `Inclinaison ${Math.round(Math.min(1, mag) * 100)} %`}
+              : t('Inclinaison {pct} %', { pct: Math.round(Math.min(1, mag) * 100) })}
       </span>
     </div>
   );
