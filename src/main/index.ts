@@ -218,9 +218,9 @@ function createWindow(store: WindowStateStore, saved: WindowState | null, startH
     });
   }
   if (devUrl) {
-    void win.loadURL(startInSalon ? `${devUrl}#/salon` : devUrl);
+    void win.loadURL(startInSalon ? `${devUrl}#/salon` : devUrl).catch(() => undefined);
   } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'), startInSalon ? { hash: '/salon' } : undefined);
+    void win.loadFile(join(__dirname, '../renderer/index.html'), startInSalon ? { hash: '/salon' } : undefined).catch(() => undefined);
   }
 }
 
