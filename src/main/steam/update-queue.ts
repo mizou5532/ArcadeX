@@ -191,7 +191,10 @@ export function verifyCefProgress(
       ((item?.downloaded_bytes ?? 0) > baselineBytes ||
         (isActiveByOverview && (ov?.update_bytes_downloaded ?? 0) > baselineBytes));
     const netMoving = (ov?.update_network_bytes_per_second ?? 0) > 0;
-    if (!hasDeferred || queueIndex >= 0 || bytesMoved || netMoving || isActiveByOverview || item?.active) {
+    // Un élément planifié (deferred_time > 0, queue_index < 0) n'est « lancé » que sur preuve réelle
+    // de progression (octets téléchargés ou réseau actif) — jamais sur sa seule mention « actif »,
+    // qui est la condition même de cette branche.
+    if (!hasDeferred || queueIndex >= 0 || bytesMoved || netMoving) {
       return 'started';
     }
   }
