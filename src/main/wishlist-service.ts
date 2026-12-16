@@ -51,11 +51,21 @@ const isResolvedImage = (url: string | undefined): boolean => !!url && url.inclu
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+let tmpCounter = 0;
+/** Écritures sérialisées par fichier : deux sauvegardes concurrentes du même fichier ne partagent
+ *  jamais le même temporaire et ne se renomment jamais l'une par-dessus l'autre dans le désordre. */
+const writeChains = new Map<string, Promise<void>>();
+
 async function writeAtomic(file: string, data: string): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  await writeFile(tmp, data, 'utf8');
-  await rename(tmp, file);
+  const prev = writeChains.get(file) ?? Promise.resolve();
+  const run = prev.then(async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${++tmpCounter}.tmp`;
+    await writeFile(tmp, data, 'utf8');
+    await rename(tmp, file);
+  });
+  writeChains.set(file, run.catch(() => undefined));
+  return run;
 }
 
 /** Parse la réponse de `IWishlistService/GetWishlist/v1/` (liste d'AppIDs + date d'ajout). */
@@ -87,6 +97,8 @@ export class WishlistService {
   private user: PersistedUserWishlist | null = null;
   private cache: PersistedWishlistCache | null = null;
   private loaded = false;
+  /** Promesse de chargement partagée : tous les appelants concurrents attendent la même lecture. */
+  private loadPromise: Promise<void> | null = null;
   private inflight: Promise<WishlistSnapshot> | null = null;
 
   constructor(private readonly deps: WishlistServiceDeps) {
@@ -100,7 +112,11 @@ export class WishlistService {
 
   private async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    this.loaded = true;
+    if (!this.loadPromise) this.loadPromise = this.doLoad();
+    await this.loadPromise;
+  }
+
+  private async doLoad(): Promise<void> {
     try {
       const raw = JSON.parse(await readFile(this.userFile, 'utf8')) as unknown;
       const o = isObject(raw) ? raw : {};
@@ -133,6 +149,7 @@ export class WishlistService {
     } catch {
       this.cache = null;
     }
+    this.loaded = true;
   }
 
   private async saveUser(): Promise<void> {
