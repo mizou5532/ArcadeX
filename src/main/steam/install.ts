@@ -142,6 +142,9 @@ export async function restartSteamQuietly(steamPath: string, deps: RestartDeps):
     else await run(path.join(steamPath, 'steam.exe'), ['-shutdown']);
     // Steam peut mettre un moment à se fermer (fin des écritures en cours).
     for (let i = 0; i < 60 && (await deps.isRunning().catch(() => false)); i++) await wait(1000);
+    // Toujours en vie après l'attente : relancer ne servirait à rien (le processus vivant ne relit
+    // pas les manifestes) — on signale l'échec au lieu de lancer dans le vide.
+    if (await deps.isRunning().catch(() => false)) throw new Error('steam-still-running');
     await wait(2000);
   }
   if (platform === 'darwin') start('open', ['-g', '-a', 'Steam', '--args', '-silent', ...extra]);
