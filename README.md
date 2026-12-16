@@ -27,7 +27,7 @@ After that, ArcadeX checks for new versions by itself: click the **New version**
 - **Mises à jour** : détection locale pour Steam (`StateFlags` + barre de progression en direct) et comparaison des versions publiées pour Epic, panneau dédié dans la barre du haut.
 - **Stats** : heures par plateforme, heures par genre, top 10, activité par année de dernière session et nuage de points note critique vs heures jouées.
 - **Mise à jour de l'appli** : quand une nouvelle version est publiée, une pastille « Nouvelle version » apparaît dans la barre du haut ; un clic pour télécharger, un clic pour redémarrer et installer.
-- **Mode démo** : 30 jeux d'exemple utilisables sans aucune clé API (`STEAMMM_DEMO=1` ou interrupteur dans les Réglages).
+- **Mode démo** : 47 jeux d'exemple utilisables sans aucune clé API (`STEAMMM_DEMO=1` ou interrupteur dans les Réglages).
 
 ---
 
@@ -93,7 +93,7 @@ ArcadeX affiche en priorité la note **Metacritic** (via Steam). Pour compléter
 
 ## Build Windows (`.exe`)
 
-Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) tourne sur `windows-latest` à chaque push (ou manuellement via *Run workflow*) et publie l'installeur `ArcadeX-Setup-*.exe` en artefact téléchargeable.
+Le workflow GitHub Actions [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) (« Build (Windows .exe et Mac .dmg) ») se déclenche sur les push des branches `claude/**` et `main` (ou manuellement via *Run workflow*) et comporte deux jobs : `build-windows` sur `windows-latest`, qui publie l'installeur `ArcadeX-Setup-*.exe` en artefact téléchargeable, et le job Mac, qui produit les `.dmg`.
 
 ### Publier une nouvelle version
 
