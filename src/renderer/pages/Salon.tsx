@@ -537,7 +537,7 @@ export default function Salon() {
       {/* Bandeau supérieur console épuré (10-foot UI) */}
       <header
         data-salon-header
-        className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-10 pt-7 pb-4"
+        className="relative z-10 flex flex-wrap items-center justify-between gap-4 px-10 pt-7 pb-4 short:pt-4 short:pb-2"
       >
         <div className="flex flex-wrap items-center gap-6">
           <div className="flex items-center gap-3">
@@ -607,9 +607,9 @@ export default function Salon() {
       </header>
 
       {/* Zone centrale : jeu en vedette */}
-      <section aria-live="polite" className="relative z-10 flex min-h-0 flex-1 flex-col justify-center px-12 py-4">
+      <section aria-live="polite" className="relative z-10 flex min-h-0 flex-1 flex-col justify-center px-12 py-4 short:py-2">
         {current ? (
-          <div className="flex max-w-3xl flex-col gap-5">
+          <div className="flex max-w-3xl flex-col gap-5 short:gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <span
                 className="inline-flex items-center gap-2 rounded-full bg-surface/85 px-3.5 py-1.5 text-sm font-bold backdrop-blur-sm"
@@ -641,24 +641,24 @@ export default function Salon() {
               ))}
             </div>
 
-            <h1 className="m-0 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-text lg:text-6xl">
+            <h1 className="m-0 line-clamp-2 font-display text-4xl font-extrabold leading-[1.08] tracking-tight text-text lg:text-6xl short:text-4xl">
               {current.title}
             </h1>
 
             {current.meta?.description && (
-              <p className="m-0 line-clamp-2 max-w-2xl text-lg leading-relaxed text-soft">
+              <p className="m-0 line-clamp-2 max-w-2xl text-lg leading-relaxed text-soft short:line-clamp-1 short:text-base">
                 {current.meta.description}
               </p>
             )}
 
-            <div data-salon-actions className="flex flex-wrap items-center gap-4 pt-2">
+            <div data-salon-actions className="flex flex-wrap items-center gap-4 pt-2 short:pt-0">
               {primary && (
                 <button
                   ref={playBtnRef}
                   type="button"
                   data-nav-default
                   onClick={() => launchGame(current)}
-                  className="inline-flex h-14 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] outline-none transition-transform hover:scale-[1.03] focus:ring-4 focus:ring-fg"
+                  className="inline-flex h-14 short:h-12 cursor-pointer items-center gap-3 rounded-full bg-accent px-8 text-lg font-extrabold text-on-accent shadow-[0_14px_36px_rgba(0,0,0,.45)] outline-none transition-transform hover:scale-[1.03] focus:ring-4 focus:ring-fg"
                 >
                   <PrimaryIcon size={22} aria-hidden />
                   {primary.label}
@@ -668,7 +668,7 @@ export default function Salon() {
                 ref={detailsBtnRef}
                 type="button"
                 onClick={openDetails}
-                className="inline-flex h-14 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent"
+                className="inline-flex h-14 short:h-12 cursor-pointer items-center gap-2.5 rounded-full border border-fg/20 bg-surface/80 px-6 text-base font-bold text-text backdrop-blur-sm outline-none hover:border-accent/50 focus:ring-4 focus:ring-accent"
               >
                 <Info size={19} aria-hidden />
                 {t('Détails (△)')}
@@ -688,7 +688,7 @@ export default function Salon() {
       {/* Carrousel géant en bas */}
       <section data-salon-carousel aria-label={t('Jeux du mode salon')} className="relative z-10 px-12 pb-3">
         <div className="relative">
-          <div className="-mx-6 flex items-end gap-6 overflow-x-auto px-6 pt-8 pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-6 flex items-end gap-6 overflow-x-auto px-6 pt-8 pb-5 short:gap-4 short:pt-5 short:pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {list.map((g, i) => {
               const selected = i === safeIndex;
               return (
@@ -707,7 +707,7 @@ export default function Salon() {
                     if (selected) launchGame(current);
                     else setSelectedIndex(i);
                   }}
-                  className={`group relative flex w-[182px] shrink-0 cursor-pointer flex-col gap-3 rounded-[20px] text-left outline-none transition-all duration-200 sm:w-[204px] ${
+                  className={`group relative flex w-[182px] shrink-0 cursor-pointer flex-col gap-3 rounded-[20px] text-left outline-none transition-all duration-200 sm:w-[204px] short:w-[132px] short:gap-2 ${
                     selected
                       ? 'z-10 -translate-y-2 scale-[1.05]'
                       : 'opacity-70 hover:opacity-100'

@@ -1,4 +1,7 @@
 @import "tailwindcss";
+
+/* Fenêtre basse (fenêtre réduite, pas en plein écran) : le mode salon se resserre pour que rien ne se chevauche. */
+@custom-variant short (@media (max-height: 820px));
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";

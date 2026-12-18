@@ -101,12 +101,12 @@ export function Hero({
       ref={sectionRef}
       data-testid="hero"
       style={ambientVars as CSSProperties}
-      className={`on-scrim relative overflow-hidden ${
+      className={`on-scrim relative flex flex-col overflow-hidden ${
         brume
-          ? `mx-14 mt-5 rounded-[24px] shadow-[0_14px_34px_rgba(0,0,0,0.12)] ${isDetail ? 'h-[460px]' : 'h-[390px]'}`
+          ? `mx-14 mt-5 rounded-[24px] shadow-[0_14px_34px_rgba(0,0,0,0.12)] ${isDetail ? 'min-h-[460px]' : 'min-h-[390px]'}`
           : isDetail
-            ? 'h-[700px]'
-            : 'h-[660px]'
+            ? 'min-h-[700px]'
+            : 'min-h-[660px]'
       }`}
     >
       <div
@@ -167,10 +167,11 @@ export function Hero({
       {topBanner && <div className={`relative z-10 px-6 ${brume ? 'pt-5' : 'pt-[88px]'}`}>{topBanner}</div>}
 
       <div
-        className={`absolute flex flex-col gap-[22px] ${
+        data-testid="hero-content"
+        className={`relative mt-auto flex flex-col gap-[22px] pt-8 ${
           brume
-            ? `inset-x-10 ${isDetail ? 'bottom-9' : 'bottom-9 max-w-[600px]'}`
-            : `inset-x-14 ${isDetail ? 'bottom-14' : 'bottom-16 max-w-[600px]'}`
+            ? `mx-10 mb-9 ${isDetail ? '' : 'max-w-[600px]'}`
+            : `mx-14 ${isDetail ? 'mb-14' : 'mb-16 max-w-[600px]'}`
         }`}
       >
         {!isDetail && (
