@@ -2,7 +2,7 @@ import type { Game, SourceError, UpdateState } from '@shared/types';
 import { HttpError } from '../http';
 import { epicArt, getCatalogItems, getLatestVersions, getPlaytime, listLibraryItems, type CatalogItem, type EpicLibraryItem } from './api';
 import { ensureFresh, type EpicSession } from './auth';
-import { readEpicInstalled, type EpicInstalled } from './manifests';
+import { readAllEpicInstalled, type EpicInstalled } from './manifests';
 import { t } from '@shared/i18n';
 
 const authError = (): SourceError => ({ source: 'epic', code: 'auth', message: t('Reconnecte-toi à Epic pour voir toute ta bibliothèque.') });
@@ -18,7 +18,7 @@ export async function loadEpicGames(
   session: EpicSession | null,
 ): Promise<{ games: Game[]; errors: SourceError[]; session: EpicSession | null }> {
   const errors: SourceError[] = [];
-  const installed: EpicInstalled[] = await readEpicInstalled(); // never throws: missing dir -> []
+  const installed: EpicInstalled[] = await readAllEpicInstalled(); // never throws: missing dirs -> []
 
   let s = session;
   let owned: { item: EpicLibraryItem; catalog: CatalogItem | null }[] | null = null;
@@ -92,7 +92,7 @@ export async function loadEpicGames(
       art: o?.catalog ? epicArt(o.catalog) : {},
       meta: null, collections: [], favorite: false,
       update: i ? updateFor(i.version, latest[appName]) : null,
-      epic: { namespace, catalogItemId, appName },
+      epic: { namespace, catalogItemId, appName, ...(i?.newLauncher ? { newLauncher: true as const } : {}) },
     };
     // Compatibilité Mac : installé par le lanceur Epic de ce Mac, sinon les systèmes du catalogue.
     const releases = o?.catalog?.releaseInfo?.filter((r) => Array.isArray(r.platform)) ?? [];
@@ -100,7 +100,7 @@ export async function loadEpicGames(
     else if (releases.length) game.macSupport = releases.some((r) => r.platform!.some((p) => p.toLowerCase() === 'mac'));
     if (i) {
       game.installPath = i.installPath;
-      game.sizeOnDisk = i.sizeOnDisk;
+      if (i.sizeOnDisk > 0) game.sizeOnDisk = i.sizeOnDisk; // inconnue (nouveau lanceur) : « — », jamais 0
       if (i.version) game.version = i.version;
       if (i.installedAt) game.install = { installedAt: i.installedAt };
     }

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { access, readdir, readFile } from 'node:fs/promises';
+import { access, copyFile, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { readRegistrySnapshot, type RegistrySnapshot } from './registry';
 
@@ -27,6 +28,52 @@ export interface StoreEnv {
   registry(): Promise<RegistrySnapshot>;
   /** Disques fixes (« C:\ », « D:\ ») ; « / » hors Windows. */
   drives(): Promise<string[]>;
+  /**
+   * Lit une base SQLite d'un lanceur (ex. GOG Galaxy) **sur une copie** : le lanceur peut la garder
+   * ouverte et elle n'est jamais modifiée. null si elle est absente ou illisible.
+   */
+  sqlite<T>(p: string, read: (db: SqliteReader) => T): Promise<T | null>;
+}
+
+/** Lecture seule d'une base SQLite : chaque requête rend ses lignes. */
+export interface SqliteReader {
+  all(sql: string, ...params: (string | number)[]): Record<string, unknown>[];
+}
+
+type SqliteModule = { DatabaseSync: new (p: string, o?: { readOnly?: boolean }) => { prepare(sql: string): { all(...p: (string | number)[]): unknown[] }; close(): void } };
+
+/** `node:sqlite` (intégré à Node 22.5+ et à Electron), chargé à la demande : absent → null. */
+function loadSqlite(): SqliteModule | null {
+  try {
+    return (process.getBuiltinModule?.('node:sqlite') as SqliteModule | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Copie la base (et ses fichiers -wal/-shm de journal) dans un dossier temporaire, la lit, puis efface la copie. */
+export async function readSqliteCopy<T>(p: string, read: (db: SqliteReader) => T): Promise<T | null> {
+  const sqlite = loadSqlite();
+  if (!sqlite) return null;
+  let dir: string | null = null;
+  try {
+    await access(p);
+    dir = await mkdtemp(path.join(tmpdir(), 'arcadex-db-'));
+    const copy = path.join(dir, 'library.db');
+    await copyFile(p, copy);
+    for (const ext of ['-wal', '-shm']) await copyFile(p + ext, copy + ext).catch(() => undefined);
+    const db = new sqlite.DatabaseSync(copy);
+    try {
+      return read({ all: (sql, ...params) => db.prepare(sql).all(...params) as Record<string, unknown>[] });
+    } finally {
+      db.close();
+    }
+  } catch (err) {
+    console.warn('[connecteurs] base SQLite illisible :', err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 type Run = (cmd: string, args: string[]) => Promise<string>;
@@ -98,5 +145,6 @@ export function createStoreEnv(platform: NodeJS.Platform = process.platform, run
       const found = (await registry()).drives;
       return found.length ? found : ['C:\\'];
     },
+    sqlite: readSqliteCopy,
   };
 }

@@ -9,7 +9,7 @@ import path from 'node:path';
  */
 
 /** Hôtes d'images autorisés (suffixes exacts) : le protocole ne doit pas servir de proxy ouvert. */
-const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com'];
+const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com', 'gog-statics.com'];
 /** CDN Akamai officiels de Valve utilisés notamment pour les icônes de succès et avatars Steam. */
 const ALLOWED_EXACT_HOSTS = new Set([
   'steamcdn-a.akamaihd.net',

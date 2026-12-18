@@ -1,41 +1,29 @@
-## What’s new in 0.3.66
+## What’s new in 0.3.67
 
-### A full check-up release
-- **37 fixes from a complete audit**: every connector, screen and shared calculation in ArcadeX was reviewed end to end. Each fix ships with its own regression test — **1,356 tests, all passing**.
+### GOG: your whole library, not just installed games
+- **Games you own but haven’t installed now show up.** ArcadeX reads your GOG Galaxy library (the account you’re signed in to in Galaxy), with titles and covers. One click on **Install** opens the game in GOG Galaxy.
+- No extra sign-in: GOG Galaxy just needs to be installed and signed in once.
 
-### Your library can’t be wiped by accident
-- **Mac updates are safer**: if moving the app fails during a self-update, your current copy stays intact and relaunches. The old copy is deleted only after the new one is safely in place.
-- **Xbox history going private no longer erases anything**: if your Xbox play history becomes private, ArcadeX keeps your last known library and its cache, and shows a clear message instead of emptying your library.
+### Works with the new Epic Games Launcher
+- Epic rebuilt its launcher (2026) and moved where it lists installed games. ArcadeX now reads **both the new and the old launcher**, so your installed Epic games are found again after the switch.
+- For games installed by the new launcher, updates go through the Epic launcher itself. Their size on disk shows “—” until Epic gives it.
 
-### Epic & wishlist
-- **A manual Epic pause stays paused**: pausing Epic updates by hand no longer restarts them when a game session ends.
-- **Epic library refresh always finishes**: paging is now capped, and a repeating cursor stops the refresh with a partial result instead of looping forever.
-- **Wishlist changes can’t be lost**, even if several edits land at the exact same moment.
-
-### Numbers & polish
-- **Cost per hour is right for short sessions**: games played under an hour no longer get their cost divided by a full hour — your best and worst investment rankings are correct again.
-- Linking a friend whose Steam account is also yours now creates their card as expected.
-- Fixed truncated dates in English (“Played today”, not “Ed today”), the search counter, the Favourites row total, and several plurals and labels in both languages.
+### Xbox sign-in is turned on
+- **Connect your Xbox account** in Settings: sign-in happens in Microsoft’s own window (ArcadeX never sees your password). It brings in Xbox games you own but haven’t installed, and your Xbox play time.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.66
+## Nouveautés de la version 0.3.67
 
-### Une version de vérification complète
-- **37 correctifs issus d’un audit complet** : chaque connecteur, chaque écran et chaque calcul partagé d’ArcadeX a été revu de bout en bout. Chaque correctif arrive avec son propre test de régression — **1 356 tests, tous au vert**.
+### GOG : toute ta bibliothèque, pas seulement les jeux installés
+- **Les jeux que tu possèdes sans les avoir installés apparaissent maintenant.** ArcadeX lit ta bibliothèque GOG Galaxy (le compte connecté dans Galaxy), avec les titres et les jaquettes. Un clic sur **Installer** ouvre le jeu dans GOG Galaxy.
+- Aucune connexion de plus : GOG Galaxy doit seulement être installé et connecté une fois.
 
-### Ta bibliothèque ne peut plus être effacée par accident
-- **Mises à jour Mac plus sûres** : si le déplacement de l’appli échoue pendant une mise à jour automatique, ta copie actuelle reste intacte et se relance. L’ancienne copie n’est supprimée qu’une fois la nouvelle bien en place.
-- **Un historique Xbox devenu privé n’efface plus rien** : si ton historique de jeu Xbox devient privé, ArcadeX garde ta dernière bibliothèque connue et son cache, et affiche un message clair au lieu de vider ta bibliothèque.
+### Compatible avec le nouveau lanceur Epic
+- Epic a refait son lanceur (2026) et a changé l’endroit où il note les jeux installés. ArcadeX lit maintenant **le nouveau et l’ancien lanceur** : tes jeux Epic installés sont retrouvés après le changement.
+- Pour les jeux installés par le nouveau lanceur, les mises à jour passent par le lanceur Epic lui-même. Leur taille sur le disque s’affiche « — » tant qu’Epic ne la donne pas.
 
-### Epic et liste de souhaits
-- **Une pause Epic manuelle reste en pause** : mettre les mises à jour Epic en pause à la main ne les relance plus à la fin d’une partie.
-- **L’actualisation de la bibliothèque Epic se termine toujours** : la pagination est plafonnée, et un curseur qui se répète arrête l’actualisation avec un résultat partiel au lieu de boucler sans fin.
-- **Les modifications de la liste de souhaits ne peuvent plus se perdre**, même si plusieurs changements arrivent exactement au même moment.
-
-### Chiffres et finition
-- **Le coût par heure est juste pour les courtes sessions** : les jeux joués moins d’une heure ne voient plus leur coût divisé par une heure complète — tes classements des meilleurs et des pires investissements sont de nouveau exacts.
-- Associer un ami dont le compte Steam est aussi le tien crée maintenant sa fiche comme prévu.
-- Dates tronquées en anglais corrigées (« Played today », pas « Ed today »), compteur de recherche, total de la rangée Favoris, et plusieurs pluriels et libellés dans les deux langues.
+### Connexion Xbox activée
+- **Connecte ton compte Xbox** dans les Réglages : la connexion se fait dans la vraie fenêtre de Microsoft (ArcadeX ne voit jamais ton mot de passe). Elle ajoute les jeux Xbox possédés mais pas installés, et ton temps de jeu Xbox.

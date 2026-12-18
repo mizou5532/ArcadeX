@@ -158,7 +158,11 @@ export interface GameHistory { days: { date: string; minutes: number }[]; sessio
 export interface JournalEntry { id: string; date: string; title?: string; text: string }
 /** N° 56 : un objectif de la liste « À faire » d'un jeu. */
 export interface TodoItem { id: string; text: string; done: boolean }
-export interface EpicIds { namespace: string; catalogItemId: string; appName: string }
+export interface EpicIds {
+  namespace: string; catalogItemId: string; appName: string;
+  /** Installé par le nouveau lanceur Epic (2026) : mises à jour confiées à ce lanceur, pas à Legendary. */
+  newLauncher?: true;
+}
 export type GameStatus = 'backlog' | 'playing' | 'completed' | '100%' | 'abandoned';
 export interface GameUserNote { status?: GameStatus | null; rating?: number | null; note?: string | null }
 /** N° 35 : images remplaçables par jeu. */

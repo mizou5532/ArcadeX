@@ -28,14 +28,26 @@ describe('connexion Xbox : PKCE et adresse', () => {
       client_id: 'cid', response_type: 'code', redirect_uri: XBOX_REDIRECT, scope: 'XboxLive.signin XboxLive.offline_access',
       code_challenge: 'ch', code_challenge_method: 'S256', state: 'st',
     });
-    expect(XBOX_REDIRECT).toBe('http://localhost/arcadex-xbox');
+    expect(XBOX_REDIRECT).toBe('https://login.live.com/oauth20_desktop.srf');
   });
   it('lit la redirection', () => {
-    expect(redirectResult('http://localhost/arcadex-xbox?code=abc&state=st', 'st')).toEqual({ code: 'abc' });
-    expect(redirectResult('http://localhost/arcadex-xbox?code=abc&state=autre', 'st')).toHaveProperty('error');
-    expect(redirectResult('http://localhost/arcadex-xbox?error=access_denied&state=st', 'st')).toHaveProperty('error');
+    const R = 'https://login.live.com/oauth20_desktop.srf';
+    expect(redirectResult(`${R}?code=M.C5_abc&state=st&lc=1036`, 'st')).toEqual({ code: 'M.C5_abc' });
+    expect(redirectResult(`${R}?code=abc&state=autre`, 'st')).toHaveProperty('error');
+    expect(redirectResult(`${R}?code=abc`, 'st')).toHaveProperty('error'); // sans état : refusé
+    expect(redirectResult(`${R}?error=access_denied&state=st`, 'st')).toEqual({ error: 'access_denied' });
+    expect(redirectResult(R, 'st')).toBeNull(); // page de passage, pas encore la réponse
+    expect(redirectResult(`${R}?lc=1036`, 'st')).toBeNull();
     expect(redirectResult('https://login.live.com/oauth20_authorize.srf?code=abc', 'st')).toBeNull();
-    expect(redirectResult('http://localhost.evil.example/arcadex-xbox?code=abc&state=st', 'st')).toBeNull();
+    expect(redirectResult('http://login.live.com/oauth20_desktop.srf?code=abc&state=st', 'st')).toBeNull();
+    expect(redirectResult('https://login.live.com.evil.example/oauth20_desktop.srf?code=abc&state=st', 'st')).toBeNull();
+  });
+});
+
+describe('connexion Xbox : identifiant', () => {
+  it('a un identifiant d\'appli Microsoft (la connexion est activée)', async () => {
+    const { XBOX_CLIENT_ID } = await import('../../src/main/xbox/client-id');
+    expect(XBOX_CLIENT_ID).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
   });
 });
 
