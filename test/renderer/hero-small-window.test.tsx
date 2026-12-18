@@ -42,3 +42,19 @@ describe('mode salon dans une fenêtre basse', () => {
     expect(salon).toMatch(/short:line-clamp-1/);
   });
 });
+
+// Bogue (captures d'un utilisateur en fenêtre réduite) : la barre du haut débordait sous les boutons
+// Réduire / Agrandir / Fermer de Windows, et la loupe seule n'était pas centrée dans sa case.
+describe('barre du haut dans une fenêtre étroite', () => {
+  it('se resserre selon sa propre largeur', async () => {
+    const { readFileSync } = await import('node:fs');
+    const bar = readFileSync('src/renderer/components/TopBar.tsx', 'utf8');
+    expect(bar).toMatch(/className=\{`@container drag/);
+    // Nom du profil caché, avatar seul.
+    expect(bar).toMatch(/truncate @max-\[75rem\]:hidden">\{persona\}/);
+    // Loupe seule : centrée.
+    expect(bar).toMatch(/justify-center[^`]*@min-\[4\.5rem\]:justify-start/);
+    const friends = readFileSync('src/renderer/components/FriendsButton.tsx', 'utf8');
+    expect(friends).toMatch(/@max-\[68rem\]:inline/);
+  });
+});
