@@ -6,7 +6,8 @@ import { createHash, randomBytes } from 'node:crypto';
  * Les messages d'erreur ne contiennent jamais de jeton.
  */
 
-export const XBOX_REDIRECT = 'http://localhost/arcadex-xbox';
+/** Adresse de retour inscrite pour l'identifiant emprunté (page « bureau » de Microsoft, interceptée par la fenêtre). */
+export const XBOX_REDIRECT = 'https://login.live.com/oauth20_desktop.srf';
 const AUTHORIZE = 'https://login.live.com/oauth20_authorize.srf';
 const TOKEN = 'https://login.live.com/oauth20_token.srf';
 const SCOPE = 'XboxLive.signin XboxLive.offline_access';
@@ -65,6 +66,10 @@ export function redirectResult(url: string, state: string): { code: string } | {
   }
   const target = new URL(XBOX_REDIRECT);
   if (u.protocol !== target.protocol || u.host !== target.host || u.pathname !== target.pathname) return null;
+  const err0 = u.searchParams.get('error');
+  const code0 = u.searchParams.get('code');
+  // Page de passage sans réponse (ni code, ni erreur) : pas encore la fin de la connexion.
+  if (!code0 && !err0) return null;
   if (u.searchParams.get('state') !== state) return { error: 'state' };
   const err = u.searchParams.get('error');
   if (err) return { error: err };

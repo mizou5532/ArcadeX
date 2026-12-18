@@ -17,3 +17,9 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Release `v0.3.66` préparée avec notes bilingues EN/FR (`build/release-notes.md`) : les 37 correctifs de l'audit complet du 2026-12-16 (11 Majeurs + 26 Mineurs), fusionnés dans `main` par la PR nº 55 (commit `60cd5d7f`). Ré-audit du code corrigé : aucun problème confirmé restant ; 2 points laissés au propriétaire (m22 réglage Vercel « Ignored Build Step », m25 Legendary sur Mac).
 - Faits saillants : le script de mise à jour Mac ne peut plus supprimer l'appli si le déplacement initial échoue ; un historique Xbox devenu privé garde la dernière bibliothèque connue ; une pause Epic manuelle reste en pause après une partie ; coûts par heure justes sous 60 minutes.
 - Tests : 1 356 / 1 356 au vert (179 fichiers), `npm run typecheck` 0 erreur, revérifiés sur la branche de la release.
+
+## 2026-12-18 — Connecteurs GOG, Epic, Xbox (0.3.67)
+- GOG : `readGalaxyOwned` (src/main/stores/gog.ts) lit `ProductPurchaseDates`/`LibraryReleases` + `GamePieces` (title, originalTitle, originalImages, dlcs) de `galaxy-2.0.db` ; DLC et autres plateformes écartés. `StoreEnv.sqlite` lit une copie (fichiers -wal/-shm compris) via `process.getBuiltinModule('node:sqlite')` (vérifié dans Electron 45 / Node 24.22). Images `gog-statics.com` ajoutées au cache.
+- Epic : nouveau lanceur (BoilR n° 641, DLSS Swapper n° 978) ; `readAllEpicInstalled` fusionne ancien et nouveau ; `EpicIds.newLauncher` → mise à jour par le lanceur (ipc.ts). Taille inconnue → « — ». `STEAMMM_EPIC_V2_DIR` pour les tests (fixé dans test/setup.ts).
+- Xbox : `XBOX_CLIENT_ID` = identifiant Playnite, retour `oauth20_desktop.srf` ; seule la réponse finale (code/erreur) est interceptée.
+- Non essayé en vrai : login.live.com et les serveurs Epic sont bloqués par le réseau du cloud.

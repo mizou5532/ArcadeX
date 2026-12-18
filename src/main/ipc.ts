@@ -147,9 +147,11 @@ function captureXboxCode(parent: BrowserWindow | null, url: string, state: strin
       if (!win.isDestroyed()) win.close();
       return true;
     };
+    // La page de retour est une vraie page de Microsoft : on ne bloque que la réponse finale (code ou erreur).
     win.webContents.session.webRequest.onBeforeRequest({ urls: [`${XBOX_REDIRECT}*`] }, (details, cb) => {
-      cb({ cancel: true });
-      finish(details.url);
+      const answer = redirectResult(details.url, state) !== null;
+      cb({ cancel: answer });
+      if (answer) finish(details.url);
     });
     // Seulement les pages de Microsoft et de Xbox : tout autre site est bloqué, et aucune fenêtre ne s'ouvre.
     const guard = (e: { preventDefault(): void }, target: string) => {
@@ -275,7 +277,9 @@ export function registerIpc(
       const game = await service.game(gid);
       // N° 69 : jeux Epic mis à jour par Steammm (Legendary) si l'option est choisie ; la progression
       // arrive par les instantanés, l'appel rend la main tout de suite.
-      if (game.platform === 'epic' && system?.get().epicUpdateMode === 'steammm' && service.canUpdateEpic) {
+      // Un jeu du nouveau lanceur Epic (2026) n'a plus de fiche `.item` : Legendary ne peut pas le lier,
+      // la mise à jour passe donc par le lanceur Epic lui-même.
+      if (game.platform === 'epic' && !game.epic?.newLauncher && system?.get().epicUpdateMode === 'steammm' && service.canUpdateEpic) {
         void service.updateEpic(gid).catch((e: unknown) => {
           if (e instanceof Error && e.message === 'cancelled') return;
           send('steammm:toast', t('La mise à jour de {title} par ArcadeX a échoué. Réessaie, ou passe par le lanceur Epic (Réglages › Windows).', { title: game.title }));
