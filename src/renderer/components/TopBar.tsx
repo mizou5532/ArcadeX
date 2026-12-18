@@ -158,10 +158,13 @@ export function TopBar({
       <button
         type="button"
         onClick={onOpenSearch}
+        aria-label={t('Rechercher parmi tes {count} jeux', { count })}
         className={`topbar-search @container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[600px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">{t('Rechercher parmi tes {count} jeux', { count })}</span>
+        {/* Fenêtre réduite : « Rechercher » en entier plutôt qu'une phrase coupée (« Rech… »), puis la loupe seule. */}
+        <span className="hidden min-w-0 flex-1 truncate text-left @min-[17rem]:inline">{t('Rechercher parmi tes {count} jeux', { count })}</span>
+        <span className="hidden min-w-0 flex-1 truncate text-left @min-[4.5rem]:inline @min-[17rem]:hidden" aria-hidden>{t('Rechercher')}</span>
         {/* Barre étroite (fenêtre de 1 100 px) : le raccourci se cache au lieu de déborder sur le bouton voisin. */}
         <kbd className="hidden shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs @min-[13rem]:inline-block">Ctrl K</kbd>
       </button>

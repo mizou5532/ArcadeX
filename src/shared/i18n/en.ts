@@ -724,6 +724,7 @@ export const en = {
   "Bibliothèque": "Library",
   "Stats": "Stats",
   "Rechercher parmi tes {count} jeux": "Search your {count} games",
+  "Rechercher": "Search",
   "En jeu sur {title}": "In game on {title}",
   "En jeu · {title} ·": "In game · {title} ·",
   "Liste de souhaits : {n} alerte rabais": "Wishlist: {n} sale alert",
