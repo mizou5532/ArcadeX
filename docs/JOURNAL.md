@@ -23,3 +23,10 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Epic : nouveau lanceur (BoilR n° 641, DLSS Swapper n° 978) ; `readAllEpicInstalled` fusionne ancien et nouveau ; `EpicIds.newLauncher` → mise à jour par le lanceur (ipc.ts). Taille inconnue → « — ». `STEAMMM_EPIC_V2_DIR` pour les tests (fixé dans test/setup.ts).
 - Xbox : `XBOX_CLIENT_ID` = identifiant Playnite, retour `oauth20_desktop.srf` ; seule la réponse finale (code/erreur) est interceptée.
 - Non essayé en vrai : login.live.com et les serveurs Epic sont bloqués par le réseau du cloud.
+
+## 2026-12-18 — 0.3.68 : affichage en fenêtre réduite (PR nº 57)
+- Signalé : un ami de l'utilisateur garde l'appli en fenêtre moyenne ; captures : icônes de la barre du haut sous les boutons natifs de Windows, loupe décentrée.
+- Cause : la barre du haut demandait ~1 000 px ; sous cette largeur (fenêtre 1 100 + zoom 110-125 %), elle débordait de ~120 px. Corrigé par `@container` sur `<header>` (`@max-[75rem]` : profil avatar seul, pastille « en jeu » réduite ; `@max-[68rem]` : « 2 en jeu » → « 2 », espacements réduits ; recherche : « Rechercher » puis loupe centrée).
+- Bannière (`Hero.tsx`) : `min-h` + contenu `mt-auto` au lieu d'une hauteur fixe et d'un contenu `absolute bottom-*` qui débordait par le haut (logo coupé, surtout Brume).
+- Mode salon : variante `short:` (`@custom-variant`, hauteur ≤ 820 px) dans `styles.css`.
+- Preuve : `test/renderer/hero-small-window.test.tsx`, 1 384 tests, mesures Playwright sans débordement de 880 à 1 280 px. À vérifier sur Windows en vrai.
