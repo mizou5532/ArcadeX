@@ -30,10 +30,10 @@ afterEach(() => {
 
 describe('epicV2Dir', () => {
   it('uses %LOCALAPPDATA%\\com.epicgames.eglv2 on Windows', () => {
-    expect(epicV2Dir('win32', { LOCALAPPDATA: 'C:\\Users\\J\\AppData\\Local' })).toBe('C:\\Users\\J\\AppData\\Local\\com.epicgames.eglv2');
+    expect(epicV2Dir('win32', { LOCALAPPDATA: 'C:\\Users\\Joueur\\AppData\\Local' })).toBe('C:\\Users\\Joueur\\AppData\\Local\\com.epicgames.eglv2');
   });
   it('falls back to USERPROFILE, honours the override and knows no Mac path yet', () => {
-    expect(epicV2Dir('win32', { USERPROFILE: 'C:\\Users\\J' })).toBe('C:\\Users\\J\\AppData\\Local\\com.epicgames.eglv2');
+    expect(epicV2Dir('win32', { USERPROFILE: 'C:\\Users\\Joueur' })).toBe('C:\\Users\\Joueur\\AppData\\Local\\com.epicgames.eglv2');
     expect(epicV2Dir('win32', { STEAMMM_EPIC_V2_DIR: '/x', LOCALAPPDATA: 'C:\\L' })).toBe('/x');
     expect(epicV2Dir('darwin', {})).toBeNull();
   });
