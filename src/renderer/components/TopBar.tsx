@@ -114,7 +114,7 @@ export function TopBar({
   const friendsActive = isFriendsPath(pathname);
 
   const pill = (active: boolean) =>
-    `rounded-full px-[18px] py-2.5 text-sm no-drag ${
+    `rounded-full px-[18px] @max-[68rem]:px-3 py-2.5 text-sm no-drag ${
       active ? 'bg-text font-semibold text-on-light' : 'ghost font-medium text-text'
     }`;
 
@@ -122,7 +122,9 @@ export function TopBar({
     <header
       // Toujours sur une ligne (82 px) : le bandeau d'erreur se place juste dessous en mode flottant.
       data-scrolled={scrolled}
-      className={`drag z-20 flex flex-nowrap items-center gap-4 px-6 ${minimal ? 'py-3' : 'py-4'} transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
+      // `@container` : la barre se resserre selon sa propre largeur (fenêtre réduite, zoom 110-125 %) au lieu de
+      // déborder sous les boutons Réduire / Agrandir / Fermer de Windows.
+      className={`@container drag z-20 flex flex-nowrap items-center gap-4 @max-[68rem]:gap-2 px-6 ${minimal ? 'py-3' : 'py-4'} transition-[background-color,box-shadow,backdrop-filter] duration-200 motion-reduce:transition-none ${
         overlay ? 'absolute inset-x-0 top-0' : 'relative border-b border-fg/[.06] bg-bg'
       } ${
         scrolled
@@ -158,23 +160,26 @@ export function TopBar({
       <button
         type="button"
         onClick={onOpenSearch}
-        className={`topbar-search @container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[600px]'} flex h-11 min-w-0 flex-1 cursor-text items-center gap-2.5 rounded-full border border-border px-4 text-sm text-subtle ${glass}`}
+        aria-label={t('Rechercher parmi tes {count} jeux', { count })}
+        className={`topbar-search @container no-drag ${minimal ? 'mr-auto max-w-[460px]' : 'mx-auto max-w-[600px]'} flex h-11 min-w-11 flex-1 cursor-text items-center justify-center gap-2.5 rounded-full border border-border px-3 @min-[4.5rem]:justify-start @min-[4.5rem]:px-4 text-sm text-subtle ${glass}`}
       >
         <Search size={18} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1 truncate text-left">{t('Rechercher parmi tes {count} jeux', { count })}</span>
+        {/* Fenêtre réduite : « Rechercher » en entier plutôt qu'une phrase coupée (« Rech… »), puis la loupe seule. */}
+        <span className="hidden min-w-0 flex-1 truncate text-left @min-[12rem]:inline">{t('Rechercher parmi tes {count} jeux', { count })}</span>
+        <span className="hidden min-w-0 flex-1 truncate text-left @min-[4.5rem]:inline @min-[12rem]:hidden" aria-hidden>{t('Rechercher')}</span>
         {/* Barre étroite (fenêtre de 1 100 px) : le raccourci se cache au lieu de déborder sur le bouton voisin. */}
         <kbd className="hidden shrink-0 rounded-md bg-fg/[.08] px-2 py-[3px] font-sans text-xs @min-[13rem]:inline-block">Ctrl K</kbd>
       </button>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 @max-[68rem]:gap-1.5">
         {activeSession && activeGame && (
           <button
             type="button"
             onClick={() => navigate(gamePath(activeGame.id))}
             title={t('En jeu sur {title}', { title: activeGame.title })}
-            className={`no-drag inline-flex h-10 max-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-recent/35 bg-recent/15 px-3.5 text-xs font-semibold text-text ${glass}`}
+            className={`no-drag inline-flex h-10 max-w-[240px] cursor-pointer items-center gap-2 rounded-full border border-recent/35 bg-recent/15 px-3.5 @max-[75rem]:px-[15px] text-xs font-semibold text-text ${glass}`}
           >
             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-recent" aria-hidden />
-            <span className="truncate">
+            <span className="truncate @max-[75rem]:hidden">
               {t('En jeu · {title} ·', { title: activeGame.title })}{' '}
               {formatPlaytime(Math.max(1, Math.round((Date.now() - Date.parse(activeSession.startedAt)) / 60_000)))}
             </span>
@@ -260,7 +265,7 @@ export function TopBar({
             type="button"
             aria-label={t('Réglages')}
             onClick={() => navigate('/settings')}
-            className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 text-sm font-semibold text-text ${glass}`}
+            className={`ghost no-drag flex h-11 cursor-pointer items-center gap-2.5 rounded-full border border-border py-0 pl-1.5 pr-4 @max-[75rem]:pr-1.5 text-sm font-semibold text-text ${glass}`}
           >
             {avatarUrl && !avatarFailed ? (
               <img
@@ -274,7 +279,7 @@ export function TopBar({
                 {persona.charAt(0).toUpperCase()}
               </span>
             )}
-            <span className="max-w-[160px] truncate">{persona}</span>
+            <span className="max-w-[160px] truncate @max-[75rem]:hidden">{persona}</span>
           </button>
         )}
         <WindowControls />

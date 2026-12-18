@@ -226,6 +226,7 @@ export function FriendsButton({ className = '' }: { className?: string }) {
   if (!hasSteamFriendsButton(snap)) return null;
   const label = snap.state === 'ok' ? friendsPillLabel(snap.friends) : null;
   const inGame = snap.friends.some((f) => f.status === 'ingame');
+  const count = label ? /^\d+/.exec(label)?.[0] : undefined;
 
   const toggle = () => {
     setOpen((o) => !o);
@@ -247,7 +248,9 @@ export function FriendsButton({ className = '' }: { className?: string }) {
         className={`ghost no-drag relative flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border text-sm font-semibold text-text ${label ? 'px-3.5' : 'w-11 justify-center'} ${className}`}
       >
         <Users size={18} className={inGame ? 'text-recent' : ''} aria-hidden />
-        {label && <span className="whitespace-nowrap">{label}</span>}
+        {/* Barre étroite : le nombre seul (« 2 ») au lieu de « 2 en jeu ». */}
+        {label && <span className={`whitespace-nowrap ${count ? '@max-[68rem]:hidden' : ''}`}>{label}</span>}
+        {count && <span className="hidden whitespace-nowrap @max-[68rem]:inline" aria-hidden>{count}</span>}
       </button>
       <AnimatePresence>{open && <FriendsPopover snap={snap} onClose={close} />}</AnimatePresence>
     </div>
