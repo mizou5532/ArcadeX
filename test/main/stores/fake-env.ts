@@ -1,4 +1,4 @@
-import type { StoreEnv } from '../../../src/main/stores/env';
+import { readSqliteCopy, type StoreEnv } from '../../../src/main/stores/env';
 import type { RegistrySnapshot } from '../../../src/main/stores/registry';
 
 export interface FakeEnvOptions {
@@ -9,6 +9,8 @@ export interface FakeEnvOptions {
   dirs?: string[];
   registry?: Partial<RegistrySnapshot>;
   drives?: string[];
+  /** Chemin du faux PC → vraie base SQLite sur le disque des tests. */
+  sqlite?: Record<string, string>;
 }
 
 /**
@@ -74,6 +76,10 @@ export function fakeEnv(o: FakeEnvOptions = {}): StoreEnv & { registryCalls: () 
     },
     async drives() {
       return o.drives ?? (win ? ['C:\\'] : ['/']);
+    },
+    async sqlite(p, read) {
+      const real = Object.entries(o.sqlite ?? {}).find(([fake]) => key(split(fake)) === key(split(p)))?.[1];
+      return real ? readSqliteCopy(real, read) : null;
     },
     registryCalls: () => calls,
   };

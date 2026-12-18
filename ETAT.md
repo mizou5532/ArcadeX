@@ -2,15 +2,17 @@
 projet: ArcadeX
 statut: en cours
 avancement: 98
-derniere_etape: Publication de la version 0.3.66 le 2026-12-16 (boucle de correction de l'audit complet : 37 correctifs, bibliothèque protégée contre les effacements accidentels)
-prochaine_etape: Vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
-mis_a_jour: 2026-12-16
-par: Claude (boucle de correction de l'audit complet, 2026-12-16)
+derniere_etape: Version 0.3.67 le 2026-12-18 (GOG : jeux possédés via GOG Galaxy ; Epic : nouveau lanceur 2026 ; connexion Xbox activée)
+prochaine_etape: Essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur) et la connexion Xbox ; puis vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
+mis_a_jour: 2026-12-18
+par: Claude (connecteurs GOG, Epic, Xbox, 2026-12-18)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.66
 ---
 
 ## En cours
+**`0.3.67`** (2026-12-18) : GOG montre les jeux achetés mais pas installés (base locale de GOG Galaxy `galaxy-2.0.db`, lue sur une copie avec `node:sqlite`) ; Epic lit le **nouveau lanceur** de 2026 (`%LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl`) en plus des anciennes fiches `.item`, et confie les mises à jour de ses jeux au lanceur Epic ; connexion Xbox activée avec l'identifiant de Playnite (choix du propriétaire). Tests 1 378 / 1 378. **Rien de tout ça n'a pu être essayé en vrai dans le cloud** (Microsoft et Epic bloqués par le réseau, pas de Windows) : à essayer sur le PC.
+
 Publication de **`0.3.66`** sur `mizou5532/ArcadeX` le 2026-12-16 : les 37 correctifs de la boucle de correction de l'audit complet du même jour (11 Majeurs, 26 Mineurs), fusionnés dans `main` (PR nº 55, commit `60cd5d7f`). La version précédente, **`0.3.65`** (2026-12-11), avait mis fin à la fenêtre Steam qui flashe, rendu la synchro et les sauvegardes plus sûres et renommé l'installeur Windows **ArcadeX-Setup**.
 
 ## Où en est le projet
