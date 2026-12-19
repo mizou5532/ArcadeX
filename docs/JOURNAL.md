@@ -30,3 +30,6 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Bannière (`Hero.tsx`) : `min-h` + contenu `mt-auto` au lieu d'une hauteur fixe et d'un contenu `absolute bottom-*` qui débordait par le haut (logo coupé, surtout Brume).
 - Mode salon : variante `short:` (`@custom-variant`, hauteur ≤ 820 px) dans `styles.css`.
 - Preuve : `test/renderer/hero-small-window.test.tsx`, 1 384 tests, mesures Playwright sans débordement de 880 à 1 280 px. À vérifier sur Windows en vrai.
+
+## 2026-12-19 — GOG sur Mac (0.3.69)
+- Bogue : `detectGog` s'arrêtait hors Windows → « Introuvable sur ce Mac » malgré Galaxy installé (capture du propriétaire, Circle Empires). Correctif : `detectGogMac` (gog.ts) lit `/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db` (possédés + `InstalledBaseProducts`), `.app` ouvert directement, `goggame-<id>.info` dans `Contents/Resources`. Tests dans gog-galaxy.test.ts.

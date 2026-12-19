@@ -81,7 +81,32 @@ export function readGalaxyOwned(db: SqliteReader): GalaxyOwned[] {
 }
 
 export function galaxyDbPath(env: { platform: NodeJS.Platform; programData: string }): string {
+  // Mac : Galaxy range sa base dans le dossier partagé de tous les utilisateurs (« Storage » avec majuscule).
+  if (env.platform === 'darwin') return MAC_GALAXY_DB;
   return joinFor(env, env.programData, 'GOG.com', 'Galaxy', 'storage', 'galaxy-2.0.db');
+}
+
+export const MAC_GALAXY_DB = '/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db';
+export const MAC_GALAXY_APP = '/Applications/GOG Galaxy.app';
+
+/** Jeux installés par Galaxy (`InstalledBaseProducts` : identifiant et dossier) ; [] si la table manque. */
+export function readGalaxyInstalled(db: SqliteReader): { id: string; path: string }[] {
+  const tables = new Set(db.all("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => String(r.name)));
+  if (!tables.has('InstalledBaseProducts')) return [];
+  const cols = new Set(db.all('PRAGMA table_info(InstalledBaseProducts)').map((r) => String(r.name)));
+  if (!cols.has('productId') || !cols.has('installationPath')) return [];
+  const out: { id: string; path: string }[] = [];
+  for (const r of db.all('SELECT productId, installationPath FROM InstalledBaseProducts')) {
+    const id = String(r.productId ?? '');
+    const p = typeof r.installationPath === 'string' ? r.installationPath.trim() : '';
+    if (/^\d{1,15}$/.test(id) && p) out.push({ id, path: p });
+  }
+  return out;
+}
+
+/** Bibliothèque et jeux installés, lus en une seule copie de la base. */
+export function readGalaxy(db: SqliteReader): { owned: GalaxyOwned[]; installed: { id: string; path: string }[] } {
+  return { owned: readGalaxyOwned(db), installed: readGalaxyInstalled(db) };
 }
 
 export interface GogInfo {
@@ -143,7 +168,50 @@ interface Found {
   workingDir?: string;
 }
 
+/**
+ * Mac : pas de registre. Galaxy est dans /Applications, sa base dans /Users/Shared ; les jeux installés
+ * viennent de `InstalledBaseProducts` (souvent un `.app`, dont le `goggame-<id>.info` est dans
+ * `Contents/Resources`). Un jeu installé s'ouvre directement ; sinon Galaxy ouvre sa page.
+ */
+async function detectGogMac(env: Parameters<StoreDetector>[0]): Promise<Awaited<ReturnType<StoreDetector>>> {
+  const appFound = await env.exists(MAC_GALAXY_APP);
+  const data = await env.sqlite(MAC_GALAXY_DB, readGalaxy);
+  if (!data) return { games: [], detected: appFound };
+  const ownedById = new Map(data.owned.map((o) => [o.id, o]));
+  const games: Game[] = [];
+  const seen = new Set<string>();
+  for (const i of data.installed) {
+    if (seen.has(i.id)) continue;
+    seen.add(i.id);
+    const installPath = nativePath(env, i.path);
+    const infoText =
+      (await env.readText(joinFor(env, installPath, 'Contents', 'Resources', `goggame-${i.id}.info`))) ??
+      (await env.readText(joinFor(env, installPath, `goggame-${i.id}.info`)));
+    const info = infoText === null ? null : parseGogInfo(infoText);
+    const o = ownedById.get(i.id);
+    const galaxy = { url: `goggalaxy://openGameView/${i.id}` };
+    const isApp = /\.app$/i.test(installPath);
+    const title = info?.name ?? o?.title ?? (folderName(installPath) ?? '').replace(/\.app$/i, '') ?? `GOG ${i.id}`;
+    games.push(
+      storeGame('gog', i.id, title || `GOG ${i.id}`, {
+        ...(o ? { art: galaxyArt(o) } : {}),
+        installed: await env.exists(installPath),
+        installPath,
+        macSupport: true,
+        launch: { play: isApp ? { open: installPath } : galaxy, install: galaxy },
+      }),
+    );
+  }
+  for (const o of data.owned) {
+    if (seen.has(o.id)) continue;
+    const galaxy = { url: `goggalaxy://openGameView/${o.id}` };
+    games.push(storeGame('gog', o.id, o.title ?? `GOG ${o.id}`, { installed: false, art: galaxyArt(o), launch: { play: galaxy, install: galaxy } }));
+  }
+  return { games, detected: true };
+}
+
 export const detectGog: StoreDetector = async (env) => {
+  if (env.platform === 'darwin') return detectGogMac(env);
   if (env.platform !== 'win32') return { games: [], detected: false };
   const reg = await env.registry();
   const found = new Map<string, Found>();
