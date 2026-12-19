@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoreStatus } from '@shared/types';
 import { api } from '../../src/renderer/bridge';
-import { StoresCard } from '../../src/renderer/components/StoresCard';
+import { StoresCard, storeStatusText } from '../../src/renderer/components/StoresCard';
 import { demoMessage, onToast } from '../../src/renderer/toast';
 
 const STATUS: StoreStatus[] = [
@@ -67,7 +67,9 @@ describe('Réglages › Autres plateformes', () => {
   it('dit « ce Mac » sur un Mac', async () => {
     vi.spyOn(api, 'platform').mockReturnValue('darwin');
     setup();
-    expect(await screen.findAllByText('Non détecté sur ce Mac')).toHaveLength(3);
+    // Battle.net existe sur Mac : « non détecté » ; Amazon et Rockstar n'ont pas de version Mac.
+    expect(await screen.findAllByText('Non détecté sur ce Mac')).toHaveLength(1);
+    expect(screen.getAllByText('Windows seulement pour l’instant')).toHaveLength(2);
   });
 
   it('coupe une plateforme et affiche le nouvel état', async () => {
@@ -156,5 +158,22 @@ describe('Réglages › Autres plateformes', () => {
     vi.spyOn(api, 'chooseManualGame').mockRejectedValue(new Error('demo'));
     await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un jeu…' }));
     await waitFor(() => expect(toasts).toEqual([demoMessage()]));
+  });
+});
+
+describe('storeStatusText on a Mac', () => {
+  const off = (platform: StoreStatus['platform']): StoreStatus => ({ platform, enabled: true, detected: false, games: 0 });
+  it('explains Windows-only launchers instead of saying "not found"', () => {
+    expect(storeStatusText(off('ubisoft'), 'ce Mac', true)).toBe('Windows seulement pour l’instant');
+    expect(storeStatusText(off('rockstar'), 'ce Mac', true)).toBe('Windows seulement pour l’instant');
+    expect(storeStatusText(off('xbox'), 'ce Mac', true)).toMatch(/Windows seulement.*compte Xbox/);
+  });
+  it('keeps "not found" for launchers that exist on Mac, and on Windows', () => {
+    expect(storeStatusText(off('gog'), 'ce Mac', true)).toBe('Non détecté sur ce Mac');
+    expect(storeStatusText(off('battlenet'), 'ce Mac', true)).toBe('Non détecté sur ce Mac');
+    expect(storeStatusText(off('ubisoft'), 'ce PC', false)).toBe('Non détecté sur ce PC');
+  });
+  it('shows the game count when the Xbox account brings games on a Mac', () => {
+    expect(storeStatusText({ ...off('xbox'), games: 3 }, 'ce Mac', true)).toBe('3 jeux');
   });
 });

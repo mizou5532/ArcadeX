@@ -87,3 +87,15 @@ describe('bibliothèque : compte Xbox', () => {
     expect(s.games.find((g) => g.id === FORZA)).toMatchObject({ playtimeMinutes: 600, lastPlayed: '2026-12-06T22:00:00.000Z' });
   });
 });
+
+describe('compte Xbox sur un Mac', () => {
+  it('ajoute les jeux du compte même si aucun jeu PC Xbox n’est trouvé sur l’ordinateur', () => {
+    // Sur Mac, le connecteur local Xbox ne trouve rien (detected: false) : le compte doit quand même compter.
+    const macScan: StoreLoadResult = { ...scan([]), status: scan([]).status.map((s) => (s.platform === 'xbox' ? { ...s, detected: false } : s)) };
+    const res = withXboxAccount(macScan, { titles, minutes: new Map([['2030093255', 600]]) });
+    const xbox = res.games.filter((g) => g.platform === 'xbox');
+    expect(xbox.map((g) => g.title).sort()).toEqual(['Forza Horizon 5', 'Halo']);
+    expect(xbox.every((g) => !g.installed)).toBe(true);
+    expect(res.status.find((s) => s.platform === 'xbox')?.games).toBe(2);
+  });
+});
