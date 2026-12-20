@@ -2029,7 +2029,7 @@ export const en = {
   "{d} j {h} h": "{d}d {h}h",
   "{h} h": "{h}h",
   "{min} min": "{min} min",
-  "Ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour comparer toutes les boutiques officielles (GOG, Humble, Fanatical, Green Man Gaming…), voir les bundles et les plus bas prix historiques.": "Add your free IsThereAnyDeal key in Settings to compare all official stores (GOG, Humble, Fanatical, Green Man Gaming…), see bundles and historical lows.",
+  "Ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour comparer les boutiques des lanceurs (Steam, GOG, Epic, Ubisoft, EA…), voir les bundles et les plus bas prix historiques.": "Add your free IsThereAnyDeal key in Settings to compare the launchers' own stores (Steam, GOG, Epic, Ubisoft, EA…), see bundles and historical lows.",
   "Configurer dans les Réglages →": "Set up in Settings →",
   "Chargement en cours": "Loading",
   "Identifiant (facultatif)": "ID (optional)",

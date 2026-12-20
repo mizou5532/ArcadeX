@@ -223,6 +223,26 @@ export function normalizeStoreTitle(title: string): string {
     .trim();
 }
 
+/**
+ * Boutiques gardées dans le comparateur de prix : seulement les boutiques des lanceurs eux-mêmes
+ * (choix du propriétaire du 20 déc. 2026 : aucun site qui revend des clés).
+ */
+const OFFICIAL_SHOP_PATTERNS: readonly RegExp[] = [
+  /^steam$/,
+  /^gog(?: com)?$/,
+  /^epic(?: games?)?(?: store)?$/, // « Epic Game Store » chez IsThereAnyDeal
+  /^(?:ubisoft(?: connect| store)?|uplay)$/,
+  /^(?:ea(?: app| store)?|origin)$/, // « EA Store » chez IsThereAnyDeal
+  /^(?:blizzard(?: shop)?|battle net)$/,
+  /^(?:microsoft(?: store)?|xbox(?: store)?)$/,
+];
+
+/** Vrai si la boutique est celle d'un lanceur (Steam, GOG, Epic, Ubisoft, EA, Blizzard, Microsoft). */
+export function isOfficialShop(shop: string): boolean {
+  const n = normalizeStoreTitle(shop);
+  return OFFICIAL_SHOP_PATTERNS.some((re) => re.test(n));
+}
+
 /** Meilleure offre : la moins chère, puis le plus gros rabais, puis le nom de la boutique. */
 export function bestOffer(offers: readonly StoreOffer[]): StoreOffer | null {
   if (offers.length === 0) return null;

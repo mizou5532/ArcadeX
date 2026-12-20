@@ -1,9 +1,10 @@
 import type { WishlistItem, WishlistSnapshot } from './types';
+import { isOfficialShop } from './store';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from './wishlist';
 
 /** Données démo réalistes pour la wishlist multi-boutiques (n° 72, 83 et Boutique). */
 export function demoWishlistItems(): WishlistItem[] {
-  return [
+  return officialOnly([
     {
       id: 'steam:1174180',
       title: 'Red Dead Redemption 2',
@@ -81,7 +82,18 @@ export function demoWishlistItems(): WishlistItem[] {
       addedAt: '2026-11-20T09:00:00Z',
       manual: true,
     },
-  ];
+  ]);
+}
+
+/** Boutiques des lanceurs seulement (choix du propriétaire) : retire les revendeurs des offres démo. */
+function officialOnly(items: WishlistItem[]): WishlistItem[] {
+  return items.map((it) => {
+    const offers = [it.bestStoreOffer, ...(it.otherOffers ?? [])].filter(
+      (o): o is NonNullable<typeof o> => !!o && isOfficialShop(o.shop),
+    );
+    offers.sort((a, b) => a.price - b.price);
+    return { ...it, bestStoreOffer: offers[0] ?? null, otherOffers: offers.slice(1), offerCount: offers.length };
+  });
 }
 
 export function demoWishlistSnapshot(): WishlistSnapshot {

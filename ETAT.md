@@ -2,8 +2,8 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: Version 0.3.77 le 2026-12-20 (Boutique testée en réel puis 11 correctifs : fausses soldes Steam retirées, vrais prix CAD Steam et GOG, éditions regroupées, recherche plus juste, lien Epic mystère, gratuits GamerPower)
-prochaine_etape: Essayer la 0.3.77 sur Windows et Mac (cliquer « Acheter chez… » sur 3-4 jeux et comparer le prix ; ouvrir Boutique › Soldes, Gratuits, Bundles, fiche jeu et Réglages › « Actif sans clé », vérifier les prix ~ estimés vs Steam exact, rappels de jeux gratuits et la fenêtre « Nouvelle version » illustrée) ; essayer GOG (jeu acheté pas installé), Epic (nouveau lanceur), Xbox, et les scénarios Steam S2/S5/S3–S9
+derniere_etape: Version 0.3.78 le 2026-12-20 (comparateur de prix limité aux boutiques des lanceurs, sans revendeurs de clés ; avant : 0.3.77, Boutique testée en réel puis 11 correctifs : fausses soldes Steam retirées, vrais prix CAD Steam et GOG, éditions regroupées, recherche plus juste, lien Epic mystère, gratuits GamerPower)
+prochaine_etape: Essayer la 0.3.78 (aucun revendeur dans les fiches de la Boutique) et la 0.3.77 sur Windows et Mac (cliquer « Acheter chez… » sur 3-4 jeux et comparer le prix ; ouvrir Boutique › Soldes, Gratuits, Bundles, fiche jeu et Réglages › « Actif sans clé », vérifier les prix ~ estimés vs Steam exact, rappels de jeux gratuits et la fenêtre « Nouvelle version » illustrée) ; essayer GOG (jeu acheté pas installé), Epic (nouveau lanceur), Xbox, et les scénarios Steam S2/S5/S3–S9
 mis_a_jour: 2026-12-20
 par: Claude Code (test réel + correctifs Boutique 0.3.76, 2026-12-20)
 liens:
@@ -11,9 +11,12 @@ liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.74
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.75
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.76
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.77
 ---
 
 ## En cours
+**`0.3.78`** (2026-12-20) : **boutiques des lanceurs seulement** (choix du propriétaire « Lanceurs seulement ») : `isOfficialShop` (`src/shared/store.ts`) garde Steam, GOG, Epic (« Epic Game Store » chez ITAD), Ubisoft/Uplay, EA/Origin (« EA Store »), Blizzard/Battle.net, Microsoft/Xbox ; filtre dans `parseDeal` (ITAD), `shops()`, `priceDetailsForIds`, la liste de souhaits (`sanitizeOfferSet`, offres déjà enregistrées comprises) et les données démo ; CheapShark limité aux ID 1, 7, 8, 13, 25, 31 et soldes demandées avec `storeID=` (sinon 6 soldes par page au lieu de ~52). Bundles et gratuits GamerPower inchangés. Limite connue : le « plus bas historique » peut encore venir d'un revendeur. Tests **1 549 / 1 549** (194 fichiers), QA 0 erreur, relecture 2e IA appliquée (noms ITAD d'Epic et d'EA).
+
 **`0.3.77`** (2026-12-20) : **Boutique testée en réel** (interface branchée sur le vrai `StoreService` et les vrais services ; 180 soldes Steam et 25 soldes GOG comparées aux prix canadiens officiels ; rapport dans les fichiers du projet `boutique-tests/`) puis **11 correctifs** : (1) offres Steam des listes vérifiées auprès de Steam Canada (`deps.steamPrices`, un appel groupé, cache 3 h) : fausses soldes (packs confondus avec le jeu, ~7 %) retirées ; (2) vrais prix CAD de GOG via le catalogue public `catalog.gog.com` (titre identique, 6 en parallèle, max 40, cache 3 h) dans soldes, recherche, fiches et liste de souhaits ; (3) jeu mystère Epic → page `free-games` ; (4) fin GamerPower « approximative » (`endsApprox`) ; (5) gratuits GamerPower sans fin publiés il y a > 30 j cachés ; (6) prix normal aberrant ramené à la médiane (`normalizeOutlierRegulars`) ; (7) une carte par jeu (`editionKey`, `dedupeEditions`) ; (8) tri par page, cartes stables ; (9) fiche plus propre en fenêtre étroite ; (10) titres sr-only du tableau ; (11) recherche `titleMatchesQuery`. Bonus : Steam −100 % → prix 0 (`toPrice`) ; `normalizeStoreTitle` ignore les apostrophes. Tests **1 543 / 1 543** (193 fichiers), typecheck, build, QA Playwright 0 erreur, relecture 2e IA appliquée (panne GOG plafonnée à 4 s + pause 10 min, rabais minimum refiltré, « Collector’s Edition », offre Steam retirée de la fiche si non vendue au Canada).
 
 **Amis Xbox** (version 0.3.76, 2026-12-20) : carte d'un ami Xbox avec « Fiche : {nom} » ou « Créer sa fiche », amis Xbox comptés dans les classements « Heures au total » et « Jeux possédés » (réunis par fiche avec l'ami Steam) et dans « Tes amis par plateforme ». Tests **1 528 / 1 528** (191 fichiers). Détails : `docs/JOURNAL.md`.

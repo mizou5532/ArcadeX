@@ -136,7 +136,9 @@ describe('Fiche jeu Boutique (/store/game/:id)', () => {
     setup('/store/game/demo-itad-cp2077');
 
     expect(await screen.findByRole('heading', { name: 'Cyberpunk 2077' })).toBeInTheDocument();
-    expect(await screen.findByText('Prix dans 4 boutiques')).toBeInTheDocument();
+    // Boutiques des lanceurs seulement : Humble Store (revendeur) n’apparaît plus
+    expect(await screen.findByText('Prix dans 3 boutiques')).toBeInTheDocument();
+    expect(screen.queryByText('Humble Store')).not.toBeInTheDocument();
     expect(screen.getAllByText('GOG').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Steam').length).toBeGreaterThan(0);
     expect(screen.getByText('Inclus dans un bundle en cours')).toBeInTheDocument();

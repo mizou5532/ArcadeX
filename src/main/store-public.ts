@@ -32,42 +32,23 @@ export const GOG_CATALOG_API = 'https://catalog.gog.com/v1/catalog';
 const FX_TTL_MS = 24 * 60 * 60_000;
 const FX_FAIL_COOLDOWN_MS = 5 * 60_000;
 
-/** Boutiques officielles connues sur CheapShark (aucun revendeur gris) + ordre d'affichage préféré. */
+/** Boutiques des lanceurs sur CheapShark (aucun revendeur de clés, choix du 20 déc. 2026) + ordre d'affichage préféré. */
 export const CHEAPSHARK_OFFICIAL_STORE_IDS = new Set([
   1, // Steam
-  2, // GamersGate
-  3, // GreenManGaming
   7, // GOG
   8, // Origin / EA
-  11, // Humble Store
   13, // Uplay / Ubisoft Connect
-  15, // Fanatical
-  21, // WinGameStore
-  23, // GameBillet
-  24, // Voidu
   25, // Epic Games Store
-  27, // Gamesplanet
-  29, // 2Game
-  30, // IndieGala
   31, // Blizzard Shop
-  32, // AllYouPlay
-  33, // DLGamer
-  34, // Noctre
-  35, // DreamGame
 ]);
 
 const SHOP_PRIORITY = new Map<number, number>([
   [1, 1], // Steam
   [7, 2], // GOG
   [25, 3], // Epic Games Store
-  [15, 4], // Fanatical
-  [3, 5], // GreenManGaming
-  [11, 6], // Humble Store
-  [13, 7], // Ubisoft Connect
-  [27, 8], // Gamesplanet
-  [2, 9], // GamersGate
-  [21, 10], // WinGameStore
-  [23, 11], // GameBillet
+  [13, 4], // Ubisoft Connect
+  [8, 5], // EA app (Origin)
+  [31, 6], // Blizzard (Battle.net)
 ]);
 
 /** Convertit un montant USD (en centimes) en CAD estimé si un taux est connu, sinon garde USD. */

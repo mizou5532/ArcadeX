@@ -70,3 +70,9 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Constats : rabais en % justes (GOG 25/25, Steam 163/176) et soldes actives ; mais ~7 % de fausses soldes Steam (packs Steam vus comme le jeu, en tête de liste), prix « ~ » trop hauts de 5 à 37 % (USD × taux au lieu du prix canadien), lien cassé du jeu mystère Epic, éditions en double, cartes qui bougent après « Afficher plus », tableau coupé en fenêtre étroite.
 - Correctifs 1 à 11 + bonus Steam −100 % ; propriétaire : « Tout (1 à 11) ». Détails dans `ETAT.md`. Nouveaux tests : `test/main/store-exact-prices.test.ts`, `test/shared/store-editions.test.ts`, cas −100 % dans `test/main/steam/api.test.ts`. Test modifié volontairement : `normalizeStoreTitle('Baldur’s Gate 3…')` donne maintenant `baldurs gate 3…` (apostrophe ignorée, pour faire correspondre « Baldur's » et « Baldurs »).
 - Reste à essayer sur Windows : cliquer « Acheter chez… » sur 3-4 jeux et comparer le prix ; notification d'un rappel de jeu gratuit.
+
+## 2026-12-20 — Boutiques des lanceurs seulement (0.3.78)
+- Demande du propriétaire : « je veux des sources officielles, pas des sites de revente de clés » ; carte : « Lanceurs seulement ».
+- `isOfficialShop` + filtres côté CheapShark (ID), ITAD (`parseDeal`, `shops()`), fiches, liste de souhaits et démo ; soldes CheapShark demandées avec `storeID=` des boutiques officielles (vérifié en vrai : 52 et 57 soldes par page, Steam 30/30 identiques à Steam Canada).
+- Tests modifiés exprès (revendeurs remplacés par Epic dans les données de test, « Prix dans 3 boutiques » au lieu de 4). Nouveau : `test/shared/store-official.test.ts`.
+- Limite : Epic, Ubisoft et EA restent des prix « ~ » estimés (pas de source CAD publique) ; le plus bas historique peut venir d'un revendeur.

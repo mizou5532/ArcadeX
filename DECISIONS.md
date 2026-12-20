@@ -24,3 +24,4 @@ Ne jamais effacer une ligne : si une décision change, ajoute une nouvelle ligne
 
 
 - 2026-12-20 — Boutique sans clé : les prix Steam et GOG des listes viennent maintenant des vraies boutiques canadiennes (API Steam `appdetails` groupée, catalogue public GOG en CAD) au lieu de USD × taux ; une offre Steam non soldée au Canada est retirée des soldes ; une seule carte par jeu (toutes éditions) — choix du propriétaire « Tout (1 à 11) » après le test réel du 20 déc.
+- 2026-12-20 — Comparateur de prix de la Boutique : boutiques des lanceurs seulement (Steam, GOG, Epic, Ubisoft, EA, Blizzard, Microsoft), aucun revendeur de clés — choix du propriétaire « Lanceurs seulement » (« je veux des sources officielles, pas des sites de revente de clés »). Les bundles (Humble, Fanatical…) et les jeux gratuits GamerPower restent.
