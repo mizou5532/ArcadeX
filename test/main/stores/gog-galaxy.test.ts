@@ -4,13 +4,13 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readSqliteCopy } from '../../../src/main/stores/env';
-import { detectGog, galaxyDbPath, readGalaxyOwned } from '../../../src/main/stores/gog';
+import { detectGog, galaxyDbPath, readGalaxyInstalled, readGalaxyOwned } from '../../../src/main/stores/gog';
 import { isAllowedImageUrl } from '../../../src/main/image-cache';
 import type { UninstallEntry } from '../../../src/main/stores/registry';
 import { fakeEnv } from './fake-env';
 
 /** Base au format de GOG Galaxy 2 (`galaxy-2.0.db`) : tables et types de « pièces » réels. */
-function galaxyDb(opts: { purchases?: string[]; library?: string[]; pieces?: [string, string, unknown][]; noPurchaseTable?: boolean } = {}) {
+function galaxyDb(opts: { purchases?: string[]; library?: string[]; pieces?: [string, string, unknown][]; noPurchaseTable?: boolean; installed?: [number, string][] } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'arcadex-galaxy-'));
   dirs.push(dir);
   const file = path.join(dir, 'galaxy-2.0.db');
@@ -21,6 +21,10 @@ function galaxyDb(opts: { purchases?: string[]; library?: string[]; pieces?: [st
     INSERT INTO GamePieceTypes (id, type) VALUES (1, 'title'), (2, 'originalTitle'), (3, 'originalImages'), (4, 'dlcs'), (5, 'meta');`);
   if (!opts.noPurchaseTable) db.exec('CREATE TABLE ProductPurchaseDates (gameReleaseKey TEXT, purchaseDate TEXT)');
   const types: Record<string, number> = { title: 1, originalTitle: 2, originalImages: 3, dlcs: 4, meta: 5 };
+  if (opts.installed) {
+    db.exec('CREATE TABLE InstalledBaseProducts (productId INTEGER, installationPath TEXT, installationDate TEXT)');
+    for (const [id, p] of opts.installed) db.prepare('INSERT INTO InstalledBaseProducts VALUES (?, ?, ?)').run(id, p, '2026-12-19');
+  }
   for (const k of opts.purchases ?? []) db.prepare('INSERT INTO ProductPurchaseDates VALUES (?, ?)').run(k, '2026-12-18');
   for (const k of opts.library ?? []) db.prepare('INSERT INTO LibraryReleases (releaseKey, userId) VALUES (?, 1)').run(k);
   for (const [k, t, v] of opts.pieces ?? []) db.prepare('INSERT INTO GamePieces VALUES (?, ?, 1, ?)').run(k, types[t], typeof v === 'string' ? v : JSON.stringify(v));
@@ -126,5 +130,48 @@ describe('GOG images', () => {
   it('lets the image cache serve GOG covers', () => {
     expect(isAllowedImageUrl(COVER)).toBe(true);
     expect(isAllowedImageUrl('https://evil-gog-statics.com.example.net/x.webp')).toBe(false);
+  });
+});
+
+describe('detectGog on a Mac', () => {
+  const MAC_DB = '/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db';
+  const APP = '/Applications/GOG Galaxy.app';
+  const CIRCLE = [['gog_1436873431', 'title', { title: 'Circle Empires' }], ['gog_1436873431', 'originalImages', { verticalCover: COVER }]] as [string, string, unknown][];
+
+  it('knows the Mac database path', () => {
+    expect(galaxyDbPath({ platform: 'darwin', programData: '/Library/Application Support' })).toBe(MAC_DB);
+  });
+
+  it('finds Galaxy and an owned game that is not installed (bug reported on 19 Dec.)', async () => {
+    const file = galaxyDb({ purchases: ['gog_1436873431'], pieces: CIRCLE });
+    const env = fakeEnv({ platform: 'darwin', sqlite: { [MAC_DB]: file }, dirs: [APP] });
+    const { games, detected } = await detectGog(env);
+    expect(detected).toBe(true);
+    expect(games).toHaveLength(1);
+    expect(games[0]).toMatchObject({ id: 'gog:1436873431', title: 'Circle Empires', installed: false, art: { cover: COVER }, launch: { install: { url: 'goggalaxy://openGameView/1436873431' } } });
+  });
+
+  it('opens an installed .app directly and reads its info file in Contents/Resources', async () => {
+    const game = '/Applications/Circle Empires.app';
+    const file = galaxyDb({ purchases: ['gog_1436873431'], pieces: CIRCLE, installed: [[1436873431, game]] });
+    const env = fakeEnv({
+      platform: 'darwin',
+      sqlite: { [MAC_DB]: file },
+      dirs: [APP, game],
+      files: { [`${game}/Contents/Resources/goggame-1436873431.info`]: JSON.stringify({ gameId: '1436873431', name: 'Circle Empires (Mac)' }) },
+    });
+    const { games } = await detectGog(env);
+    expect(games).toHaveLength(1);
+    expect(games[0]).toMatchObject({ title: 'Circle Empires (Mac)', installed: true, installPath: game, macSupport: true, launch: { play: { open: game } } });
+  });
+
+  it('says Galaxy is here even before it wrote its database, and not found without it', async () => {
+    expect((await detectGog(fakeEnv({ platform: 'darwin', dirs: [APP] }))).detected).toBe(true);
+    expect((await detectGog(fakeEnv({ platform: 'darwin' }))).detected).toBe(false);
+  });
+
+  it('reads InstalledBaseProducts defensively', async () => {
+    expect(await readSqliteCopy(galaxyDb({ installed: [[12, '/A.app'], [13, '  ']] }), readGalaxyInstalled)).toEqual([{ id: '12', path: '/A.app' }]);
+    expect(await readSqliteCopy(galaxyDb(), readGalaxyInstalled)).toEqual([]);
   });
 });

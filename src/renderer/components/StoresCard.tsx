@@ -16,12 +16,20 @@ const INPUT = 'h-11 w-full rounded-[12px] border border-fg/12 bg-bg px-3.5 text-
 /** Même limite que le processus principal (titre d'un jeu ajouté à la main). */
 const MAX_TITLE = 200;
 
+/** Lanceurs sans version Mac lue par ArcadeX : « non détecté » serait trompeur sur un Mac. */
+const WINDOWS_ONLY_ON_MAC = new Set<StoreStatus['platform']>(['ubisoft', 'ea', 'amazon', 'rockstar']);
+
 /** Ligne d'état d'une plateforme : nombre de jeux, ou pourquoi il n'y en a pas. */
-export function storeStatusText(s: StoreStatus, computer: string): string {
+export function storeStatusText(s: StoreStatus, computer: string, isMac = false): string {
   if (!s.enabled) return t('Désactivé');
   if (s.error) return s.error;
   if (s.games > 0) return s.games === 1 ? t('1 jeu') : t('{games} jeux', { games: s.games });
   if (s.platform === 'manual') return t('Aucun jeu ajouté');
+  if (isMac && !s.detected) {
+    // Xbox : les jeux PC Xbox n'existent que sous Windows, mais le compte Xbox se connecte aussi sur Mac.
+    if (s.platform === 'xbox') return t('Jeux PC Xbox : Windows seulement. Connecte ton compte Xbox pour voir tes jeux.');
+    if (WINDOWS_ONLY_ON_MAC.has(s.platform)) return t('Windows seulement pour l’instant');
+  }
   return s.detected ? t('Aucun jeu installé') : t('Non détecté sur {computer}', { computer });
 }
 
@@ -109,7 +117,7 @@ export function StoresCard() {
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold text-text">{name}</span>
-                  <span className={`text-xs ${s.enabled && s.error ? 'font-medium text-red-400' : 'text-subtle'}`}>{storeStatusText(s, computer)}</span>
+                  <span className={`text-xs ${s.enabled && s.error ? 'font-medium text-red-400' : 'text-subtle'}`}>{storeStatusText(s, computer, isMac)}</span>
                 </div>
                 <button
                   type="button"

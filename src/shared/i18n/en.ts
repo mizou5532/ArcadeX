@@ -383,6 +383,8 @@ export const en = {
   "Mettre à jour et jouer": "Update and play",
   "Mettre à jour": "Update",
   "Jouable sur ce Mac": "Playable on this Mac",
+  "Jeux PC Xbox : Windows seulement. Connecte ton compte Xbox pour voir tes jeux.": "Xbox PC games are Windows-only. Connect your Xbox account to see your games.",
+  "Windows seulement pour l’instant": "Windows only for now",
   "Joué par {n} ami": "Played by {n} friend",
   "Joué par {n} amis": "Played by {n} friends",
   "Mise à jour": "Update",

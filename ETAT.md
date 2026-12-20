@@ -2,9 +2,9 @@
 projet: ArcadeX
 statut: en cours
 avancement: 98
-derniere_etape: Publication de la version 0.3.68 le 2026-12-18 (affichage propre dans une fenêtre réduite : barre du haut, bannière, mode salon)
+derniere_etape: Version 0.3.69 le 2026-12-19 (GOG trouvé sur Mac)
 prochaine_etape: Essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur) et la connexion Xbox ; puis vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
-mis_a_jour: 2026-12-18
+mis_a_jour: 2026-12-19
 par: Claude (fenêtre réduite, 2026-12-18)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.66
