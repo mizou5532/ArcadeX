@@ -95,6 +95,8 @@ export interface StoreFreeGame {
   currency?: string;
   /** Vrai si `regular` est estimé de USD en CAD. */
   regularEstimated?: boolean;
+  /** Vrai si l'heure de fin est approximative (source sans fuseau horaire, ex. GamerPower). */
+  endsApprox?: boolean;
   /** À garder pour toujours ou à essayer gratuitement (week-end gratuit). */
   kind?: 'keep' | 'try';
   /** Déjà présent dans la bibliothèque de l'utilisateur. */
@@ -213,6 +215,7 @@ export interface StoreGameDetail {
 export function normalizeStoreTitle(title: string): string {
   return title
     .replace(/[™®©]/g, '')
+    .replace(/['’`]/g, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -245,6 +248,70 @@ export function isNearHistoryLow(price: number, low: number | null | undefined):
   if (low == null || low <= 0 || price <= 0) return false;
   if (isAtHistoryLow(price, low)) return false;
   return price <= Math.round(low * 1.15);
+}
+
+const EDITION_SUFFIX =
+  /\s*(?:[-–—:(]\s*)?(?:(?:digital|standard|deluxe|ultimate|gold|premium|complete|definitive|legendary|special|collectors?|enhanced|elite|super deluxe|game of the year|goty)\s*)+(?:edition|version|bundle)?\s*\)?\s*$/i;
+
+/**
+ * Clé d'un jeu toutes éditions confondues : « Back 4 Blood: Deluxe Edition » et « Back 4 Blood Ultimate »
+ * donnent « back 4 blood ». Sert à ne montrer qu'une carte par jeu dans les soldes.
+ */
+export function editionKey(title: string): string {
+  let t = normalizeStoreTitle(title);
+  for (let i = 0; i < 3; i++) {
+    const next = t.replace(EDITION_SUFFIX, '').trim();
+    if (next === t || !next) break;
+    t = next;
+  }
+  return t;
+}
+
+/** Ne garde qu'une carte par jeu (toutes éditions) : la moins chère, l'ordre d'arrivée est conservé. */
+export function dedupeEditions<T extends { title: string; best?: StoreOffer | null }>(games: readonly T[], seen: Map<string, number> = new Map()): T[] {
+  const out: T[] = [];
+  const pos = new Map<string, number>();
+  for (const g of games) {
+    const key = editionKey(g.title);
+    if (!key) {
+      out.push(g);
+      continue;
+    }
+    if (seen.has(key) && !pos.has(key)) continue; // déjà montré sur une page précédente
+    const i = pos.get(key);
+    if (i === undefined) {
+      pos.set(key, out.length);
+      seen.set(key, 1);
+      out.push(g);
+    } else if ((g.best?.price ?? Infinity) < (out[i].best?.price ?? Infinity)) {
+      out[i] = g;
+    }
+  }
+  return out;
+}
+
+/** Vrai si chaque mot tapé commence un mot du titre (« hades » trouve « Hades II », pas « Cool Shades »). */
+export function titleMatchesQuery(title: string, query: string): boolean {
+  const words = normalizeStoreTitle(title).split(' ').filter(Boolean);
+  const joined = words.join('');
+  const tokens = normalizeStoreTitle(query).split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+  return tokens.every((tok) => words.some((w) => w.startsWith(tok)) || (tok.length >= 4 && joined.includes(tok) && words.some((w) => tok.startsWith(w))));
+}
+
+/**
+ * Prix normal aberrant : si une boutique annonce un prix normal bien plus haut que les autres
+ * (vieux prix de lancement), on prend le prix normal le plus courant et on recalcule le rabais.
+ */
+export function normalizeOutlierRegulars(offers: readonly StoreOffer[]): StoreOffer[] {
+  const regs = offers.filter((o) => o.regular > 0).map((o) => o.regular).sort((a, b) => a - b);
+  if (regs.length < 3) return [...offers];
+  const median = regs[Math.floor(regs.length / 2)];
+  return offers.map((o) => {
+    if (o.regular <= median * 1.5 || o.price > median) return o;
+    const cut = median > 0 ? Math.max(0, Math.min(100, Math.round((1 - o.price / median) * 100))) : o.cut;
+    return { ...o, regular: median, cut };
+  });
 }
 
 /** Retire les jeux déjà possédés (comparaison par titre, toutes plateformes confondues). */

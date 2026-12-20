@@ -19,6 +19,7 @@ import {
 import {
   bundleGames,
   bundleWishlistMatches,
+  dedupeEditions,
   isAtHistoryLow,
   normalizeStoreTitle,
   type StoreFreeGame,
@@ -37,6 +38,7 @@ import {
   StoreGridSkeleton,
   StoreNoKeyBanner,
   formatShortDateTime,
+  formatShortDay,
   formatStoreCents,
   formatTimeLeft,
 } from '../components/StoreShared';
@@ -208,20 +210,23 @@ function DealsTab({
   const status = dealsQuery.data?.pages[0]?.status;
   const source = dealsQuery.data?.pages[0]?.source;
   const allGames = useMemo(() => {
+    // Chaque page est triée à part puis ajoutée à la suite : les cartes déjà vues ne changent pas de place
+    // quand « Afficher plus de soldes » charge la suite. Une seule carte par jeu (toutes éditions).
     const seen = new Set<string>();
+    const editions = new Map<string, number>();
     const out: StoreGameSummary[] = [];
+    const byCut = (a: StoreGameSummary, b: StoreGameSummary) =>
+      (b.best?.cut ?? 0) - (a.best?.cut ?? 0) || (a.best?.price ?? 0) - (b.best?.price ?? 0);
+    const byPrice = (a: StoreGameSummary, b: StoreGameSummary) => (a.best?.price ?? Infinity) - (b.best?.price ?? Infinity);
     for (const page of dealsQuery.data?.pages ?? []) {
-      for (const g of page.games) {
-        if (seen.has(g.id) || ownedTitles.has(normalizeStoreTitle(g.title))) continue;
+      const fresh = page.games.filter((g) => {
+        if (seen.has(g.id) || ownedTitles.has(normalizeStoreTitle(g.title))) return false;
         seen.add(g.id);
-        out.push(g);
-      }
+        return !lowOnly || (g.best ? isAtHistoryLow(g.best.price, g.historyLow) : false);
+      });
+      out.push(...dedupeEditions(fresh, editions).sort(sort === 'price' ? byPrice : byCut));
     }
-    const filtered = lowOnly ? out.filter((g) => g.best && isAtHistoryLow(g.best.price, g.historyLow)) : out;
-    if (sort === 'price') {
-      return [...filtered].sort((a, b) => (a.best?.price ?? Infinity) - (b.best?.price ?? Infinity));
-    }
-    return [...filtered].sort((a, b) => (b.best?.cut ?? 0) - (a.best?.cut ?? 0) || (a.best?.price ?? 0) - (b.best?.price ?? 0));
+    return out;
   }, [dealsQuery.data, ownedTitles, lowOnly, sort]);
 
   const friendDeals = useMemo(
@@ -761,7 +766,12 @@ function FreeGamesTab({
             const claimed = claimedIds.has(g.id);
             const reminder = reminderById.get(g.id);
             const left = formatTimeLeft(g.endsAt, nowMs);
-            const endLabel = formatShortDateTime(g.endsAt);
+            const endLabel = g.endsApprox
+              ? (() => {
+                  const day = formatShortDay(g.endsAt);
+                  return day ? t('vers le {date}', { date: day }) : null;
+                })()
+              : formatShortDateTime(g.endsAt);
             const isTry = g.kind === 'try';
             const friendCount = g.friendIds?.length ?? 0;
 
@@ -799,7 +809,11 @@ function FreeGamesTab({
                     {left && (
                       <span className="inline-flex items-center gap-1 font-medium text-soft">
                         <Clock size={12} aria-hidden />
-                        {isTry ? t('Finit dans {left}', { left }) : t('Se termine dans {left}', { left })}
+                        {g.endsApprox
+                          ? t('Se termine dans environ {left}', { left })
+                          : isTry
+                            ? t('Finit dans {left}', { left })
+                            : t('Se termine dans {left}', { left })}
                       </span>
                     )}
                     {endLabel && <span>· {endLabel}</span>}

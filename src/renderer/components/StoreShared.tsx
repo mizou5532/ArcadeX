@@ -39,6 +39,14 @@ export function formatShortDateTime(iso: string | null | undefined): string | nu
   return `${datePart}, ${hh}:${mm}`;
 }
 
+/** Jour seulement (« dim. 20 déc. »), pour une heure de fin approximative. */
+export function formatShortDay(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  return dateFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
+}
+
 /** Date simple (« 25 sept. 2025 »). */
 export function formatReleaseDate(raw: string | null | undefined): string {
   if (!raw) return '—';
