@@ -1,4 +1,5 @@
-import type { FriendEvent, FriendPresence, FriendsOverview, Game } from './types';
+import type { FriendEvent, FriendPresence, FriendsOverview, Game, LinkedFriend, XboxFriend } from './types';
+import { personOfXbox } from './friend-links';
 import { t } from './i18n';
 
 /**
@@ -77,12 +78,26 @@ export function friendsScore(list: readonly FriendOnGame[] | undefined): number 
   return list.length * 1_000_000 + Math.min(999_999, list.reduce((s, f) => s + f.minutes, 0));
 }
 
-export interface LeaderRow { id: string; name: string; avatarUrl?: string; value: number; me?: boolean }
+/** Ligne d'un classement ; `id` : id Steam, « me » ou « xbox:<xuid> » (ami Xbox seul, `personId` : sa fiche). */
+export interface LeaderRow { id: string; name: string; avatarUrl?: string; value: number; me?: boolean; personId?: string }
 export interface Leaderboard { id: 'recent' | 'total' | 'owned' | 'played' | 'affinity'; title: string; unit: 'minutes' | 'count' | 'percent'; rows: LeaderRow[] }
 
-/** Classements (spec §1.2) ; « Toi » compte partout sauf pour l'affinité. Amis aux jeux inconnus exclus. */
-export function buildLeaderboards(overview: FriendsOverview, myGames: readonly Game[], me: { name: string; avatarUrl?: string }): Leaderboard[] {
+/**
+ * Classements (spec §1.2) ; « Toi » compte partout sauf pour l'affinité. Amis aux jeux inconnus exclus.
+ * Avec les amis Xbox (spec 2026-12-07-connexion-xbox-riot, tâche 11) : dans « Heures au total » et
+ * « Jeux possédés » seulement, les heures et jeux Xbox connus d'un ami s'ajoutent à la ligne de son ami
+ * Steam de la même fiche, sinon forment une ligne `xbox:<xuid>` au nom de sa fiche ou de son gamertag ;
+ * « Toi » compte aussi tes jeux du compte Xbox. Jeux privés ou pas encore lus : rien n'est ajouté.
+ */
+export function buildLeaderboards(
+  overview: FriendsOverview,
+  myGames: readonly Game[],
+  me: { name: string; avatarUrl?: string },
+  xbox?: { friends: readonly XboxFriend[]; links: readonly LinkedFriend[] },
+): Leaderboard[] {
   const mySteam = myGames.filter((g) => g.platform === 'steam' && !g.hidden);
+  // Mes jeux du compte Xbox ne comptent que si les amis Xbox comptent aussi (comparaison juste).
+  const myXbox = xbox ? myGames.filter((g) => g.platform !== 'steam' && g.xbox && !g.hidden) : [];
   const myIds = new Set(mySteam.map((g) => g.platformId));
   const meRow = (value: number): LeaderRow => ({ id: 'me', name: me.name, ...(me.avatarUrl ? { avatarUrl: me.avatarUrl } : {}), value, me: true });
   const row = (p: FriendPresence, value: number): LeaderRow => ({ id: p.steamId, name: p.name, ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}), value });
@@ -90,8 +105,38 @@ export function buildLeaderboards(overview: FriendsOverview, myGames: readonly G
   const games = (f: (typeof known)[number]) => f.games as [string, number][];
   const sort = (rows: LeaderRow[]) => rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name, 'fr'));
 
+  // Heures et jeux Xbox connus, rangés par ligne (id de l'ami Steam de la fiche, sinon xbox:<xuid>).
+  const steamById = new Map(overview.friends.map((f) => [f.presence.steamId, f.presence]));
+  const extra = new Map<string, { row: Omit<LeaderRow, 'value'>; minutes: number; owned: number }>();
+  for (const f of xbox?.friends ?? []) {
+    if (!f.totals || f.totals === 'private') continue;
+    const person = personOfXbox(xbox!.links, f);
+    const steamId = person?.accounts.find((a) => a.platform === 'steam' && steamById.has(a.id))?.id;
+    const presence = steamId ? steamById.get(steamId)! : null;
+    const id = presence ? presence.steamId : `xbox:${f.xuid}`;
+    const base = presence
+      ? { id, name: presence.name, ...(presence.avatarUrl ? { avatarUrl: presence.avatarUrl } : {}) }
+      : { id, name: person?.name ?? f.gamertag, ...(f.avatarUrl ? { avatarUrl: f.avatarUrl } : {}), ...(person ? { personId: person.id } : {}) };
+    // Deux comptes Xbox sur la même fiche : une seule ligne (celle du premier).
+    const key = presence ? id : person ? `card:${person.id}` : id;
+    const cur = extra.get(key) ?? { row: base, minutes: 0, owned: 0 };
+    cur.minutes += f.totals.minutes;
+    cur.owned += f.totals.owned;
+    extra.set(key, cur);
+  }
+  const withXbox = (rows: LeaderRow[], pick: (e: { minutes: number; owned: number }) => number): LeaderRow[] => {
+    const out = rows.map((r) => {
+      const e = extra.get(r.id);
+      return e ? { ...r, value: r.value + pick(e) } : r;
+    });
+    const seen = new Set(rows.map((r) => r.id));
+    for (const [key, e] of extra) if (!seen.has(key)) out.push({ ...e.row, value: pick(e) });
+    return out;
+  };
+
   const myRecent = mySteam.reduce((s, g) => s + (g.playtime2Weeks ?? 0), 0);
   const recentRows = overview.friends.filter((f) => Array.isArray(f.recent)).map((f) => row(f.presence, (f.recent as { minutes2Weeks: number }[]).reduce((s, r) => s + r.minutes2Weeks, 0)));
+  const myMinutes = [...mySteam, ...myXbox].reduce((s, g) => s + (g.playtimeMinutes ?? 0), 0);
 
   return [
     { id: 'recent', title: t('Heures sur 2 semaines'), unit: 'minutes', rows: sort([...recentRows, meRow(myRecent)]) },
@@ -99,9 +144,14 @@ export function buildLeaderboards(overview: FriendsOverview, myGames: readonly G
       id: 'total',
       title: t('Heures au total'),
       unit: 'minutes',
-      rows: sort([...known.map((f) => row(f.presence, games(f).reduce((s, [, m]) => s + m, 0))), meRow(mySteam.reduce((s, g) => s + (g.playtimeMinutes ?? 0), 0))]),
+      rows: sort([...withXbox(known.map((f) => row(f.presence, games(f).reduce((s, [, m]) => s + m, 0))), (e) => e.minutes), meRow(myMinutes)]),
     },
-    { id: 'owned', title: t('Jeux possédés'), unit: 'count', rows: sort([...known.map((f) => row(f.presence, games(f).length)), meRow(mySteam.length)]) },
+    {
+      id: 'owned',
+      title: t('Jeux possédés'),
+      unit: 'count',
+      rows: sort([...withXbox(known.map((f) => row(f.presence, games(f).length)), (e) => e.owned), meRow(mySteam.length + myXbox.length)]),
+    },
     {
       id: 'played',
       title: t('Jeux lancés'),

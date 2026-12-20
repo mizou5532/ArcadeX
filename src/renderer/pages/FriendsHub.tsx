@@ -6,7 +6,7 @@ import { formatInGameFor, formatSeenAgo, groupFriends } from '@shared/friends';
 import { linkToSteam, personOfSteam, personOfXbox, platformCounts, sameNameSuggestions } from '@shared/friend-links';
 import { buildLeaderboards, recentSummary, type Leaderboard } from '@shared/friends-hub';
 import { platformColor, platformName } from '@shared/platforms';
-import type { FriendAccountPlatform, FriendOverviewEntry, FriendPresence, LinkedFriend, Platform } from '@shared/types';
+import type { FriendAccountPlatform, FriendOverviewEntry, FriendPresence, FriendsOverview, LinkedFriend, Platform } from '@shared/types';
 import { AddFriendForm } from '../components/AddFriendForm';
 import { FriendActivityList } from '../components/FriendActivity';
 import { PersonInitial, PlatformLogos } from '../components/FriendAccounts';
@@ -57,12 +57,16 @@ function Board({ board }: { board: Leaderboard }) {
       ) : (
         <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
           {rows.map((r, i) => {
+            // Ami Xbox seul : lien vers sa fiche s'il en a une, sinon son nom (pas de profil Steam).
+            const to = r.id.startsWith('xbox:') ? (r.personId ? personPath(r.personId) : null) : friendPath(r.id);
             const name = r.me ? (
               <span className="truncate font-semibold text-steam">{r.name}</span>
-            ) : (
-              <Link to={friendPath(r.id)} className="truncate font-semibold text-text hover:underline">
+            ) : to ? (
+              <Link to={to} className="truncate font-semibold text-text hover:underline">
                 {r.name}
               </Link>
+            ) : (
+              <span className="truncate font-semibold text-text">{r.name}</span>
             );
             return (
               <li key={r.id} className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm ${r.me ? 'bg-steam/10' : ''}`}>
@@ -267,10 +271,6 @@ export default function FriendsHub() {
   const { data: library } = useLibrary();
   const { data: settings } = useSettings();
   const games = useMemo(() => library?.games ?? [], [library]);
-  const boards = useMemo(
-    () => (overview?.status === 'ok' ? buildLeaderboards(overview, games, { name: t('Toi'), ...(settings?.steam.avatarUrl && !overview.demo ? { avatarUrl: settings.steam.avatarUrl } : {}) }) : []),
-    [overview, games, settings],
-  );
   const ordered = useMemo(() => {
     if (overview?.status !== 'ok') return [];
     const g = groupFriends(overview.friends.map((f) => f.presence));
@@ -286,7 +286,6 @@ export default function FriendsHub() {
     [steamFriends, overview],
   );
   const steamPending = snapLoading || snap?.state === 'loading';
-  const counts = useMemo(() => platformCounts(links, steamIds), [links, steamIds]);
   // Amis Xbox affichés dans leur section (compte Xbox connecté) : leur fiche n'est pas répétée plus bas.
   const { data: xboxStatus } = useXboxStatus();
   const { data: xboxSnap } = useXboxFriends();
@@ -294,6 +293,17 @@ export default function FriendsHub() {
     () => (xboxStatus && (xboxStatus.state === 'ok' || xboxStatus.state === 'expired') ? (xboxSnap?.friends ?? []) : []),
     [xboxStatus, xboxSnap],
   );
+  // Classements : amis Steam et amis Xbox réunis par fiche. Sans amis Steam, seuls « Heures au total » et
+  // « Jeux possédés » s'affichent, dès qu'un ami Xbox a des heures connues.
+  const boards = useMemo(() => {
+    const me = { name: t('Toi'), ...(settings?.steam.avatarUrl && overview?.status === 'ok' && !overview.demo ? { avatarUrl: settings.steam.avatarUrl } : {}) };
+    const xbox = { friends: xboxFriends, links };
+    if (overview?.status === 'ok') return buildLeaderboards(overview, games, me, xbox);
+    if (!xboxFriends.some((f) => f.totals && f.totals !== 'private')) return [];
+    const empty: FriendsOverview = { status: 'ok', friends: [], events: [] };
+    return buildLeaderboards(empty, games, me, xbox).filter((b) => b.id === 'total' || b.id === 'owned');
+  }, [overview, games, settings, xboxFriends, links]);
+  const counts = useMemo(() => platformCounts(links, steamIds, { xbox: xboxFriends }), [links, steamIds, xboxFriends]);
   const others = useMemo(() => {
     const ids = new Set(steamIds);
     const onXbox = new Set(xboxFriends.map((f) => personOfXbox(links, f)?.id).filter(Boolean));
@@ -373,6 +383,17 @@ export default function FriendsHub() {
     </section>
   );
 
+  const rankings = boards.length > 0 && (
+    <section aria-label={t('Classements')} className="flex flex-col gap-4">
+      <h2 className="m-0 font-display text-2xl font-extrabold">{t('Classements')}</h2>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        {boards.map((b) => (
+          <Board key={b.id} board={b} />
+        ))}
+      </div>
+    </section>
+  );
+
   const top = (
     <>
       {header}
@@ -400,6 +421,7 @@ export default function FriendsHub() {
             </Link>
           </div>
         )}
+        {!isLoading && overview && rankings}
         <XboxFriendsSection />
         {linksData && otherPlatforms}
       </div>
@@ -419,14 +441,7 @@ export default function FriendsHub() {
         <h2 className="m-0 font-display text-2xl font-extrabold">{t('Activité de tes amis')}</h2>
         <FriendActivityList overview={overview} games={games} byDay />
       </section>
-      <section aria-label={t('Classements')} className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Classements')}</h2>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          {boards.map((b) => (
-            <Board key={b.id} board={b} />
-          ))}
-        </div>
-      </section>
+      {rankings}
       <AllFriendsCard count={ordered.length}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ordered.map((f) => (

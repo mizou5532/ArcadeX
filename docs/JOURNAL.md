@@ -57,3 +57,10 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Preuve : 1 498 tests (188 fichiers) au vert deux fois de suite, typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur avec captures inspectées en Nuit, Néon, Clair, `1100 × 700` et `880 × 560`.
 
 
+
+## 2026-12-20 — Amis Xbox : fiches et classements par personne (tâche 11 du plan Xbox)
+- Une séance précédente s'était arrêtée sur la limite d'usage sans rien enregistrer : `PlatformFriendCard.tsx` et ses tests n'existaient dans aucune branche. Refait à partir de `docs/superpowers/plans/2026-12-07-connexion-xbox-riot.md` (tâche 11, partie Xbox seulement : Riot écarté le 2026-12-11).
+- `src/renderer/components/PlatformFriendCard.tsx` : carte d'un ami Xbox avec la puce « Fiche : {nom} » vers sa fiche, sinon « Créer sa fiche » (fiche au nom du gamertag avec son compte Xbox, message « Fiche de {nom} créée », 300 fiches au plus, rien de créé en double si la fiche arrive entre-temps par la synchro). `XboxFriends.tsx` l'utilise.
+- `buildLeaderboards` (`src/shared/friends-hub.ts`) : dans « Heures au total » et « Jeux possédés », les heures et jeux Xbox connus d'un ami s'ajoutent à son ami Steam de la même fiche, sinon une ligne `xbox:<xuid>` (lien vers sa fiche s'il en a une) ; « Toi » compte tes jeux du compte Xbox. Jeux privés ignorés. Sans amis Steam, ces deux classements s'affichent dès qu'un ami Xbox a des heures connues.
+- `platformCounts` compte aussi les amis Xbox sans fiche. Réglages › Compte Xbox : gamertag inconnu affiché « — ».
+- Preuve : 1 528 tests (191 fichiers) au vert, typecheck 0 erreur, build web, captures de la page Amis en Nuit et Clair (320, 375, 390, 1280 px), « Créer sa fiche » cliqué dans un vrai navigateur (aperçu web, données démo). À essayer avec un vrai compte Xbox sur le PC.
