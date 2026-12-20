@@ -303,11 +303,20 @@ export function friendsOnPlatform(links: readonly LinkedFriend[], p: FriendAccou
 }
 
 /** Nombre d'amis par plateforme (Steam : amis Steam + fiches reliées à un compte Steam hors de la liste). */
-export function platformCounts(links: readonly LinkedFriend[], steamFriendIds: readonly string[]): { platform: FriendAccountPlatform; count: number }[] {
+export function platformCounts(
+  links: readonly LinkedFriend[],
+  steamFriendIds: readonly string[],
+  extra?: { xbox: readonly XboxFriend[] },
+): { platform: FriendAccountPlatform; count: number }[] {
   const steam = new Set(steamFriendIds);
   for (const p of links) for (const a of p.accounts) if (a.platform === 'steam') steam.add(a.id);
+  // Amis du compte Xbox connecté sans fiche : comptés en plus (une fiche qui a leur gamertag l'est déjà).
+  const xboxAlone = (extra?.xbox ?? []).filter((f) => !personOfXbox(links, f)).length;
   return FRIEND_PLATFORMS.map((platform) => ({
     platform,
-    count: platform === 'steam' ? steam.size : links.filter((p) => p.accounts.some((a) => a.platform === platform)).length,
+    count:
+      platform === 'steam'
+        ? steam.size
+        : links.filter((p) => p.accounts.some((a) => a.platform === platform)).length + (platform === 'xbox' ? xboxAlone : 0),
   })).filter((c) => c.count > 0);
 }

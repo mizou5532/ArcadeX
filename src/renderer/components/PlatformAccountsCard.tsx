@@ -70,7 +70,7 @@ function XboxRow() {
             </button>
           }
         >
-          <Line>{t('Connecté en tant que {gamertag}', { gamertag: s.gamertag ?? '' })}</Line>
+          <Line>{t('Connecté en tant que {gamertag}', { gamertag: s.gamertag || '—' })}</Line>
           {s.error ? <Line error>{s.error}</Line> : s.updatedAt ? <Line>{updatedAgo(s.updatedAt)}</Line> : null}
         </Row>
       );

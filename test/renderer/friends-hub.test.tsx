@@ -268,7 +268,8 @@ describe('amis des autres plateformes', () => {
     expect(within(summary).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Steam 7',
       'Epic Games 2',
-      'Xbox 1',
+      // Fiche de Sarah + 3 amis du compte Xbox de démo sans fiche (Noa, TheoRush, InesK).
+      'Xbox 4',
       'Riot Games 2',
       'Battle.net 2',
       'Ubisoft Connect 1',
@@ -293,6 +294,32 @@ describe('amis des autres plateformes', () => {
     expect(within(summary).getAllByRole('listitem')[0]).toHaveTextContent('Steam 3');
     const form = await openAddForm();
     expect(within(form).getByLabelText('Nom')).toBeInTheDocument();
+  });
+
+  it('ranks Xbox friends with Steam friends, by card', async () => {
+    renderHub();
+    const boards = await screen.findByRole('region', { name: 'Classements' });
+    const total = within(boards).getByRole('region', { name: 'Heures au total' });
+    // Noa (Xbox seul, sans fiche) a sa ligne, sans lien vers un profil Steam ; TheoRush (jeux privés) n'en a pas.
+    expect(await within(total).findByText('Noa')).toBeInTheDocument();
+    expect(within(total).queryByRole('link', { name: 'Noa' })).toBeNull();
+    expect(within(total).queryByText('TheoRush')).toBeNull();
+    // Sarah (Steam + Xbox sur la même fiche) n'apparaît qu'une fois.
+    expect(within(total).getAllByText('Sarah')).toHaveLength(1);
+    // Les jeux lancés restent sur Steam.
+    expect(within(within(boards).getByRole('region', { name: 'Jeux lancés' })).queryByText('Noa')).toBeNull();
+  });
+
+  it('shows hours and games rankings without Steam when Xbox friends have known hours', async () => {
+    vi.spyOn(api, 'getFriendsOverview').mockResolvedValue({ status: 'unavailable', friends: [], events: [] });
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'unconfigured', friends: [], updatedAt: null });
+    renderHub();
+    const boards = await screen.findByRole('region', { name: 'Classements' });
+    expect(within(boards).getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Heures au total', 'Jeux possédés']);
+    const total = within(boards).getByRole('region', { name: 'Heures au total' });
+    expect(within(total).getByText('Toi')).toBeInTheDocument();
+    // Sarah a une fiche : son nom mène à sa fiche.
+    expect(within(total).getByRole('link', { name: 'Sarah' }).getAttribute('href')).toMatch(/^\/ami\//);
   });
 
   it('keeps cards with a Steam account out of « other platforms » while Steam friends load', async () => {

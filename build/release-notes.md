@@ -1,4 +1,4 @@
-## What’s new in 0.3.76
+## What’s new in 0.3.77
 
 ### Improved
 - **Real Canadian prices for Steam and GOG**: deals, quick search and game sheets now show the exact Canadian price from Steam and GOG instead of a US-dollar estimate, which was often 5 % to 37 % too high.
@@ -17,7 +17,7 @@
 
 ## Français
 
-## Nouveautés de la version 0.3.76
+## Nouveautés de la version 0.3.77
 
 ### Améliorations
 - **Vrais prix canadiens pour Steam et GOG** : les soldes, la recherche rapide et les fiches montrent maintenant le prix canadien exact de Steam et de GOG au lieu d’une estimation depuis le dollar américain, souvent trop haute de 5 à 37 %.

@@ -50,6 +50,12 @@ describe('Réglages : compte Xbox', () => {
     expect(await within(xboxRow()).findByRole('button', { name: 'Se connecter à Xbox' })).toBeInTheDocument();
   });
 
+  it('shows “—” when the gamertag is unknown, and the read error in plain words', async () => {
+    setup({ state: 'error', updatedAt: null, error: 'Xbox ne répond pas pour le moment.' });
+    expect(await within(xboxRow()).findByText('Connecté en tant que —')).toBeInTheDocument();
+    expect(within(xboxRow()).getByText('Xbox ne répond pas pour le moment.')).toBeInTheDocument();
+  });
+
   it('asks to sign in again when the Xbox session expired', async () => {
     setup({ state: 'expired', gamertag: 'Noa', updatedAt: null });
     expect(await within(xboxRow()).findByText('Reconnecte-toi à Xbox.')).toBeInTheDocument();

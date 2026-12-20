@@ -58,7 +58,14 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 
 
 
-## 2026-12-20 — Test réel de la Boutique et 11 correctifs (0.3.76)
+## 2026-12-20 — Amis Xbox : fiches et classements par personne (tâche 11 du plan Xbox)
+- Une séance précédente s'était arrêtée sur la limite d'usage sans rien enregistrer : `PlatformFriendCard.tsx` et ses tests n'existaient dans aucune branche. Refait à partir de `docs/superpowers/plans/2026-12-07-connexion-xbox-riot.md` (tâche 11, partie Xbox seulement : Riot écarté le 2026-12-11).
+- `src/renderer/components/PlatformFriendCard.tsx` : carte d'un ami Xbox avec la puce « Fiche : {nom} » vers sa fiche, sinon « Créer sa fiche » (fiche au nom du gamertag avec son compte Xbox, message « Fiche de {nom} créée », 300 fiches au plus, rien de créé en double si la fiche arrive entre-temps par la synchro). `XboxFriends.tsx` l'utilise.
+- `buildLeaderboards` (`src/shared/friends-hub.ts`) : dans « Heures au total » et « Jeux possédés », les heures et jeux Xbox connus d'un ami s'ajoutent à son ami Steam de la même fiche, sinon une ligne `xbox:<xuid>` (lien vers sa fiche s'il en a une) ; « Toi » compte tes jeux du compte Xbox. Jeux privés ignorés. Sans amis Steam, ces deux classements s'affichent dès qu'un ami Xbox a des heures connues.
+- `platformCounts` compte aussi les amis Xbox sans fiche. Réglages › Compte Xbox : gamertag inconnu affiché « — ».
+- Preuve : 1 528 tests (191 fichiers) au vert, typecheck 0 erreur, build web, captures de la page Amis en Nuit et Clair (320, 375, 390, 1280 px), « Créer sa fiche » cliqué dans un vrai navigateur (aperçu web, données démo). À essayer avec un vrai compte Xbox sur le PC.
+
+## 2026-12-20 — Test réel de la Boutique et 11 correctifs (0.3.77)
 - Demande du propriétaire : tester la Boutique comme un humain (navigation, recherche, cohérence) et vérifier que les soldes sont exactes et actives. Méthode : serveur Vite qui remplace les méthodes `store*` du bridge démo par le vrai `StoreService` (rien à changer dans le dépôt), parcours Playwright, comparaison avec l'API Steam (`cc=ca`) et le catalogue GOG (`countryCode=CA&currencyCode=CAD`).
 - Constats : rabais en % justes (GOG 25/25, Steam 163/176) et soldes actives ; mais ~7 % de fausses soldes Steam (packs Steam vus comme le jeu, en tête de liste), prix « ~ » trop hauts de 5 à 37 % (USD × taux au lieu du prix canadien), lien cassé du jeu mystère Epic, éditions en double, cartes qui bougent après « Afficher plus », tableau coupé en fenêtre étroite.
 - Correctifs 1 à 11 + bonus Steam −100 % ; propriétaire : « Tout (1 à 11) ». Détails dans `ETAT.md`. Nouveaux tests : `test/main/store-exact-prices.test.ts`, `test/shared/store-editions.test.ts`, cas −100 % dans `test/main/steam/api.test.ts`. Test modifié volontairement : `normalizeStoreTitle('Baldur’s Gate 3…')` donne maintenant `baldurs gate 3…` (apostrophe ignorée, pour faire correspondre « Baldur's » et « Baldurs »).
