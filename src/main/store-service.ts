@@ -7,7 +7,9 @@ import {
   bundleGames,
   cheapSharkGameId,
   compareOffers,
+  compareOffersExactFirst,
   dedupeEditions,
+  editionKey,
   hideOwned,
   isOfficialShop,
   normalizeOutlierRegulars,
@@ -37,7 +39,12 @@ import {
   ITAD_BUNDLES_RSS_URL,
   PUBLIC_USER_AGENT,
   gogCatalogUrl,
+  matchUbisoftProduct,
   parseGogCatalogMatch,
+  parseUbisoftSearch,
+  ubisoftSearchQuery,
+  ubisoftSearchUrl,
+  type UbisoftProduct,
   type GogExactPrice,
   parseCheapSharkDeals,
   parseCheapSharkGameDetail,
@@ -80,6 +87,9 @@ const TTL = {
   friends: 6 * H,
 } as const;
 const MAX_ENTRIES = 400;
+/** À augmenter quand le contenu du cache change de sens (0.3.79 : boutiques des lanceurs seulement, prix exacts). */
+const CACHE_SCHEMA = 2;
+const CACHE_SCHEMA_KEY = '__schema';
 const FRIEND_GAMES_MAX = 200;
 const CHEAPSHARK_FRIEND_MAX = 60;
 /** Recherches GOG au plus par appel (le reste garde le prix estimé jusqu'au prochain affichage). */
@@ -88,6 +98,10 @@ const GOG_FAIL_COOLDOWN_MS = 10 * 60_000;
 const GOG_DEADLINE_MS = 4000;
 const isSteamShop = (o: StoreOffer) => o.shop.toLowerCase() === 'steam';
 const isGogShop = (o: StoreOffer) => o.shop.toLowerCase() === 'gog';
+const isUbisoftShop = (o: StoreOffer) => /^(?:ubisoft|uplay)/i.test(o.shop);
+/** Recherches Ubisoft au plus par appel (une page par jeu de base, ~1 Mo chacune). */
+const UBISOFT_EXACT_MAX = 12;
+const UBISOFT_DEADLINE_MS = 4000;
 
 export interface StoreFriendsInput {
   /** AppID Steam → amis qui le possèdent. */
@@ -337,6 +351,7 @@ export class StoreService {
   private _active = false;
   /** Dernier échec du catalogue GOG : pendant 10 min, on garde les prix estimés sans rien redemander. */
   private gogFailedAt = 0;
+  private ubisoftFailedAt = 0;
 
   constructor(private readonly deps: StoreServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -356,6 +371,15 @@ export class StoreService {
       this.cache = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, CacheEntry>) : {};
     } catch {
       this.cache = {};
+    }
+    // Cache d'une ancienne version (ex. liste de boutiques avec des revendeurs, gardée 7 jours) : on le jette,
+    // sauf les correspondances permanentes AppID → jeu (l:*), qui ne changent pas.
+    if (this.cache[CACHE_SCHEMA_KEY]?.value !== CACHE_SCHEMA) {
+      const kept: Record<string, CacheEntry> = {};
+      for (const [k, v] of Object.entries(this.cache)) if (k.startsWith('l:')) kept[k] = v;
+      kept[CACHE_SCHEMA_KEY] = { at: this.now(), value: CACHE_SCHEMA };
+      this.cache = kept;
+      this.scheduleSave();
     }
     return this.cache;
   }
@@ -390,8 +414,10 @@ export class StoreService {
       const keep = new Set(
         entries
           .sort((a, b) => {
-            const pA = (a[0].startsWith('l:') && a[1].value != null) || a[0] === 'shops' || a[0] === 'cs:shops' ? 1 : 0;
-            const pB = (b[0].startsWith('l:') && b[1].value != null) || b[0] === 'shops' || b[0] === 'cs:shops' ? 1 : 0;
+            const keepFirst = (e: [string, CacheEntry]) =>
+              (e[0].startsWith('l:') && e[1].value != null) || e[0] === 'shops' || e[0] === 'cs:shops' || e[0] === CACHE_SCHEMA_KEY ? 1 : 0;
+            const pA = keepFirst(a);
+            const pB = keepFirst(b);
             return pB - pA || b[1].at - a[1].at;
           })
           .slice(0, MAX_ENTRIES)
@@ -684,6 +710,72 @@ export class StoreService {
   }
 
   /**
+   * Vrais prix canadiens de la boutique Ubisoft (page de recherche publique), par titre compact.
+   * Une recherche par jeu de base couvre toutes ses éditions ; gardée 3 h. Au plus 6 s, arrêt après 3 erreurs.
+   */
+  private async ubisoftExact(titles: string[]): Promise<Map<string, GogExactPrice | null>> {
+    const cache = await this.loadCache();
+    const out = new Map<string, GogExactPrice | null>();
+    const byQuery = new Map<string, string[]>();
+    for (const title of titles) {
+      const q = ubisoftSearchQuery(title);
+      if (!q) continue;
+      const list = byQuery.get(q);
+      if (list) list.push(title);
+      else byQuery.set(q, [title]);
+    }
+    const resolve = (q: string, products: UbisoftProduct[]) => {
+      for (const title of byQuery.get(q) ?? []) out.set(normalizeStoreTitle(title), matchUbisoftProduct(products, title));
+    };
+    const missing: string[] = [];
+    for (const q of byQuery.keys()) {
+      const hit = cache[`ux:${q}`];
+      if (hit && this.now() - hit.at < TTL.deals) resolve(q, (hit.value as UbisoftProduct[]) ?? []);
+      else missing.push(q);
+    }
+    if (missing.length === 0 || this.now() - this.ubisoftFailedAt < GOG_FAIL_COOLDOWN_MS) return out;
+    const queue = missing.slice(0, UBISOFT_EXACT_MAX);
+    const headers = { 'User-Agent': PUBLIC_USER_AGENT, Accept: 'text/html' };
+    let failures = 0;
+    let stop = false;
+    const worker = async () => {
+      for (let q = queue.shift(); q && !stop; q = queue.shift()) {
+        try {
+          const url = ubisoftSearchUrl(q);
+          // En test (deps.get fourni sans getText), jamais de vrai réseau.
+          const html = this.deps.getText
+            ? await this.deps.getText(url, headers)
+            : this.deps.get
+              ? (() => { throw new Error('offline'); })()
+              : await fetchText(url, { headers, timeoutMs: 4000 });
+          const products = parseUbisoftSearch(html);
+          failures = 0;
+          cache[`ux:${q}`] = { at: this.now(), value: products };
+          resolve(q, products);
+        } catch {
+          if (++failures >= 3) {
+            stop = true;
+            this.ubisoftFailedAt = this.now();
+          }
+        }
+      }
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker)),
+      new Promise<void>((done) => {
+        timer = setTimeout(() => {
+          stop = true;
+          done();
+        }, UBISOFT_DEADLINE_MS);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    this.scheduleSave();
+    return out;
+  }
+
+  /**
    * Remplace les offres Steam et GOG estimées (USD × taux) par les vrais prix canadiens.
    * Steam : une offre que Steam Canada ne vend pas est retirée. Les autres boutiques gardent l'estimation.
    */
@@ -691,9 +783,11 @@ export class StoreService {
     const wantSteam = opts.steam !== false;
     const steamIds = wantSteam ? items.filter((it) => it.appId && it.offers.some((o) => isSteamShop(o) && o.estimated)).map((it) => it.appId as string) : [];
     const gogTitles = items.filter((it) => it.offers.some((o) => isGogShop(o) && o.estimated)).map((it) => it.title);
-    const [steam, gog] = await Promise.all([
+    const ubiTitles = items.filter((it) => it.offers.some((o) => isUbisoftShop(o) && o.estimated)).map((it) => it.title);
+    const [steam, gog, ubi] = await Promise.all([
       steamIds.length > 0 ? this.steamExact(steamIds) : Promise.resolve(new Map<string, Price | null>()),
       gogTitles.length > 0 ? this.gogExact(gogTitles) : Promise.resolve(new Map<string, GogExactPrice | null>()),
+      ubiTitles.length > 0 ? this.ubisoftExact(ubiTitles) : Promise.resolve(new Map<string, GogExactPrice | null>()),
     ]);
     return items.map((it) => {
       const out: StoreOffer[] = [];
@@ -703,8 +797,8 @@ export class StoreService {
           if (p) out.push({ ...steamPriceToOffer(it.appId, p), shopId: o.shopId });
           continue;
         }
-        if (o.estimated && isGogShop(o)) {
-          const g = gog.get(normalizeStoreTitle(it.title));
+        if (o.estimated && (isGogShop(o) || isUbisoftShop(o))) {
+          const g = (isGogShop(o) ? gog : ubi).get(normalizeStoreTitle(it.title));
           if (g) {
             const { estimated: _e, ...rest } = o;
             out.push({ ...rest, price: g.price, regular: g.regular, cut: g.cut, currency: g.currency, url: g.url });
@@ -713,7 +807,7 @@ export class StoreService {
         }
         out.push(o);
       }
-      return normalizeOutlierRegulars(out).sort(compareOffers);
+      return normalizeOutlierRegulars(out).sort(compareOffersExactFirst);
     });
   }
 
@@ -906,6 +1000,76 @@ export class StoreService {
     }
   }
 
+  /**
+   * Fiche : complète le tableau avec toutes les boutiques des lanceurs qui vendent ce jeu, pas seulement celles
+   * de l'édition exacte trouvée par CheapShark. Une autre édition (ex. le jeu de base à côté d'une Deluxe) est
+   * gardée avec son nom (`edition`) pour que la comparaison reste honnête. Rien ici ne bloque la fiche.
+   */
+  private async allStoreOffers(title: string, offers: StoreOffer[], opts: { ubisoft?: boolean } = {}): Promise<StoreOffer[]> {
+    const base = editionKey(title);
+    if (!base) return offers;
+    const want = normalizeStoreTitle(title);
+    const extra: StoreOffer[] = [];
+    const withName = (o: StoreOffer, name: string): StoreOffer => (normalizeStoreTitle(name) === want ? o : { ...o, edition: name });
+
+    const [csVariants, steamHits, ubi, gog] = await Promise.all([
+      // 1. Les autres fiches CheapShark du même jeu (autres éditions, autres boutiques).
+      (async () => {
+        const hits = await this.cached(`s:csv:${base}`, TTL.search, async () =>
+          parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(base)}&limit=20`), null),
+        ).catch(() => []);
+        const ids = hits.filter((h) => editionKey(h.title) === base).map((h) => h.gameId).slice(0, 8);
+        const map = ids.length ? await this.cheapSharkGames(ids).catch(() => new Map<string, ParsedCheapSharkGame>()) : new Map<string, ParsedCheapSharkGame>();
+        return [...map.values()].map((g) => ({ title: g.title, appId: g.appId, offers: g.offers }));
+      })(),
+      // 2. Steam Canada (prix exact) si aucune offre Steam.
+      offers.some(isSteamShop)
+        ? Promise.resolve([] as StoreGameSummary[])
+        : this.cached(`s:steamca:${base}`, TTL.search, async () => {
+              const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(base)}&cc=${COUNTRY}&l=english`;
+              const headers = { 'User-Agent': PUBLIC_USER_AGENT };
+              return parseSteamSearch(this.deps.get ? await this.deps.get<unknown>(url, headers) : await fetchJson<unknown>(url, { headers, timeoutMs: 4000 }));
+            }).catch(() => [] as StoreGameSummary[]),
+      // 3. Ubisoft Canada et 4. GOG Canada (prix exacts) si absents.
+      // Ubisoft seulement pour ses propres jeux (éditeur Ubisoft) : une recherche Ubisoft prend ~2 s.
+      offers.some(isUbisoftShop) || !opts.ubisoft ? Promise.resolve(null) : this.ubisoftExact([title, base]).catch(() => null),
+      offers.some(isGogShop) ? Promise.resolve(null) : this.gogExact([title, base]).catch(() => null),
+    ]);
+
+    // Un seul appel pour toutes les autres éditions (prix Steam, GOG et Ubisoft exacts en parallèle).
+    const variantOffers = await this.exactOffers(csVariants).catch(() => csVariants.map((v) => v.offers));
+    csVariants.forEach((v, i) => {
+      for (const o of variantOffers[i] ?? []) extra.push(withName(o, v.title));
+    });
+    for (const h of steamHits) {
+      if (h.best && editionKey(h.title) === base) extra.push(withName(h.best, h.title));
+    }
+    for (const [map, shopId, shop] of [
+      [ubi, 13, 'Ubisoft Connect'],
+      [gog, 7, 'GOG'],
+    ] as const) {
+      if (!map) continue;
+      const hit = map.get(want) ?? map.get(base);
+      if (!hit) continue;
+      const name = map.get(want) ? title : (hit.title ?? title);
+      extra.push(withName({ shopId, shop, price: hit.price, regular: hit.regular, cut: hit.cut, currency: hit.currency, url: hit.url }, name));
+    }
+
+    // Une ligne par boutique : l'édition exacte d'abord, sinon la moins chère des autres éditions.
+    const byShop = new Map<string, StoreOffer>();
+    // Ordre de préférence : même édition, puis prix exact (pas estimé), puis le moins cher.
+    const better = (a: StoreOffer, b: StoreOffer) =>
+      (a.edition ? 1 : 0) - (b.edition ? 1 : 0) || (a.estimated ? 1 : 0) - (b.estimated ? 1 : 0) || compareOffers(a, b);
+    for (const o of [...offers, ...extra]) {
+      if (!isOfficialShop(o.shop)) continue;
+      const k = isUbisoftShop(o) ? 'ubisoft' : o.shop.toLowerCase();
+      const cur = byShop.get(k);
+      if (!cur || better(o, cur) < 0) byShop.set(k, o);
+    }
+    // Prix exacts d'abord : un prix estimé (affiché « Voir le prix ») ne passe jamais devant comme « meilleur prix ».
+    return normalizeOutlierRegulars([...byShop.values()]).sort(compareOffersExactFirst);
+  }
+
   private async cheapSharkDetail(id: string, gameId: string): Promise<StoreGameDetail> {
     const empty = (status: StoreGameDetail['status']): StoreGameDetail => ({
       status,
@@ -928,10 +1092,13 @@ export class StoreService {
         this.bundles().catch((): StoreBundles => ({ status: 'error', bundles: [] })),
       ]);
 
-      const [offers] = await this.exactOffers(
+      const [exactOffers] = await this.exactOffers(
         [{ title: parsed.title, offers: mergeExactSteamOffer(parsed.offers, parsed.appId, meta?.price) }],
         { steam: false },
       );
+      const offers = await this.allStoreOffers(parsed.title, exactOffers, {
+        ubisoft: /ubisoft/i.test(`${meta?.publisher ?? ''} ${meta?.developer ?? ''}`),
+      }).catch(() => exactOffers);
       const normTitle = normalizeStoreTitle(parsed.title);
       const matchedBundles =
         activeBundles.status === 'ok' && normTitle

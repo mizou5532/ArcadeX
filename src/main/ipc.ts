@@ -3,6 +3,7 @@ import { isLanguage, setLanguage, t } from '@shared/i18n';
 import type { AppUpdateState, ClientMetricsSample, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportInput, DiagnosticReportSummary, GameSaveInfo, SyncState, TelemetrySnapshot, FriendsOverview, FriendProfile, FriendProfileExtras, FriendsSnapshot, GameFriends, LaunchCommand, LibrarySnapshot, LinkedFriend, SmartCollection, SteammmApi, SystemPrefs, WishlistAddInput, WishlistSettings } from '@shared/types';
 import { isArtKind } from './custom-art';
 import { isMacCompatible } from '@shared/library';
+import { hasExactCadPriceSource } from '@shared/store';
 import { isStorePlatform } from '@shared/platforms';
 import { EPIC_LOGIN_URL } from './epic/constants';
 import { isAllowedExternalLink, isEpicLoginNavigation, isEpicRedirectUrl } from './navigation';
@@ -40,6 +41,9 @@ import type { ExchangeRateService } from './store-public';
 import type { StoreRemindersStore } from './store-reminders';
 import { isXboxLoginPage, redirectResult, XBOX_REDIRECT } from './xbox/auth';
 import type { XboxService } from './xbox/service';
+
+/** Démo sans clé : seulement Epic, EA, Blizzard sans vrai prix canadien (« Voir le prix »). */
+const demoNoExactPrice = (shop: string) => !hasExactCadPriceSource(shop);
 
 /** Boutique comparateur de prix et rappels des jeux gratuits. */
 export interface StoreFeatureIpc {
@@ -576,7 +580,7 @@ export function registerIpc(
           ...res,
           games: res.games.map((g) => ({
             ...g,
-            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
             ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
           })),
         };
@@ -592,7 +596,7 @@ export function registerIpc(
         const detail = demoStoreDetails(gid);
         return {
           ...detail,
-          offers: detail.offers.map((o) => (o.shopId !== 61 ? { ...o, estimated: true } : o)),
+          offers: detail.offers.map((o) => (demoNoExactPrice(o.shop) ? { ...o, estimated: true } : o)),
           ...(detail.historyLow ? { historyLow: { ...detail.historyLow, estimated: true } } : {}),
         };
       }
@@ -617,7 +621,7 @@ export function registerIpc(
           source: 'cheapshark',
           games: page.games.map((g) => ({
             ...g,
-            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
             ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
           })),
         };
@@ -631,7 +635,7 @@ export function registerIpc(
           ...res,
           games: res.games.map((g) => ({
             ...g,
-            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
             ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
           })),
         };

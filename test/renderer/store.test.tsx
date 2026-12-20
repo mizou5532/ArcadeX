@@ -39,7 +39,7 @@ afterEach(async () => {
 });
 
 describe('Boutique comparateur de prix (maquette Vitrine)', () => {
-  it('affiche les Soldes sans clé, le bandeau amis, les prix estimés (~) et la note Banque du Canada / CheapShark', async () => {
+  it('affiche les Soldes sans clé, le bandeau amis, aucun prix « ~ » et le crédit CheapShark', async () => {
     const user = userEvent.setup();
     setup('/store');
 
@@ -49,7 +49,8 @@ describe('Boutique comparateur de prix (maquette Vitrine)', () => {
     expect((await screen.findAllByText('It Takes Two')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Red Dead Redemption 2')).toBeNull();
     // Note de transparence sur les prix estimés et crédit CheapShark
-    expect(await screen.findByText(/Prix marqués « ~ » estimés en dollars canadiens/i)).toBeInTheDocument();
+    expect(await screen.findByText(/« Voir le prix » : cette boutique ne publie pas son prix canadien/i)).toBeInTheDocument();
+    expect(screen.queryByText(/~\d/)).toBeNull();
     expect(screen.getByRole('link', { name: 'CheapShark' })).toHaveAttribute('href', 'https://www.cheapshark.com/');
 
     // Filtrer sur GOG masque les jeux vendus seulement hors GOG et garde Cyberpunk 2077
@@ -142,10 +143,11 @@ describe('Fiche jeu Boutique (/store/game/:id)', () => {
     expect(screen.getAllByText('GOG').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Steam').length).toBeGreaterThan(0);
     expect(screen.getByText('Inclus dans un bundle en cours')).toBeInTheDocument();
-    expect(screen.getByText(/Les prix marqués « ~ » sont estimés en dollars canadiens/i)).toBeInTheDocument();
-    // GOG (hors Steam) a « ~ », tandis que Steam reste exact
-    expect(screen.getAllByText(/~27,99/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/31,99/)).not.toHaveTextContent('~');
+    expect(screen.getByText(/« Voir le prix » : cette boutique ne publie pas son prix canadien/i)).toBeInTheDocument();
+    // GOG et Steam : vrais prix canadiens, sans « ~ » ; Epic (pas de prix canadien public) : « Voir le prix », sans montant
+    expect(screen.getAllByText(/27,99/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/~\d/)).toBeNull();
+    expect(screen.getAllByText('Voir le prix').length).toBeGreaterThan(0);
     // Amis qui possèdent le jeu
     expect(screen.getByText('Tes amis')).toBeInTheDocument();
 

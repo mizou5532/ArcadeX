@@ -147,7 +147,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
         )}
       </div>
 
-      {low && (
+      {low && !low.estimated && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-fg/[.08] bg-surface-2/60 px-3 py-2 text-xs">
           <span className="inline-flex items-center gap-1.5 text-subtle">
             <TrendingDown size={13} className="text-recent" aria-hidden />

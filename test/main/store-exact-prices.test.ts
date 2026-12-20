@@ -252,6 +252,7 @@ describe('Sources publiques : GOG, GamerPower et Epic', () => {
       cut: 85,
       currency: 'CAD',
       url: 'https://www.gog.com/en/game/dos_ee',
+      title: 'Divinity: Original Sin - Enhanced Edition',
     });
     expect(parseGogCatalogMatch(raw, 'Divinity')).toBeNull();
     expect(parseGogCatalogMatch({ products: [{ ...raw.products[1], price: { finalMoney: { amount: '4.49', currency: 'USD' }, baseMoney: { amount: '29.99', currency: 'USD' } } }] }, 'Divinity: Original Sin - Enhanced Edition')).toBeNull();

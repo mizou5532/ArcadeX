@@ -372,14 +372,14 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     expect(bundles.bundles).toHaveLength(1);
     expect(bundles.bundles[0]).toMatchObject({ shop: 'Humble Bundle', title: 'Roguelite Winter Bundle' });
 
-    // Fiche complète : Epic en CAD estimé, Steam remplacé par le vrai prix Steam CAD (29,24 $), plus bas historique et bundle actif
+    // Fiche complète : Steam remplacé par le vrai prix Steam CAD (29,24 $) et placé avant Epic (prix estimé, affiché « Voir le prix »)
     const detail = await svc.details('cs:285827');
     expect(detail.status).toBe('ok');
     expect(detail.title).toBe('Hades II');
     expect(detail.offers).toHaveLength(2);
-    expect(detail.offers[0]).toMatchObject({ shop: 'Epic Games Store', price: 2380, estimated: true });
-    expect(detail.offers[1]).toMatchObject({ shop: 'Steam', price: 2924, currency: 'CAD' });
-    expect(detail.offers[1].estimated).toBeUndefined();
+    expect(detail.offers[0]).toMatchObject({ shop: 'Steam', price: 2924, currency: 'CAD' });
+    expect(detail.offers[0].estimated).toBeUndefined();
+    expect(detail.offers[1]).toMatchObject({ shop: 'Epic Games Store', price: 2380, estimated: true });
     expect(detail.historyLow).toEqual({ price: 2310, currency: 'CAD', estimated: true });
     expect(detail.bundles).toHaveLength(1);
     expect(detail.reviews[0]).toMatchObject({ source: 'Steam', score: 96 });

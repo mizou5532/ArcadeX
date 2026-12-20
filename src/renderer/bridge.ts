@@ -25,11 +25,15 @@ import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
 import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot, XboxStatus } from '@shared/types';
 import { version } from '../../package.json';
+import { hasExactCadPriceSource } from '@shared/store';
 import { DEFAULT_LANGUAGE, getLanguage, isLanguage, t, type Language } from '@shared/i18n';
 import { demoMessage, emitToast } from './toast';
 
 /** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
 export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
+
+/** Démo sans clé, comme l'appli : Steam, GOG et Ubisoft ont un vrai prix canadien ; Epic, EA, Blizzard non (« Voir le prix »). */
+const demoNoExactPrice = (shop: string) => !hasExactCadPriceSource(shop);
 
 /** Notes de la version de démonstration, au format de build/release-notes.md. */
 const DEMO_NOTES_FR = `### Nouveautés
@@ -787,7 +791,7 @@ export function createDemoApi(): SteammmApi {
         status: 'ok',
         games: res.games.map((g) => ({
           ...g,
-          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
           ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
         })),
       };
@@ -797,7 +801,7 @@ export function createDemoApi(): SteammmApi {
       if (state.itad?.configured) return detail;
       return {
         ...detail,
-        offers: detail.offers.map((o) => (o.shopId !== 61 ? { ...o, estimated: true } : o)),
+        offers: detail.offers.map((o) => (demoNoExactPrice(o.shop) ? { ...o, estimated: true } : o)),
         ...(detail.historyLow ? { historyLow: { ...detail.historyLow, estimated: true } } : {}),
       };
     },
@@ -811,7 +815,7 @@ export function createDemoApi(): SteammmApi {
         source: 'cheapshark',
         games: page.games.map((g) => ({
           ...g,
-          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
           ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
         })),
       };
@@ -824,7 +828,7 @@ export function createDemoApi(): SteammmApi {
         status: 'ok',
         games: res.games.map((g) => ({
           ...g,
-          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          best: g.best && demoNoExactPrice(g.best.shop) ? { ...g.best, estimated: true } : g.best,
           ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
         })),
       };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOfficialShop } from '../../src/shared/store';
+import { bestOffer, hasExactCadPriceSource, isOfficialShop } from '../../src/shared/store';
 import { DEMO_STORE_SHOPS } from '../../src/shared/demo-store';
 import { demoWishlistItems } from '../../src/shared/demo-wishlist';
 import { parseCheapSharkDeals, parseCheapSharkStores } from '../../src/main/store-public';
@@ -81,5 +81,16 @@ describe('Boutiques officielles seulement (lanceurs)', () => {
       expect(offers.every((o) => isOfficialShop(o!.shop)), it.title).toBe(true);
       if (offers.length > 1) expect(it.bestStoreOffer!.price).toBeLessThanOrEqual(Math.min(...offers.map((o) => o!.price)));
     }
+  });
+});
+
+
+describe('Prix exacts devant les estimations', () => {
+  it('la meilleure offre est le moins cher des prix exacts, une estimation ne passe jamais devant', () => {
+    const o = (shop: string, price: number, estimated?: boolean) => ({ shopId: 1, shop, price, regular: 5000, cut: 10, currency: 'CAD', url: 'https://x.test', ...(estimated ? { estimated } : {}) });
+    expect(bestOffer([o('Epic Games Store', 500, true), o('Steam', 900)])?.shop).toBe('Steam');
+    expect(bestOffer([o('Epic Games Store', 500, true)])?.shop).toBe('Epic Games Store');
+    expect(hasExactCadPriceSource('Ubisoft Connect')).toBe(true);
+    expect(hasExactCadPriceSource('Epic Games Store')).toBe(false);
   });
 });
