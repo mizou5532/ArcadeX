@@ -21,6 +21,7 @@ import {
   type StoreSearchResult,
   type StoreShop,
 } from './store';
+import { STEAM_GENRE_TAGS } from './store-rank';
 
 /**
  * Données de démonstration réalistes pour la Boutique comparateur de prix (maquette Vitrine).
@@ -342,6 +343,22 @@ function toSummary(e: DemoStoreEntry): StoreGameSummary {
     offerCount: e.offers.length,
     historyLow: e.historyLow.price,
     ...(e.friendIds?.length ? { friendIds: e.friendIds } : {}),
+    ...demoRanking(e),
+  };
+}
+
+/** Avis Steam et étiquettes de genre de la démo (tri « Meilleurs choix », rangées « Pour toi » et « Gros titres »). */
+function demoRanking(e: DemoStoreEntry): Pick<StoreGameSummary, 'reviews' | 'tagIds'> {
+  const steam = e.reviews.find((r) => r.source === 'Steam' && r.count);
+  const norm = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const tagIds = [
+    ...new Set(
+      e.tags.flatMap((tag) => Object.values(STEAM_GENRE_TAGS).filter((g) => g.names.some((n) => norm(n) === norm(tag))).map((g) => g.ids[0])),
+    ),
+  ];
+  return {
+    ...(steam?.count ? { reviews: { count: steam.count, percent: steam.score } } : {}),
+    ...(tagIds.length ? { tagIds } : {}),
   };
 }
 
