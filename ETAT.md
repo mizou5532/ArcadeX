@@ -2,7 +2,7 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: Version 0.3.75 le 2026-12-20 (Boutique 100 % sans clé : CheapShark + GamerPower + bundles publics CAD + taux Banque du Canada, plus correctif focus UpdateDialog)
+derniere_etape: Version 0.3.76 le 2026-12-20 (amis Xbox : « Créer sa fiche » et classements Steam + Xbox par fiche)
 prochaine_etape: Essayer la 0.3.75 sur Windows et Mac (ouvrir Boutique › Soldes, Gratuits, Bundles, fiche jeu et Réglages › « Actif sans clé », vérifier les prix ~ estimés vs Steam exact, rappels de jeux gratuits et la fenêtre « Nouvelle version » illustrée) ; essayer GOG (jeu acheté pas installé), Epic (nouveau lanceur), Xbox, et les scénarios Steam S2/S5/S3–S9
 mis_a_jour: 2026-12-20
 par: Antigravity (Boutique sans clé 0.3.75, 2026-12-20)
@@ -10,6 +10,7 @@ liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.73
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.74
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.75
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.76
 ---
 
 ## En cours
