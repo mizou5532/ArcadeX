@@ -32,7 +32,7 @@ import {
   StoreNoKeyBanner,
   formatCheckedAgo,
   formatReleaseDate,
-  formatStoreCents,
+  formatStoreCents, formatStoreRegular,
 } from '../components/StoreShared';
 import {
   friendPath,
@@ -102,15 +102,17 @@ export default function StoreGame() {
 
   const best = useMemo(() => (detail ? bestOffer(detail.offers) : null), [detail]);
   const currency = best?.currency ?? detail?.historyLow?.currency ?? 'CAD';
-  const lowCents = detail?.historyLow?.price ?? null;
+  // Plus bas estimé depuis l'USD (toutes boutiques confondues) : pas affiché, on ne montre que des prix exacts.
+  const lowCents = detail?.historyLow && !detail.historyLow.estimated ? detail.historyLow.price : null;
   const lowCurrency = detail?.historyLow?.currency ?? currency;
-  const lowSameCurrency = best != null && (!detail?.historyLow?.currency || best.currency === detail.historyLow.currency);
+  // Comparaisons avec le plus bas et cible suggérée : seulement sur un prix exact (jamais sur une estimation).
+  const lowSameCurrency = best != null && !best.estimated && (!detail?.historyLow?.currency || best.currency === detail.historyLow.currency);
   const atLow = lowSameCurrency && isAtHistoryLow(best.price, lowCents);
   const nearLow = lowSameCurrency && isNearHistoryLow(best.price, lowCents);
 
   // Cible rapide arrondie sous le prix actuel (ex. 30,34 $ → 25 $).
   const suggestedBelowCents = useMemo(() => {
-    if (!best || best.price <= 500) return null;
+    if (!best || best.estimated || best.price <= 500) return null;
     const dollars = Math.floor(best.price / 100);
     const step = dollars >= 40 ? 10 : 5;
     const target = Math.max(5, Math.floor((dollars - 1) / step) * step);
@@ -384,6 +386,11 @@ export default function StoreGame() {
                             <td className="py-2.5 pl-1.5 pr-1 sm:pl-2 sm:pr-3">
                               <div className="flex flex-wrap items-center gap-2">
                                 <ShopBadge shop={o.shop} />
+                                {o.edition && (
+                                  <span className="basis-full truncate text-[11px] text-subtle" title={o.edition}>
+                                    {o.edition}
+                                  </span>
+                                )}
                                 {idx === 0 && (
                                   <span className="hidden rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent min-[420px]:inline">
                                     {t('Meilleur prix')}
@@ -399,7 +406,7 @@ export default function StoreGame() {
                               )}
                             </td>
                             <td className="hidden px-2 py-2.5 text-right text-xs text-muted line-through tabular-nums sm:table-cell">
-                              {o.cut > 0 ? formatStoreCents(o.regular, o.currency, o.estimated) : ''}
+                              {formatStoreRegular(o)}
                             </td>
                             <td className="whitespace-nowrap px-1 py-2.5 text-right font-bold text-text tabular-nums sm:px-2">
                               {formatStoreCents(o.price, o.currency, o.estimated)}
@@ -438,7 +445,7 @@ export default function StoreGame() {
                 </div>
                 {(detail.offers.some((o) => o.estimated) || detail.historyLow?.estimated) && (
                   <p className="m-0 text-[11px] text-subtle">
-                    {t('Les prix marqués « ~ » sont estimés en dollars canadiens (taux Banque du Canada).')}
+                    {t('« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.')}
                   </p>
                 )}
               </section>

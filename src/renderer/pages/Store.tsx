@@ -40,6 +40,7 @@ import {
   formatShortDateTime,
   formatShortDay,
   formatStoreCents,
+  formatStoreRegular,
   formatTimeLeft,
 } from '../components/StoreShared';
 import { WishlistContent } from '../components/WishlistContent';
@@ -338,7 +339,7 @@ function DealsTab({
                         </span>
                         {g.best.cut > 0 && (
                           <span className="text-xs text-muted line-through">
-                            {formatStoreCents(g.best.regular, g.best.currency, g.best.estimated)}
+                            {formatStoreRegular(g.best)}
                           </span>
                         )}
                       </div>
@@ -519,7 +520,7 @@ function DealsTab({
                         </span>
                         {best.cut > 0 && (
                           <span className="text-xs text-muted line-through">
-                            {formatStoreCents(best.regular, best.currency, best.estimated)}
+                            {formatStoreRegular(best)}
                           </span>
                         )}
                       </div>
@@ -561,7 +562,7 @@ function DealsTab({
 
       {(hasEstimated || showCheapSharkCredit) && (
         <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-subtle">
-          {hasEstimated && <span>{t('Prix marqués « ~ » estimés en dollars canadiens (taux Banque du Canada).')}</span>}
+          {hasEstimated && <span>{t('« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.')}</span>}
           {hasEstimated && showCheapSharkCredit && <span aria-hidden>·</span>}
           {showCheapSharkCredit && (
             <span>
@@ -1110,7 +1111,7 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
                           <strong>{wishHits[0].title}</strong> {t('est dans ta liste de souhaits.')}
                           {(() => {
                             const solo = bestWishlistStorePrice(wishHits[0]);
-                            return solo
+                            return solo && !solo.price.estimated
                               ? ` ${t('Seul, il coûte {price} au mieux.', { price: formatStoreCents(solo.price.final, solo.price.currency, solo.price.estimated) })}`
                               : '';
                           })()}

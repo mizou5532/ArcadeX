@@ -329,7 +329,7 @@ function PaletteRow({
     const priceLabel = offer
       ? offer.price === 0
         ? t('Gratuit')
-        : offerCount > 1
+        : offerCount > 1 && !offer.estimated
           ? t('dès {price}', { price: formatStoreCents(offer.price, offer.currency, offer.estimated) })
           : formatStoreCents(offer.price, offer.currency, offer.estimated)
       : '—';

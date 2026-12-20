@@ -24,6 +24,8 @@ export interface StoreOffer {
   storeLow?: number | null;
   /** Vrai si le prix en CAD est estimé depuis un prix en USD (taux Banque du Canada). */
   estimated?: boolean;
+  /** Nom du produit dans cette boutique quand ce n'est pas la même édition (ex. « Need for Speed Heat » à côté d'une Deluxe). */
+  edition?: string;
 }
 
 /** Un jeu dans une liste (recherche, soldes). */
@@ -223,6 +225,40 @@ export function normalizeStoreTitle(title: string): string {
     .trim();
 }
 
+/** Titre compact pour comparer deux boutiques : « Assassin's Creed® Valhalla » → « assassinscreedvalhalla ». */
+export function compactStoreTitle(title: string): string {
+  return normalizeStoreTitle(title).replace(/\s+/g, '');
+}
+
+/** Comme CheapShark : les lettres hors ASCII (ö, é…) sont retirées, pas remplacées (« Ragnarök » → « ragnark »). */
+function droppedAccentsTitle(title: string): string {
+  return compactStoreTitle(title.replace(/['’`]/g, '').replace(/[^\x00-\x7f]/g, ''));
+}
+
+/**
+ * Même jeu dans deux boutiques ? Titres identiques une fois compactés, ou identiques quand on retire les lettres
+ * accentuées comme le fait CheapShark. Jamais d'à-peu-près : « Division » et « Division 2 » restent différents.
+ */
+export function sameStoreTitle(a: string, b: string): boolean {
+  const x = compactStoreTitle(a);
+  const y = compactStoreTitle(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const dx = droppedAccentsTitle(a);
+  const dy = droppedAccentsTitle(b);
+  return dx.length > 0 && (dx === y || dy === x || dx === dy);
+}
+
+/** Boutiques dont l'appli lit un vrai prix canadien (Steam, GOG, Ubisoft). Les autres : « Voir le prix ». */
+export function hasExactCadPriceSource(shop: string): boolean {
+  return /^(?:steam|gog|ubisoft|uplay)/i.test(shop);
+}
+
+/** Meilleure offre en mettant les prix exacts devant les prix estimés (affichés « Voir le prix »). */
+export function compareOffersExactFirst(a: StoreOffer, b: StoreOffer): number {
+  return (a.estimated ? 1 : 0) - (b.estimated ? 1 : 0) || compareOffers(a, b);
+}
+
 /**
  * Boutiques gardées dans le comparateur de prix : seulement les boutiques des lanceurs eux-mêmes
  * (choix du propriétaire du 20 déc. 2026 : aucun site qui revend des clés).
@@ -246,7 +282,7 @@ export function isOfficialShop(shop: string): boolean {
 /** Meilleure offre : la moins chère, puis le plus gros rabais, puis le nom de la boutique. */
 export function bestOffer(offers: readonly StoreOffer[]): StoreOffer | null {
   if (offers.length === 0) return null;
-  return [...offers].sort(compareOffers)[0];
+  return [...offers].sort(compareOffersExactFirst)[0];
 }
 
 export function compareOffers(a: StoreOffer, b: StoreOffer): number {

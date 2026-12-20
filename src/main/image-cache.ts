@@ -25,6 +25,8 @@ const ALLOWED_EXACT_HOSTS = new Set([
   'images.greenmangaming.com',
   'sttc.gamersgate.com',
   'hb.imgix.net',
+  // Boutique Ubisoft (jaquettes de ses jeux, renvoyées par CheapShark et sa page de recherche).
+  'store.ubisoft.com',
 ]);
 
 export function isAllowedImageUrl(url: string): boolean {

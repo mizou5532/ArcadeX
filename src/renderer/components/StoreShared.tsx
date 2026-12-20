@@ -5,17 +5,25 @@ import { timeLeft } from '@shared/store';
 import { dateFormat, t } from '@shared/i18n';
 import { ArtImage, titleGradient } from './ArtImage';
 
-/** Formate un montant en centimes avec la devise donnée (« ~14,20 $ » si estimé), ou « — » si inconnu. */
+/**
+ * Formate un montant en centimes avec la devise donnée, ou « — » si inconnu.
+ * Prix estimé (pas de prix canadien publié par la boutique) : « Voir le prix », jamais un montant approximatif.
+ */
 export function formatStoreCents(cents: number | null | undefined, currency = 'CAD', estimated = false): string {
   if (cents == null || !Number.isFinite(cents)) return '—';
+  if (estimated && cents > 0) return t('Voir le prix');
   return formatPrice({
     currency,
     initial: cents,
     final: cents,
     discount: 0,
     ...(cents === 0 ? { free: true } : {}),
-    ...(estimated && cents > 0 ? { estimated: true } : {}),
   });
+}
+
+/** Prix normal barré : rien si le prix est estimé (on n'affiche pas de montant approximatif). */
+export function formatStoreRegular(o: { regular: number; currency: string; cut: number; estimated?: boolean }): string {
+  return o.cut > 0 && !o.estimated ? formatStoreCents(o.regular, o.currency) : '';
 }
 
 /** Formate le temps restant avant la fin d'une offre (« 4 j 8 h », « 10 h », « 25 min »). */

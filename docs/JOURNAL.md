@@ -76,3 +76,9 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - `isOfficialShop` + filtres côté CheapShark (ID), ITAD (`parseDeal`, `shops()`), fiches, liste de souhaits et démo ; soldes CheapShark demandées avec `storeID=` des boutiques officielles (vérifié en vrai : 52 et 57 soldes par page, Steam 30/30 identiques à Steam Canada).
 - Tests modifiés exprès (revendeurs remplacés par Epic dans les données de test, « Prix dans 3 boutiques » au lieu de 4). Nouveau : `test/shared/store-official.test.ts`.
 - Limite : Epic, Ubisoft et EA restent des prix « ~ » estimés (pas de source CAD publique) ; le plus bas historique peut venir d'un revendeur.
+
+## 2026-12-20 — Vrais prix Ubisoft, toutes les boutiques sur la fiche (0.3.79)
+- Retour du propriétaire (captures) : prix « ~ » faux (Ubisoft CA$13.00 affiché ~14,43 $), une seule boutique par fiche, revendeurs encore dans le filtre, images manquantes.
+- Causes : USD × taux pour Epic/Ubisoft ; la fiche ne lisait que l'édition CheapShark exacte ; liste de boutiques gardée 7 jours dans le cache disque ; vignettes Ubisoft refusées (`&amp;`, hôte non autorisé).
+- Mode auto : clé Algolia d'Ubisoft refusée → page de recherche HTML publique ; recherche Epic essayée une fois avec accord → 403 Cloudflare.
+- Essai réel : 52 soldes (Steam 31, Ubisoft 6, GOG 3 exacts ; Epic 12 « Voir le prix »), 0 sans image ; fiches 0,4 à 3,2 s.

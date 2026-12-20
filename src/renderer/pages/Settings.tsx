@@ -1081,7 +1081,7 @@ export default function Settings() {
               <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
             </h2>
             <p className="m-0 text-xs text-subtle">
-              {t('La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques officielles, plus bas historique, jeux gratuits et bundles). Les prix marqués « ~ » sont estimés en dollars canadiens grâce au taux de la Banque du Canada.')}
+              {t('La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques des lanceurs, plus bas historique, jeux gratuits et bundles). Steam, GOG et Ubisoft montrent leur vrai prix canadien ; pour les autres, « Voir le prix » ouvre la boutique.')}
             </p>
           </div>
           {settings?.itad?.configured ? (

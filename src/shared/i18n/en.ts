@@ -2197,7 +2197,7 @@ export const en = {
   "{n} correction": "{n} fix",
   "{n} corrections": "{n} fixes",
   // Boutique sans clé (CheapShark, GamerPower, bundles publics, taux Banque du Canada)
-  "La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques officielles, plus bas historique, jeux gratuits et bundles). Les prix marqués « ~ » sont estimés en dollars canadiens grâce au taux de la Banque du Canada.": "The Store already works without any API key (deals across official stores, historical lows, free games and bundles). Prices marked “~” are estimated in Canadian dollars using the Bank of Canada rate.",
+  "La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques des lanceurs, plus bas historique, jeux gratuits et bundles). Steam, GOG et Ubisoft montrent leur vrai prix canadien ; pour les autres, « Voir le prix » ouvre la boutique.": "The Store already works without any key (deals from the launchers' own stores, historical lows, free games and bundles). Steam, GOG and Ubisoft show their real Canadian price; for the others, “See price” opens the store.",
   "Clé IsThereAnyDeal active": "IsThereAnyDeal key active",
   "Actif sans clé": "Active without a key",
   "Bonus facultatif (IsThereAnyDeal) :": "Optional bonus (IsThereAnyDeal):",
@@ -2209,4 +2209,6 @@ export const en = {
   "Prix multi-boutiques fournis par": "Multi-store prices provided by",
   "Jeux gratuits PC complétés par": "PC free games supplemented by",
   "Prix au choix": "Build your own",
+  "Voir le prix": "See price",
+  "« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.": "“See price”: this store doesn't publish its Canadian price; open it to see it.",
 } satisfies Record<string, string>;

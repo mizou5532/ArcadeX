@@ -2,6 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import {
   compareOffers,
   normalizeStoreTitle,
+  sameStoreTitle,
   type StoreBundle,
   type StoreBundleTier,
   type StoreFreeGame,
@@ -195,7 +196,9 @@ const steamHeader = (appId: string) => `https://cdn.cloudflare.steamstatic.com/s
 
 export function pickCheapSharkImage(steamAppId: string | null | undefined, thumb: string | null | undefined): string | undefined {
   const cleanApp = typeof steamAppId === 'string' && /^\d+$/.test(steamAppId) ? steamAppId : undefined;
-  const cleanThumb = typeof thumb === 'string' && isAllowedImageUrl(thumb) ? thumb : undefined;
+  // CheapShark renvoie parfois l'URL avec « &amp; » (vignettes Ubisoft) : on la décode avant de la vérifier.
+  const decoded = typeof thumb === 'string' ? thumb.replace(/&amp;/g, '&') : undefined;
+  const cleanThumb = decoded && isAllowedImageUrl(decoded) ? decoded : undefined;
   // Les jeux Steam récents utilisent des URLs hachées (`/store_item_assets/...`) qui ne répondent pas sur l'ancien header fixe.
   if (cleanThumb && cleanThumb.includes('/store_item_assets/')) return cleanThumb;
   if (cleanApp) return steamHeader(cleanApp);
@@ -440,6 +443,8 @@ export interface GogExactPrice {
   cut: number;
   currency: 'CAD';
   url: string;
+  /** Nom du produit dans la boutique (sert d'étiquette quand l'édition diffère). */
+  title?: string;
 }
 
 interface RawGogProduct {
@@ -467,7 +472,80 @@ export function parseGogCatalogMatch(raw: unknown, title: string): GogExactPrice
     const url = typeof p.storeLink === 'string' && isAllowedExternalLink(p.storeLink) ? p.storeLink : null;
     if (!url) continue;
     const cut = reg > 0 ? Math.max(0, Math.min(100, Math.round((1 - price / reg) * 100))) : 0;
-    return { price, regular: reg, cut, currency: 'CAD', url };
+    return { price, regular: reg, cut, currency: 'CAD', url, title: p.title };
+  }
+  return null;
+}
+
+// ---- 2 ter. Boutique Ubisoft (vrais prix CAD) ---------------------------------------------------
+// La page de recherche publique de store.ubisoft.com/ca affiche les prix en dollars canadiens dans le HTML
+// (une carte par édition : titre, édition, prix soldé, prix normal, lien). Aucune clé, aucun compte.
+
+export interface UbisoftProduct {
+  title: string;
+  edition: string;
+  price: number;
+  regular: number;
+  url: string;
+}
+
+/** Recherche sur le jeu « de base » (sans l'édition) : une seule page couvre toutes ses éditions. */
+export function ubisoftSearchQuery(title: string): string {
+  let t = normalizeStoreTitle(title);
+  for (let i = 0; i < 2; i++) t = t.replace(/\s+(?:\S+\s+)?(?:edition|pack|bundle)$/, '').trim();
+  return t.split(' ').slice(0, 6).join(' ');
+}
+
+export function ubisoftSearchUrl(title: string): string {
+  return `https://store.ubisoft.com/ca/search?q=${encodeURIComponent(ubisoftSearchQuery(title))}&lang=en_CA`;
+}
+
+const decodeEntities = (s: string): string =>
+  s
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&([a-z]+);/gi, (m, n: string) => {
+      const map: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', rsquo: '’', lsquo: '‘', ouml: 'ö', eacute: 'é', egrave: 'è', uuml: 'ü', auml: 'ä', reg: '®', trade: '™' };
+      return map[n.toLowerCase()] ?? m;
+    });
+
+const ubiCents = (raw: string | undefined): number | null => {
+  const m = raw?.replace(/\s+/g, ' ').match(/C\$\s*([0-9][0-9,]*(?:\.[0-9]{2})?)/);
+  if (!m) return null;
+  return parseDollarCents(m[1].replace(/,/g, ''));
+};
+
+/** Lit les cartes produit d'une page de recherche Ubisoft Canada (prix exacts en CAD). */
+export function parseUbisoftSearch(html: string): UbisoftProduct[] {
+  const out: UbisoftProduct[] = [];
+  const seen = new Set<string>();
+  for (const part of html.split('class="product-tile card').slice(1)) {
+    const chunk = part.slice(0, 20000);
+    const title = chunk.match(/class="prod-title"[^>]*>\s*([^<]+?)\s*</)?.[1];
+    const edition = chunk.match(/class="(?:card-subtitle|prod-edition)[^"]*"[^>]*>\s*([^<]*?)\s*</)?.[1] ?? '';
+    const price = ubiCents(chunk.match(/class="price-sales[^"]*"[^>]*>([^<]+)</)?.[1]);
+    const regularRaw = ubiCents(chunk.match(/class="price-item"[^>]*>([^<]+)</)?.[1]);
+    const href = chunk.match(/href="(\/ca\/[^"]+\.html[^"]*)"/)?.[1];
+    if (!title || price == null || !href) continue;
+    const url = `https://store.ubisoft.com${decodeEntities(href)}`;
+    if (!isAllowedExternalLink(url)) continue;
+    const t = decodeEntities(title).trim();
+    const e = decodeEntities(edition).trim();
+    const key = `${t}|${e}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ title: t, edition: e, price, regular: Math.max(regularRaw ?? price, price), url });
+  }
+  return out;
+}
+
+/** Trouve l'édition qui porte le même nom (« Valhalla » + « Standard Edition » = « Valhalla »). */
+export function matchUbisoftProduct(products: readonly UbisoftProduct[], title: string): GogExactPrice | null {
+  for (const p of products) {
+    const names = [`${p.title} ${p.edition}`];
+    if (!p.edition || /^standard(?: edition)?$/i.test(p.edition)) names.push(p.title);
+    if (!names.some((n) => sameStoreTitle(n, title))) continue;
+    const cut = p.regular > 0 ? Math.max(0, Math.min(100, Math.round((1 - p.price / p.regular) * 100))) : 0;
+    return { price: p.price, regular: p.regular, cut, currency: 'CAD', url: p.url, title: p.edition && !/^standard(?: edition)?$/i.test(p.edition) ? `${p.title} ${p.edition}` : p.title };
   }
   return null;
 }
