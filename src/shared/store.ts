@@ -44,6 +44,16 @@ export interface StoreGameSummary {
   historyLowEstimated?: boolean;
   /** Amis Steam qui possèdent déjà ce jeu (si connus). */
   friendIds?: string[];
+  /** Avis Steam (nombre et % positifs), quand connus. */
+  reviews?: { count: number; percent: number } | null;
+  /** Note de la presse (Metacritic), quand connue. */
+  metacritic?: number;
+  /** Étiquettes Steam (genres), pour la rangée « Pour toi ». */
+  tagIds?: number[];
+  /** Type Steam (0 = jeu ; autre = démo, extension, musique…). */
+  steamType?: number;
+  /** Jeu pour adultes (classement Steam). */
+  adult?: boolean;
 }
 
 /** Pourquoi une liste est vide ou partielle. */

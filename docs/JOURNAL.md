@@ -82,3 +82,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Causes : USD × taux pour Epic/Ubisoft ; la fiche ne lisait que l'édition CheapShark exacte ; liste de boutiques gardée 7 jours dans le cache disque ; vignettes Ubisoft refusées (`&amp;`, hôte non autorisé).
 - Mode auto : clé Algolia d'Ubisoft refusée → page de recherche HTML publique ; recherche Epic essayée une fois avec accord → 403 Cloudflare.
 - Essai réel : 52 soldes (Steam 31, Ubisoft 6, GOG 3 exacts ; Epic 12 « Voir le prix »), 0 sans image ; fiches 0,4 à 3,2 s.
+
+## 2026-12-20 23:55 — Version 0.3.80 (tri des Soldes choisi au questionnaire)
+- Questionnaire rempli : tri « connus et bien notés d'abord », cacher < 500 avis / extensions / jeux pour adultes, 4 rangées du haut, « Ne plus me montrer », serveur maison toutes les 3 h vers Cloudflare.
+- Avis Steam via `IStoreBrowseService/GetItems` (public, lots de 50) ; The Serena Villa Files (exemple du propriétaire) caché comme jeu pour adultes (contenu sexuel en 1re étiquette).
+- Test réel : 143 soldes sur 180 gardées, en tête Left 4 Dead 2, Portal 2, The Witcher 3 ; 1re ouverture à froid ~14 s, ensuite ~10 ms (cache « périmé mais tout de suite » + préparation au démarrage).

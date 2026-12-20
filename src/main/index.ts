@@ -806,6 +806,11 @@ else app.whenReady().then(async () => {
     }
   };
   const reminderBoot = setTimeout(() => void checkFreeReminders(), 30_000);
+  // Boutique prête d'avance : la 1re page des Soldes se prépare 45 s après le démarrage (cache disque ensuite).
+  const storeWarm = setTimeout(() => {
+    if (systemPrefs.get().showStore !== false) void storeService.warmDeals();
+  }, 45_000);
+  storeWarm.unref?.();
   reminderBoot.unref?.();
   const reminderInterval = setInterval(() => void checkFreeReminders(), 15 * 60_000);
   reminderInterval.unref?.();

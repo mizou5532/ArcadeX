@@ -12,6 +12,7 @@ import {
 } from '@shared/store';
 import { fetchJson } from './http';
 import { isAllowedImageUrl } from './image-cache';
+import { isAdultGame } from '@shared/store-rank';
 import { isAllowedExternalLink } from './navigation';
 import { writeFileAtomic } from './storage';
 
@@ -236,6 +237,9 @@ export interface RawCheapSharkDeal {
   savings?: string;
   steamAppID?: string | null;
   thumb?: string;
+  steamRatingCount?: string;
+  steamRatingPercent?: string;
+  metacriticScore?: string;
 }
 
 export function parseCheapSharkDeals(
@@ -284,6 +288,9 @@ export function parseCheapSharkDeals(
 
     const appId = typeof d.steamAppID === 'string' && /^\d+$/.test(d.steamAppID) ? d.steamAppID : undefined;
     const image = pickCheapSharkImage(appId, d.thumb);
+    const ratingCount = Number.parseInt(String(d.steamRatingCount ?? ''), 10);
+    const ratingPct = Number.parseInt(String(d.steamRatingPercent ?? ''), 10);
+    const metacritic = Number.parseInt(String(d.metacriticScore ?? ''), 10);
     const summary: StoreGameSummary = {
       id: `cs:${d.gameID}`,
       title: d.title.trim(),
@@ -291,6 +298,9 @@ export function parseCheapSharkDeals(
       offerCount: 1,
       ...(appId ? { appId } : {}),
       ...(image ? { image } : {}),
+      // 0 avis chez CheapShark = inconnu (jeu hors Steam), pas « 0 avis ».
+      ...(appId && ratingCount > 0 && ratingPct >= 0 ? { reviews: { count: ratingCount, percent: ratingPct } } : {}),
+      ...(metacritic > 0 && metacritic <= 100 ? { metacritic } : {}),
     };
     byGame.set(d.gameID, summary);
   }
@@ -764,5 +774,54 @@ export function parseItadBundlesRss(xml: string, nowMs: number): StoreBundle[] {
     });
   }
 
+  return out;
+}
+
+// ---- Steam : avis, type, étiquettes et classement d'âge (IStoreBrowseService/GetItems, public, sans clé) ----
+
+export interface SteamItemInfo {
+  /** 0 = jeu ; 1 = démo ; 4 = contenu téléchargeable ; 6 = musique… */
+  type?: number;
+  reviews?: { count: number; percent: number };
+  tagIds: number[];
+  adult: boolean;
+}
+
+export function steamItemsUrl(appIds: readonly string[]): string {
+  const input = {
+    ids: appIds.map((a) => ({ appid: Number(a) })),
+    context: { country_code: 'CA', language: 'english' },
+    data_request: { include_tag_count: 12, include_reviews: true },
+  };
+  return `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`;
+}
+
+interface RawSteamItem {
+  appid?: number;
+  success?: number;
+  type?: number;
+  content_descriptorids?: number[];
+  tagids?: number[];
+  reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
+}
+
+export function parseSteamItems(raw: unknown): Map<string, SteamItemInfo> {
+  const out = new Map<string, SteamItemInfo>();
+  const items = (raw as { response?: { store_items?: RawSteamItem[] } })?.response?.store_items;
+  if (!Array.isArray(items)) return out;
+  for (const it of items) {
+    if (typeof it?.appid !== 'number' || it.success !== 1) continue;
+    const tagIds = Array.isArray(it.tagids) ? it.tagids.filter((n) => Number.isInteger(n)) : [];
+    const r = it.reviews?.summary_filtered;
+    const info: SteamItemInfo = {
+      tagIds,
+      adult: isAdultGame(it.content_descriptorids, tagIds),
+      ...(typeof it.type === 'number' ? { type: it.type } : {}),
+      ...(r && typeof r.review_count === 'number' && typeof r.percent_positive === 'number'
+        ? { reviews: { count: r.review_count, percent: r.percent_positive } }
+        : {}),
+    };
+    out.set(String(it.appid), info);
+  }
   return out;
 }

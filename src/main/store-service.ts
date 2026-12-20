@@ -55,7 +55,11 @@ import {
   type ParsedCheapSharkGame,
   type RawCheapSharkDeal,
   type RawCheapSharkGameEntry,
+  parseSteamItems,
+  steamItemsUrl,
+  type SteamItemInfo,
 } from './store-public';
+import { dealScore, hiddenReason } from '@shared/store-rank';
 
 /**
  * Boutique (maquette « Vitrine », 2026-12-20).
@@ -69,7 +73,7 @@ import {
  * Si une clé IsThereAnyDeal est configurée dans les Réglages, l'API v2 IsThereAnyDeal prend le
  * relais avec des prix canadiens exacts sur toutes les boutiques.
  *
- * Rien n'est chargé tant que la boutique n'est pas ouverte. Chaque réponse est gardée (mémoire et
+ * Rien n'est chargé tant que la boutique n'a jamais été ouverte (ensuite, la 1re page des Soldes se prépare peu après le démarrage). Chaque réponse est gardée (mémoire et
  * disque `cache/store.json`) : prix 12 h, fiches 7 jours, correspondances AppID → jeu pour toujours.
  */
 
@@ -85,10 +89,20 @@ const TTL = {
   info: 7 * 24 * H,
   shops: 7 * 24 * H,
   friends: 6 * H,
+  steamItems: 3 * 24 * H,
 } as const;
+/** Soldes mises en commun pour trier une page de l'appli (3 pages CheapShark de 60). */
+const DEALS_POOL = 180;
+/** Une page de Soldes déjà préparée s'affiche tout de suite jusqu'à 48 h, puis se met à jour en arrière-plan. */
+const DEALS_MAX_STALE = 48 * H;
+/** Recherches Steam par titre au plus par page (jeux vendus hors Steam). */
+const STEAM_TITLE_LOOKUP_MAX = 30;
+const STEAM_TITLE_DEADLINE_MS = 4000;
+const STEAM_ITEMS_KEY = 'l:steam-items';
+const STEAM_TITLES_KEY = 'l:steam-titles';
 const MAX_ENTRIES = 400;
-/** À augmenter quand le contenu du cache change de sens (0.3.79 : boutiques des lanceurs seulement, prix exacts). */
-const CACHE_SCHEMA = 2;
+/** À augmenter quand le contenu du cache change de sens (0.3.79 : lanceurs seulement ; 0.3.80 : tri et ménage des Soldes). */
+const CACHE_SCHEMA = 3;
 const CACHE_SCHEMA_KEY = '__schema';
 const FRIEND_GAMES_MAX = 200;
 const CHEAPSHARK_FRIEND_MAX = 60;
@@ -456,6 +470,21 @@ export class StoreService {
     };
     p.then(cleanup, cleanup);
     return p;
+  }
+
+  /**
+   * Comme `cached`, mais une valeur périmée (jusqu'à `maxStale`) est rendue tout de suite pendant que la
+   * nouvelle se prépare en arrière-plan : la Boutique s'ouvre sans attendre.
+   */
+  private async swr<T>(key: string, ttl: number, maxStale: number, load: () => Promise<T>): Promise<T> {
+    const cache = await this.loadCache();
+    const hit = cache[key];
+    const age = hit ? this.now() - hit.at : Infinity;
+    if (hit && age >= ttl && age < maxStale) {
+      void this.cached(key, ttl, load).catch(() => undefined);
+      return hit.value as T;
+    }
+    return this.cached(key, ttl, load);
   }
 
   private headers(key: string): Record<string, string> {
@@ -1203,61 +1232,41 @@ export class StoreService {
 
   async deals(query: StoreDealsQuery = {}): Promise<StoreDealsPage> {
     this._active = true;
+    return this.dealsPage(query);
+  }
+
+  /** Prépare la 1re page des Soldes en arrière-plan (peu après le démarrage) : la Boutique s'ouvre ensuite tout de suite. */
+  async warmDeals(): Promise<void> {
+    // Seulement pour qui a déjà ouvert la Boutique (une page de Soldes déjà en cache) : sinon rien n'est chargé.
+    const cache = await this.loadCache();
+    if (!Object.keys(cache).some((k) => k.startsWith('dv:') || k.startsWith('d:'))) return;
+    await this.dealsPage({}).catch(() => undefined);
+  }
+
+  private async dealsPage(query: StoreDealsQuery): Promise<StoreDealsPage> {
     const [key, owned, friends] = await Promise.all([this.key(), this.ownedSet(), this.friendLookup()]);
     const minCut = Math.max(0, Math.min(99, Math.round(query.minCut ?? 0)));
     const offset = Math.max(0, Math.floor(query.offset ?? 0));
     const shops = [...new Set((query.shops ?? []).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
 
     if (!key) {
-      const pageNum = Math.floor(offset / 60);
-      // sortBy=Deal Rating remonte les vrais bons rabais (évite les promos 0 $ déjà dans l'onglet Gratuits).
+      const pageNum = Math.floor(offset / DEALS_POOL);
       try {
-        const [{ names, list }, fx] = await Promise.all([this.cheapSharkShops(), this.fxRate()]);
+        const { list } = await this.cheapSharkShops();
         // Sans filtre, on demande seulement les boutiques des lanceurs : sinon les revendeurs (retirés ensuite)
-        // rempliraient la page de 60 et il ne resterait qu'une poignée de soldes.
+        // rempliraient les pages et il ne resterait qu'une poignée de soldes.
         const storeIds = shops.length ? shops : list.map((sh) => sh.id).sort((a, b) => a - b);
-        const url = `${CHEAPSHARK_API}/deals?onSale=1&lowerPrice=0.01&pageSize=60&pageNumber=${pageNum}&sortBy=Deal%20Rating${storeIds.length ? `&storeID=${storeIds.join(',')}` : ''}`;
-        const page = await this.cached(`d:cs:${storeIds.join(',')}:${pageNum}`, TTL.deals, async () => {
-          const raw = await this.publicGet<RawCheapSharkDeal[]>(url);
-          const rawCount = Array.isArray(raw) ? raw.length : 0;
-          const games = parseCheapSharkDeals(raw, names, fx);
-          return { games, hasMore: rawCount >= 60 };
-        });
-        // Vrais prix Steam et GOG au Canada : retire les fausses soldes (ex. un pack Steam confondu avec le jeu).
-        const notOwned = hideOwned(page.games, owned);
-        const exact = await this.exactOffers(notOwned.map((g) => ({ title: g.title, ...(g.appId ? { appId: g.appId } : {}), offers: g.best ? [g.best] : [] })));
-        const checked = notOwned
-          .map((g, i) => ({ ...g, best: exact[i][0] ?? null }))
-          .filter((g) => g.best && g.best.cut > 0 && g.best.price > 0);
-        const visible = dedupeEditions(checked).filter((g) => (g.best?.cut ?? 0) >= minCut);
-        // Un seul lot de 25 jeux pour enrichir les badges « Plus bas historique » sans ralentir.
-        const enrichIds = visible
-          .slice(0, 25)
-          .map((g) => cheapSharkGameId(g.id))
-          .filter((x): x is string => x !== null);
-        const batchInfo = enrichIds.length > 0 ? await this.cheapSharkGames(enrichIds).catch(() => new Map<string, ParsedCheapSharkGame>()) : new Map<string, ParsedCheapSharkGame>();
-        const enriched = visible.map((g) => {
-          const cid = cheapSharkGameId(g.id);
-          const info = cid ? batchInfo.get(cid) : undefined;
-          if (!info) return g;
-          const sameCurrency = !g.best || !info.historyLow || g.best.currency === info.historyLow.currency;
-          // Prix normal aberrant (vieux prix de lancement d'une seule boutique) : rabais recalculé sur le prix normal courant.
-          const best = g.best ? normalizeOutlierRegulars([g.best, ...info.offers.filter((o) => o.shopId !== g.best?.shopId)])[0] : g.best;
-          return {
-            ...g,
-            best,
-            offerCount: Math.max(g.offerCount ?? 1, info.offers.length),
-            ...(info.historyLow && sameCurrency
-              ? {
-                  historyLow: info.historyLow.price,
-                  ...(info.historyLow.estimated ? { historyLowEstimated: true } : {}),
-                }
-              : {}),
-          };
-        });
-        const nextOffset = page.hasMore ? (pageNum + 1) * 60 : null;
-        // Le rabais peut baisser après la correction du prix normal : on refiltre.
-        const kept = enriched.filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+        // Ouverture rapide : la page déjà préparée s'affiche tout de suite, même vieille de quelques jours,
+        // et se met à jour en arrière-plan (la suivante sera fraîche).
+        const dvKey = `dv:${storeIds.join(',')}:${pageNum}`;
+        const page = await this.swr(dvKey, TTL.deals, DEALS_MAX_STALE, () => this.buildCheapSharkDeals(storeIds, pageNum));
+        // Page incomplète (une page CheapShark n'a pas répondu) : gardée 10 min seulement.
+        if (page.partial) {
+          const entry = (await this.loadCache())[dvKey];
+          if (entry) entry.at = Math.min(entry.at, this.now() - TTL.deals + 10 * 60_000);
+        }
+        const kept = hideOwned(page.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+        const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };
       } catch {
         // Repli sur les soldes Steam si CheapShark ne répond pas (seulement sur la première page sans filtre boutique).
@@ -1289,6 +1298,180 @@ export class StoreService {
     } catch {
       return { status: 'error', games: [], nextOffset: null };
     }
+  }
+
+  /**
+   * Une page de Soldes sans clé : 3 pages CheapShark (180 soldes) mises en commun, vrais prix Steam / GOG /
+   * Ubisoft au Canada, puis le tri « connus et bien notés d'abord » et le ménage (moins de 500 avis,
+   * extensions et bandes-son, jeux pour adultes).
+   */
+  private async buildCheapSharkDeals(storeIds: number[], pageNum: number): Promise<{ games: StoreGameSummary[]; hasMore: boolean; partial?: boolean }> {
+    const fx = await this.fxRate();
+    const { names } = await this.cheapSharkShops();
+    const csPages = Array.from({ length: DEALS_POOL / 60 }, (_, i) => pageNum * (DEALS_POOL / 60) + i);
+    const raws = await Promise.all(
+      csPages.map((p, i) => {
+        // sortBy=Deal Rating remonte les vrais bons rabais (évite les promos 0 $ déjà dans l'onglet Gratuits).
+        const url = `${CHEAPSHARK_API}/deals?onSale=1&lowerPrice=0.01&pageSize=60&pageNumber=${p}&sortBy=Deal%20Rating${storeIds.length ? `&storeID=${storeIds.join(',')}` : ''}`;
+        const load = this.cached(`d:cs:${storeIds.join(',')}:${p}`, TTL.deals, async () => {
+          const raw = await this.publicGet<RawCheapSharkDeal[]>(url);
+          return { games: parseCheapSharkDeals(raw, names, fx), rawCount: Array.isArray(raw) ? raw.length : 0 };
+        });
+        // La 1re page doit répondre ; les 2 autres sont un bonus.
+        return i === 0 ? load : load.catch(() => ({ games: [] as StoreGameSummary[], rawCount: -1 }));
+      }),
+    );
+    const seenIds = new Set<string>();
+    const pool = raws.flatMap((r) => r.games).filter((g) => (seenIds.has(g.id) ? false : (seenIds.add(g.id), true)));
+    // Une page qui n'a pas répondu ne veut pas dire « plus rien » : on laisse « Afficher plus ».
+    const partial = raws.some((r) => r.rawCount < 0);
+    const hasMore = partial || (raws[raws.length - 1]?.rawCount ?? 0) >= 60;
+
+    // Vrais prix Steam, GOG et Ubisoft au Canada : retire les fausses soldes (ex. un pack Steam confondu avec le jeu).
+    const exact = await this.exactOffers(pool.map((g) => ({ title: g.title, ...(g.appId ? { appId: g.appId } : {}), offers: g.best ? [g.best] : [] })));
+    const checked = pool.map((g, i) => ({ ...g, best: exact[i][0] ?? null })).filter((g) => g.best && g.best.cut > 0 && g.best.price > 0);
+    const rated = await this.rateGames(checked);
+    const visible = dedupeEditions(rated.filter((g) => hiddenReason(g) === null).sort((a, b) => dealScore(b) - dealScore(a)));
+
+    // Un seul lot de 25 jeux pour enrichir les badges « Plus bas historique » sans ralentir.
+    const enrichIds = visible
+      .slice(0, 25)
+      .map((g) => cheapSharkGameId(g.id))
+      .filter((x): x is string => x !== null);
+    const batchInfo = enrichIds.length > 0 ? await this.cheapSharkGames(enrichIds).catch(() => new Map<string, ParsedCheapSharkGame>()) : new Map<string, ParsedCheapSharkGame>();
+    const enriched = visible.map((g) => {
+      const cid = cheapSharkGameId(g.id);
+      const info = cid ? batchInfo.get(cid) : undefined;
+      if (!info) return g;
+      const sameCurrency = !g.best || !info.historyLow || g.best.currency === info.historyLow.currency;
+      // Prix normal aberrant (vieux prix de lancement d'une seule boutique) : rabais recalculé sur le prix normal courant.
+      const best = g.best ? normalizeOutlierRegulars([g.best, ...info.offers.filter((o) => o.shopId !== g.best?.shopId)])[0] : g.best;
+      return {
+        ...g,
+        best,
+        offerCount: Math.max(g.offerCount ?? 1, info.offers.length),
+        ...(info.historyLow && sameCurrency
+          ? {
+              historyLow: info.historyLow.price,
+              ...(info.historyLow.estimated ? { historyLowEstimated: true } : {}),
+            }
+          : {}),
+      };
+    });
+    // Le rabais peut baisser après la correction du prix normal : on refiltre.
+    return { games: enriched.filter((g) => (g.best?.cut ?? 0) > 0), hasMore, ...(partial ? { partial: true } : {}) };
+  }
+
+  /**
+   * Avis, type, genres et classement d'âge Steam pour chaque solde. Un jeu vendu hors Steam (édition EA,
+   * Ubisoft…) reprend les avis du même jeu sur Steam (même titre sans l'édition), sinon ses avis restent inconnus.
+   */
+  private async rateGames(games: StoreGameSummary[]): Promise<StoreGameSummary[]> {
+    const byBase = new Map<string, string>();
+    for (const g of games) if (g.appId) byBase.set(editionKey(g.title), g.appId);
+    const missing = [...new Set(games.filter((g) => !g.appId && !byBase.has(editionKey(g.title))).map((g) => editionKey(g.title)))].filter(Boolean);
+    const found = await this.steamAppsForTitles(missing.slice(0, STEAM_TITLE_LOOKUP_MAX)).catch(() => new Map<string, string | null>());
+    for (const [base, appId] of found) if (appId) byBase.set(base, appId);
+    const appFor = (g: StoreGameSummary) => g.appId ?? byBase.get(editionKey(g.title));
+    const ids = [...new Set(games.map(appFor).filter((x): x is string => !!x))];
+    const items = await this.steamItems(ids).catch(() => new Map<string, SteamItemInfo>());
+    return games.map((g) => {
+      const own = g.appId ? items.get(g.appId) : undefined;
+      const info = own ?? items.get(appFor(g) ?? '');
+      if (!info) return g;
+      return {
+        ...g,
+        ...(info.reviews ? { reviews: info.reviews } : {}),
+        ...(info.tagIds.length ? { tagIds: info.tagIds } : {}),
+        // Le type ne vaut que pour la fiche Steam du jeu lui-même (pas celle du jeu de base empruntée).
+        ...(own && info.type != null ? { steamType: info.type } : {}),
+        ...(info.adult ? { adult: true } : {}),
+      };
+    });
+  }
+
+  /** Infos Steam par AppID, gardées 3 jours dans une seule entrée du cache (lots de 50). */
+  private async steamItems(appIds: string[]): Promise<Map<string, SteamItemInfo>> {
+    const cache = await this.loadCache();
+    const store = ((cache[STEAM_ITEMS_KEY]?.value as Record<string, { at: number; info: SteamItemInfo | null }> | undefined) ?? {});
+    const out = new Map<string, SteamItemInfo>();
+    const want: string[] = [];
+    for (const id of appIds) {
+      if (!/^\d+$/.test(id)) continue;
+      const hit = store[id];
+      if (hit && this.now() - hit.at < TTL.steamItems) {
+        if (hit.info) out.set(id, hit.info);
+      } else want.push(id);
+    }
+    if (want.length === 0) return out;
+    const batches: string[][] = [];
+    for (let i = 0; i < want.length; i += 50) batches.push(want.slice(i, i + 50));
+    const results = await Promise.all(batches.map((b) => this.publicGet<unknown>(steamItemsUrl(b)).then(parseSteamItems).catch(() => null)));
+    const at = this.now();
+    results.forEach((res, i) => {
+      if (!res) {
+        // Steam ne répond pas : on garde l'ancienne valeur si elle existe, sans rien écrire.
+        for (const id of batches[i]) if (store[id]?.info) out.set(id, store[id].info as SteamItemInfo);
+        return;
+      }
+      for (const id of batches[i]) {
+        const info = res.get(id) ?? null;
+        store[id] = { at, info };
+        if (info) out.set(id, info);
+      }
+    });
+    // On garde les 4 000 plus récents.
+    const entries = Object.entries(store);
+    const trimmed = entries.length > 4000 ? Object.fromEntries(entries.sort((a, b) => b[1].at - a[1].at).slice(0, 4000)) : store;
+    cache[STEAM_ITEMS_KEY] = { at, value: trimmed };
+    this.scheduleSave();
+    return out;
+  }
+
+  /** AppID Steam d'un jeu vendu hors Steam, par son titre sans édition (recherche Steam Canada, gardée 7 jours). */
+  private async steamAppsForTitles(bases: string[]): Promise<Map<string, string | null>> {
+    const cache = await this.loadCache();
+    const store = ((cache[STEAM_TITLES_KEY]?.value as Record<string, { at: number; appId: string | null }> | undefined) ?? {});
+    const out = new Map<string, string | null>();
+    const want = bases.filter((b) => {
+      const hit = store[b];
+      if (hit && this.now() - hit.at < TTL.info) {
+        out.set(b, hit.appId);
+        return false;
+      }
+      return true;
+    });
+    let i = 0;
+    const worker = async () => {
+      while (i < want.length) {
+        const base = want[i++];
+        try {
+          const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(base)}&cc=${COUNTRY}&l=english`;
+          const hits = parseSteamSearch(await this.publicGet<unknown>(url));
+          const hit = hits.find((h) => editionKey(h.title) === base);
+          store[base] = { at: this.now(), appId: hit?.appId ?? null };
+          out.set(base, hit?.appId ?? null);
+        } catch {
+          /* inconnu : on réessaiera la prochaine fois */
+        }
+      }
+    };
+    // 4 s au plus : un titre pas encore trouvé garde ses avis inconnus (il n'est pas caché pour autant).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(Array.from({ length: Math.min(4, want.length) }, worker)),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, STEAM_TITLE_DEADLINE_MS);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    i = want.length; // les recherches en cours finissent, aucune nouvelle ne part
+    if (want.length) {
+      cache[STEAM_TITLES_KEY] = { at: this.now(), value: store };
+      this.scheduleSave();
+    }
+    return out;
   }
 
   /** Jeux en solde que des amis possèdent déjà (et pas toi), du plus partagé au moins partagé. */

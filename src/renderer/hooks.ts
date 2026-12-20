@@ -280,6 +280,7 @@ export function useStoreShops(enabled: boolean) {
     queryFn: () => api.storeShops(),
     enabled,
     staleTime: 24 * 60 * 60_000,
+    gcTime: 24 * 60 * 60_000,
     retry: false,
   });
 }
@@ -291,6 +292,7 @@ export function useStoreFriendDeals(enabled: boolean) {
     queryFn: () => api.storeFriendDeals(),
     enabled,
     staleTime: 60 * 60_000,
+    gcTime: 24 * 60 * 60_000,
     retry: false,
   });
 }
@@ -302,6 +304,7 @@ export function useStoreFreeGames(enabled: boolean) {
     queryFn: () => api.storeFreeGames(),
     enabled,
     staleTime: 30 * 60_000,
+    gcTime: 24 * 60 * 60_000,
     retry: false,
   });
 }
@@ -324,6 +327,7 @@ export function useStoreBundles(enabled: boolean) {
     queryFn: () => api.storeBundles(),
     enabled,
     staleTime: 60 * 60_000,
+    gcTime: 24 * 60 * 60_000,
     retry: false,
   });
 }
@@ -335,6 +339,7 @@ export function useStoreGameDetail(id: string) {
     queryFn: () => api.storeDetails(id),
     enabled: !!id,
     staleTime: 30 * 60_000,
+    gcTime: 24 * 60 * 60_000,
     retry: false,
   });
 }
