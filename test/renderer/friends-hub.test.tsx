@@ -358,6 +358,24 @@ describe('page « Tes amis », mise en page Vitrine', () => {
     expect(JSON.parse(localStorage.getItem(PLANNER_KEY) ?? '[]')).toEqual(['demo-karim']);
   });
 
+  it('shows every game in common on demand, then folds back', async () => {
+    renderHub();
+    const plan = await screen.findByRole('region', { name: 'On joue à quoi ce soir ?' });
+    const chips = within(plan).getByRole('group', { name: 'Amis avec qui jouer' });
+    for (const b of within(chips).getAllByRole('button')) if (b.getAttribute('aria-pressed') === 'true') await userEvent.click(b);
+    await userEvent.click(within(chips).getByRole('button', { name: /Lucas/ }));
+    // Lucas et toi : plus de 3 jeux qui ne manquent qu'à une personne.
+    const heading = within(plan).getByRole('heading', { name: /Il manque à une personne \((\d+)\)/ });
+    const total = Number(/\((\d+)\)/.exec(heading.textContent ?? '')![1]);
+    expect(total).toBeGreaterThan(3);
+    const rows = () => within(plan).getAllByText(/Il manque à |Il te manque|Tout le monde l’a/).length;
+    const before = rows();
+    await userEvent.click(within(plan).getByRole('button', { name: `Voir les ${total - 3} autres` }));
+    expect(rows()).toBe(before + total - 3);
+    await userEvent.click(within(plan).getByRole('button', { name: 'Voir moins' }));
+    expect(rows()).toBe(before);
+  });
+
   it('hands out titles of the moment and shows the friendship anniversary and close races', async () => {
     renderHub();
     const titles = await screen.findByRole('region', { name: 'Titres du moment' });

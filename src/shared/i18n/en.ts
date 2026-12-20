@@ -1983,4 +1983,5 @@ export const en = {
   "Il y a {h} h": "{h} h ago",
   "Il y a {d} j": "{d} d ago",
   "2 semaines : {minutes}, surtout {game}": "2 weeks: {minutes}, mostly {game}",
+  "Voir moins": "Show less",
 } satisfies Record<string, string>;

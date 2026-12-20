@@ -38,3 +38,6 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Le propriétaire trouvait la page Amis « triste » ; 9 idées proposées, il a pris A à E, puis la maquette 1 « Vitrine » sur 4 (maquettes : `/mnt/project-files/maquettes-amis/`), plus la liste de tous les amis en bas dans une carte repliable.
 - `src/shared/friends-fun.ts` (pur, testé) : `liveFriends`, `groupPicks`/`defaultPicks`, `funTitles` (nolife, découvreur, fidèle, collectionneur, vétéran, un titre par ami), `anniversaries` (7 jours, 29 févr. → 1er mars), `rivalries` (écart ≤ 5 h, 10 h chacun), `eventsByDay`. Aperçu : `friendSince` et `topGameName` ajoutés.
 - Corrigé au passage : `timeAgo` affichait « Seen 3 h ago » en anglais ; « surtout … » non traduit sur la carte d'un ami. Relecture par une 2e IA : titre dans un bouton (accessibilité) et amis cochés par défaut figés si les données arrivent en retard, corrigés.
+
+## 2026-12-20 — Voir tous les jeux en commun (0.3.71)
+- Signalé par le propriétaire (capture) : « Vous l'avez tous (8) » n'affichait que 5 jeux. Ajout de « Voir les N autres » / « Voir moins » sur les deux listes du planificateur, replié quand le groupe change. Test ajouté.
