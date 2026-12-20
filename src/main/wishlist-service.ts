@@ -2,7 +2,7 @@ import { steamLanguage } from './content-language';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { demoWishlistSnapshot } from '@shared/demo-wishlist';
-import { bundleGames, compareOffers, normalizeStoreTitle, type StoreBundles, type StoreOffer } from '@shared/store';
+import { bundleGames, compareOffers, isOfficialShop, normalizeStoreTitle, type StoreBundles, type StoreOffer } from '@shared/store';
 import type { Platform, Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
@@ -69,10 +69,24 @@ const isResolvedImage = (url: string | undefined): boolean => !!url && url.inclu
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/**
+ * Nettoie la meilleure offre et les autres. Si la meilleure est refusée (ex. ancienne offre d’un revendeur,
+ * retirée depuis le choix « boutiques des lanceurs seulement »), la moins chère des offres restantes la remplace.
+ */
+function sanitizeOfferSet(rawBest: unknown, rawOthers: unknown): { best: StoreOffer | null; others: StoreOffer[] } {
+  const best = sanitizeStoreOffer(rawBest);
+  const others = (Array.isArray(rawOthers) ? rawOthers : []).map(sanitizeStoreOffer).filter((o): o is StoreOffer => o !== null);
+  if (best) return { best, others: others.slice(0, 4) };
+  const sorted = [...others].sort(compareOffers);
+  return { best: sorted[0] ?? null, others: sorted.slice(1, 5) };
+}
+
 function sanitizeStoreOffer(raw: unknown): StoreOffer | null {
   if (!isObject(raw)) return null;
   if (typeof raw.shopId !== 'number' || !Number.isInteger(raw.shopId) || raw.shopId <= 0) return null;
   if (typeof raw.shop !== 'string' || !raw.shop.trim() || raw.shop.length > 80) return null;
+  // Boutiques des lanceurs seulement (même règle que la Boutique) : retire aussi les vieilles offres enregistrées.
+  if (!isOfficialShop(raw.shop)) return null;
   if (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price < 0) return null;
   if (typeof raw.regular !== 'number' || !Number.isFinite(raw.regular) || raw.regular < 0) return null;
   if (typeof raw.cut !== 'number' || !Number.isFinite(raw.cut)) return null;
@@ -121,12 +135,9 @@ function sanitizeWishlistItem(raw: unknown): WishlistItem | null {
   if (isObject(raw.epicPrice)) item.epicPrice = raw.epicPrice as unknown as Price;
   if (typeof raw.steamUrl === 'string' && isAllowedExternalLink(raw.steamUrl)) item.steamUrl = raw.steamUrl;
   if (typeof raw.epicUrl === 'string' && isAllowedExternalLink(raw.epicUrl)) item.epicUrl = raw.epicUrl;
-  const best = sanitizeStoreOffer(raw.bestStoreOffer);
+  const { best, others } = sanitizeOfferSet(raw.bestStoreOffer, raw.otherOffers);
   if (best) item.bestStoreOffer = best;
-  if (Array.isArray(raw.otherOffers)) {
-    const others = raw.otherOffers.map(sanitizeStoreOffer).filter((o): o is StoreOffer => o !== null).slice(0, 4);
-    if (others.length > 0) item.otherOffers = others;
-  }
+  if (others.length > 0) item.otherOffers = others;
   if (typeof raw.offerCount === 'number' && Number.isFinite(raw.offerCount) && raw.offerCount > 0) item.offerCount = Math.min(200, Math.round(raw.offerCount));
   const hl = sanitizeHistoryLow(raw.historyLow);
   if (hl) item.historyLow = hl;
@@ -477,7 +488,7 @@ export class WishlistService {
     const apply = (it: WishlistItem, isManual: boolean): WishlistItem => {
       const itadId = (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined) ?? it.itadId;
       const pd = itadId ? priceDetails.get(itadId) : undefined;
-      let offers = pd?.offers;
+      let offers = pd?.offers?.filter((o) => isOfficialShop(o.shop));
       // Si le prix Steam exact en CAD est déjà connu, évite qu'une estimation USD → CAD Steam ne le remplace.
       if (offers && it.steamPrice) {
         const exactSteam: StoreOffer = {
@@ -582,12 +593,9 @@ export class WishlistService {
     };
     if (rawItadId) item.itadId = rawItadId;
     if (typeof input.image === 'string' && input.image.length <= 2048 && isAllowedImageUrl(input.image)) item.image = input.image;
-    const best = sanitizeStoreOffer(input.bestStoreOffer);
+    const { best, others } = sanitizeOfferSet(input.bestStoreOffer, input.otherOffers);
     if (best) item.bestStoreOffer = best;
-    if (Array.isArray(input.otherOffers)) {
-      const others = input.otherOffers.map(sanitizeStoreOffer).filter((o): o is StoreOffer => o !== null).slice(0, 4);
-      if (others.length > 0) item.otherOffers = others;
-    }
+    if (others.length > 0) item.otherOffers = others;
     if (typeof input.offerCount === 'number' && Number.isFinite(input.offerCount) && input.offerCount > 0) {
       item.offerCount = Math.min(200, Math.round(input.offerCount));
     }

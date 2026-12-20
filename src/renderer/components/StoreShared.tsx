@@ -146,7 +146,7 @@ export function StoreNoKeyBanner({ detail }: { detail?: string }) {
         <Info size={17} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
         <span className="leading-snug">
           {detail ??
-            t('Ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour comparer toutes les boutiques officielles (GOG, Humble, Fanatical, Green Man Gaming…), voir les bundles et les plus bas prix historiques.')}
+            t('Ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour comparer les boutiques des lanceurs (Steam, GOG, Epic, Ubisoft, EA…), voir les bundles et les plus bas prix historiques.')}
         </span>
       </div>
       <Link

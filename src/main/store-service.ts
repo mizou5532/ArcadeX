@@ -9,6 +9,7 @@ import {
   compareOffers,
   dedupeEditions,
   hideOwned,
+  isOfficialShop,
   normalizeOutlierRegulars,
   normalizeStoreTitle,
   titleMatchesQuery,
@@ -193,6 +194,8 @@ export function pickAsset(a: RawAssets | undefined): string | undefined {
 /** Une offre IsThereAnyDeal → `StoreOffer` (null si incomplète ou hors boutiques officielles). */
 export function parseDeal(d: RawDeal | undefined): StoreOffer | null {
   if (!d?.shop || typeof d.shop.id !== 'number' || !d.shop.name || !isAllowedStoreUrl(d.url)) return null;
+  // Comparateur : boutiques des lanceurs seulement (aucun revendeur de clés).
+  if (!isOfficialShop(d.shop.name)) return null;
   const price = cents(d.price);
   if (price == null || price < 0) return null;
   const regular = Math.max(cents(d.regular) ?? price, price);
@@ -1022,7 +1025,7 @@ export class StoreService {
       return await this.cached('shops', TTL.shops, async () => {
         const raw = await this.get<{ id?: number; title?: string; deals?: number }[]>(`${API}/service/shops/v1?country=${COUNTRY}`, key);
         return (Array.isArray(raw) ? raw : [])
-          .filter((s) => typeof s.id === 'number' && !!s.title && (s.deals ?? 0) > 0)
+          .filter((s) => typeof s.id === 'number' && !!s.title && (s.deals ?? 0) > 0 && isOfficialShop(s.title))
           .map((s) => ({ id: s.id as number, title: s.title as string, deals: s.deals ?? 0 }))
           .sort((a, b) => b.deals - a.deals);
       });
@@ -1041,10 +1044,13 @@ export class StoreService {
     if (!key) {
       const pageNum = Math.floor(offset / 60);
       // sortBy=Deal Rating remonte les vrais bons rabais (évite les promos 0 $ déjà dans l'onglet Gratuits).
-      const url = `${CHEAPSHARK_API}/deals?onSale=1&lowerPrice=0.01&pageSize=60&pageNumber=${pageNum}&sortBy=Deal%20Rating${shops.length ? `&storeID=${shops.join(',')}` : ''}`;
       try {
-        const [{ names }, fx] = await Promise.all([this.cheapSharkShops(), this.fxRate()]);
-        const page = await this.cached(`d:cs:${shops.join(',')}:${pageNum}`, TTL.deals, async () => {
+        const [{ names, list }, fx] = await Promise.all([this.cheapSharkShops(), this.fxRate()]);
+        // Sans filtre, on demande seulement les boutiques des lanceurs : sinon les revendeurs (retirés ensuite)
+        // rempliraient la page de 60 et il ne resterait qu'une poignée de soldes.
+        const storeIds = shops.length ? shops : list.map((sh) => sh.id).sort((a, b) => a - b);
+        const url = `${CHEAPSHARK_API}/deals?onSale=1&lowerPrice=0.01&pageSize=60&pageNumber=${pageNum}&sortBy=Deal%20Rating${storeIds.length ? `&storeID=${storeIds.join(',')}` : ''}`;
+        const page = await this.cached(`d:cs:${storeIds.join(',')}:${pageNum}`, TTL.deals, async () => {
           const raw = await this.publicGet<RawCheapSharkDeal[]>(url);
           const rawCount = Array.isArray(raw) ? raw.length : 0;
           const games = parseCheapSharkDeals(raw, names, fx);
@@ -1101,9 +1107,11 @@ export class StoreService {
       }
     }
 
-    const url = `${API}/deals/v2?country=${COUNTRY}&limit=60&offset=${offset}&sort=-cut${shops.length ? `&shops=${shops.join(',')}` : ''}`;
+    // Même règle avec la clé : sans filtre, seulement les boutiques des lanceurs (liste déjà filtrée par shops()).
+    const shopIds = shops.length ? shops : (await this.shops()).map((sh) => sh.id).sort((a, b) => a - b);
+    const url = `${API}/deals/v2?country=${COUNTRY}&limit=60&offset=${offset}&sort=-cut${shopIds.length ? `&shops=${shopIds.join(',')}` : ''}`;
     try {
-      const page = await this.cached(`d:${shops.join(',')}:${offset}`, TTL.deals, async () => parseDealsList(await this.get<unknown>(url, key)));
+      const page = await this.cached(`d:${shopIds.join(',')}:${offset}`, TTL.deals, async () => parseDealsList(await this.get<unknown>(url, key)));
       const games = this.attachFriends(
         hideOwned(page.games, owned).filter((g) => (g.best?.cut ?? 0) >= minCut),
         friends,
@@ -1358,7 +1366,7 @@ export class StoreService {
         const p = csMap.get(gid);
         if (!p) continue;
         out.set(`cs:${gid}`, {
-          offers: exact[i],
+          offers: exact[i].filter((o) => isOfficialShop(o.shop)),
           historyLow: p.historyLow?.price ?? null,
           ...(p.historyLow?.estimated ? { historyLowEstimated: true } : {}),
           currency: p.historyLow?.currency ?? p.offers[0]?.currency ?? 'CAD',

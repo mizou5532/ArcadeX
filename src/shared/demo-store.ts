@@ -1,5 +1,6 @@
 import {
   bestOffer,
+  isOfficialShop,
   computeReminderTime,
   normalizeStoreTitle,
   type StoreBundle,
@@ -28,7 +29,7 @@ import {
 
 const steamHeader = (appId: string) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
 
-export const DEMO_STORE_SHOPS: StoreShop[] = [
+const DEMO_STORE_SHOPS_ALL: StoreShop[] = [
   { id: 61, title: 'Steam', deals: 812 },
   { id: 35, title: 'GOG', deals: 388 },
   { id: 6, title: 'Fanatical', deals: 520 },
@@ -38,6 +39,8 @@ export const DEMO_STORE_SHOPS: StoreShop[] = [
   { id: 48, title: 'Microsoft Store', deals: 96 },
   { id: 62, title: 'Ubisoft Store', deals: 74 },
 ];
+
+export const DEMO_STORE_SHOPS: StoreShop[] = DEMO_STORE_SHOPS_ALL.filter((sh) => isOfficialShop(sh.title));
 
 interface DemoStoreEntry {
   id: string;
@@ -67,7 +70,7 @@ const offer = (shopId: number, shop: string, price: number, regular: number, url
   ...(storeLow != null ? { storeLow } : {}),
 });
 
-const DEMO_CATALOG: DemoStoreEntry[] = [
+const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   {
     id: 'demo-itad-rdr2',
     title: 'Red Dead Redemption 2',
@@ -322,6 +325,11 @@ const DEMO_CATALOG: DemoStoreEntry[] = [
     historyLow: { price: 2999, currency: 'CAD' },
   },
 ];
+
+/** Même règle que la vraie Boutique : boutiques des lanceurs seulement. */
+const DEMO_CATALOG: DemoStoreEntry[] = DEMO_CATALOG_ALL.map((e) => ({ ...e, offers: e.offers.filter((o) => isOfficialShop(o.shop)) })).filter(
+  (e) => e.offers.length > 0,
+);
 
 function toSummary(e: DemoStoreEntry): StoreGameSummary {
   const best = bestOffer(e.offers);

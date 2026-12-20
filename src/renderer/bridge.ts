@@ -33,7 +33,7 @@ export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
 
 /** Notes de la version de démonstration, au format de build/release-notes.md. */
 const DEMO_NOTES_FR = `### Nouveautés
-- **Boutique comparateur de prix** : compare les soldes dans les boutiques officielles seulement (Steam, GOG, Epic, Humble, Fanatical…) et vois les rabais sur les jeux de tes amis.
+- **Boutique comparateur de prix** : compare les soldes dans les boutiques des lanceurs seulement (Steam, GOG, Epic, Ubisoft, EA…) et vois les rabais sur les jeux de tes amis.
 - **Jeux gratuits et rappels** : repère les jeux gratuits de la semaine sur Epic, GOG et Steam avec le temps restant et un bouton « Me le rappeler » avant la fin.
 - **Bundles Humble et Fanatical** : explore les bundles du moment avec un signal dès qu’un jeu de ta liste de souhaits est dedans.
 - **Prix dans la recherche rapide** : tape un jeu dans Ctrl+K pour voir son meilleur prix en boutique avant même de cliquer.
@@ -45,7 +45,7 @@ const DEMO_NOTES_FR = `### Nouveautés
 ### Corrections
 - **Badge « Plus bas historique »** : ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour l’activer dans l’appli installée.`;
 const DEMO_NOTES_EN = `### New
-- **Price-comparison Store**: compare PC deals across official stores only (Steam, GOG, Epic, Humble, Fanatical…) and see deals on games your friends own.
+- **Price-comparison Store**: compare PC deals across the launchers' own stores only (Steam, GOG, Epic, Ubisoft, EA…) and see deals on games your friends own.
 - **Free games & reminders**: spot free games of the week on Epic, GOG and Steam with time left and a “Remind me” button before they expire.
 - **Humble & Fanatical bundles**: browse active bundles with instant alerts when a game from your wishlist is inside.
 - **Prices in quick search**: type a game in Ctrl+K to see its best store price before even clicking.

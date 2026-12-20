@@ -203,10 +203,11 @@ describe('WishlistService (n° 72)', () => {
     const snap = await svc.get();
     const item = snap.items.find((i) => i.id === 'steam:1145350');
     expect(item?.itadId).toBe('itad-hades-2');
-    expect(item?.bestStoreOffer?.shop).toBe('Fanatical');
-    expect(item?.bestStoreOffer?.price).toBe(2499);
-    expect(item?.otherOffers?.map((o) => o.shop)).toEqual(['GOG', 'Steam']);
-    expect(item?.offerCount).toBe(3);
+    // Boutiques des lanceurs seulement : le revendeur (Fanatical) est écarté même s’il est le moins cher
+    expect(item?.bestStoreOffer?.shop).toBe('GOG');
+    expect(item?.bestStoreOffer?.price).toBe(2799);
+    expect(item?.otherOffers?.map((o) => o.shop)).toEqual(['Steam']);
+    expect(item?.offerCount).toBe(2);
     expect(item?.historyLow).toEqual({ price: 2499, currency: 'CAD' });
     expect(item?.inBundles).toEqual([{ id: 'b-roguelite', title: 'Humble Roguelites', shop: 'Humble Bundle', url: 'https://www.humblebundle.com/games/roguelites' }]);
   });
@@ -277,5 +278,28 @@ describe('WishlistService (n° 72)', () => {
     expect(snap.items).toHaveLength(1);
     expect(snap.items[0].image).toBeUndefined();
     expect(snap.items[0].bestStoreOffer).toBeUndefined();
+  });
+
+  it('retire une ancienne offre de revendeur déjà enregistrée et garde la meilleure offre officielle', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => null,
+      isDemo: async () => false,
+      fetch: (async () => ({})) as never,
+      steamPrices: async () => new Map(),
+      now: () => new Date('2026-12-19T12:00:00Z'),
+    });
+    const snap = await svc.addItem({
+      title: 'Vieux jeu suivi',
+      platform: 'manual',
+      bestStoreOffer: { shopId: 36, shop: 'Green Man Gaming', price: 999, regular: 1999, cut: 50, currency: 'CAD', url: 'https://www.greenmangaming.com/games/x/' },
+      otherOffers: [
+        { shopId: 61, shop: 'Steam', price: 1499, regular: 1999, cut: 25, currency: 'CAD', url: 'https://store.steampowered.com/app/1' },
+        { shopId: 35, shop: 'GOG', price: 1299, regular: 1999, cut: 35, currency: 'CAD', url: 'https://www.gog.com/en/game/x' },
+      ],
+    });
+    expect(snap.items[0].bestStoreOffer?.shop).toBe('GOG');
+    expect(snap.items[0].otherOffers?.map((o) => o.shop)).toEqual(['Steam']);
   });
 });

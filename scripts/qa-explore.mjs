@@ -440,7 +440,8 @@ try {
     await p.getByText('Cyberpunk 2077').first().click(); await p.waitForTimeout(1000);
     if (!p.url().includes('#/store/game/')) throw new Error('url=' + p.url());
     if (!(await p.getByRole('heading', { level: 1, name: 'Cyberpunk 2077' }).count())) throw new Error('title missing');
-    if (!(await p.getByText('Prix dans 4 boutiques').count())) throw new Error('offers table missing');
+    if (!(await p.getByText('Prix dans 3 boutiques').count())) throw new Error('offers table missing');
+    if (await p.getByText('Humble Store').count()) throw new Error('reseller shown in offers table');
     await shot('39-store-game'); await audit('store-game');
     await p.getByRole('button', { name: /Ajouter à ma liste de souhaits/ }).click(); await p.waitForTimeout(400);
     if (!(await p.getByRole('button', { name: /Ne plus suivre/ }).count())) throw new Error('wishlist toggle did not update');

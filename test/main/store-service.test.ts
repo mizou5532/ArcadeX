@@ -192,7 +192,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
         id: 'itad-h2',
         historyLow: { all: { amountInt: 2499, currency: 'CAD' } },
         deals: [
-          { shop: { id: 16, name: 'Fanatical' }, price: { amountInt: 2699, currency: 'CAD' }, regular: { amountInt: 3899 }, cut: 31, url: 'https://www.fanatical.com/h2' },
+          { shop: { id: 16, name: 'Epic Game Store' }, price: { amountInt: 2699, currency: 'CAD' }, regular: { amountInt: 3899 }, cut: 31, url: 'https://store.epicgames.com/p/hades-2' },
           { shop: { id: 61, name: 'Steam' }, price: { amountInt: 3899, currency: 'CAD' }, regular: { amountInt: 3899 }, cut: 0, url: 'https://store.steampowered.com/app/1145350' },
         ],
       },
@@ -204,7 +204,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     expect(r1.status).toBe('ok');
     expect(r1.games).toHaveLength(1); // Hollow Knight masqué car possédé
     expect(r1.games[0].title).toBe('Hades II');
-    expect(r1.games[0].best?.shop).toBe('Fanatical');
+    expect(r1.games[0].best?.shop).toBe('Epic Game Store');
     expect(r1.games[0].offerCount).toBe(2);
     expect(r1.games[0].historyLow).toBe(2499);
     expect(r1.games[0].friendIds).toEqual(['friend-1', 'friend-2']);
@@ -234,7 +234,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
         return [
           { storeID: '1', storeName: 'Steam', isActive: 1 },
           { storeID: '7', storeName: 'GOG', isActive: 1 },
-          { storeID: '15', storeName: 'Fanatical', isActive: 1 },
+          { storeID: '25', storeName: 'Epic Games Store', isActive: 1 },
         ];
       }
       if (url.includes('/api/1.0/deals') && url.includes('steamAppID=')) {
@@ -242,7 +242,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
           {
             gameID: '285827',
             title: 'Hades II',
-            storeID: '15',
+            storeID: '25',
             dealID: 'fanHades2Deal',
             salePrice: '17.00',
             normalPrice: '29.99',
@@ -257,7 +257,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
           {
             gameID: '285827',
             title: 'Hades II',
-            storeID: '15',
+            storeID: '25',
             dealID: 'fanHades2Deal',
             salePrice: '17.00',
             normalPrice: '29.99',
@@ -284,7 +284,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
             info: { title: 'Hades II', steamAppID: '1145350' },
             cheapestPriceEver: { price: '16.50', date: 1760000000 },
             deals: [
-              { storeID: '15', dealID: 'fanHades2Deal', price: '17.00', retailPrice: '29.99', savings: '43.31' },
+              { storeID: '25', dealID: 'fanHades2Deal', price: '17.00', retailPrice: '29.99', savings: '43.31' },
               { storeID: '1', dealID: 'stmHades2Deal', price: '22.49', retailPrice: '29.99', savings: '25.00' },
             ],
           },
@@ -344,13 +344,13 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     const svc = new StoreService(deps);
 
     const shops = await svc.shops();
-    expect(shops.map((s) => s.title)).toEqual(['Steam', 'GOG', 'Fanatical']);
+    expect(shops.map((s) => s.title)).toEqual(['Steam', 'GOG', 'Epic Games Store']);
 
     const deals = await svc.deals({ minCut: 20 });
     expect(deals.status).toBe('ok');
     expect(deals.source).toBe('cheapshark');
     expect(deals.games.map((g) => g.title)).toEqual(['Hades II']); // Hollow Knight caché car possédé
-    expect(deals.games[0].best).toMatchObject({ shop: 'Fanatical', price: 2380, currency: 'CAD', estimated: true });
+    expect(deals.games[0].best).toMatchObject({ shop: 'Epic Games Store', price: 2380, currency: 'CAD', estimated: true });
     expect(deals.games[0].historyLow).toBe(2310); // 16.50 * 1.4
     expect(deals.games[0].historyLowEstimated).toBe(true);
     expect(deals.games[0].friendIds).toEqual(['friend-1', 'friend-2']);
@@ -372,12 +372,12 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     expect(bundles.bundles).toHaveLength(1);
     expect(bundles.bundles[0]).toMatchObject({ shop: 'Humble Bundle', title: 'Roguelite Winter Bundle' });
 
-    // Fiche complète : Fanatical en CAD estimé, Steam remplacé par le vrai prix Steam CAD (29,24 $), plus bas historique et bundle actif
+    // Fiche complète : Epic en CAD estimé, Steam remplacé par le vrai prix Steam CAD (29,24 $), plus bas historique et bundle actif
     const detail = await svc.details('cs:285827');
     expect(detail.status).toBe('ok');
     expect(detail.title).toBe('Hades II');
     expect(detail.offers).toHaveLength(2);
-    expect(detail.offers[0]).toMatchObject({ shop: 'Fanatical', price: 2380, estimated: true });
+    expect(detail.offers[0]).toMatchObject({ shop: 'Epic Games Store', price: 2380, estimated: true });
     expect(detail.offers[1]).toMatchObject({ shop: 'Steam', price: 2924, currency: 'CAD' });
     expect(detail.offers[1].estimated).toBeUndefined();
     expect(detail.historyLow).toEqual({ price: 2310, currency: 'CAD', estimated: true });
@@ -498,7 +498,7 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
           id: 'itad-h2',
           historyLow: { all: { amountInt: 2500, currency: 'CAD' } },
           deals: [
-            { shop: { id: 16, name: 'Fanatical' }, price: { amountInt: 2900, currency: 'CAD' }, regular: { amountInt: 3899 }, cut: 26, url: 'https://www.fanatical.com/h2' },
+            { shop: { id: 16, name: 'Epic Game Store' }, price: { amountInt: 2900, currency: 'CAD' }, regular: { amountInt: 3899 }, cut: 26, url: 'https://store.epicgames.com/p/hades-2' },
           ],
         },
       ];

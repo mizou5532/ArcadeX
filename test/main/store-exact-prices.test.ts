@@ -49,7 +49,7 @@ async function makeService(get: (url: string) => Promise<unknown>, steamPrices: 
 const STORES = [
   { storeID: '1', storeName: 'Steam', isActive: 1 },
   { storeID: '7', storeName: 'GOG', isActive: 1 },
-  { storeID: '23', storeName: 'GameBillet', isActive: 1 },
+  { storeID: '25', storeName: 'Epic Games Store', isActive: 1 },
 ];
 
 describe('Boutique : vrais prix canadiens et fausses soldes', () => {
@@ -68,8 +68,8 @@ describe('Boutique : vrais prix canadiens et fausses soldes', () => {
           csDeal({ gameID: '1', title: 'Waltz and Jam', storeID: '1', salePrice: '24.10', normalPrice: '42.98', savings: '43.9', steamAppID: '2686570' }),
           csDeal({ gameID: '2', title: 'Hoodies Squad', storeID: '1', salePrice: '12.56', normalPrice: '37.98', savings: '66.9', steamAppID: '2845310' }),
           csDeal({ gameID: '3', title: 'Divinity: Original Sin - Enhanced Edition', storeID: '7', salePrice: '4.49', normalPrice: '29.99', savings: '85' }),
-          csDeal({ gameID: '4', title: 'Back 4 Blood: Deluxe Edition', storeID: '23', salePrice: '7.44', normalPrice: '89.99', savings: '92' }),
-          csDeal({ gameID: '5', title: 'Back 4 Blood: Ultimate Edition', storeID: '23', salePrice: '8.28', normalPrice: '99.99', savings: '92' }),
+          csDeal({ gameID: '4', title: 'Back 4 Blood: Deluxe Edition', storeID: '25', salePrice: '7.44', normalPrice: '89.99', savings: '92' }),
+          csDeal({ gameID: '5', title: 'Back 4 Blood: Ultimate Edition', storeID: '25', salePrice: '8.28', normalPrice: '99.99', savings: '92' }),
         ];
       }
       return [];
@@ -186,7 +186,7 @@ describe('Boutique : relecture (GOG en panne, rabais minimum, fiche)', () => {
           '30': {
             info: { title: 'Destiny Like' },
             deals: [
-              { storeID: '23', dealID: 'gbDestiny1', price: '1.62', retailPrice: '49.99', savings: '96.8' },
+              { storeID: '25', dealID: 'gbDestiny1', price: '1.62', retailPrice: '49.99', savings: '96.8' },
               { storeID: '1', dealID: 'stDestiny1', price: '1.66', retailPrice: '2.00', savings: '17' },
               { storeID: '7', dealID: 'goDestiny1', price: '1.90', retailPrice: '2.00', savings: '5' },
             ],
@@ -194,7 +194,7 @@ describe('Boutique : relecture (GOG en panne, rabais minimum, fiche)', () => {
         };
       }
       if (url.includes('/api/1.0/deals')) {
-        return [csDeal({ gameID: '30', title: 'Destiny Like', storeID: '23', salePrice: '1.62', normalPrice: '49.99', savings: '96.8' })];
+        return [csDeal({ gameID: '30', title: 'Destiny Like', storeID: '25', salePrice: '1.62', normalPrice: '49.99', savings: '96.8' })];
       }
       return [];
     };
@@ -211,7 +211,7 @@ describe('Boutique : relecture (GOG en panne, rabais minimum, fiche)', () => {
             info: { title: 'Pas au Canada', steamAppID: '400' },
             deals: [
               { storeID: '1', dealID: 'stPasCa01', price: '5.00', retailPrice: '10.00', savings: '50' },
-              { storeID: '23', dealID: 'gbPasCa01', price: '6.00', retailPrice: '10.00', savings: '40' },
+              { storeID: '25', dealID: 'gbPasCa01', price: '6.00', retailPrice: '10.00', savings: '40' },
             ],
           },
         };
@@ -234,7 +234,7 @@ describe('Boutique : relecture (GOG en panne, rabais minimum, fiche)', () => {
       get: vi.fn(get) as never,
     });
     const detail = await svc.details('cs:40');
-    expect(detail.offers.map((o) => o.shop)).toEqual(['GameBillet']);
+    expect(detail.offers.map((o) => o.shop)).toEqual(['Epic Games Store']);
   });
 });
 
@@ -297,5 +297,28 @@ describe('Sources publiques : GOG, GamerPower et Epic', () => {
     const mystery = games.find((g) => g.id === 'm5');
     expect(mystery?.url).toMatch(/^https:\/\/store\.epicgames\.com\/[a-zA-Z-]+\/free-games$/);
     expect(games.find((g) => g.id === 'x')?.url).toMatch(/\/p\/jeu-bizarre$/);
+  });
+});
+
+describe('Boutique : boutiques des lanceurs seulement', () => {
+  it('sans filtre, demande à CheapShark seulement les boutiques des lanceurs (pas une page remplie de revendeurs)', async () => {
+    const urls: string[] = [];
+    const get = async (url: string) => {
+      urls.push(url);
+      if (url.includes('/api/1.0/stores')) {
+        return [
+          { storeID: '1', storeName: 'Steam', isActive: 1 },
+          { storeID: '15', storeName: 'Fanatical', isActive: 1 },
+          { storeID: '25', storeName: 'Epic Games Store', isActive: 1 },
+          { storeID: '7', storeName: 'GOG', isActive: 1 },
+        ];
+      }
+      return [];
+    };
+    const { svc } = await makeService(get, async () => new Map());
+    await svc.deals({ minCut: 20 });
+    const dealsUrl = urls.find((u) => u.includes('/api/1.0/deals?onSale=1'));
+    expect(dealsUrl).toContain('storeID=1,7,25');
+    expect(dealsUrl).not.toMatch(/storeID=[^&]*\b15\b/);
   });
 });

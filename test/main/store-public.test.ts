@@ -110,14 +110,15 @@ describe('CheapShark — liens, boutiques, soldes et fiches', () => {
       '1:Steam',
       '7:GOG',
       '13:Ubisoft Connect',
-      '2:GamersGate',
     ]);
+    // Revendeurs de clés (GamersGate…) retirés : boutiques des lanceurs seulement (choix du 20 déc. 2026).
   });
 
   it('parseCheapSharkDeals déduplique par jeu, convertit en CAD estimé et garde USD si taux absent', () => {
     const stores = new Map([
       [1, 'Steam'],
       [7, 'GOG'],
+      [25, 'Epic Games Store'],
       [15, 'Fanatical'],
     ]);
     const raw = [
@@ -136,7 +137,7 @@ describe('CheapShark — liens, boutiques, soldes et fiches', () => {
       {
         gameID: '285827',
         title: 'Hades II',
-        storeID: '15',
+        storeID: '25',
         dealID: 'dealFanat1234',
         salePrice: '15.00',
         normalPrice: '29.99',
@@ -165,8 +166,8 @@ describe('CheapShark — liens, boutiques, soldes et fiches', () => {
       appId: '1145350',
       title: 'Hades II',
       best: {
-        shopId: 15,
-        shop: 'Fanatical',
+        shopId: 25,
+        shop: 'Epic Games Store',
         price: 2100, // 15.00 * 1.40
         regular: 4199, // round(2999 * 1.4)
         cut: 50,
@@ -201,6 +202,7 @@ describe('CheapShark — liens, boutiques, soldes et fiches', () => {
     const stores = new Map([
       [1, 'Steam'],
       [7, 'GOG'],
+      [25, 'Epic Games Store'],
       [15, 'Fanatical'],
     ]);
     const detail = parseCheapSharkGameDetail(
@@ -215,14 +217,15 @@ describe('CheapShark — liens, boutiques, soldes et fiches', () => {
         deals: [
           { storeID: '1', dealID: 'steamDeal1234', price: '9.99', retailPrice: '24.99', savings: '60.02' },
           { storeID: '7', dealID: 'gogDeal123456', price: '7.49', retailPrice: '24.99', savings: '70.03' },
-          { storeID: '15', dealID: 'fanDeal123456', price: '8.00', retailPrice: '24.99', savings: '67.99' },
+          { storeID: '25', dealID: 'epicDeal12345', price: '8.00', retailPrice: '24.99', savings: '67.99' },
+          { storeID: '15', dealID: 'fanDeal123456', price: '1.00', retailPrice: '24.99', savings: '96' },
         ],
       },
       stores,
       1.4,
     );
     expect(detail).not.toBeNull();
-    expect(detail!.offers.map((o) => o.shop)).toEqual(['GOG', 'Fanatical', 'Steam']);
+    expect(detail!.offers.map((o) => o.shop)).toEqual(['GOG', 'Epic Games Store', 'Steam']) // le revendeur (Fanatical) est ignoré;
     expect(detail!.offers[0]).toMatchObject({ price: 1049, currency: 'CAD', estimated: true });
     expect(detail!.historyLow).toMatchObject({ price: 874, currency: 'CAD', estimated: true });
   });
