@@ -62,7 +62,8 @@ describe('AppUpdateService', () => {
       return { isUpdateAvailable: true, updateInfo: info };
     });
     const state = await service.check();
-    expect(state).toEqual({ status: 'available', currentVersion: '0.2.0', version: '0.3.0', notes: 'Nouvelle pastille & correctifs' });
+    expect(state).toEqual({ status: 'available', currentVersion: '0.2.0', version: '0.3.0', notes: 'Nouvelle pastille & correctifs',
+      notesDetail: [{ title: '', kind: 'other', items: [{ text: 'Nouvelle pastille & correctifs' }] }] });
     expect(changes.map((s) => s.status)).toEqual(['checking', 'available']);
   });
 
@@ -163,7 +164,7 @@ describe('AppUpdateService', () => {
       return { isUpdateAvailable: true, updateInfo: { version: '0.3.0' } };
     });
     await service.check();
-    expect(changes[0]).toEqual({ status: 'checking', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes' });
+    expect(changes[0]).toEqual({ status: 'checking', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes', notesDetail: [{ title: '', kind: 'other', items: [{ text: 'Notes' }] }] });
     expect(service.state()).toMatchObject({ status: 'available', version: '0.3.0' });
   });
 
@@ -176,7 +177,7 @@ describe('AppUpdateService', () => {
       fake.emit('error', new Error('offline'));
       throw new Error('offline');
     });
-    expect(await service.check()).toEqual({ status: 'available', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes' });
+    expect(await service.check()).toEqual({ status: 'available', currentVersion: '0.2.0', version: '0.3.0', notes: 'Notes', notesDetail: [{ title: '', kind: 'other', items: [{ text: 'Notes' }] }] });
     expect(console.warn).toHaveBeenCalledTimes(1);
 
     fake.checkForUpdates.mockResolvedValue(null);
@@ -318,5 +319,30 @@ describe('pickNotes — notes de version bilingues', () => {
     } finally {
       setLanguage('fr');
     }
+  });
+});
+
+describe('AppUpdateService — notes en sections (fenêtre « Nouvelle version »)', () => {
+  const NOTES = '## What’s new in 0.4.0\n\n### New\n- **Friends page**: see who is playing.\n\n---\n\n## Français\n\n## Nouveautés de la version 0.4.0\n\n### Nouveautés\n- **Page Amis** : vois qui joue.\n';
+
+  it('garde les sections de la langue de l’appli pendant le téléchargement et après une erreur', async () => {
+    setLanguage('fr');
+    const { fake, service, changes } = setup();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.4.0', releaseNotes: NOTES } });
+    await service.check();
+    const detail = [{ title: 'Nouveautés', kind: 'new', items: [{ title: 'Page Amis', text: 'vois qui joue.' }] }];
+    expect(service.state().notesDetail).toEqual(detail);
+    fake.downloadUpdate.mockRejectedValueOnce(new Error('offline'));
+    await service.download();
+    expect(changes.find((s) => s.status === 'downloading')?.notesDetail).toEqual(detail);
+    expect(service.state()).toMatchObject({ status: 'error', notesDetail: detail });
+  });
+
+  it('sans notes : pas de sections', async () => {
+    const { fake, service } = setup();
+    fake.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.4.0' } });
+    await service.check();
+    expect(service.state().notesDetail).toBeUndefined();
   });
 });

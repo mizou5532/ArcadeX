@@ -1,3 +1,4 @@
+import type { ReleaseNoteSection } from './release-notes';
 export type Platform = 'steam' | 'epic' | 'xbox' | 'riot' | 'battlenet' | 'ubisoft' | 'ea' | 'gog' | 'amazon' | 'rockstar' | 'manual';
 /** Plateformes dont les jeux sont trouvés sur ce PC (fichiers des lanceurs, registre Windows, ajout manuel). */
 export type StorePlatform = Exclude<Platform, 'steam' | 'epic'>;
@@ -267,6 +268,8 @@ export interface SettingsView { steam: { configured: boolean; steamId?: string; 
 export interface AppUpdateState {
   status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
   currentVersion: string; version?: string; notes?: string; percent?: number; error?: string;
+  /** Notes en sections et en points, pour la fenêtre « Nouvelle version » (notes : le même contenu en texte simple). */
+  notesDetail?: ReleaseNoteSection[];
   /** Avec 'error' : l'opération à relancer (« Réessayer »). */
   failedAction?: 'check' | 'download';
   /** Mac sans certificat : pas d'installation automatique, « Télécharger » ouvre la page de la release. */

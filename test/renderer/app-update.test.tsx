@@ -75,18 +75,18 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
-    expect(within(dialog).getByText('ArcadeX 0.3.0 est disponible')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+    expect(within(dialog).getByText('Nouvelle version · 0.3.0')).toBeInTheDocument();
     expect(within(dialog).getByText('Une pastille pour les nouvelles versions.')).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Télécharger et installer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Installer la mise à jour' }));
     expect(download).toHaveBeenCalled();
     const bar = await within(dialog).findByRole('progressbar', { name: /Téléchargement/ });
     expect(bar).toHaveAttribute('aria-valuenow', '42');
-    expect(within(dialog).getByText('42 %')).toBeInTheDocument();
+    expect(within(dialog).getByText('Téléchargement… 42 %')).toBeInTheDocument();
 
     stream.push({ ...AVAILABLE, status: 'downloaded', percent: 100 });
-    await user.click(await within(dialog).findByRole('button', { name: 'Redémarrer pour installer' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Redémarrer maintenant' }));
     expect(install).toHaveBeenCalled();
   });
 
@@ -98,7 +98,7 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
+    const dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le téléchargement de la mise à jour a échoué.');
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
     expect(download).toHaveBeenCalled();
@@ -114,7 +114,7 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
+    const dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
     expect(within(dialog).getByRole('alert')).toHaveTextContent(error);
     await user.click(within(dialog).getByRole('button', { name: 'Réessayer' }));
     expect(check).toHaveBeenCalled();
@@ -127,18 +127,18 @@ describe('pastille « Nouvelle version »', () => {
     renderTopBar();
 
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    const dialog = await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
+    const dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
     stream.push({ ...AVAILABLE, status: 'checking' });
     // TanStack Query notifie les observateurs au tick suivant : on attend le rendu.
     expect(await within(dialog).findByText(/Recherche de mises à jour/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Nouvelle version/ })).toBeInTheDocument();
-    expect(within(dialog).getByText('ArcadeX 0.3.0 est disponible')).toBeInTheDocument();
+    expect(within(dialog).getByText('Nouvelle version · 0.3.0')).toBeInTheDocument();
 
     stream.push({ status: 'not-available', currentVersion: '0.2.0' });
     await waitFor(() => expect(screen.queryByRole('button', { name: /Nouvelle version/ })).not.toBeInTheDocument());
     stream.push(AVAILABLE);
     expect(await screen.findByRole('button', { name: /Nouvelle version/ })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('dialog', { name: /Nouvelle version d’ArcadeX/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Ce qui change pour toi' })).not.toBeInTheDocument();
   });
 
   it('se ferme avec Échap', async () => {
@@ -146,9 +146,67 @@ describe('pastille « Nouvelle version »', () => {
     mockAppUpdate(AVAILABLE);
     renderTopBar();
     await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
-    await screen.findByRole('dialog', { name: /Nouvelle version d’ArcadeX/ });
+    await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Nouvelle version d’ArcadeX/ })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ce qui change pour toi' })).not.toBeInTheDocument());
+  });
+});
+
+describe('fenêtre « Nouvelle version » : nouveautés en tuiles (maquette A)', () => {
+  const DETAILED: AppUpdateState = {
+    ...AVAILABLE,
+    notesDetail: [
+      { title: 'Nouveautés', kind: 'new', items: [{ title: 'Page Amis toute neuve', text: 'Vois qui joue en ce moment.' }, { title: 'Connexion Xbox', text: 'Relie ton compte.' }] },
+      { title: 'Corrections', kind: 'fixed', items: [{ title: 'Fenêtre plus petite', text: 'La barre du haut ne passe plus sous les boutons.' }] },
+    ],
+  };
+
+  it('met les nouveautés en avant et le reste en lignes, chacune avec un mot (pas la couleur seule)', async () => {
+    const user = userEvent.setup();
+    mockAppUpdate(DETAILED);
+    renderTopBar();
+    await user.click(await screen.findByRole('button', { name: /Nouvelle version/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    const highlights = within(dialog).getByRole('heading', { name: /À ne pas manquer/ }).closest('section')!;
+    expect(within(highlights).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Page Amis toute neuve', 'Connexion Xbox']);
+    expect(within(highlights).getAllByText('Nouveau')).toHaveLength(2);
+    const rest = within(dialog).getByRole('heading', { name: /Aussi dans cette version/ }).closest('section')!;
+    expect(within(rest).getByText('Corrigé')).toBeInTheDocument();
+    expect(within(rest).getByText(/La barre du haut ne passe plus sous les boutons/)).toBeInTheDocument();
+    // Le texte brut n'est pas répété quand les sections sont connues.
+    expect(within(dialog).queryByText('Une pastille pour les nouvelles versions.')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Tu utilises la version 0.2.0.')).toBeInTheDocument();
+  });
+
+  it('« Plus tard », la croix et un clic à côté ferment la fenêtre ; le focus va au bouton principal', async () => {
+    const user = userEvent.setup();
+    mockAppUpdate(DETAILED);
+    renderTopBar();
+    const pill = await screen.findByRole('button', { name: /Nouvelle version/ });
+    await user.click(pill);
+    let dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+    expect(within(dialog).getByRole('button', { name: 'Installer la mise à jour' })).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Plus tard' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(pill);
+    dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(pill);
+    dialog = await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+    await user.pointer({ keys: '[MouseLeft]', target: dialog.parentElement! });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('la pastille montre l’avancement du téléchargement, puis « Prête à installer »', async () => {
+    const stream = mockAppUpdate({ ...DETAILED, status: 'downloading', percent: 30 });
+    renderTopBar();
+    expect(await screen.findByRole('button', { name: 'Téléchargement… 30 %' })).toBeInTheDocument();
+    stream.push({ ...DETAILED, status: 'downloaded', percent: 100 });
+    expect(await screen.findByRole('button', { name: 'Prête à installer' })).toBeInTheDocument();
   });
 });
 

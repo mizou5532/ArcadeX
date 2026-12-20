@@ -1,6 +1,7 @@
 import { getLanguage, t, type Language } from '@shared/i18n';
 import { EventEmitter } from 'node:events';
 import type { AppUpdateState } from '@shared/types';
+import { parseReleaseNotes } from '@shared/release-notes';
 
 /** What we read from electron-updater's UpdateInfo (builder-util-runtime). */
 export interface UpdateInfoLike {
@@ -154,7 +155,7 @@ export class AppUpdateService extends EventEmitter {
     if (this.manualDownload && version) return this.manualDownload(version).catch((e: unknown) => warn(e));
     this.downloading ??= (async () => {
       this.busy = 'download';
-      this.set({ status: 'downloading', version: this.current.version, notes: this.current.notes, percent: 0 });
+      this.set({ status: 'downloading', version: this.current.version, notes: this.current.notes, notesDetail: this.current.notesDetail, percent: 0 });
       try {
         await updater.downloadUpdate();
         if (this.current.status === 'downloading') this.set({ ...this.current, status: 'downloaded', percent: 100 });
@@ -228,12 +229,15 @@ export class AppUpdateService extends EventEmitter {
   }
 
   private setAvailable(info: UpdateInfoLike): void {
-    this.set({ status: 'available', version: info.version, notes: releaseNotesText(typeof info.releaseNotes === 'string' ? pickNotes(info.releaseNotes, getLanguage()) : info.releaseNotes) });
+    const notes = typeof info.releaseNotes === 'string' ? pickNotes(info.releaseNotes, getLanguage()) : info.releaseNotes;
+    const raw = typeof notes === 'string' ? notes : (notes ?? []).map((n) => n.note ?? '').join('\n');
+    const detail = parseReleaseNotes(raw);
+    this.set({ status: 'available', version: info.version, notes: releaseNotesText(notes), ...(detail.length ? { notesDetail: detail } : {}) });
   }
 
   /** 'checking' keeps the version / notes already known, so the pastille stays visible. */
   private startChecking(): void {
-    this.set({ status: 'checking', version: this.current.version, notes: this.current.notes });
+    this.set({ status: 'checking', version: this.current.version, notes: this.current.notes, notesDetail: this.current.notesDetail });
   }
 
   // The error event and the rejection both report the same failure: only the first one acts.
@@ -248,16 +252,17 @@ export class AppUpdateService extends EventEmitter {
   private failDownload(e: unknown): void {
     if (this.current.status !== 'downloading') return;
     warn(e);
-    const { version, notes } = this.current;
+    const { version, notes, notesDetail } = this.current;
     // Mac : message précis (déplacer l'appli dans Applications, empreinte différente…).
     const precise = e instanceof Error && (e as { userFacing?: boolean }).userFacing === true ? e.message : null;
-    this.set({ status: 'error', version, notes, error: precise ?? downloadError(), failedAction: 'download' });
+    this.set({ status: 'error', version, notes, notesDetail, error: precise ?? downloadError(), failedAction: 'download' });
   }
 
   private set(next: Omit<AppUpdateState, 'currentVersion'>): void {
     const state: AppUpdateState = { status: next.status, currentVersion: this.currentVersion };
     if (next.version !== undefined) state.version = next.version;
     if (next.notes !== undefined) state.notes = next.notes;
+    if (next.notesDetail !== undefined) state.notesDetail = next.notesDetail;
     if (next.percent !== undefined) state.percent = next.percent;
     if (next.error !== undefined) state.error = next.error;
     if (next.failedAction !== undefined) state.failedAction = next.failedAction;

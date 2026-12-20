@@ -284,13 +284,14 @@ try {
     await p.evaluate(() => localStorage.setItem('steammm.demoAppUpdate', '1'));
     await go('#/library'); await p.reload(); await p.waitForTimeout(1200);
     await pastille().click(); await p.waitForTimeout(400);
-    const dlg = p.getByRole('dialog', { name: /Nouvelle version d.ArcadeX/ });
-    if (!(await dlg.getByText('ArcadeX 0.9.9 est disponible').count())) throw new Error('popover title missing');
+    const dlg = p.getByRole('dialog', { name: 'Ce qui change pour toi' });
+    if (!(await dlg.getByText('Nouvelle version · 0.9.9').count())) throw new Error('dialog title missing');
+    if ((await dlg.getByRole('heading', { level: 4 }).count()) !== 3) throw new Error('3 highlights expected');
     await shot('33-app-update'); await audit('app-update');
-    await dlg.getByRole('button', { name: 'Télécharger et installer' }).click(); await p.waitForTimeout(600);
+    await dlg.getByRole('button', { name: 'Installer la mise à jour' }).click(); await p.waitForTimeout(600);
     if (!(await dlg.getByRole('progressbar', { name: /Téléchargement/ }).count())) throw new Error('no progress bar');
     await shot('34-app-update-progress');
-    const restart = dlg.getByRole('button', { name: 'Redémarrer pour installer' });
+    const restart = dlg.getByRole('button', { name: 'Redémarrer maintenant' });
     await restart.waitFor({ timeout: 5000 }); await shot('35-app-update-ready');
     await restart.click(); await p.waitForTimeout(400);
     if (!(await p.getByText(/Mode démo/).count())) throw new Error('no demo toast on install');
