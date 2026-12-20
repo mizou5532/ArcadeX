@@ -2,15 +2,17 @@
 projet: ArcadeX
 statut: en cours
 avancement: 98
-derniere_etape: Version 0.3.71 le 2026-12-20 (page Amis : voir tous les jeux en commun)
-prochaine_etape: Essayer la nouvelle page Amis sur le PC (vraies images Steam, bouton Lancer) ; essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur) et la connexion Xbox ; puis vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
+derniere_etape: Version 0.3.72 le 2026-12-20 (grande fenêtre « Nouvelle version », maquette A)
+prochaine_etape: Lire docs/PASSATION.md (passation entre IA) ; vérifier que la release 0.3.72 contient .exe, .exe.blockmap et latest.yml ; Essayer la nouvelle page Amis sur le PC (vraies images Steam, bouton Lancer) ; essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur) et la connexion Xbox ; puis vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
 mis_a_jour: 2026-12-20
-par: Claude (page Amis, 2026-12-20)
+par: Claude (fenêtre Nouvelle version, 2026-12-20)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.66
 ---
 
 ## En cours
+**`0.3.72`** (2026-12-20) : la pastille « Nouvelle version » ouvre une grande fenêtre au centre (maquette A choisie par le propriétaire) : 3 nouveautés en tuiles, le reste en une phrase, étiquettes Nouveau / Amélioré / Corrigé. Notes lues en sections par `src/shared/release-notes.ts`. Détails et suite : `docs/PASSATION.md` §1. Tests 1 437 au vert.
+
 **`0.3.71`** (2026-12-20) : « On joue à quoi ce soir ? » affiche « Voir les N autres » / « Voir moins » (le propriétaire voyait « 8 » mais seulement 5 jeux).
 
 **`0.3.70`** (2026-12-20) : page Amis en mise en page « Vitrine » (maquette 1 choisie par le propriétaire) : En ce moment, On joue à quoi ce soir ?, Titres du moment, À ne pas manquer (anniversaires d'amitié, courses serrées), fil en images par jour, Tous tes amis repliable. Logique dans `src/shared/friends-fun.ts`, écran dans `src/renderer/components/FriendsShowcase.tsx`. Tests 1 415 au vert. Images Steam simulées dans le cloud : à voir sur le PC.
