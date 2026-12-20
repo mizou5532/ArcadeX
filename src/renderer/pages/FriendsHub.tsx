@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronUp, UserPlus } from 'lucide-react';
 import { formatPlaytime } from '@shared/format';
 import { formatInGameFor, formatSeenAgo, groupFriends } from '@shared/friends';
 import { linkToSteam, personOfSteam, personOfXbox, platformCounts, sameNameSuggestions } from '@shared/friend-links';
@@ -11,6 +11,7 @@ import { AddFriendForm } from '../components/AddFriendForm';
 import { FriendActivityList } from '../components/FriendActivity';
 import { PersonInitial, PlatformLogos } from '../components/FriendAccounts';
 import { FriendAvatar } from '../components/FriendsButton';
+import { FunTitles, GroupPlanner, LiveNow, Moments } from '../components/FriendsShowcase';
 import { PlatformIcon } from '../components/PlatformBadge';
 import { XboxFriendsSection } from '../components/XboxFriends';
 import { friendPath, personPath, useFriendLinks, useFriends, useFriendsOverview, useLibrary, useSetFriendLinks, useSettings, useXboxFriends, useXboxStatus } from '../hooks';
@@ -114,9 +115,47 @@ function FriendCard({ entry, others }: { entry: FriendOverviewEntry; others: rea
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-subtle">
         {games ? <span>{t('{length} jeux ·', { length: games.length })}{' '} {formatPlaytime(games.reduce((s, [, m]) => s + m, 0))}</span> : <span>{entry.games === 'private' ? t('Profil privé') : t('Jeux en cours de chargement')}</span>}
-        {recent && <span>{t('2 semaines : {minutes}', { minutes: formatPlaytime(recent.minutes) })}{recent.topGame ? `, surtout ${recent.topGame}` : ''}</span>}
+        {recent && <span>{recent.topGame ? t('2 semaines : {minutes}, surtout {game}', { minutes: formatPlaytime(recent.minutes), game: recent.topGame }) : t('2 semaines : {minutes}', { minutes: formatPlaytime(recent.minutes) })}</span>}
       </div>
     </Link>
+  );
+}
+
+/** Carte « Tous tes amis » dépliée ou repliée, gardé sur cet ordinateur. */
+export const ALL_FRIENDS_OPEN_KEY = 'steammm.friends.allOpen';
+
+/** « Tous tes amis » : une carte qu'on déplie ou replie ; chaque ami mène à son profil. */
+function AllFriendsCard({ count, children }: { count: number; children: React.ReactNode }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(ALL_FRIENDS_OPEN_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(ALL_FRIENDS_OPEN_KEY, open ? '0' : '1');
+    } catch {
+      // Stockage indisponible : l'état vaut jusqu'à la fermeture de la page.
+    }
+  };
+  const title = t('Tous tes amis ({length})', { length: count });
+  return (
+    <section aria-label={t('Tous tes amis')} className="flex flex-col gap-4 rounded-[24px] border border-fg/[.06] bg-surface/60 p-[22px]">
+      <h2 className="m-0 font-display text-2xl font-extrabold">
+        <button type="button" aria-expanded={open} onClick={toggle} className="group flex w-full cursor-pointer items-center justify-between gap-3 text-left">
+          <span>{title}</span>
+          {/* L'état est dit par aria-expanded : le mot reste visuel pour garder le titre lisible. */}
+          <span aria-hidden className="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-subtle transition-colors group-hover:text-text">
+            {open ? t('Replier') : t('Déplier')}
+            {open ? <ChevronUp size={18} aria-hidden /> : <ChevronDown size={18} aria-hidden />}
+          </span>
+        </button>
+      </h2>
+      {open && children}
+    </section>
   );
 }
 
@@ -302,7 +341,7 @@ export default function FriendsHub() {
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1.5">
         <h1 className="m-0 font-display text-[40px] font-extrabold leading-none tracking-[-0.02em]">{t('Tes amis')}</h1>
-        <span className="text-[15px] text-subtle">{t('Classements, activité et profils de tes amis, sur Steam et ailleurs')}</span>
+        <span className="text-[15px] text-subtle">{t('Ce qui se passe chez tes amis, sur Steam et ailleurs')}</span>
       </div>
       {!adding && (
         <button
@@ -370,6 +409,16 @@ export default function FriendsHub() {
   return (
     <div className="relative isolate flex flex-col gap-8 px-14 pb-16 pt-9">
       {top}
+      <LiveNow overview={overview} games={games} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <GroupPlanner overview={overview} games={games} />
+        <FunTitles overview={overview} />
+      </div>
+      <Moments overview={overview} games={games} />
+      <section aria-label={t('Activité de tes amis')} className="flex flex-col gap-4">
+        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Activité de tes amis')}</h2>
+        <FriendActivityList overview={overview} games={games} byDay />
+      </section>
       <section aria-label={t('Classements')} className="flex flex-col gap-4">
         <h2 className="m-0 font-display text-2xl font-extrabold">{t('Classements')}</h2>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
@@ -378,12 +427,7 @@ export default function FriendsHub() {
           ))}
         </div>
       </section>
-      <section aria-label={t('Activité de tes amis')} className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Activité de tes amis')}</h2>
-        <FriendActivityList overview={overview} games={games} />
-      </section>
-      <section aria-label={t('Tous tes amis')} className="flex flex-col gap-4">
-        <h2 className="m-0 font-display text-2xl font-extrabold">{t('Tous tes amis ({length})', { length: ordered.length })}</h2>
+      <AllFriendsCard count={ordered.length}>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {ordered.map((f) => (
             <FriendCard
@@ -393,7 +437,7 @@ export default function FriendsHub() {
             />
           ))}
         </div>
-      </section>
+      </AllFriendsCard>
       <XboxFriendsSection />
       {linksData && otherPlatforms}
     </div>

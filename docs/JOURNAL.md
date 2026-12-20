@@ -33,3 +33,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 
 ## 2026-12-19 — GOG sur Mac (0.3.69)
 - Bogue : `detectGog` s'arrêtait hors Windows → « Introuvable sur ce Mac » malgré Galaxy installé (capture du propriétaire, Circle Empires). Correctif : `detectGogMac` (gog.ts) lit `/Users/Shared/GOG.com/Galaxy/Storage/galaxy-2.0.db` (possédés + `InstalledBaseProducts`), `.app` ouvert directement, `goggame-<id>.info` dans `Contents/Resources`. Tests dans gog-galaxy.test.ts.
+
+## 2026-12-20 — Page Amis « Vitrine » (0.3.70)
+- Le propriétaire trouvait la page Amis « triste » ; 9 idées proposées, il a pris A à E, puis la maquette 1 « Vitrine » sur 4 (maquettes : `/mnt/project-files/maquettes-amis/`), plus la liste de tous les amis en bas dans une carte repliable.
+- `src/shared/friends-fun.ts` (pur, testé) : `liveFriends`, `groupPicks`/`defaultPicks`, `funTitles` (nolife, découvreur, fidèle, collectionneur, vétéran, un titre par ami), `anniversaries` (7 jours, 29 févr. → 1er mars), `rivalries` (écart ≤ 5 h, 10 h chacun), `eventsByDay`. Aperçu : `friendSince` et `topGameName` ajoutés.
+- Corrigé au passage : `timeAgo` affichait « Seen 3 h ago » en anglais ; « surtout … » non traduit sur la carte d'un ami. Relecture par une 2e IA : titre dans un bouton (accessibilité) et amis cochés par défaut figés si les données arrivent en retard, corrigés.

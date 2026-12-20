@@ -634,6 +634,10 @@ export interface FriendOverviewEntry {
   /** [appId, minutes] de tous ses jeux. */
   games: [string, number][] | 'private' | null;
   recent: FriendRecentGame[] | 'private' | null;
+  /** Date où vous êtes devenus amis sur Steam (si Steam la donne). */
+  friendSince?: string;
+  /** Nom de son jeu le plus joué (si connu), pour le titre « Le fidèle ». */
+  topGameName?: string;
 }
 export interface FriendsOverview { status: 'ok' | 'loading' | 'unavailable'; friends: FriendOverviewEntry[]; events: FriendEvent[]; demo?: boolean }
 

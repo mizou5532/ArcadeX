@@ -3,7 +3,7 @@ import { demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/de
 import { diffFriendGames, mergeEvents, type GamesMap } from '@shared/friends-hub';
 import { sortOwners, toPresence, type RawSummary } from '@shared/friends';
 import { friendName } from '@shared/steam-nicknames';
-import type { Achievement, FriendEvent, FriendGameEntry, FriendPresence, FriendRecentGame, FriendsOverview, FriendsSnapshot, GameFriends } from '@shared/types';
+import type { Achievement, FriendEvent, FriendGameEntry, FriendOverviewEntry, FriendPresence, FriendRecentGame, FriendsOverview, FriendsSnapshot, GameFriends } from '@shared/types';
 
 /**
  * Amis Steam (spec 2026-11-29-friends-design) : présence relue toutes les 2 min (fenêtre visible),
@@ -355,11 +355,18 @@ export class FriendsService extends EventEmitter {
     if (steam.steamId !== this.account || this.state.state !== 'ok') return { status: 'loading', friends: [], events: [] };
     const friends = this.state.friends.map((presence) => {
       const e = this.owned[presence.steamId];
-      return {
+      const entry: FriendOverviewEntry = {
         presence,
         games: !e ? null : e.games === 'private' ? ('private' as const) : e.games.map((g) => [g.appId, g.playtimeMinutes] as [string, number]),
         recent: e?.recent ?? (e?.games === 'private' ? ('private' as const) : null),
       };
+      const since = this.since.get(presence.steamId);
+      if (since) entry.friendSince = since;
+      if (e && Array.isArray(e.games)) {
+        const top = e.games.reduce<OwnedGameLite | null>((b, g) => (g.playtimeMinutes > (b?.playtimeMinutes ?? 0) ? g : b), null);
+        if (top?.name) entry.topGameName = top.name;
+      }
+      return entry;
     });
     return { status: 'ok', friends, events: (this.history?.events ?? []).filter((ev) => this.ids.includes(ev.friendId)) };
   }
