@@ -2,10 +2,10 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: Version 0.3.75 le 2026-12-20 (Boutique 100 % sans clé : CheapShark + GamerPower + bundles publics CAD + taux Banque du Canada, plus correctif focus UpdateDialog)
-prochaine_etape: Essayer la 0.3.75 sur Windows et Mac (ouvrir Boutique › Soldes, Gratuits, Bundles, fiche jeu et Réglages › « Actif sans clé », vérifier les prix ~ estimés vs Steam exact, rappels de jeux gratuits et la fenêtre « Nouvelle version » illustrée) ; essayer GOG (jeu acheté pas installé), Epic (nouveau lanceur), Xbox, et les scénarios Steam S2/S5/S3–S9
+derniere_etape: Version 0.3.76 le 2026-12-20 (Boutique testée en réel puis 11 correctifs : fausses soldes Steam retirées, vrais prix CAD Steam et GOG, éditions regroupées, recherche plus juste, lien Epic mystère, gratuits GamerPower)
+prochaine_etape: Essayer la 0.3.76 sur Windows et Mac (cliquer « Acheter chez… » sur 3-4 jeux et comparer le prix ; ouvrir Boutique › Soldes, Gratuits, Bundles, fiche jeu et Réglages › « Actif sans clé », vérifier les prix ~ estimés vs Steam exact, rappels de jeux gratuits et la fenêtre « Nouvelle version » illustrée) ; essayer GOG (jeu acheté pas installé), Epic (nouveau lanceur), Xbox, et les scénarios Steam S2/S5/S3–S9
 mis_a_jour: 2026-12-20
-par: Antigravity (Boutique sans clé 0.3.75, 2026-12-20)
+par: Claude Code (test réel + correctifs Boutique 0.3.76, 2026-12-20)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.73
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.74
@@ -13,6 +13,8 @@ liens:
 ---
 
 ## En cours
+**`0.3.76`** (2026-12-20) : **Boutique testée en réel** (interface branchée sur le vrai `StoreService` et les vrais services ; 180 soldes Steam et 25 soldes GOG comparées aux prix canadiens officiels ; rapport dans les fichiers du projet `boutique-tests/`) puis **11 correctifs** : (1) offres Steam des listes vérifiées auprès de Steam Canada (`deps.steamPrices`, un appel groupé, cache 3 h) : fausses soldes (packs confondus avec le jeu, ~7 %) retirées ; (2) vrais prix CAD de GOG via le catalogue public `catalog.gog.com` (titre identique, 6 en parallèle, max 40, cache 3 h) dans soldes, recherche, fiches et liste de souhaits ; (3) jeu mystère Epic → page `free-games` ; (4) fin GamerPower « approximative » (`endsApprox`) ; (5) gratuits GamerPower sans fin publiés il y a > 30 j cachés ; (6) prix normal aberrant ramené à la médiane (`normalizeOutlierRegulars`) ; (7) une carte par jeu (`editionKey`, `dedupeEditions`) ; (8) tri par page, cartes stables ; (9) fiche plus propre en fenêtre étroite ; (10) titres sr-only du tableau ; (11) recherche `titleMatchesQuery`. Bonus : Steam −100 % → prix 0 (`toPrice`) ; `normalizeStoreTitle` ignore les apostrophes. Tests **1 527 / 1 527** (191 fichiers), typecheck, build, QA Playwright 0 erreur, relecture 2e IA appliquée (panne GOG plafonnée à 4 s + pause 10 min, rabais minimum refiltré, « Collector’s Edition », offre Steam retirée de la fiche si non vendue au Canada).
+
 **`0.3.75`** (2026-12-20) : **Boutique 100 % sans clé par défaut** (option A + choix 1 du propriétaire, car IsThereAnyDeal a mis en pause la création de nouvelles clés jusqu’au T1 2027) : soldes multi-boutiques officielles, recherche, fiches, rabais amis, liste de souhaits et badge « Plus bas historique » via **CheapShark API v1** (tri Deal Rating, `lowerPrice=0.01`, lookup Steam `storeID=1`) ; conversion USD → CAD estimée (`~12,50 $`) au taux quotidien de la **Banque du Canada** (`FXUSDCAD`, cache 24 h) avec prix Steam CAD exact conservé sur les fiches, les rabais amis et la liste de souhaits ; jeux gratuits PC complétés par **GamerPower** (avec lien d’attribution) ; bundles actifs via le fil RSS public CA/CAD d’IsThereAnyDeal (mention « Prix au choix » si pas de prix fixe). Clé IsThereAnyDeal gardée comme bonus facultatif dans Réglages (`#itad`, badge « Actif sans clé »). Correctif bonus : `UpdateDialog` ne vole plus le focus si `Ctrl+K` s’ouvre pendant son animation de fermeture. Détails : `docs/PASSATION.md` §4. Vérifié en direct sur les vrais services publics, relecture sécurité/code par 2e IA appliquée, tests **1 513 / 1 513** (189 fichiers) au vert deux fois de suite, QA Playwright 0 erreur (clair/sombre, 1440×900, 1100×700, 880×560).
 
 **`0.3.74`** (2026-12-20) : **Fenêtre « Nouvelle version » plus vivante** (direction A « Cartes illustrées » choisie par le propriétaire, maquettes `docs/design/mise-a-jour/maquettes-v2.html`) : mini-scènes illustrées automatiques par sujet (`src/renderer/components/UpdateFeatureVisuals.tsx`, `detectReleaseTopic` dans `src/shared/release-notes.ts`), pastilles de résumé en haut (`N nouveautés · N améliorations · N corrections`), grille de cartes avec icône colorée en bas, 100 % sur les jetons de thème (Néon, Nuit, Clair…). Tests **1 498 / 1 498** (188 fichiers) au vert deux fois de suite, QA Playwright 0 erreur (Nuit, Néon, Clair, `1100 × 700` et `880 × 560`).
@@ -32,7 +34,7 @@ Publication de **`0.3.68`** le 2026-12-18 (PR nº 57) : la barre du haut se ress
 Publication de **`0.3.66`** sur `mizou5532/ArcadeX` le 2026-12-16 : les 37 correctifs de la boucle de correction de l'audit complet du même jour (11 Majeurs, 26 Mineurs), fusionnés dans `main` (PR nº 55, commit `60cd5d7f`). La version précédente, **`0.3.65`** (2026-12-11), avait mis fin à la fenêtre Steam qui flashe, rendu la synchro et les sauvegardes plus sûres et renommé l'installeur Windows **ArcadeX-Setup**.
 
 ## Où en est le projet
-- Version : **`0.3.75`** (notes bilingues EN/FR, `engines.node >=22`).
+- Version : **`0.3.76`** (notes bilingues EN/FR, `engines.node >=22`).
 - Correctif Steam (Partie 1) : **S1 réussi en réel** sur CS2 (730) et REMATCH (2138720) un par un (`content_log.txt` a confirmé RC-2 : planification Valve `Update delayed`). **Non roulés en réel** faute de jeux encore planifiés : S2 groupé (« Tout mettre à jour (2) »), S5 (mode standard), S3, S4, S6, S7, S8, S9.
 - Audit complet (Partie 2) : 4 Majeurs et 10 Mineurs corrigés (`de17b58`).
 - Audit complet du 2026-12-16 : 39 problèmes confirmés (11 Majeurs, 28 Mineurs) ; **37 corrigés** et prouvés par les tests, ré-audit à zéro problème confirmé ; 2 laissés au propriétaire (m22 réglage Vercel, m25 Legendary sur Mac).

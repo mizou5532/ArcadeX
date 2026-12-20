@@ -246,7 +246,9 @@ interface PriceOverview { currency?: string; initial?: number; final?: number; d
 function toPrice(p: PriceOverview | undefined, free?: boolean): Price | null {
   if (free) return { currency: STORE_CURRENCY, initial: 0, final: 0, discount: 0, free: true };
   if (!p || typeof p.final !== 'number' || typeof p.currency !== 'string') return null;
-  return { currency: p.currency, initial: typeof p.initial === 'number' ? p.initial : p.final, final: p.final, discount: p.discount_percent ?? 0 };
+  // Jeu offert pour une durée limitée : Steam garde `final` au prix normal mais annonce −100 % (« Free »).
+  const final = (p.discount_percent ?? 0) >= 100 ? 0 : p.final;
+  return { currency: p.currency, initial: typeof p.initial === 'number' ? p.initial : p.final, final, discount: p.discount_percent ?? 0 };
 }
 
 /** Prix actuels de plusieurs jeux (100 par appel, filtre `price_overview` de la boutique). */

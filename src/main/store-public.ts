@@ -1,6 +1,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import {
   compareOffers,
+  normalizeStoreTitle,
   type StoreBundle,
   type StoreBundleTier,
   type StoreFreeGame,
@@ -26,6 +27,7 @@ export const BOC_FX_URL = 'https://www.bankofcanada.ca/valet/observations/FXUSDC
 export const CHEAPSHARK_API = 'https://www.cheapshark.com/api/1.0';
 export const GAMERPOWER_FREE_URL = 'https://www.gamerpower.com/api/giveaways?platform=pc&type=game';
 export const ITAD_BUNDLES_RSS_URL = 'https://isthereanydeal.com/feeds/CA/CAD/bundles.rss';
+export const GOG_CATALOG_API = 'https://catalog.gog.com/v1/catalog';
 
 const FX_TTL_MS = 24 * 60 * 60_000;
 const FX_FAIL_COOLDOWN_MS = 5 * 60_000;
@@ -444,6 +446,51 @@ export function parseCheapSharkGameDetail(
   };
 }
 
+// ---- 2 bis. GOG (vrai prix canadien en CAD, catalogue public sans clé) ------------------------
+
+/** Recherche d'un titre dans le catalogue public GOG, prix canadiens en CAD. */
+export function gogCatalogUrl(title: string): string {
+  return `${GOG_CATALOG_API}?query=like:${encodeURIComponent(title.trim().slice(0, 120))}&countryCode=CA&currencyCode=CAD&locale=en-US&limit=10&productType=in:game,pack`;
+}
+
+export interface GogExactPrice {
+  price: number;
+  regular: number;
+  cut: number;
+  currency: 'CAD';
+  url: string;
+}
+
+interface RawGogProduct {
+  title?: string;
+  productType?: string;
+  storeLink?: string;
+  price?: { finalMoney?: { amount?: string; currency?: string }; baseMoney?: { amount?: string; currency?: string } } | null;
+}
+
+/** Trouve le produit GOG au titre identique et rend son vrai prix canadien (null si absent ou pas en CAD). */
+export function parseGogCatalogMatch(raw: unknown, title: string): GogExactPrice | null {
+  const products = (raw as { products?: RawGogProduct[] } | null)?.products;
+  if (!Array.isArray(products)) return null;
+  const want = normalizeStoreTitle(title);
+  if (!want) return null;
+  for (const p of products) {
+    if (typeof p?.title !== 'string' || normalizeStoreTitle(p.title) !== want) continue;
+    const fin = p.price?.finalMoney;
+    const base = p.price?.baseMoney;
+    if (fin?.currency !== 'CAD' || base?.currency !== 'CAD') continue;
+    const price = parseDollarCents(fin.amount);
+    const regular = parseDollarCents(base.amount);
+    if (price == null || regular == null) continue;
+    const reg = Math.max(regular, price);
+    const url = typeof p.storeLink === 'string' && isAllowedExternalLink(p.storeLink) ? p.storeLink : null;
+    if (!url) continue;
+    const cut = reg > 0 ? Math.max(0, Math.min(100, Math.round((1 - price / reg) * 100))) : 0;
+    return { price, regular: reg, cut, currency: 'CAD', url };
+  }
+  return null;
+}
+
 // ---- 3. GamerPower (jeux gratuits PC) ----------------------------------------------------------
 
 export interface RawGamerPowerItem {
@@ -454,6 +501,7 @@ export interface RawGamerPowerItem {
   type?: string;
   status?: string;
   end_date?: string;
+  published_date?: string;
   open_giveaway_url?: string;
   gamerpower_url?: string;
   image?: string;
@@ -474,6 +522,8 @@ function gamerPowerShop(platforms: string, rawTitle: string): string | null {
   if (p.includes('drm-free') || p.includes('pc')) return 'PC';
   return null;
 }
+
+const GAMERPOWER_STALE_MS = 30 * 24 * 60 * 60_000;
 
 function cleanGiveawayTitle(rawTitle: string): string {
   return rawTitle
@@ -506,6 +556,11 @@ export function parseGamerPowerGiveaways(raw: unknown, fxRate: number | null, no
 
     const endsAt = parseGamerPowerEndDate(it.end_date);
     if (endsAt && Date.parse(endsAt) <= nowMs) continue;
+    // Sans date de fin et publié il y a plus de 30 jours : souvent fini depuis longtemps, on ne le montre plus.
+    if (!endsAt) {
+      const published = parseGamerPowerEndDate(it.published_date);
+      if (published && nowMs - Date.parse(published) > GAMERPOWER_STALE_MS) continue;
+    }
 
     const url = isAllowedExternalLink(it.open_giveaway_url ?? '')
       ? (it.open_giveaway_url as string)
@@ -532,6 +587,8 @@ export function parseGamerPowerGiveaways(raw: unknown, fxRate: number | null, no
       shop,
       url,
       endsAt,
+      // GamerPower ne donne pas de fuseau horaire : l'heure de fin n'est qu'une approximation.
+      ...(endsAt ? { endsApprox: true } : {}),
       kind: 'keep',
       ...(image ? { image } : {}),
       ...(conv ? { regular: conv.amount, currency: conv.currency, ...(conv.estimated ? { regularEstimated: true } : {}) } : {}),

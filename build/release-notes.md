@@ -1,33 +1,33 @@
-## What’s new in 0.3.75
-
-### New
-- **Store works without any key**: deals across official PC stores (Steam, GOG, Epic, Fanatical, GreenManGaming, Humble…), multi-store game comparison, quick-search prices and historical lows now work right out of the box with no account or key to set up.
-- **More free PC games**: the Free tab now combines Epic Games Store with free PC giveaways on Steam, GOG, Xbox, Ubisoft and itch.io, complete with timers and reminders.
-- **Bundles ready right away**: active Humble Bundle and Fanatical bundles appear directly in Canadian dollars with wishlist alerts and a clear “Build your own” label when prices vary.
+## What’s new in 0.3.76
 
 ### Improved
-- **Canadian dollar estimates**: prices converted from US dollars automatically use the daily Bank of Canada exchange rate and show a clear `~` prefix, while Steam prices on game sheets and in your wishlist stay exact.
-- **Clearer Store settings**: Settings now show an “Active without a key” badge and keep IsThereAnyDeal as an optional bonus if you already have a key.
+- **Real Canadian prices for Steam and GOG**: deals, quick search and game sheets now show the exact Canadian price from Steam and GOG instead of a US-dollar estimate, which was often 5 % to 37 % too high.
+- **One card per game**: the different editions of the same game (Deluxe, Ultimate…) no longer fill the Deals tab; only the cheapest one is shown.
+- **Smarter search**: Store results now only keep games whose title starts with the words you type.
+- **Cards stay in place**: loading more deals adds the new games after the ones you already saw instead of reshuffling the list.
 
 ### Fixed
-- **Historical low badges**: now work out of the box on your game pages, wishlist and deals without needing an IsThereAnyDeal key.
-- **Quick search after closing “New version”**: closing the update window with Escape and immediately pressing Ctrl+K no longer pulls focus away from the search box.
+- **Fake Steam deals removed**: some Steam “deals” were actually a bundle mixed up with the game (for example −44 % on a game that was not on sale); every Steam deal is now checked against Steam Canada.
+- **Fairer discounts**: a store announcing an old launch price no longer shows an inflated discount next to the others.
+- **Free games**: the end time of giveaways from GamerPower is now shown as approximate, old giveaways with no end date are hidden, and the Epic mystery game link opens the free games page instead of a broken page.
+- **Free Steam games**: a game given away on Steam (−100 %) now shows as free instead of at its regular price.
+- **Store game sheet**: tidier on narrow windows and clearer for screen readers.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.75
-
-### Nouveautés
-- **Boutique complète sans aucune clé** : les soldes des boutiques officielles PC (Steam, GOG, Epic, Fanatical, GreenManGaming, Humble…), la comparaison de prix par jeu, la recherche rapide et le plus bas historique fonctionnent tout de suite, sans rien à configurer.
-- **Plus de jeux gratuits sur PC** : l’onglet Gratuits combine maintenant Epic Games Store avec les jeux offerts sur Steam, GOG, Xbox, Ubisoft et itch.io, avec le temps restant et les rappels.
-- **Bundles actifs dès l’ouverture** : les bundles Humble Bundle et Fanatical s’affichent tout de suite en dollars canadiens exacts avec les alertes de ta liste de souhaits et la mention « Prix au choix » pour les bundles sur mesure.
+## Nouveautés de la version 0.3.76
 
 ### Améliorations
-- **Prix estimés en dollars canadiens** : les prix convertis depuis le dollar américain suivent le taux quotidien de la Banque du Canada avec un « ~ » bien visible, tandis que Steam garde ses vrais prix canadiens sur les fiches et la liste de souhaits.
-- **Réglages de la Boutique clarifiés** : la carte affiche maintenant « Actif sans clé » et explique que la clé IsThereAnyDeal reste un bonus facultatif si tu en as déjà une.
+- **Vrais prix canadiens pour Steam et GOG** : les soldes, la recherche rapide et les fiches montrent maintenant le prix canadien exact de Steam et de GOG au lieu d’une estimation depuis le dollar américain, souvent trop haute de 5 à 37 %.
+- **Une seule carte par jeu** : les éditions d’un même jeu (Deluxe, Ultimate…) ne remplissent plus l’onglet Soldes ; seule la moins chère est montrée.
+- **Recherche plus juste** : la Boutique garde seulement les jeux dont le titre commence par les mots tapés.
+- **Les cartes restent en place** : « Afficher plus de soldes » ajoute les nouveaux jeux à la suite au lieu de mélanger la liste.
 
 ### Corrections
-- **Badge « Plus bas historique »** : fonctionne maintenant dès l’installation sur les fiches de jeu, la liste de souhaits et les soldes, sans clé IsThereAnyDeal.
-- **Recherche rapide après la fenêtre « Nouvelle version »** : fermer la fenêtre de mise à jour avec Échap puis ouvrir tout de suite Ctrl+K ne reprend plus le curseur hors du champ de recherche.
+- **Fausses soldes Steam retirées** : certaines « soldes » Steam étaient en fait un pack confondu avec le jeu (par exemple −44 % sur un jeu qui n’était pas en solde) ; chaque solde Steam est maintenant vérifiée auprès de Steam Canada.
+- **Rabais plus honnêtes** : une boutique qui annonce un vieux prix de lancement n’affiche plus un rabais gonflé à côté des autres.
+- **Jeux gratuits** : l’heure de fin des jeux venant de GamerPower est indiquée comme approximative, les vieux jeux sans date de fin sont cachés, et le lien du jeu mystère Epic ouvre la page des jeux gratuits au lieu d’une page cassée.
+- **Jeux offerts sur Steam** : un jeu offert sur Steam (−100 %) s’affiche maintenant gratuit au lieu de son prix normal.
+- **Fiche d’un jeu de la Boutique** : plus propre dans une fenêtre étroite et plus claire pour les lecteurs d’écran.

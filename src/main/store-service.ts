@@ -7,8 +7,11 @@ import {
   bundleGames,
   cheapSharkGameId,
   compareOffers,
+  dedupeEditions,
   hideOwned,
+  normalizeOutlierRegulars,
   normalizeStoreTitle,
+  titleMatchesQuery,
   steamFallbackAppId,
   type StoreBundle,
   type StoreBundles,
@@ -32,6 +35,9 @@ import {
   GAMERPOWER_FREE_URL,
   ITAD_BUNDLES_RSS_URL,
   PUBLIC_USER_AGENT,
+  gogCatalogUrl,
+  parseGogCatalogMatch,
+  type GogExactPrice,
   parseCheapSharkDeals,
   parseCheapSharkGameDetail,
   parseCheapSharkSearch,
@@ -75,6 +81,12 @@ const TTL = {
 const MAX_ENTRIES = 400;
 const FRIEND_GAMES_MAX = 200;
 const CHEAPSHARK_FRIEND_MAX = 60;
+/** Recherches GOG au plus par appel (le reste garde le prix estimé jusqu'au prochain affichage). */
+const GOG_EXACT_MAX = 40;
+const GOG_FAIL_COOLDOWN_MS = 10 * 60_000;
+const GOG_DEADLINE_MS = 4000;
+const isSteamShop = (o: StoreOffer) => o.shop.toLowerCase() === 'steam';
+const isGogShop = (o: StoreOffer) => o.shop.toLowerCase() === 'gog';
 
 export interface StoreFriendsInput {
   /** AppID Steam → amis qui le possèdent. */
@@ -271,7 +283,7 @@ export function parseBundles(raw: unknown, nowMs: number): StoreBundle[] {
 const steamPriceToOffer = (appId: string, p: Price): StoreOffer => ({
   shopId: 61,
   shop: 'Steam',
-  price: p.free ? 0 : p.final,
+  price: p.free || p.discount >= 100 ? 0 : p.final,
   regular: p.initial,
   cut: p.discount,
   currency: p.currency || 'CAD',
@@ -282,7 +294,9 @@ const steamHeader = (appId: string) => `https://cdn.cloudflare.steamstatic.com/s
 
 /** Remplace l'offre Steam estimée (CheapShark) par le vrai prix canadien Steam quand on l'a. */
 function mergeExactSteamOffer(offers: StoreOffer[], appId: string | undefined, steamPrice: Price | null | undefined): StoreOffer[] {
-  if (!appId || !steamPrice) return offers;
+  if (!appId || steamPrice === undefined) return offers;
+  // Steam a répondu sans prix : le jeu n'est pas vendu sur Steam au Canada, on retire l'offre Steam estimée.
+  if (steamPrice === null) return offers.filter((o) => o.shop.toLowerCase() !== 'steam');
   const exact = steamPriceToOffer(appId, steamPrice);
   const withoutSteam = offers.filter((o) => o.shop.toLowerCase() !== 'steam');
   return [...withoutSteam, exact].sort(compareOffers);
@@ -318,6 +332,8 @@ export class StoreService {
   private readonly now: () => number;
   private readonly inflight = new Map<string, Promise<unknown>>();
   private _active = false;
+  /** Dernier échec du catalogue GOG : pendant 10 min, on garde les prix estimés sans rien redemander. */
+  private gogFailedAt = 0;
 
   constructor(private readonly deps: StoreServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -582,6 +598,122 @@ export class StoreService {
     return out;
   }
 
+  /** Vrai prix Steam au Canada (un seul appel groupé), gardé 3 h. `null` = Steam ne le vend pas au Canada. */
+  private async steamExact(appIds: string[]): Promise<Map<string, Price | null>> {
+    const cache = await this.loadCache();
+    const out = new Map<string, Price | null>();
+    const missing: string[] = [];
+    for (const a of new Set(appIds.filter((id) => /^\d+$/.test(id)))) {
+      const hit = cache[`sx:${a}`];
+      if (hit && this.now() - hit.at < TTL.deals) out.set(a, (hit.value as Price | null) ?? null);
+      else missing.push(a);
+    }
+    if (missing.length > 0) {
+      try {
+        const got = await this.deps.steamPrices(missing);
+        const ts = this.now();
+        for (const a of missing) {
+          if (!got.has(a)) continue; // réponse absente : on garde l'estimation
+          const v = got.get(a) ?? null;
+          cache[`sx:${a}`] = { at: ts, value: v };
+          out.set(a, v);
+        }
+        this.scheduleSave();
+      } catch {
+        /* Steam ne répond pas : les prix estimés restent affichés */
+      }
+    }
+    return out;
+  }
+
+  /** Vrai prix GOG au Canada (catalogue public, en CAD), par titre, gardé 3 h. */
+  private async gogExact(titles: string[]): Promise<Map<string, GogExactPrice | null>> {
+    const cache = await this.loadCache();
+    const out = new Map<string, GogExactPrice | null>();
+    const missing: { norm: string; title: string }[] = [];
+    const seen = new Set<string>();
+    for (const title of titles) {
+      const norm = normalizeStoreTitle(title);
+      if (!norm || seen.has(norm)) continue;
+      seen.add(norm);
+      const hit = cache[`gx:${norm}`];
+      if (hit && this.now() - hit.at < TTL.deals) out.set(norm, (hit.value as GogExactPrice | null) ?? null);
+      else missing.push({ norm, title });
+    }
+    if (missing.length === 0 || this.now() - this.gogFailedAt < GOG_FAIL_COOLDOWN_MS) return out;
+    // GOG est un autre serveur que CheapShark : 6 recherches à la fois, sans attendre la file de CheapShark.
+    // Au plus 4 s en tout et arrêt après 3 erreurs de suite : un GOG lent ne bloque jamais la Boutique.
+    const queue = missing.slice(0, GOG_EXACT_MAX);
+    const headers = { 'User-Agent': PUBLIC_USER_AGENT };
+    let failures = 0;
+    let stop = false;
+    const worker = async () => {
+      for (let job = queue.shift(); job && !stop; job = queue.shift()) {
+        const { norm, title } = job;
+        try {
+          const url = gogCatalogUrl(title);
+          const raw = this.deps.get ? await this.deps.get<unknown>(url, headers) : await fetchJson<unknown>(url, { headers, timeoutMs: 4000 });
+          const v = parseGogCatalogMatch(raw, title);
+          failures = 0;
+          cache[`gx:${norm}`] = { at: this.now(), value: v };
+          out.set(norm, v);
+        } catch {
+          if (++failures >= 3) {
+            stop = true;
+            this.gogFailedAt = this.now();
+          }
+        }
+      }
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(Array.from({ length: Math.min(6, queue.length) }, worker)),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(() => {
+          stop = true;
+          resolve();
+        }, GOG_DEADLINE_MS);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    if (missing.length > 0) this.scheduleSave();
+    return out;
+  }
+
+  /**
+   * Remplace les offres Steam et GOG estimées (USD × taux) par les vrais prix canadiens.
+   * Steam : une offre que Steam Canada ne vend pas est retirée. Les autres boutiques gardent l'estimation.
+   */
+  private async exactOffers(items: { title: string; appId?: string; offers: StoreOffer[] }[], opts: { steam?: boolean } = {}): Promise<StoreOffer[][]> {
+    const wantSteam = opts.steam !== false;
+    const steamIds = wantSteam ? items.filter((it) => it.appId && it.offers.some((o) => isSteamShop(o) && o.estimated)).map((it) => it.appId as string) : [];
+    const gogTitles = items.filter((it) => it.offers.some((o) => isGogShop(o) && o.estimated)).map((it) => it.title);
+    const [steam, gog] = await Promise.all([
+      steamIds.length > 0 ? this.steamExact(steamIds) : Promise.resolve(new Map<string, Price | null>()),
+      gogTitles.length > 0 ? this.gogExact(gogTitles) : Promise.resolve(new Map<string, GogExactPrice | null>()),
+    ]);
+    return items.map((it) => {
+      const out: StoreOffer[] = [];
+      for (const o of it.offers) {
+        if (o.estimated && isSteamShop(o) && it.appId && steam.has(it.appId)) {
+          const p = steam.get(it.appId);
+          if (p) out.push({ ...steamPriceToOffer(it.appId, p), shopId: o.shopId });
+          continue;
+        }
+        if (o.estimated && isGogShop(o)) {
+          const g = gog.get(normalizeStoreTitle(it.title));
+          if (g) {
+            const { estimated: _e, ...rest } = o;
+            out.push({ ...rest, price: g.price, regular: g.regular, cut: g.cut, currency: g.currency, url: g.url });
+            continue;
+          }
+        }
+        out.push(o);
+      }
+      return normalizeOutlierRegulars(out).sort(compareOffers);
+    });
+  }
+
   /** Prix de plusieurs jeux IsThereAnyDeal (par lots de 200), chacun gardé 12 h. */
   private async prices(ids: string[], key: string): Promise<Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string; checkedAt?: string }>> {
     const cache = await this.loadCache();
@@ -631,16 +763,27 @@ export class StoreService {
           const hits = await this.cached(`s:cs:${q.toLowerCase()}`, TTL.search, async () =>
             parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(q)}&limit=12`), fx),
           );
-          const filtered = hideOwned(hits, owned).slice(0, 6);
+          // CheapShark cherche large (« hades » donne « Cool Shades ») : on garde les titres qui commencent par les mots tapés.
+          const notOwned = hideOwned(hits, owned);
+          const relevant = notOwned.filter((h) => titleMatchesQuery(h.title, q));
+          const filtered = (relevant.length > 0 ? relevant : notOwned).slice(0, 6);
           const details = await this.cheapSharkGames(filtered.map((h) => h.gameId));
-          const games: StoreGameSummary[] = filtered.map((h) => {
+          const exact = await this.exactOffers(
+            filtered.map((h) => {
+              const d = details.get(h.gameId);
+              const appId = d?.appId ?? h.appId;
+              return { title: d?.title ?? h.title, ...(appId ? { appId } : {}), offers: d?.offers ?? [] };
+            }),
+          );
+          const games: StoreGameSummary[] = filtered.map((h, i) => {
             const d = details.get(h.gameId);
-            const best = d ? bestOffer(d.offers) : null;
+            const offers = exact[i];
+            const best = bestOffer(offers);
             const s: StoreGameSummary = {
               id: h.id,
               title: h.title,
               best,
-              offerCount: d?.offers.length ?? (best ? 1 : 0),
+              offerCount: offers.length || (best ? 1 : 0),
               historyLow: d?.historyLow?.price ?? null,
               ...(d?.historyLow?.estimated ? { historyLowEstimated: true } : {}),
               ...(h.appId ? { appId: h.appId } : {}),
@@ -782,7 +925,10 @@ export class StoreService {
         this.bundles().catch((): StoreBundles => ({ status: 'error', bundles: [] })),
       ]);
 
-      const offers = mergeExactSteamOffer(parsed.offers, parsed.appId, meta?.price);
+      const [offers] = await this.exactOffers(
+        [{ title: parsed.title, offers: mergeExactSteamOffer(parsed.offers, parsed.appId, meta?.price) }],
+        { steam: false },
+      );
       const normTitle = normalizeStoreTitle(parsed.title);
       const matchedBundles =
         activeBundles.status === 'ok' && normTitle
@@ -904,7 +1050,13 @@ export class StoreService {
           const games = parseCheapSharkDeals(raw, names, fx);
           return { games, hasMore: rawCount >= 60 };
         });
-        const visible = hideOwned(page.games, owned).filter((g) => (g.best?.cut ?? 0) >= minCut);
+        // Vrais prix Steam et GOG au Canada : retire les fausses soldes (ex. un pack Steam confondu avec le jeu).
+        const notOwned = hideOwned(page.games, owned);
+        const exact = await this.exactOffers(notOwned.map((g) => ({ title: g.title, ...(g.appId ? { appId: g.appId } : {}), offers: g.best ? [g.best] : [] })));
+        const checked = notOwned
+          .map((g, i) => ({ ...g, best: exact[i][0] ?? null }))
+          .filter((g) => g.best && g.best.cut > 0 && g.best.price > 0);
+        const visible = dedupeEditions(checked).filter((g) => (g.best?.cut ?? 0) >= minCut);
         // Un seul lot de 25 jeux pour enrichir les badges « Plus bas historique » sans ralentir.
         const enrichIds = visible
           .slice(0, 25)
@@ -916,8 +1068,11 @@ export class StoreService {
           const info = cid ? batchInfo.get(cid) : undefined;
           if (!info) return g;
           const sameCurrency = !g.best || !info.historyLow || g.best.currency === info.historyLow.currency;
+          // Prix normal aberrant (vieux prix de lancement d'une seule boutique) : rabais recalculé sur le prix normal courant.
+          const best = g.best ? normalizeOutlierRegulars([g.best, ...info.offers.filter((o) => o.shopId !== g.best?.shopId)])[0] : g.best;
           return {
             ...g,
+            best,
             offerCount: Math.max(g.offerCount ?? 1, info.offers.length),
             ...(info.historyLow && sameCurrency
               ? {
@@ -928,7 +1083,9 @@ export class StoreService {
           };
         });
         const nextOffset = page.hasMore ? (pageNum + 1) * 60 : null;
-        return { status: 'ok', games: this.attachFriends(enriched, friends), nextOffset, source: 'cheapshark' };
+        // Le rabais peut baisser après la correction du prix normal : on refiltre.
+        const kept = enriched.filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+        return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };
       } catch {
         // Repli sur les soldes Steam si CheapShark ne répond pas (seulement sur la première page sans filtre boutique).
         if (offset === 0 && shops.length === 0) {
@@ -1009,7 +1166,7 @@ export class StoreService {
             const csKey = csIds.get(appId);
             const csNum = csKey ? cheapSharkGameId(csKey) : null;
             const csInfo = csNum ? csDetails.get(csNum) : undefined;
-            const offers = mergeExactSteamOffer(csInfo?.offers ?? [], appId, steamP);
+            const offers = normalizeOutlierRegulars(mergeExactSteamOffer(csInfo?.offers ?? [], appId, steamP));
             const best = bestOffer(offers);
             if (!best || best.cut <= 0) continue;
             out.push({
@@ -1190,11 +1347,18 @@ export class StoreService {
 
     if (csIds.length > 0) {
       const csMap = await this.cheapSharkGames(csIds);
-      for (const gid of csIds) {
+      const found = csIds.filter((gid) => csMap.has(gid));
+      const exact = await this.exactOffers(
+        found.map((gid) => {
+          const p = csMap.get(gid) as ParsedCheapSharkGame;
+          return { title: p.title, ...(p.appId ? { appId: p.appId } : {}), offers: p.offers };
+        }),
+      );
+      for (const [i, gid] of found.entries()) {
         const p = csMap.get(gid);
         if (!p) continue;
         out.set(`cs:${gid}`, {
-          offers: p.offers,
+          offers: exact[i],
           historyLow: p.historyLow?.price ?? null,
           ...(p.historyLow?.estimated ? { historyLowEstimated: true } : {}),
           currency: p.historyLow?.currency ?? p.offers[0]?.currency ?? 'CAD',

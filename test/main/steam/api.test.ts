@@ -259,6 +259,13 @@ describe('prix et DLC (n° 66)', () => {
     ]);
   });
 
+  it('un jeu offert (−100 %) a un prix final à 0 même si Steam garde le prix normal dans `final`', async () => {
+    const { getPrices } = await import('../../../src/main/steam/api');
+    const fetch = vi.fn(async () => ({ '5711280': { success: true, data: { price_overview: { currency: 'CAD', initial: 229, final: 229, discount_percent: 100 } } } }) as never);
+    const prices = await getPrices(['5711280'], fetch as never, new RateLimiter(0));
+    expect(prices.get('5711280')).toEqual({ currency: 'CAD', initial: 229, final: 0, discount: 100 });
+  });
+
   it('une entité numérique hors plage Unicode ne fait pas échouer le décodage (audit m3)', async () => {
     const { getDlcs } = await import('../../../src/main/steam/api');
     const fetch = vi.fn(async () => ({

@@ -57,3 +57,9 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Preuve : 1 498 tests (188 fichiers) au vert deux fois de suite, typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur avec captures inspectées en Nuit, Néon, Clair, `1100 × 700` et `880 × 560`.
 
 
+
+## 2026-12-20 — Test réel de la Boutique et 11 correctifs (0.3.76)
+- Demande du propriétaire : tester la Boutique comme un humain (navigation, recherche, cohérence) et vérifier que les soldes sont exactes et actives. Méthode : serveur Vite qui remplace les méthodes `store*` du bridge démo par le vrai `StoreService` (rien à changer dans le dépôt), parcours Playwright, comparaison avec l'API Steam (`cc=ca`) et le catalogue GOG (`countryCode=CA&currencyCode=CAD`).
+- Constats : rabais en % justes (GOG 25/25, Steam 163/176) et soldes actives ; mais ~7 % de fausses soldes Steam (packs Steam vus comme le jeu, en tête de liste), prix « ~ » trop hauts de 5 à 37 % (USD × taux au lieu du prix canadien), lien cassé du jeu mystère Epic, éditions en double, cartes qui bougent après « Afficher plus », tableau coupé en fenêtre étroite.
+- Correctifs 1 à 11 + bonus Steam −100 % ; propriétaire : « Tout (1 à 11) ». Détails dans `ETAT.md`. Nouveaux tests : `test/main/store-exact-prices.test.ts`, `test/shared/store-editions.test.ts`, cas −100 % dans `test/main/steam/api.test.ts`. Test modifié volontairement : `normalizeStoreTitle('Baldur’s Gate 3…')` donne maintenant `baldurs gate 3…` (apostrophe ignorée, pour faire correspondre « Baldur's » et « Baldurs »).
+- Reste à essayer sur Windows : cliquer « Acheter chez… » sur 3-4 jeux et comparer le prix ; notification d'un rappel de jeu gratuit.

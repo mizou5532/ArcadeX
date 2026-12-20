@@ -41,11 +41,19 @@ function pickImage(images?: { type?: string; url?: string }[]): string | undefin
   return images.find((i) => i.url)?.url;
 }
 
+/** Un vrai identifiant de page Epic (« hades-2 ») ; Epic met parfois « [] » pour un jeu mystère pas encore dévoilé. */
+const VALID_SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
+
 function pickSlug(el: RawElement): string | null {
-  const m = el.offerMappings?.[0]?.pageSlug ?? el.catalogNs?.mappings?.[0]?.pageSlug;
-  const raw = m || el.productSlug || el.urlSlug;
-  if (!raw) return null;
-  return raw.replace(/\/home$/, '').replace(/^\/+/, '');
+  // Jeu mystère pas encore dévoilé : sa page n'existe pas encore, on envoie vers la page des jeux gratuits.
+  if (/\bmystery game\b/i.test(el.title ?? '')) return null;
+  const candidates = [el.offerMappings?.[0]?.pageSlug, el.catalogNs?.mappings?.[0]?.pageSlug, el.productSlug, el.urlSlug];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const slug = raw.replace(/\/home$/, '').replace(/^\/+/, '');
+    if (VALID_SLUG.test(slug)) return slug;
+  }
+  return null;
 }
 
 function buildUrl(el: RawElement): string {

@@ -28,7 +28,7 @@ const offer = (overrides: Partial<StoreOffer> = {}): StoreOffer => ({
 
 describe('logique pure de la Boutique (shared/store)', () => {
   it('normalise les titres sans casse, accents, symboles ni ponctuation', () => {
-    expect(normalizeStoreTitle('Baldur’s Gate 3™ — Édition')).toBe('baldur s gate 3 edition');
+    expect(normalizeStoreTitle('Baldur’s Gate 3™ — Édition')).toBe('baldurs gate 3 edition');
     expect(normalizeStoreTitle('HADES® II')).toBe('hades ii');
     expect(normalizeStoreTitle('  Hollow   Knight  ')).toBe('hollow knight');
   });

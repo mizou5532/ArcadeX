@@ -267,7 +267,7 @@ export default function StoreGame() {
             </div>
 
             <div className="relative z-10 flex w-full flex-wrap items-end justify-between gap-5 p-6 sm:p-8">
-              <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex min-w-0 flex-1 basis-full flex-col gap-2 sm:basis-auto">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-on-art/80">
                   {detail.tags.slice(0, 3).join(' · ')}
                   {detail.developers[0] ? ` · ${detail.developers[0]}` : ''}
@@ -279,14 +279,14 @@ export default function StoreGame() {
                 {best ? (
                   <div className="mt-1 flex flex-wrap items-center gap-2.5 tabular-nums">
                     {best.cut > 0 && (
-                      <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-extrabold text-on-accent">
+                      <span className="whitespace-nowrap rounded-md bg-accent px-2 py-0.5 text-xs font-extrabold text-on-accent">
                         −{best.cut} %
                       </span>
                     )}
                     <span className="font-display text-2xl font-extrabold text-on-art">
                       {formatStoreCents(best.price, best.currency, best.estimated)}
                     </span>
-                    <span className="text-sm text-on-art/85">{t('chez {shop}', { shop: best.shop })}</span>
+                    <span className="whitespace-nowrap text-sm text-on-art/85">{t('chez {shop}', { shop: best.shop })}</span>
                     {atLow && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-recent/25 px-2.5 py-0.5 text-xs font-bold text-on-art">
                         <TrendingDown size={12} aria-hidden />
@@ -337,7 +337,7 @@ export default function StoreGame() {
               {/* Prix dans toutes les boutiques */}
               <section
                 aria-label={t('Comparer les prix')}
-                className="flex flex-col gap-4 rounded-[22px] border border-fg/[.07] bg-surface p-5"
+                className="flex flex-col gap-4 rounded-[22px] border border-fg/[.07] bg-surface p-3.5 sm:p-5"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="m-0 font-display text-lg font-extrabold text-text">
@@ -369,9 +369,9 @@ export default function StoreGame() {
                       <thead className="sr-only">
                         <tr>
                           <th scope="col">{t('Boutique')}</th>
-                          <th scope="col">{t('Soldes')}</th>
-                          <th scope="col">{t('Plus bas')}</th>
-                          <th scope="col">{t('Meilleur prix')}</th>
+                          <th scope="col">{t('Rabais')}</th>
+                          <th scope="col" className="hidden sm:table-cell">{t('Prix normal')}</th>
+                          <th scope="col">{t('Prix')}</th>
                           <th scope="col">{t('Ouvrir')}</th>
                         </tr>
                       </thead>
@@ -381,37 +381,37 @@ export default function StoreGame() {
                             key={`${o.shopId}-${o.url}`}
                             className={`border-t border-fg/[.07] first:border-t-0 ${idx === 0 ? 'bg-accent/[.06]' : ''}`}
                           >
-                            <td className="py-2.5 pl-2 pr-3">
+                            <td className="py-2.5 pl-1.5 pr-1 sm:pl-2 sm:pr-3">
                               <div className="flex flex-wrap items-center gap-2">
                                 <ShopBadge shop={o.shop} />
                                 {idx === 0 && (
-                                  <span className="rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
+                                  <span className="hidden rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent min-[420px]:inline">
                                     {t('Meilleur prix')}
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="px-2 py-2.5 text-right tabular-nums">
+                            <td className="px-1 py-2.5 text-right tabular-nums sm:px-2">
                               {o.cut > 0 && (
-                                <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
+                                <span className="whitespace-nowrap rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
                                   −{o.cut} %
                                 </span>
                               )}
                             </td>
-                            <td className="px-2 py-2.5 text-right text-xs text-muted line-through tabular-nums">
+                            <td className="hidden px-2 py-2.5 text-right text-xs text-muted line-through tabular-nums sm:table-cell">
                               {o.cut > 0 ? formatStoreCents(o.regular, o.currency, o.estimated) : ''}
                             </td>
-                            <td className="px-2 py-2.5 text-right font-bold text-text tabular-nums">
+                            <td className="whitespace-nowrap px-1 py-2.5 text-right font-bold text-text tabular-nums sm:px-2">
                               {formatStoreCents(o.price, o.currency, o.estimated)}
                             </td>
-                            <td className="py-2.5 pl-3 pr-2 text-right">
+                            <td className="py-2.5 pl-1 pr-1 text-right sm:pl-3 sm:pr-2">
                               <button
                                 type="button"
                                 aria-label={t('Acheter chez {shop}', { shop: o.shop })}
                                 onClick={() => openExternal(o.url)}
-                                className="ghost inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-3 text-xs font-semibold text-text"
+                                className="ghost inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-2.5 text-xs font-semibold text-text sm:px-3"
                               >
-                                {t('Ouvrir')}
+                                <span className="hidden sm:inline">{t('Ouvrir')}</span>
                                 <ExternalLink size={12} aria-hidden />
                               </button>
                             </td>
