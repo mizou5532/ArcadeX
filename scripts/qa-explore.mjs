@@ -290,6 +290,22 @@ try {
     if (!(await dlg.getByText('Nouvelle version · 0.9.9').count())) throw new Error('dialog title missing');
     if ((await dlg.getByRole('heading', { level: 4 }).count()) !== 3) throw new Error('3 highlights expected');
     await shot('33-app-update'); await audit('app-update');
+    // Thème Néon (thème utilisé sur le PC) et thème Clair
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+    await p.keyboard.press('Control+k'); await p.keyboard.type('néon'); await p.waitForTimeout(250);
+    await p.getByRole('option', { name: 'Thème : Néon', exact: true }).click(); await p.waitForTimeout(300);
+    await pastille().click(); await p.waitForTimeout(350);
+    await shot('33b-app-update-neon'); await audit('app-update-neon');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+    await p.keyboard.press('Control+k'); await p.keyboard.type('clair'); await p.waitForTimeout(250);
+    await p.getByRole('option', { name: 'Thème : Clair', exact: true }).click(); await p.waitForTimeout(300);
+    await pastille().click(); await p.waitForTimeout(350);
+    await shot('33c-app-update-light'); await audit('app-update-light');
+    // Retour au thème Nuit puis test du téléchargement et redémarrage
+    await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+    await p.keyboard.press('Control+k'); await p.keyboard.type('nuit'); await p.waitForTimeout(250);
+    await p.getByRole('option', { name: 'Thème : Nuit', exact: true }).click(); await p.waitForTimeout(300);
+    await pastille().click(); await p.waitForTimeout(350);
     await dlg.getByRole('button', { name: 'Installer la mise à jour' }).click(); await p.waitForTimeout(600);
     if (!(await dlg.getByRole('progressbar', { name: /Téléchargement/ }).count())) throw new Error('no progress bar');
     await shot('34-app-update-progress');
@@ -304,12 +320,17 @@ try {
     if (!(await p.getByText(/ArcadeX 0\.9\.9 est prêt/).count())) throw new Error('settings status missing');
     await p.mouse.wheel(0, 3000); await p.waitForTimeout(400); await shot('36-settings-app-update');
   });
-  await step('app update: top bar stays on one line at 1100 px with the pastille', async () => {
+  await step('app update: top bar & illustrated dialog fit at 1100x700 and 880x560', async () => {
     await p.setViewportSize({ width: 1100, height: 700 }); await go('#/library'); await p.reload(); await p.waitForTimeout(1200);
     if (!(await pastille().count())) throw new Error('pastille missing');
     const h = await p.evaluate(() => document.querySelector('header').getBoundingClientRect().height);
     await shot('37-s-app-update');
     if (h > 84) throw new Error('header height ' + h);
+    await pastille().click(); await p.waitForTimeout(350);
+    await shot('37c-s-app-update-dialog'); await audit('s-app-update-dialog');
+    await p.setViewportSize({ width: 880, height: 560 }); await p.waitForTimeout(350);
+    await shot('37d-xs-app-update-dialog'); await audit('xs-app-update-dialog');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   });
   await step('top bar at 1100 px: nothing spills out of its button or overlaps its neighbour', async () => {
     await p.setViewportSize({ width: 1100, height: 700 }); await go('#/library'); await p.waitForTimeout(1000);

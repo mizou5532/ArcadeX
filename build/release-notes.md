@@ -1,33 +1,21 @@
-## What’s new in 0.3.73
+## What’s new in 0.3.74
 
 ### New
-- **Price-comparison Store**: compare PC game deals across official stores only (Steam, GOG, Epic, Humble, Fanatical…), filter by store or discount, and see deals on games your friends already own — with games you own hidden automatically.
-- **Free games of the week & reminders**: spot free games on Epic, GOG and Steam with time left, an “Already in your library” badge, claimed tracking, and a “Remind me” button before an offer ends.
-- **Humble & Fanatical bundles**: browse active bundles with instant alerts when a game from your wishlist is inside, plus a full game page with screenshots, all store prices, historical low and friends who own it.
-- **Prices in quick search**: type a game name in quick search (Ctrl+K) to see its best store price before even clicking.
+- **Illustrated “New version” cards**: each headline feature in the update window now comes with its own mini-illustration and topic color instead of repeating the same star icon.
+- **Topic icons on every change**: every improvement and fix in “Also in this version” now sits in its own card with a matching colored icon (Store, Free games, Bundles, Search, Wishlist, Friends, Settings…).
 
 ### Improved
-- **Multi-store wishlist**: your wishlist now tracks prices across every official store, flags active bundles, and stays fast since the Store only loads when you open it.
-- **Hide Store option**: turn off the Store tab anytime in Settings if you only want your library.
-
-### Fixed
-- **Historical low badge**: you can now add your free IsThereAnyDeal key in Settings (with a 4-step guide) so the “Historical low” badge works in the installed app.
+- **At-a-glance update summary**: colorful summary pills at the top immediately show how many new features, improvements and fixes are included, adapting automatically to every theme (Neon, Night, Light…).
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.73
+## Nouveautés de la version 0.3.74
 
 ### Nouveautés
-- **Boutique comparateur de prix** : compare les soldes PC dans les boutiques officielles seulement (Steam, GOG, Epic, Humble, Fanatical…), filtre par boutique ou rabais, et vois les soldes sur les jeux que tes amis possèdent déjà — sans les jeux que tu as déjà.
-- **Jeux gratuits de la semaine et rappels** : repère les jeux gratuits sur Epic, GOG et Steam avec le temps restant, un badge « Déjà dans ta bibliothèque », le suivi des jeux récupérés et un bouton « Me le rappeler » avant la fin de l’offre.
-- **Bundles Humble et Fanatical** : explore les bundles du moment avec un signal dès qu’un jeu de ta liste de souhaits est dedans, plus une fiche complète par jeu (images, prix partout, plus bas historique et amis qui l’ont).
-- **Prix dans la recherche rapide** : tape un jeu dans la recherche rapide (Ctrl+K) pour voir son meilleur prix en boutique avant même de cliquer.
+- **Cartes illustrées dans « Nouvelle version »** : chaque grosse nouveauté de la fenêtre de mise à jour a maintenant sa propre mini-illustration et sa teinte selon son sujet, au lieu de répéter la même étoile.
+- **Une icône par amélioration** : chaque point dans « Aussi dans cette version » s’affiche dans sa propre carte avec une icône colorée adaptée au sujet (Boutique, Gratuits, Bundles, Recherche, Liste de souhaits, Amis, Réglages…).
 
 ### Améliorations
-- **Liste de souhaits multi-boutiques** : ta liste de souhaits suit maintenant le prix dans toutes les boutiques officielles, signale les bundles en cours et reste légère (la Boutique ne se charge que quand tu l’ouvres).
-- **Option pour masquer la Boutique** : tu peux cacher l’onglet Boutique dans les Réglages si tu préfères garder seulement ta bibliothèque.
-
-### Corrections
-- **Badge « Plus bas historique »** : tu peux maintenant ajouter ta clé gratuite IsThereAnyDeal dans les Réglages (guide en 4 étapes) pour que le badge du plus bas prix historique fonctionne dans l’appli installée.
+- **Résumé en un coup d’œil** : des pastilles colorées en haut indiquent tout de suite le nombre de nouveautés, d’améliorations et de corrections, en s’adaptant automatiquement à chaque thème (Néon, Nuit, Clair…).

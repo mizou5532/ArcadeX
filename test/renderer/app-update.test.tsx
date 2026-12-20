@@ -177,6 +177,11 @@ describe('fenêtre « Nouvelle version » : nouveautés en tuiles (maquette A)',
     // Le texte brut n'est pas répété quand les sections sont connues.
     expect(within(dialog).queryByText('Une pastille pour les nouvelles versions.')).not.toBeInTheDocument();
     expect(within(dialog).getByText('Tu utilises la version 0.2.0.')).toBeInTheDocument();
+    // Résumé chiffré + mini-scènes illustrées différentes selon le sujet de chaque nouveauté.
+    expect(within(dialog).getByText('2 nouveautés')).toBeInTheDocument();
+    expect(within(dialog).getByText('1 correction')).toBeInTheDocument();
+    const scenes = [...highlights.querySelectorAll('[data-scene]')].map((el) => el.getAttribute('data-scene'));
+    expect(scenes).toEqual(['friends', 'xbox']);
   });
 
   it('« Plus tard », la croix et un clic à côté ferment la fenêtre ; le focus va au bouton principal', async () => {

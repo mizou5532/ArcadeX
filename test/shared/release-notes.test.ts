@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReleaseNotes, sectionKind, splitHighlights } from '../../src/shared/release-notes';
+import { countReleaseKinds, detectReleaseTopic, parseReleaseNotes, sectionKind, splitHighlights } from '../../src/shared/release-notes';
 
 describe('parseReleaseNotes', () => {
   it('lit les sections et les points du Markdown de build/release-notes.md', () => {
@@ -73,5 +73,35 @@ describe('splitHighlights', () => {
     const { highlights, rest } = splitHighlights(notes);
     expect(highlights.map((p) => p.title)).toEqual(['A']);
     expect(rest.map((p) => p.title)).toEqual(['E']);
+  });
+});
+
+describe('countReleaseKinds', () => {
+  it('compte les nouveautés, améliorations et corrections par section', () => {
+    const notes = parseReleaseNotes('### Nouveautés\n- **A** : a\n- **B** : b\n### Améliorations\n- **C** : c\n### Corrections\n- **D** : d');
+    expect(countReleaseKinds(notes)).toEqual({ new: 2, improved: 1, fixed: 1, other: 0 });
+  });
+});
+
+describe('detectReleaseTopic', () => {
+  it.each([
+    [{ title: 'Boutique comparateur de prix', text: 'Compare les soldes PC.' }, 'store'],
+    [{ title: 'Price-comparison Store', text: 'Compare deals.' }, 'store'],
+    [{ title: 'Jeux gratuits et rappels', text: 'Epic, GOG et Steam.' }, 'free'],
+    [{ title: 'Free games of the week & reminders', text: 'Claim before they expire.' }, 'free'],
+    [{ title: 'Bundles Humble et Fanatical', text: 'Signal sur ta liste de souhaits.' }, 'bundles'],
+    [{ title: 'Prix dans la recherche rapide', text: 'Tape un jeu dans Ctrl+K.' }, 'search'],
+    [{ title: 'Liste de souhaits multi-boutiques', text: 'Suit tous les prix.' }, 'wishlist'],
+    [{ title: 'Option pour masquer la Boutique', text: 'Cache l’onglet dans Réglages.' }, 'settings'],
+    [{ title: 'Badge « Plus bas historique »', text: 'Clé IsThereAnyDeal.' }, 'low'],
+    [{ title: 'Page Amis toute neuve', text: 'Vois qui joue en ce moment.' }, 'friends'],
+    [{ title: 'Connexion Xbox', text: 'Relie ton compte.' }, 'xbox'],
+    [{ title: 'Tes jeux GOG achetés', text: 'Depuis GOG Galaxy.' }, 'gog'],
+    [{ title: 'Mode salon', text: 'Pratique sur la télé.' }, 'salon'],
+    [{ title: 'Une fenêtre plus vivante', text: 'Cartes illustrées et icônes.' }, 'window'],
+    [{ text: 'Un petit détail réparé.', kind: 'fixed' as const }, 'fix'],
+    [{ text: 'Autre nouveauté surprise.', kind: 'new' as const }, 'general'],
+  ])('associe %j → %s', (point, expected) => {
+    expect(detectReleaseTopic(point)).toBe(expected);
   });
 });

@@ -40,3 +40,11 @@ Fichier partagé par les fils de travail : chaque fil a sa section. Lis d'abord 
 - Coller une vraie clé gratuite IsThereAnyDeal dans Réglages (`#itad`) : vérifier les soldes multi-boutiques, le badge « Plus bas historique », les prix dans la recherche rapide, les bundles Humble/Fanatical, les jeux gratuits réels et la notification système d’un rappel.
 - Tester en petite fenêtre sur Windows/Mac (`1100 × 700` et `880 × 560`).
 
+## 3. Fenêtre « Nouvelle version » illustrée : FAITE, version 0.3.74
+
+**Demande du propriétaire (20 déc. 2026)** : rendre le panneau de mise à jour plus vivant et moins neutre (avec des icônes/visuels propres à chaque amélioration). 4 maquettes présentées (`docs/design/mise-a-jour/maquettes-v2.html`), **direction A « Cartes illustrées » choisie**.
+- `src/shared/release-notes.ts` : détection automatique du sujet (`detectReleaseTopic`) et comptage (`countReleaseKinds`).
+- `src/renderer/components/UpdateFeatureVisuals.tsx` & `AppUpdatePill.tsx` : mini-scènes illustrées, pastilles de résumé en haut, cartes avec icône colorée par sujet dans « Aussi dans cette version », 100 % sur les jetons CSS des thèmes (Néon, Nuit, Clair…).
+- **Vérifié** : 1 498 tests / 188 fichiers au vert (passés deux fois de suite), typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur (Nuit, Néon, Clair, `1100 × 700`, `880 × 560`).
+
+

@@ -144,7 +144,7 @@ export function parseReleaseNotes(raw: string | null | undefined): ReleaseNoteSe
 }
 
 /**
- * Les points à mettre en avant (tuiles) et le reste (une ligne chacun).
+ * Les points à mettre en avant (tuiles) et le reste (cartes compactes).
  * En avant : les nouveautés (3 au plus) ; sans section « Nouveautés », les premiers points.
  */
 export function splitHighlights(sections: ReleaseNoteSection[]): { highlights: ReleaseNotePoint[]; rest: ReleaseNotePoint[] } {
@@ -159,3 +159,70 @@ export function splitHighlights(sections: ReleaseNoteSection[]): { highlights: R
   }
   return { highlights, rest };
 }
+
+/** Compte le nombre de nouveautés, d'améliorations et de corrections dans des notes structurées. */
+export function countReleaseKinds(sections: ReleaseNoteSection[]): { new: number; improved: number; fixed: number; other: number } {
+  const counts = { new: 0, improved: 0, fixed: 0, other: 0 };
+  for (const s of sections) counts[s.kind] += s.items.length;
+  return counts;
+}
+
+/** Sujet visuel détecté automatiquement pour illustrer chaque nouveauté et amélioration. */
+export type ReleaseNoteTopic =
+  | 'bundles'
+  | 'free'
+  | 'search'
+  | 'wishlist'
+  | 'low'
+  | 'settings'
+  | 'friends'
+  | 'xbox'
+  | 'gog'
+  | 'epic'
+  | 'steam'
+  | 'salon'
+  | 'window'
+  | 'speed'
+  | 'store'
+  | 'fix'
+  | 'general';
+
+const TOPIC_RULES: readonly [ReleaseNoteTopic, RegExp][] = [
+  ['bundles', /\bbundles?\b|\bhumble\b|\bfanatical\b/i],
+  ['free', /\bgratuits?\b|\bfree games?\b|\bgiveaway|\brappels?\b|\breminders?\b/i],
+  ['search', /\brecherche\b|\bsearch\b|\bctrl\+k\b|\bcmd\+k\b|\bpalette\b/i],
+  ['wishlist', /\bliste de souhaits?\b|\bwishlist\b|\bsuivre le prix\b|\btrack price\b/i],
+  ['low', /\bplus bas\b|\bhistorical low\b|\blowest\b|\bisthereanydeal\b|\bitad\b/i],
+  ['settings', /\bmasquer\b|\bcacher\b|\bhide\b|\bréglages?\b|\bsettings?\b|\boption\b|\bparamètre/i],
+  ['friends', /\bamis?\b|\bfriends?\b|\ben commun\b|\bsoirées?|\brivalit/i],
+  ['xbox', /\bxbox\b|\bgame pass\b/i],
+  ['gog', /\bgog\b|\bgalaxy\b/i],
+  ['epic', /\bepic\b|\blegendary\b/i],
+  ['salon', /\bsalon\b|\bcouch\b|\bmanettes?\b|\bcontrollers?\b|\bgamepads?\b|\btélé/i],
+  ['window', /\bfenêtres?\b|\bwindows?\b|\bbarre du haut\b|\btop bar\b|\bpanneau|\bthèmes?\b|\bthemes?\b|\bdesign\b|\bmise à jour\b|\bupdate\b|\bnew version\b|\bnouvelle version\b|\billustr|\bicônes?\b|\bicons?\b|\bvisuels?\b|\bcartes?\b/i],
+  ['speed', /\brapide\b|\bléger\b|\blégère\b|\bvitesse\b|\bperformance\b|\bfast\b|\blightweight\b|\bstartup\b/i],
+  ['store', /\bboutique\b|\bstore\b|\bsoldes?\b|\bdeals?\b|\bcomparateur\b|\bprice\b|\bprix\b|\brabais\b/i],
+  ['steam', /\bsteam\b/i],
+];
+
+function matchTopic(raw: string): ReleaseNoteTopic | null {
+  if (!raw) return null;
+  for (const [topic, re] of TOPIC_RULES) {
+    if (re.test(raw)) return topic;
+  }
+  return null;
+}
+
+/**
+ * Associe chaque point de note de version à un sujet visuel (icône + couleur + mini-illustration).
+ * On analyse le titre en priorité pour éviter les faux positifs (ex. « Prix dans la recherche rapide » → `search`,
+ * « Option pour masquer la Boutique » → `settings`, « Badge Plus bas historique » → `low`).
+ */
+export function detectReleaseTopic(point: { title?: string; text: string; kind?: ReleaseNoteKind }): ReleaseNoteTopic {
+  const fromTitle = point.title ? matchTopic(point.title) : null;
+  if (fromTitle) return fromTitle;
+  const fromText = matchTopic(point.text);
+  if (fromText) return fromText;
+  return point.kind === 'fixed' ? 'fix' : 'general';
+}
+

@@ -33,29 +33,29 @@ export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
 
 /** Notes de la version de démonstration, au format de build/release-notes.md. */
 const DEMO_NOTES_FR = `### Nouveautés
-- **Une page Amis toute neuve** : vois en un coup d’œil qui joue en ce moment, et trouvez ensemble un jeu pour ce soir.
-- **Tes jeux GOG achetés** : les jeux GOG que tu possèdes mais n’as pas encore installés apparaissent dans ta bibliothèque.
-- **Connexion Xbox** : relie ton compte Xbox pour voir tes jeux et tes heures de jeu au même endroit.
+- **Boutique comparateur de prix** : compare les soldes dans les boutiques officielles seulement (Steam, GOG, Epic, Humble, Fanatical…) et vois les rabais sur les jeux de tes amis.
+- **Jeux gratuits et rappels** : repère les jeux gratuits de la semaine sur Epic, GOG et Steam avec le temps restant et un bouton « Me le rappeler » avant la fin.
+- **Bundles Humble et Fanatical** : explore les bundles du moment avec un signal dès qu’un jeu de ta liste de souhaits est dedans.
+- **Prix dans la recherche rapide** : tape un jeu dans Ctrl+K pour voir son meilleur prix en boutique avant même de cliquer.
 
 ### Améliorations
-- **Nouveau lanceur Epic** : ArcadeX retrouve aussi les jeux installés avec le nouveau lanceur Epic.
-- **Jeux en commun** : « On joue à quoi ce soir ? » montre tous vos jeux en commun, plus seulement 5.
+- **Liste de souhaits multi-boutiques** : suit le prix dans toutes les boutiques officielles et signale les bundles en cours.
+- **Option pour masquer la Boutique** : cache l’onglet Boutique dans les Réglages si tu préfères garder seulement ta bibliothèque.
 
 ### Corrections
-- **Fenêtre plus petite** : la barre du haut ne passe plus sous les boutons de Windows.
-- **Mode salon** : les cartes ne se chevauchent plus sur les écrans peu hauts.`;
+- **Badge « Plus bas historique »** : ajoute ta clé gratuite IsThereAnyDeal dans les Réglages pour l’activer dans l’appli installée.`;
 const DEMO_NOTES_EN = `### New
-- **A brand-new Friends page**: see at a glance who is playing right now, and find a game to play together tonight.
-- **Your purchased GOG games**: GOG games you own but haven’t installed yet now show up in your library.
-- **Xbox sign-in**: link your Xbox account to see your games and playtime in one place.
+- **Price-comparison Store**: compare PC deals across official stores only (Steam, GOG, Epic, Humble, Fanatical…) and see deals on games your friends own.
+- **Free games & reminders**: spot free games of the week on Epic, GOG and Steam with time left and a “Remind me” button before they expire.
+- **Humble & Fanatical bundles**: browse active bundles with instant alerts when a game from your wishlist is inside.
+- **Prices in quick search**: type a game in Ctrl+K to see its best store price before even clicking.
 
 ### Improved
-- **New Epic launcher**: ArcadeX also finds games installed with the new Epic launcher.
-- **Games in common**: “What should we play tonight?” shows every game you share, not just 5.
+- **Multi-store wishlist**: tracks prices across every official store and flags active bundles.
+- **Hide Store option**: turn off the Store tab anytime in Settings if you only want your library.
 
 ### Fixed
-- **Smaller window**: the top bar no longer slides under the Windows buttons.
-- **Couch mode**: cards no longer overlap on short screens.`;
+- **Historical low badge**: add your free IsThereAnyDeal key in Settings to enable it in the installed app.`;
 
 function demoAppUpdateWanted(): boolean {
   try {

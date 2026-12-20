@@ -2180,4 +2180,12 @@ export const en = {
   "Image précédente": "Previous image",
   "Image suivante": "Next image",
   "Clé IsThereAnyDeal invalide : copie uniquement la clé sans espace ni retour à la ligne.": "Invalid IsThereAnyDeal key: paste only the key with no spaces or line breaks.",
+  "Rappel · 19:00": "Reminder · 19:00",
+  "Dans ta liste": "On your wishlist",
+  "{n} nouveauté": "{n} new feature",
+  "{n} nouveautés": "{n} new features",
+  "{n} amélioration": "{n} improvement",
+  "{n} améliorations": "{n} improvements",
+  "{n} correction": "{n} fix",
+  "{n} corrections": "{n} fixes",
 } satisfies Record<string, string>;

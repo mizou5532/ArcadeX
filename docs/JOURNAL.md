@@ -51,3 +51,9 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Correctif du badge « Plus bas historique » : `ItadLowService` lit désormais la clé ITAD des secrets chiffrés (en-tête `ITAD-API-Key`). Relecture sécurité/code par une 2e IA appliquée.
 - Preuve : 1 481 tests (188 fichiers) au vert deux fois de suite, typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur (clair/sombre, 1440×900, 1100×700, 880×560). Reste à essayer avec une vraie clé ITAD sur Windows et Mac.
 
+## 2026-12-20 05:27 — Fenêtre « Nouvelle version » illustrée et colorée par sujet (0.3.74)
+- Retour du propriétaire sur la capture réelle 0.3.72 → 0.3.73 : les 3 cartes avaient toutes la même étoile et l’ensemble manquait de vie. 4 maquettes proposées (`docs/design/mise-a-jour/maquettes-v2.html`), direction A « Cartes illustrées » choisie.
+- `src/shared/release-notes.ts` (`detectReleaseTopic`, `countReleaseKinds`), `src/renderer/components/UpdateFeatureVisuals.tsx` (mini-scènes illustrées + icônes par sujet 100 % via les jetons CSS de thème, zéro couleur en dur), `src/renderer/components/AppUpdatePill.tsx` (pastilles de résumé en haut, cartes illustrées, grille 2 colonnes avec icône colorée en bas).
+- Preuve : 1 498 tests (188 fichiers) au vert deux fois de suite, typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur avec captures inspectées en Nuit, Néon, Clair, `1100 × 700` et `880 × 560`.
+
+
