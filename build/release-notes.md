@@ -1,13 +1,19 @@
-## What’s new in 0.3.71
+## What’s new in 0.3.72
 
-### Friends page
-- **What should we play tonight?** now shows every game in common: a “See the N others” button opens the full list (it used to stop at 5 games, and 3 for games missing for one person). “Show less” folds it back.
+### New
+- **A bigger, clearer “New version” window**: when an update is out, a large window now explains what changes for you, with the big new features first and every other change in one simple sentence.
+
+### Improved
+- **Download progress at a glance**: the button at the top shows the download percentage, then “Ready to install”.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.71
+## Nouveautés de la version 0.3.72
 
-### Page Amis
-- **On joue à quoi ce soir ?** montre maintenant tous vos jeux en commun : un bouton « Voir les N autres » ouvre la liste complète (elle s’arrêtait à 5 jeux, et à 3 pour ceux qui manquent à une personne). « Voir moins » la referme.
+### Nouveautés
+- **Une fenêtre « Nouvelle version » plus grande et plus claire** : quand une mise à jour sort, une grande fenêtre explique ce qui change pour toi, avec les grosses nouveautés en premier et chaque autre changement en une phrase simple.
+
+### Améliorations
+- **Le téléchargement en un coup d’œil** : le bouton du haut montre le pourcentage du téléchargement, puis « Prête à installer ».

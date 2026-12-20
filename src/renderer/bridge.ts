@@ -1,3 +1,4 @@
+import { parseReleaseNotes } from '@shared/release-notes';
 import { DEMO_GAMES, localizeDemoGame, demoActivity, demoDetails, demoDiscountedDlcs, demoSessions } from '@shared/demo';
 import { demoFriendLinks, demoFriendProfile, demoFriendProfileExtras, demoFriends, demoFriendsForGame, demoFriendsOverview } from '@shared/demo-friends';
 import { DEMO_XBOX_FRIENDS, DEMO_XBOX_STATUS, demoXboxProfile } from '@shared/demo-platforms';
@@ -14,11 +15,37 @@ import { cleanJournal, cleanTodos } from '@shared/journal';
 import { applySmartCollections, mergeSmartCollectionInfos, sanitizeSmartRules } from '@shared/smart-collections';
 import type { AppUpdateState, ArtCandidate, ArtKind, ClientMetricsSample, CollectionStyles, CustomArt, DiagnosticCategory, DiagnosticRecordingState, DiagnosticReportSummary, DownloadMonitorState, FriendsSnapshot, Game, GameSaveInfo, LibrarySnapshot, LinkedFriend, SaveBackupEntry, SettingsView, SmartCollection, SteammmApi, SyncState, SystemPrefs, TelemetrySnapshot, UpdateState, WishlistItem, WishlistSettings, WishlistSnapshot, XboxStatus } from '@shared/types';
 import { version } from '../../package.json';
-import { DEFAULT_LANGUAGE, isLanguage, t, type Language } from '@shared/i18n';
+import { DEFAULT_LANGUAGE, getLanguage, isLanguage, t, type Language } from '@shared/i18n';
 import { demoMessage, emitToast } from './toast';
 
 /** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
 export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
+
+/** Notes de la version de démonstration, au format de build/release-notes.md. */
+const DEMO_NOTES_FR = `### Nouveautés
+- **Une page Amis toute neuve** : vois en un coup d’œil qui joue en ce moment, et trouvez ensemble un jeu pour ce soir.
+- **Tes jeux GOG achetés** : les jeux GOG que tu possèdes mais n’as pas encore installés apparaissent dans ta bibliothèque.
+- **Connexion Xbox** : relie ton compte Xbox pour voir tes jeux et tes heures de jeu au même endroit.
+
+### Améliorations
+- **Nouveau lanceur Epic** : ArcadeX retrouve aussi les jeux installés avec le nouveau lanceur Epic.
+- **Jeux en commun** : « On joue à quoi ce soir ? » montre tous vos jeux en commun, plus seulement 5.
+
+### Corrections
+- **Fenêtre plus petite** : la barre du haut ne passe plus sous les boutons de Windows.
+- **Mode salon** : les cartes ne se chevauchent plus sur les écrans peu hauts.`;
+const DEMO_NOTES_EN = `### New
+- **A brand-new Friends page**: see at a glance who is playing right now, and find a game to play together tonight.
+- **Your purchased GOG games**: GOG games you own but haven’t installed yet now show up in your library.
+- **Xbox sign-in**: link your Xbox account to see your games and playtime in one place.
+
+### Improved
+- **New Epic launcher**: ArcadeX also finds games installed with the new Epic launcher.
+- **Games in common**: “What should we play tonight?” shows every game you share, not just 5.
+
+### Fixed
+- **Smaller window**: the top bar no longer slides under the Windows buttons.
+- **Couch mode**: cards no longer overlap on short screens.`;
 
 function demoAppUpdateWanted(): boolean {
   try {
@@ -195,6 +222,7 @@ export function createDemoApi(): SteammmApi {
           currentVersion: version,
           version: '0.9.9',
           notes: t('Version de démonstration : pastille de mise à jour, téléchargement simulé.'),
+          notesDetail: parseReleaseNotes(getLanguage() === 'fr' ? DEMO_NOTES_FR : DEMO_NOTES_EN),
         }
       : { status: 'unsupported', currentVersion: version });
   const setAppUpdate = (next: AppUpdateState) => {
