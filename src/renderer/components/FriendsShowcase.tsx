@@ -143,6 +143,21 @@ export function GroupPlanner({ overview, games }: { overview: FriendsOverview; g
   const fallback = useMemo(() => (picked ? null : defaultPicks(games, overview)), [picked, games, overview]);
   const ids = (picked ?? fallback ?? []).filter((id) => friends.some((f) => f.presence.steamId === id));
   const picks = useMemo(() => groupPicks(games, overview, ids), [games, overview, ids.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // « Voir les N autres » : chaque liste se déplie en entier ; elle se replie quand le groupe change.
+  const [showAll, setShowAll] = useState({ all: false, one: false, key: '' });
+  const groupKey = ids.join('|');
+  const open = showAll.key === groupKey ? showAll : { all: false, one: false, key: groupKey };
+  const more = (list: 'all' | 'one', hidden: number, expanded: boolean) =>
+    hidden > 0 && (
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setShowAll({ ...open, [list]: !expanded })}
+        className="cursor-pointer self-start px-2 py-1 text-sm font-semibold text-accent-ink hover:underline"
+      >
+        {expanded ? t('Voir moins') : t('Voir les {n} autres', { n: hidden })}
+      </button>
+    );
   const toggle = (id: string) => {
     const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
     setPicked(next);
@@ -194,19 +209,21 @@ export function GroupPlanner({ overview, games }: { overview: FriendsOverview; g
               <p className="m-0 py-1 text-sm text-subtle">{t('Aucun de tes jeux Steam n’est commun à tout ce groupe.')}</p>
             ) : (
               <ul className="-mx-2 m-0 flex list-none flex-col p-0">
-                {picks.all.slice(0, 5).map((p) => (
+                {(open.all ? picks.all : picks.all.slice(0, 5)).map((p) => (
                   <PickRow key={p.appId} pick={p} onPlay={play} />
                 ))}
               </ul>
             )}
+            {more('all', picks.all.length - 5, open.all)}
             {picks.missingOne.length > 0 && (
               <>
                 <h3 className="m-0 mt-2 text-sm font-bold text-soft">{t('Il manque à une personne ({n})', { n: picks.missingOne.length })}</h3>
                 <ul className="-mx-2 m-0 flex list-none flex-col p-0">
-                  {picks.missingOne.slice(0, 3).map((p) => (
+                  {(open.one ? picks.missingOne : picks.missingOne.slice(0, 3)).map((p) => (
                     <PickRow key={p.appId} pick={p} onPlay={play} />
                   ))}
                 </ul>
+                {more('one', picks.missingOne.length - 3, open.one)}
               </>
             )}
           </div>
