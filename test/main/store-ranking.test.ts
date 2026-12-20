@@ -146,12 +146,38 @@ describe('Soldes : tri et ménage', () => {
     expect(getMock.mock.calls.length).toBeGreaterThan(calls);
   });
 
-  it('préparation au démarrage : la 1re page est en cache avant même d’ouvrir la Boutique', async () => {
+  it('préparation au démarrage : rien si la Boutique n’a jamais été ouverte', async () => {
     const { svc, getMock } = await makeService(get);
     await svc.warmDeals();
+    expect(getMock).not.toHaveBeenCalled();
     expect(svc.hasActivity).toBe(false);
+  });
+
+  it('préparation au démarrage : remet à jour la 1re page de qui a déjà ouvert la Boutique', async () => {
+    let t = 1_000_000;
+    const { svc, getMock } = await makeService(get, () => t);
+    await svc.deals();
+    t += 4 * 60 * 60_000;
+    const n = getMock.mock.calls.length;
+    await svc.warmDeals();
+    await new Promise((r) => setTimeout(r, 600));
+    expect(getMock.mock.calls.length).toBeGreaterThan(n);
+  });
+
+  it('une page CheapShark qui ne répond pas : « Afficher plus » reste, la page n’est gardée que 10 min', async () => {
+    let t = 1_000_000;
+    const flaky = async (url: string) => {
+      if (url.includes('/api/1.0/deals') && url.includes('pageNumber=2')) throw new Error('503');
+      return get(url);
+    };
+    const { svc, getMock } = await makeService(flaky, () => t);
+    const page = await svc.deals();
+    expect(page.nextOffset).toBe(180);
+    t += 15 * 60_000;
+    getMock.mockImplementation(get);
     const n = getMock.mock.calls.length;
     await svc.deals();
-    expect(getMock.mock.calls.length).toBe(n);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(getMock.mock.calls.length).toBeGreaterThan(n);
   });
 });

@@ -649,17 +649,18 @@ function DealsTab({
         </>
       )}
 
+      {hidden.size > 0 && (
+        <p className="m-0 text-center text-xs text-subtle">
+          {plural(hidden.size, '{n} jeu masqué', '{n} jeux masqués')} ·{' '}
+          <button type="button" onClick={() => clearHiddenStoreGames()} className="cursor-pointer font-semibold text-text underline">
+            {t('Tout réafficher')}
+          </button>
+        </p>
+      )}
       {(hasEstimated || showCheapSharkCredit) && (
         <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-subtle">
           {hasEstimated && <span>{t('« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.')}</span>}
-          {hidden.size > 0 && (
-            <span>
-              {plural(hidden.size, '{n} jeu masqué', '{n} jeux masqués')} ·{' '}
-              <button type="button" onClick={() => clearHiddenStoreGames()} className="cursor-pointer font-semibold text-text underline">
-                {t('Tout réafficher')}
-              </button>
-            </span>
-          )}
+
           {hasEstimated && showCheapSharkCredit && <span aria-hidden>·</span>}
           {showCheapSharkCredit && (
             <span>

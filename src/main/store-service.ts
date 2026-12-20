@@ -73,7 +73,7 @@ import { dealScore, hiddenReason } from '@shared/store-rank';
  * Si une clé IsThereAnyDeal est configurée dans les Réglages, l'API v2 IsThereAnyDeal prend le
  * relais avec des prix canadiens exacts sur toutes les boutiques.
  *
- * Rien n'est chargé tant que la boutique n'est pas ouverte. Chaque réponse est gardée (mémoire et
+ * Rien n'est chargé tant que la boutique n'a jamais été ouverte (ensuite, la 1re page des Soldes se prépare peu après le démarrage). Chaque réponse est gardée (mémoire et
  * disque `cache/store.json`) : prix 12 h, fiches 7 jours, correspondances AppID → jeu pour toujours.
  */
 
@@ -93,10 +93,11 @@ const TTL = {
 } as const;
 /** Soldes mises en commun pour trier une page de l'appli (3 pages CheapShark de 60). */
 const DEALS_POOL = 180;
-/** Une page de Soldes déjà préparée s'affiche tout de suite jusqu'à 7 jours, puis se met à jour en arrière-plan. */
-const DEALS_MAX_STALE = 7 * 24 * H;
+/** Une page de Soldes déjà préparée s'affiche tout de suite jusqu'à 48 h, puis se met à jour en arrière-plan. */
+const DEALS_MAX_STALE = 48 * H;
 /** Recherches Steam par titre au plus par page (jeux vendus hors Steam). */
 const STEAM_TITLE_LOOKUP_MAX = 30;
+const STEAM_TITLE_DEADLINE_MS = 4000;
 const STEAM_ITEMS_KEY = 'l:steam-items';
 const STEAM_TITLES_KEY = 'l:steam-titles';
 const MAX_ENTRIES = 400;
@@ -1236,6 +1237,9 @@ export class StoreService {
 
   /** Prépare la 1re page des Soldes en arrière-plan (peu après le démarrage) : la Boutique s'ouvre ensuite tout de suite. */
   async warmDeals(): Promise<void> {
+    // Seulement pour qui a déjà ouvert la Boutique (une page de Soldes déjà en cache) : sinon rien n'est chargé.
+    const cache = await this.loadCache();
+    if (!Object.keys(cache).some((k) => k.startsWith('dv:') || k.startsWith('d:'))) return;
     await this.dealsPage({}).catch(() => undefined);
   }
 
@@ -1254,7 +1258,13 @@ export class StoreService {
         const storeIds = shops.length ? shops : list.map((sh) => sh.id).sort((a, b) => a - b);
         // Ouverture rapide : la page déjà préparée s'affiche tout de suite, même vieille de quelques jours,
         // et se met à jour en arrière-plan (la suivante sera fraîche).
-        const page = await this.swr(`dv:${storeIds.join(',')}:${pageNum}`, TTL.deals, DEALS_MAX_STALE, () => this.buildCheapSharkDeals(storeIds, pageNum));
+        const dvKey = `dv:${storeIds.join(',')}:${pageNum}`;
+        const page = await this.swr(dvKey, TTL.deals, DEALS_MAX_STALE, () => this.buildCheapSharkDeals(storeIds, pageNum));
+        // Page incomplète (une page CheapShark n'a pas répondu) : gardée 10 min seulement.
+        if (page.partial) {
+          const entry = (await this.loadCache())[dvKey];
+          if (entry) entry.at = Math.min(entry.at, this.now() - TTL.deals + 10 * 60_000);
+        }
         const kept = hideOwned(page.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
         const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };
@@ -1295,7 +1305,7 @@ export class StoreService {
    * Ubisoft au Canada, puis le tri « connus et bien notés d'abord » et le ménage (moins de 500 avis,
    * extensions et bandes-son, jeux pour adultes).
    */
-  private async buildCheapSharkDeals(storeIds: number[], pageNum: number): Promise<{ games: StoreGameSummary[]; hasMore: boolean }> {
+  private async buildCheapSharkDeals(storeIds: number[], pageNum: number): Promise<{ games: StoreGameSummary[]; hasMore: boolean; partial?: boolean }> {
     const fx = await this.fxRate();
     const { names } = await this.cheapSharkShops();
     const csPages = Array.from({ length: DEALS_POOL / 60 }, (_, i) => pageNum * (DEALS_POOL / 60) + i);
@@ -1308,12 +1318,14 @@ export class StoreService {
           return { games: parseCheapSharkDeals(raw, names, fx), rawCount: Array.isArray(raw) ? raw.length : 0 };
         });
         // La 1re page doit répondre ; les 2 autres sont un bonus.
-        return i === 0 ? load : load.catch(() => ({ games: [] as StoreGameSummary[], rawCount: 0 }));
+        return i === 0 ? load : load.catch(() => ({ games: [] as StoreGameSummary[], rawCount: -1 }));
       }),
     );
     const seenIds = new Set<string>();
     const pool = raws.flatMap((r) => r.games).filter((g) => (seenIds.has(g.id) ? false : (seenIds.add(g.id), true)));
-    const hasMore = (raws[raws.length - 1]?.rawCount ?? 0) >= 60;
+    // Une page qui n'a pas répondu ne veut pas dire « plus rien » : on laisse « Afficher plus ».
+    const partial = raws.some((r) => r.rawCount < 0);
+    const hasMore = partial || (raws[raws.length - 1]?.rawCount ?? 0) >= 60;
 
     // Vrais prix Steam, GOG et Ubisoft au Canada : retire les fausses soldes (ex. un pack Steam confondu avec le jeu).
     const exact = await this.exactOffers(pool.map((g) => ({ title: g.title, ...(g.appId ? { appId: g.appId } : {}), offers: g.best ? [g.best] : [] })));
@@ -1347,7 +1359,7 @@ export class StoreService {
       };
     });
     // Le rabais peut baisser après la correction du prix normal : on refiltre.
-    return { games: enriched.filter((g) => (g.best?.cut ?? 0) > 0), hasMore };
+    return { games: enriched.filter((g) => (g.best?.cut ?? 0) > 0), hasMore, ...(partial ? { partial: true } : {}) };
   }
 
   /**
@@ -1444,7 +1456,17 @@ export class StoreService {
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(4, want.length) }, worker));
+    // 4 s au plus : un titre pas encore trouvé garde ses avis inconnus (il n'est pas caché pour autant).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.all(Array.from({ length: Math.min(4, want.length) }, worker)),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, STEAM_TITLE_DEADLINE_MS);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    i = want.length; // les recherches en cours finissent, aucune nouvelle ne part
     if (want.length) {
       cache[STEAM_TITLES_KEY] = { at: this.now(), value: store };
       this.scheduleSave();
