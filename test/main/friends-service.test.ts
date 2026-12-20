@@ -282,6 +282,9 @@ describe('FriendsService activity history and overview', () => {
     expect(ov.status).toBe('ok');
     expect(ov.events).toEqual([]);
     expect(ov.friends.find((f) => f.presence.steamId === 'a')).toMatchObject({ games: [['10', 600]], recent: [{ appId: '10', minutes2Weeks: 45 }] });
+    // Nom du jeu le plus joué (titre « Le fidèle ») ; aucun pour un ami qui n'a rien lancé.
+    expect(ov.friends.find((f) => f.presence.steamId === 'a')?.topGameName).toBe('X');
+    expect(ov.friends.find((f) => f.presence.steamId === 'b')?.topGameName).toBeUndefined();
     expect(ov.friends.find((f) => f.presence.steamId === 'c')).toMatchObject({ games: 'private', recent: 'private' });
 
     minutes = 900;
@@ -293,11 +296,27 @@ describe('FriendsService activity history and overview', () => {
     expect((history as { events: unknown[] }).events).toHaveLength(1);
   });
 
+  it('passes the friendship date along for anniversaries', async () => {
+    const { service, api } = setup();
+    const list: { steamId: string; since: string | null }[] = [
+      { steamId: 'a', since: '2021-12-20T20:00:00.000Z' },
+      { steamId: 'b', since: null },
+      { steamId: 'c', since: null },
+    ];
+    api.getFriendList.mockResolvedValue(list as never);
+    await service.tick();
+    await service.idle();
+    const ov = await service.overview();
+    expect(ov.friends.find((f) => f.presence.steamId === 'a')?.friendSince).toBe('2021-12-20T20:00:00.000Z');
+    expect(ov.friends.find((f) => f.presence.steamId === 'b')).not.toHaveProperty('friendSince');
+  });
+
   it('is unavailable when disabled, demo data in demo mode', async () => {
     expect((await setup({ enabled: () => false }).service.overview()).status).toBe('unavailable');
     const demo = await setup({ isDemo: async () => true }).service.overview();
     expect(demo.status).toBe('ok');
     expect(demo.events.length).toBeGreaterThan(5);
+    expect(demo.friends.find((f) => f.presence.steamId === 'demo-karim')).toMatchObject({ friendSince: expect.any(String), topGameName: 'ELDEN RING' });
   });
 
   it('does not let a profile visit split a long session, and restarts from an old baseline without a burst', async () => {

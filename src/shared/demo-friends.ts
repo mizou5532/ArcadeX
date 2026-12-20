@@ -18,7 +18,7 @@ export function demoFriends(now: Date = new Date()): FriendPresence[] {
 
 const OWNERS: Record<string, (Omit<FriendGameEntry, 'inGame' | 'achievements'> & { ach: [number, number] | null })[]> = {
   '1030300': [
-    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 3920, lastPlayed: '2026-11-29T10:00:00.000Z', ach: [41, 52] },
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 2590, lastPlayed: '2026-11-29T10:00:00.000Z', ach: [41, 52] },
     { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 610, lastPlayed: '2026-11-20T18:00:00.000Z', ach: [12, 52] },
     { steamId: 'demo-nora', name: 'Nora', playtimeMinutes: 0, lastPlayed: null, ach: null },
   ],
@@ -27,7 +27,7 @@ const OWNERS: Record<string, (Omit<FriendGameEntry, 'inGame' | 'achievements'> &
   ],
   '367520': [
     { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 5400, lastPlayed: '2025-08-02T20:00:00.000Z', ach: [63, 63] },
-    { steamId: 'demo-yanis', name: 'Yanis', playtimeMinutes: 1260, lastPlayed: '2024-03-10T20:00:00.000Z', ach: null },
+    { steamId: 'demo-yanis', name: 'Yanis', playtimeMinutes: 2950, lastPlayed: '2024-03-10T20:00:00.000Z', ach: null },
   ],
 };
 
@@ -61,7 +61,7 @@ type Row = [string, number, number | null, [number, number] | null];
 const LIBRARIES: Record<string, { rows: Row[]; level: number; badges: number; xp: number; created: string; country?: string; since: string; recent: [string, number][]; common: string[] | 'private' }> = {
   'demo-karim': {
     rows: [
-      ['367520', 5400, 480, [63, 63]], ['1030300', 3920, 0, [41, 52]], ['1245620', 8650, 12, [38, 42]], ['1086940', 6120, 40, [44, 54]],
+      ['367520', 5400, 480, [63, 63]], ['1030300', 2590, 0, [41, 52]], ['1245620', 8650, 12, [38, 42]], ['1086940', 6120, 40, [44, 54]],
       ['646570', 2310, 90, [30, 46]], ['1145360', 1880, 200, [35, 49]], ['730', 4100, 3, null], ['588650', 960, 300, [22, 50]],
       ['2358720', 2050, 25, [61, 81]], ['2379780', 740, 6, [10, 34]], ['105600', 0, null, null], ['1174180', 30, 700, [1, 51]],
     ],
@@ -87,7 +87,7 @@ const LIBRARIES: Record<string, { rows: Row[]; level: number; badges: number; xp
     recent: [['2379780', 300]], common: ['demo-karim'],
   },
   'demo-yanis': {
-    rows: [['367520', 1260, 600, null], ['1174180', 5300, 100, [30, 51]], ['1245620', 400, 300, [8, 42]]],
+    rows: [['367520', 2950, 600, null], ['1174180', 5300, 100, [30, 51]], ['1245620', 400, 300, [8, 42]]],
     level: 8, badges: 5, xp: 900, created: '2019-11-11T18:00:00.000Z', since: '2022-03-15T20:00:00.000Z',
     recent: [], common: [],
   },
@@ -97,6 +97,12 @@ const LIBRARIES: Record<string, { rows: Row[]; level: number; badges: number; xp
     recent: [], common: ['demo-sarah'],
   },
 };
+
+/** Date d'amitié de la démo : Sarah fête toujours ses 5 ans d'amitié aujourd'hui (carte « À ne pas manquer »). */
+function demoSince(id: string, now: Date): string | undefined {
+  if (id === 'demo-sarah') return new Date(now.getFullYear() - 5, now.getMonth(), now.getDate(), 20).toISOString();
+  return LIBRARIES[id]?.since;
+}
 
 export function demoFriendProfile(id: string, now: Date = new Date()): FriendProfile | null {
   const presences = demoFriends(now);
@@ -112,7 +118,7 @@ export function demoFriendProfile(id: string, now: Date = new Date()): FriendPro
     appId, name: NAMES[appId] ?? appId, playtimeMinutes: min, lastPlayed: days === null ? null : new Date(now.getTime() - days * day).toISOString(),
   }));
   const out: FriendProfile = {
-    presence, createdAt: lib.created, friendSince: lib.since, level: lib.level, badges: lib.badges, xp: lib.xp,
+    presence, createdAt: lib.created, friendSince: demoSince(id, now) ?? lib.since, level: lib.level, badges: lib.badges, xp: lib.xp,
     recent: lib.recent.map(([appId, m]) => ({ appId, name: NAMES[appId] ?? appId, minutes2Weeks: m, playtimeMinutes: games.find((g) => g.appId === appId)?.playtimeMinutes ?? m })),
     games,
     commonFriends: lib.common === 'private' ? 'private' : presences.filter((p) => (lib.common as string[]).includes(p.steamId)),
@@ -136,11 +142,18 @@ export function demoFriendProfileExtras(id: string, myAppIds: readonly string[])
 export function demoFriendsOverview(now: Date = new Date()): FriendsOverview {
   const friends = demoFriends(now).map((presence) => {
     const p = demoFriendProfile(presence.steamId, now);
-    return {
+    const entry: FriendsOverview['friends'][number] = {
       presence,
       games: !p || !Array.isArray(p.games) ? ('private' as const) : p.games.map((g) => [g.appId, g.playtimeMinutes] as [string, number]),
       recent: p ? p.recent : ('private' as const),
     };
+    const since = p?.friendSince;
+    if (since) entry.friendSince = since;
+    if (p && Array.isArray(p.games)) {
+      const top = [...p.games].sort((a, b) => b.playtimeMinutes - a.playtimeMinutes)[0];
+      if (top && top.playtimeMinutes > 0) entry.topGameName = top.name;
+    }
+    return entry;
   });
   const ago = (hours: number) => new Date(now.getTime() - hours * 3_600_000).toISOString();
   const ev = (friendId: string, kind: FriendEvent['kind'], appId: string, hours: number, minutes?: number): FriendEvent => ({

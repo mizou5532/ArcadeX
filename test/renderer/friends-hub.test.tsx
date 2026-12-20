@@ -8,8 +8,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { checkAccount } from '../../src/shared/friend-links';
 import { demoFriendLinks } from '../../src/shared/demo-friends';
 import { api } from '../../src/renderer/bridge';
-import FriendsHub, { IGNORED_SUGGESTIONS_KEY } from '../../src/renderer/pages/FriendsHub';
+import FriendsHub, { ALL_FRIENDS_OPEN_KEY, IGNORED_SUGGESTIONS_KEY } from '../../src/renderer/pages/FriendsHub';
+import { PLANNER_KEY } from '../../src/renderer/components/FriendsShowcase';
 import { timeAgo } from '../../src/renderer/components/FriendActivity';
+import { setLanguage } from '../../src/shared/i18n';
 
 /** Page de destination d'une fiche : affiche l'identifiant décodé. */
 function CardPage() {
@@ -320,8 +322,90 @@ describe('amis des autres plateformes', () => {
   });
 });
 
+describe('page « Tes amis », mise en page Vitrine', () => {
+  it('shows friends in game right now, with a launch button for my copy', async () => {
+    const play = vi.spyOn(api, 'play').mockResolvedValue(undefined);
+    renderHub();
+    const live = await screen.findByRole('region', { name: 'En ce moment' });
+    const items = within(live).getAllByRole('listitem');
+    expect(items.map((li) => within(li).getAllByRole('link')[1]?.textContent)).toEqual(['Karim', 'Sarah']);
+    // Karim joue à Silksong et Sarah à Hades II, deux jeux installés chez moi : « Lancer ».
+    await userEvent.click(within(items[0]!).getByRole('button', { name: 'Lancer Hollow Knight: Silksong' }));
+    expect(play).toHaveBeenCalledWith('steam:1030300');
+    expect(within(items[1]!).getByRole('button', { name: 'Lancer Hades II' })).toBeInTheDocument();
+  });
+
+  it('says so when nobody is playing', async () => {
+    vi.spyOn(api, 'getFriends').mockResolvedValue({ state: 'ok', friends: [], updatedAt: null });
+    const real = await api.getFriendsOverview();
+    vi.spyOn(api, 'getFriendsOverview').mockResolvedValue({ ...real, friends: real.friends.map((f) => ({ ...f, presence: { ...f.presence, status: 'offline' as const } })) });
+    renderHub();
+    const live = await screen.findByRole('region', { name: 'En ce moment' });
+    expect(within(live).getByText(/Aucun ami ne joue en ce moment/)).toBeInTheDocument();
+  });
+
+  it('finds games for the ticked friends and remembers the choice', async () => {
+    renderHub();
+    const plan = await screen.findByRole('region', { name: 'On joue à quoi ce soir ?' });
+    const chips = within(plan).getByRole('group', { name: 'Amis avec qui jouer' });
+    // Tom (profil privé) ne peut pas être coché.
+    expect(within(chips).queryByRole('button', { name: /Tom/ })).not.toBeInTheDocument();
+    for (const b of within(chips).getAllByRole('button')) if (b.getAttribute('aria-pressed') === 'true') await userEvent.click(b);
+    expect(within(plan).getByText(/Choisis au moins un ami/)).toBeInTheDocument();
+    await userEvent.click(within(chips).getByRole('button', { name: /Karim/ }));
+    expect(within(plan).getByRole('heading', { name: /Vous l’avez tous/ })).toBeInTheDocument();
+    expect(within(plan).getByRole('link', { name: 'Hollow Knight: Silksong' })).toHaveAttribute('href', '/game/steam%3A1030300');
+    expect(JSON.parse(localStorage.getItem(PLANNER_KEY) ?? '[]')).toEqual(['demo-karim']);
+  });
+
+  it('hands out titles of the moment and shows the friendship anniversary and close races', async () => {
+    renderHub();
+    const titles = await screen.findByRole('region', { name: 'Titres du moment' });
+    expect(within(titles).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3);
+    expect(within(titles).getByRole('heading', { name: 'Le nolife du moment' })).toBeInTheDocument();
+    const moments = screen.getByRole('region', { name: 'À ne pas manquer' });
+    expect(within(moments).getAllByText('5 ans d’amitié').length).toBeGreaterThan(0);
+    expect(within(moments).getByText('Aujourd’hui')).toBeInTheDocument();
+    expect(within(moments).getAllByText(/pour toi,/).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('groups the activity feed by day', async () => {
+    renderHub();
+    const feed = await screen.findByRole('region', { name: 'Activité de tes amis' });
+    expect(within(feed).getAllByRole('heading', { level: 3 }).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps the list title a heading, with its fold button inside', async () => {
+    renderHub();
+    const all = await screen.findByRole('region', { name: 'Tous tes amis' });
+    const heading = within(all).getByRole('heading', { level: 2 });
+    expect(within(heading).getByRole('button', { expanded: true })).toBeInTheDocument();
+  });
+
+  it('folds and unfolds the list of all friends, and remembers it', async () => {
+    renderHub();
+    const all = await screen.findByRole('region', { name: 'Tous tes amis' });
+    const toggle = within(all).getByRole('button', { expanded: true });
+    expect(within(all).getAllByRole('link').length).toBe(7);
+    await userEvent.click(toggle);
+    expect(within(all).queryAllByRole('link')).toHaveLength(0);
+    expect(localStorage.getItem(ALL_FRIENDS_OPEN_KEY)).toBe('0');
+    await userEvent.click(within(all).getByRole('button', { expanded: false }));
+    expect(within(all).getAllByRole('link').length).toBe(7);
+  });
+});
+
 describe('timeAgo', () => {
   it('reads like a sentence start', () => {
     expect(timeAgo('2026-11-29T09:00:00.000Z', new Date('2026-11-29T12:00:00.000Z'))).toBe('Il y a 3 h');
+  });
+  it('is translated in English (it used to read « Seen 3 h ago »)', () => {
+    setLanguage('en');
+    try {
+      expect(timeAgo('2026-11-29T09:00:00.000Z', new Date('2026-11-29T12:00:00.000Z'))).toBe('3 h ago');
+      expect(timeAgo('2026-11-27T09:00:00.000Z', new Date('2026-11-29T12:00:00.000Z'))).toBe('2 d ago');
+    } finally {
+      setLanguage('fr');
+    }
   });
 });
