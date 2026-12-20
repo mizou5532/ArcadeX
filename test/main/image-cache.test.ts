@@ -48,6 +48,24 @@ describe('isAllowedImageUrl (n° 9)', () => {
     expect(isAllowedImageUrl('http://assets.isthereanydeal.com/018d937f/banner400.jpg')).toBe(false);
     expect(isAllowedImageUrl('https://isthereanydeal.com.evil.example/x.jpg')).toBe(false);
   });
+
+  it('accepte les images CheapShark, GamerPower et boutiques officielles seulement (hôtes exacts)', () => {
+    for (const u of [
+      'https://www.gamerpower.com/offers/1b/test.jpg',
+      'https://www.cheapshark.com/img/stores/banners/0.png',
+      'https://cdn.fanatical.com/production/product/400x225/x.jpeg',
+      'https://images.greenmangaming.com/abc/cover.jpg',
+      'https://sttc.gamersgate.com/images/product/x.jpg',
+      'https://hb.imgix.net/abc.jpg',
+    ]) expect(isAllowedImageUrl(u), u).toBe(true);
+
+    for (const u of [
+      'http://www.gamerpower.com/offers/1b/test.jpg',
+      'https://evil.gamerpower.com/x.jpg',
+      'https://cdn.fanatical.com.evil.net/x.jpg',
+      'https://www.cheapshark.com:8443/x.png',
+    ]) expect(isAllowedImageUrl(u), u).toBe(false);
+  });
 });
 
 describe('ImageCache (n° 9)', () => {

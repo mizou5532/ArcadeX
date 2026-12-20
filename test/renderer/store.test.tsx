@@ -33,12 +33,13 @@ afterEach(async () => {
   vi.restoreAllMocks();
   localStorage.clear();
   resetAppearanceStore();
-  // Remet l'option démo showStore à true si un test l'a désactivée
+  // Remet les options démo par défaut si un test les a modifiées
   await api.setSystemPrefs({ showStore: true }).catch(() => undefined);
+  await api.saveItadKey('').catch(() => undefined);
 });
 
 describe('Boutique comparateur de prix (maquette Vitrine)', () => {
-  it('affiche les Soldes, le bandeau « En solde, et tes amis l’ont » et filtre par boutique / rabais', async () => {
+  it('affiche les Soldes sans clé, le bandeau amis, les prix estimés (~) et la note Banque du Canada / CheapShark', async () => {
     const user = userEvent.setup();
     setup('/store');
 
@@ -47,6 +48,9 @@ describe('Boutique comparateur de prix (maquette Vitrine)', () => {
     // Un jeu non possédé apparaît, tandis qu'un jeu déjà dans la bibliothèque (Red Dead Redemption 2) est masqué
     expect((await screen.findAllByText('It Takes Two')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Red Dead Redemption 2')).toBeNull();
+    // Note de transparence sur les prix estimés et crédit CheapShark
+    expect(await screen.findByText(/Prix marqués « ~ » estimés en dollars canadiens/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'CheapShark' })).toHaveAttribute('href', 'https://www.cheapshark.com/');
 
     // Filtrer sur GOG masque les jeux vendus seulement hors GOG et garde Cyberpunk 2077
     await user.click(screen.getByRole('button', { name: 'GOG' }));
@@ -61,13 +65,15 @@ describe('Boutique comparateur de prix (maquette Vitrine)', () => {
     });
   });
 
-  it('onglet Gratuits : affiche Epic/GOG/Steam, badge possédé, rappel et suivi des récupérations', async () => {
+  it('onglet Gratuits : affiche Epic/GOG/Steam, badge possédé, rappel, crédit GamerPower et suivi', async () => {
     const user = userEvent.setup();
     setup('/store?tab=free');
 
     expect(await screen.findByText('Jeux gratuits')).toBeInTheDocument();
     // Badge « Déjà dans ta bibliothèque » sur le jeu gratuit déjà possédé
     expect(await screen.findByText('Déjà dans ta bibliothèque')).toBeInTheDocument();
+    // Lien d'attribution GamerPower exigé par leurs conditions
+    expect(screen.getByRole('link', { name: 'GamerPower' })).toHaveAttribute('href', 'https://www.gamerpower.com/');
 
     // Activer un rappel puis changer l’heure des rappels
     const remindBtns = await screen.findAllByRole('button', { name: /Me le rappeler/i });
@@ -78,12 +84,42 @@ describe('Boutique comparateur de prix (maquette Vitrine)', () => {
     expect(screen.getByRole('button', { name: '24 h avant' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('onglet Bundles : signale les jeux de la liste de souhaits et les jeux déjà possédés', async () => {
+  it('onglet Bundles : signale la liste de souhaits, les jeux possédés et affiche « Prix au choix » sans prix fixe', async () => {
     setup('/store?tab=bundles');
 
     expect(await screen.findByText('Humble Choice du mois')).toBeInTheDocument();
     expect((await screen.findAllByText(/est dans ta liste de souhaits/i)).length).toBeGreaterThan(0);
     expect((await screen.findAllByText('À toi')).length).toBeGreaterThan(0);
+
+    // Cas réel d'un bundle Fanatical « Build Your Own » sans palier à prix fixe : jamais « 0 $ »
+    cleanup();
+    vi.spyOn(api, 'storeBundles').mockResolvedValueOnce({
+      status: 'ok',
+      bundles: [
+        {
+          id: 'itad-rss:byo',
+          title: 'Build your own Indie Bundle',
+          shop: 'Fanatical',
+          url: 'https://www.fanatical.com/en/pick-and-mix/indie',
+          expiry: null,
+          gameCount: 2,
+          tiers: [
+            {
+              price: null,
+              currency: 'CAD',
+              games: [
+                { id: 'itad-slug:g1', title: 'Jeu Un' },
+                { id: 'itad-slug:g2', title: 'Jeu Deux' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    setup('/store?tab=bundles');
+    expect(await screen.findByText('Build your own Indie Bundle')).toBeInTheDocument();
+    expect(screen.getByText('Prix au choix')).toBeInTheDocument();
+    expect(screen.queryByText(/0,00/)).toBeNull();
   });
 
   it('onglet Liste de souhaits : affiche le suivi multi-boutiques et le badge bundle', async () => {
@@ -95,7 +131,7 @@ describe('Boutique comparateur de prix (maquette Vitrine)', () => {
 });
 
 describe('Fiche jeu Boutique (/store/game/:id)', () => {
-  it('affiche les prix de toutes les boutiques, le plus bas historique, les amis et le suivi de prix', async () => {
+  it('affiche les prix de toutes les boutiques (estimés hors Steam), le plus bas historique, les amis et le suivi de prix', async () => {
     const user = userEvent.setup();
     setup('/store/game/demo-itad-cp2077');
 
@@ -104,6 +140,10 @@ describe('Fiche jeu Boutique (/store/game/:id)', () => {
     expect(screen.getAllByText('GOG').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Steam').length).toBeGreaterThan(0);
     expect(screen.getByText('Inclus dans un bundle en cours')).toBeInTheDocument();
+    expect(screen.getByText(/Les prix marqués « ~ » sont estimés en dollars canadiens/i)).toBeInTheDocument();
+    // GOG (hors Steam) a « ~ », tandis que Steam reste exact
+    expect(screen.getAllByText(/~27,99/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/31,99/)).not.toHaveTextContent('~');
     // Amis qui possèdent le jeu
     expect(screen.getByText('Tes amis')).toBeInTheDocument();
 
@@ -141,19 +181,23 @@ describe('Recherche rapide : prix en boutique avant de cliquer', () => {
   });
 });
 
-describe('Réglages : clé IsThereAnyDeal et affichage de la Boutique', () => {
-  it('enregistre et retire la clé IsThereAnyDeal et permet de masquer la Boutique de la barre', async () => {
+describe('Réglages : Boutique sans clé, clé IsThereAnyDeal facultative et affichage', () => {
+  it('affiche « Actif sans clé » par défaut, permet d’ajouter une clé ITAD facultative et de masquer la Boutique', async () => {
     const user = userEvent.setup();
     const saveSpy = vi.spyOn(api, 'saveItadKey');
     setup('/settings');
 
     expect(await screen.findByRole('heading', { name: /Boutique et comparateur de prix/i })).toBeInTheDocument();
+    expect(await screen.findByText('Actif sans clé')).toBeInTheDocument();
+    expect(screen.getByText(/début 2027/i)).toBeInTheDocument();
+
     const keyInput = screen.getByLabelText('Clé IsThereAnyDeal');
     await user.type(keyInput, 'ma-cle-itad-test');
     const form = keyInput.closest('form')!;
     const submitBtn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
     await user.click(submitBtn);
     expect(saveSpy).toHaveBeenCalledWith('ma-cle-itad-test');
+    expect(await screen.findByText('Clé IsThereAnyDeal active')).toBeInTheDocument();
 
     // Masquer la Boutique dans les Réglages retire aussitôt l’onglet de la barre du haut
     expect(screen.getByRole('link', { name: 'Boutique' })).toBeInTheDocument();

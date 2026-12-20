@@ -38,6 +38,30 @@ export async function fetchJson<T>(url: string, init: RequestInit & { timeoutMs?
   }
 }
 
+export async function fetchText(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<string> {
+  const { timeoutMs = 15000, ...rest } = init;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    let res: Response;
+    try {
+      res = await fetch(url, { ...rest, signal: controller.signal });
+    } catch (e) {
+      const reason = controller.signal.aborted ? 'timeout' : e instanceof Error ? e.name : 'error';
+      throw new HttpError(0, `Network error (${reason}) for ${safeUrl(url)}`);
+    }
+    if (!res.ok) throw new HttpError(res.status, `HTTP ${res.status} for ${safeUrl(url)}`);
+    try {
+      return await res.text();
+    } catch (e) {
+      const reason = controller.signal.aborted ? 'timeout' : e instanceof Error ? e.name : 'error';
+      throw new HttpError(0, `Network error (${reason}) for ${safeUrl(url)}`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Serialises calls and starts them at least `minIntervalMs` apart. */
 export class RateLimiter {
   private last = 0;

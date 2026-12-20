@@ -151,7 +151,7 @@ export function createDemoApi(): SteammmApi {
     epic: { loggedIn: true, displayName: t('Démo') },
     igdb: { configured: false },
     steamgriddb: { configured: true },
-    itad: { configured: true },
+    itad: { configured: false },
     demo: true,
   };
   const demoFreeState = createDemoFreeState();
@@ -782,24 +782,67 @@ export function createDemoApi(): SteammmApi {
     },
     storeSearch: async (query) => {
       const res = demoStoreSearch(query);
-      return state.itad?.configured ? res : { status: 'no-key', games: res.games.slice(0, 3) };
+      if (state.itad?.configured) return res;
+      return {
+        status: 'ok',
+        games: res.games.map((g) => ({
+          ...g,
+          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+        })),
+      };
     },
-    storeDetails: async (id) => demoStoreDetails(id),
-    storeShops: async () => (state.itad?.configured ? [...DEMO_STORE_SHOPS] : []),
+    storeDetails: async (id) => {
+      const detail = demoStoreDetails(id);
+      if (state.itad?.configured) return detail;
+      return {
+        ...detail,
+        offers: detail.offers.map((o) => (o.shopId !== 61 ? { ...o, estimated: true } : o)),
+        ...(detail.historyLow ? { historyLow: { ...detail.historyLow, estimated: true } } : {}),
+      };
+    },
+    storeShops: async () => [...DEMO_STORE_SHOPS],
     storeDeals: async (query) => {
       const page = demoStoreDeals(query);
-      return state.itad?.configured ? page : { ...page, status: 'no-key' };
+      if (state.itad?.configured) return { ...page, source: 'itad' };
+      return {
+        ...page,
+        status: 'ok',
+        source: 'cheapshark',
+        games: page.games.map((g) => ({
+          ...g,
+          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+        })),
+      };
     },
     storeFriendDeals: async () => {
       if (systemPrefs.showFriends === false) return { status: 'no-friends', games: [] };
       const res = demoStoreFriendDeals();
-      return state.itad?.configured ? res : { ...res, status: 'no-key' };
+      if (state.itad?.configured) return res;
+      return {
+        status: 'ok',
+        games: res.games.map((g) => ({
+          ...g,
+          best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+          ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+        })),
+      };
     },
     storeFreeGames: async () => {
       const res = demoStoreFreeGames();
-      return state.itad?.configured ? res : { status: 'no-key', games: res.games.filter((g) => g.shop === 'Epic Games Store') };
+      if (state.itad?.configured) return res;
+      return {
+        status: 'ok',
+        hasGamerPower: true,
+        games: res.games.map((g) =>
+          g.shop !== 'Epic Games Store' && typeof g.regular === 'number' && g.regular > 0
+            ? { ...g, regularEstimated: true }
+            : g,
+        ),
+      };
     },
-    storeBundles: async () => (state.itad?.configured ? demoStoreBundles() : { status: 'no-key', bundles: [] }),
+    storeBundles: async () => demoStoreBundles(),
     getStoreFreeState: () => demoFreeState.get(),
     setStoreReminderLead: (lead) => demoFreeState.setLead(lead),
     toggleStoreReminder: (input) => demoFreeState.toggleReminder(input),

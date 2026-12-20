@@ -213,6 +213,30 @@ describe('fenêtre « Nouvelle version » : nouveautés en tuiles (maquette A)',
     stream.push({ ...DETAILED, status: 'downloaded', percent: 100 });
     expect(await screen.findByRole('button', { name: 'Prête à installer' })).toBeInTheDocument();
   });
+
+  it('ne vole pas le focus si un autre dialogue (ex. recherche Ctrl+K) s’ouvre juste après la fermeture', async () => {
+    const user = userEvent.setup();
+    mockAppUpdate(DETAILED);
+    renderTopBar();
+    const pill = await screen.findByRole('button', { name: /Nouvelle version/ });
+    await user.click(pill);
+    await screen.findByRole('dialog', { name: 'Ce qui change pour toi' });
+
+    // Simule un autre dialogue (ex. palette Ctrl+K) qui prend le focus avant la fin de l'animation de sortie.
+    const otherDialog = document.createElement('div');
+    otherDialog.setAttribute('role', 'dialog');
+    const searchInput = document.createElement('input');
+    otherDialog.appendChild(searchInput);
+    document.body.appendChild(otherDialog);
+    try {
+      await user.keyboard('{Escape}');
+      searchInput.focus();
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ce qui change pour toi' })).not.toBeInTheDocument());
+      expect(searchInput).toHaveFocus();
+    } finally {
+      otherDialog.remove();
+    }
+  });
 });
 
 describe('carte « Application » des réglages', () => {

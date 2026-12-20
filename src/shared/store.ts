@@ -22,6 +22,8 @@ export interface StoreOffer {
   expiry?: string | null;
   /** Plus bas prix jamais vu dans cette boutique (centimes). */
   storeLow?: number | null;
+  /** Vrai si le prix en CAD est estimé depuis un prix en USD (taux Banque du Canada). */
+  estimated?: boolean;
 }
 
 /** Un jeu dans une liste (recherche, soldes). */
@@ -36,6 +38,8 @@ export interface StoreGameSummary {
   offerCount?: number;
   /** Plus bas prix jamais vu, toutes boutiques (centimes). */
   historyLow?: number | null;
+  /** Vrai si `historyLow` est une estimation convertie de USD en CAD. */
+  historyLowEstimated?: boolean;
   /** Amis Steam qui possèdent déjà ce jeu (si connus). */
   friendIds?: string[];
 }
@@ -49,7 +53,7 @@ export interface StoreSearchResult {
 }
 
 export interface StoreDealsQuery {
-  /** Boutiques à garder (identifiants IsThereAnyDeal) ; vide = toutes. */
+  /** Boutiques à garder (identifiants IsThereAnyDeal ou CheapShark) ; vide = toutes. */
   shops?: number[];
   /** Rabais minimum en %. */
   minCut?: number;
@@ -60,6 +64,8 @@ export interface StoreDealsPage {
   status: StoreStatus;
   games: StoreGameSummary[];
   nextOffset: number | null;
+  /** Source des prix (ex. `cheapshark` en mode sans clé, `itad` avec clé, `steam` en repli). */
+  source?: 'cheapshark' | 'itad' | 'steam';
 }
 
 /** Jeu en solde que des amis possèdent déjà. */
@@ -87,6 +93,8 @@ export interface StoreFreeGame {
   /** Prix normal (centimes), si connu. */
   regular?: number | null;
   currency?: string;
+  /** Vrai si `regular` est estimé de USD en CAD. */
+  regularEstimated?: boolean;
   /** À garder pour toujours ou à essayer gratuitement (week-end gratuit). */
   kind?: 'keep' | 'try';
   /** Déjà présent dans la bibliothèque de l'utilisateur. */
@@ -98,9 +106,10 @@ export interface StoreFreeGame {
 }
 
 export interface StoreFreeGames {
-  /** `no-key` : seuls les gratuits Epic sont connus (les autres boutiques passent par IsThereAnyDeal). */
   status: StoreStatus;
   games: StoreFreeGame[];
+  /** Vrai si GamerPower a complété la liste (attribution requise par leurs conditions). */
+  hasGamerPower?: boolean;
 }
 
 /** Moment du rappel avant la fin d'un jeu gratuit. */
@@ -151,7 +160,8 @@ export interface StoreFreeState {
 }
 
 export interface StoreBundleTier {
-  price: number;
+  /** Prix du palier en centimes, ou null pour un bundle « au choix » sans prix fixe. */
+  price: number | null;
   currency: string;
   games: { id: string; title: string }[];
 }
@@ -192,7 +202,7 @@ export interface StoreGameDetail {
   reviews: StoreReview[];
   /** Offres triées du moins cher au plus cher. */
   offers: StoreOffer[];
-  historyLow?: { price: number; currency: string } | null;
+  historyLow?: { price: number; currency: string; estimated?: boolean } | null;
   /** Bundles en cours qui contiennent ce jeu. */
   bundles: { id: string; title: string; shop: string; url: string }[];
   /** Date ISO du dernier relevé des prix en cache. */
@@ -217,6 +227,10 @@ export function bestOffer(offers: readonly StoreOffer[]): StoreOffer | null {
 }
 
 export function compareOffers(a: StoreOffer, b: StoreOffer): number {
+  if (a.currency !== b.currency) {
+    if (a.currency === 'CAD') return -1;
+    if (b.currency === 'CAD') return 1;
+  }
   return a.price - b.price || b.cut - a.cut || a.shop.localeCompare(b.shop);
 }
 
@@ -318,7 +332,13 @@ export function steamFallbackAppId(id: string): string | null {
   return m ? m[1] : null;
 }
 
-/** Boutique suivie par IsThereAnyDeal (liste lue au besoin, triée par nombre de soldes). */
+/** Identifiant CheapShark (`cs:<gameId>`) → gameId, sinon null. */
+export function cheapSharkGameId(id: string): string | null {
+  const m = /^cs:(\d+)$/.exec(id);
+  return m ? m[1] : null;
+}
+
+/** Boutique suivie par IsThereAnyDeal ou CheapShark (liste lue au besoin). */
 export interface StoreShop {
   id: number;
   title: string;

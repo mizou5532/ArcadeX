@@ -22,6 +22,7 @@ import {
   isAtHistoryLow,
   normalizeStoreTitle,
   type StoreFreeGame,
+  type StoreFreeGames,
   type StoreGameSummary,
   type StoreReminderLead,
 } from '@shared/store';
@@ -205,6 +206,7 @@ function DealsTab({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const status = dealsQuery.data?.pages[0]?.status;
+  const source = dealsQuery.data?.pages[0]?.source;
   const allGames = useMemo(() => {
     const seen = new Set<string>();
     const out: StoreGameSummary[] = [];
@@ -239,6 +241,10 @@ function DealsTab({
 
   const visibleShops = showAllShops ? shops : shops.slice(0, 8);
   const hasFilters = selectedShops.length > 0 || minCut > 0 || lowOnly;
+  const hasEstimated =
+    allGames.some((g) => g.best?.estimated) ||
+    friendDeals.some((g) => g.best?.estimated);
+  const showCheapSharkCredit = source === 'cheapshark';
 
   return (
     <div className="flex flex-col gap-7">
@@ -323,11 +329,11 @@ function DealsTab({
                           </span>
                         )}
                         <span className="text-base font-extrabold text-text">
-                          {formatStoreCents(g.best.price, g.best.currency)}
+                          {formatStoreCents(g.best.price, g.best.currency, g.best.estimated)}
                         </span>
                         {g.best.cut > 0 && (
                           <span className="text-xs text-muted line-through">
-                            {formatStoreCents(g.best.regular, g.best.currency)}
+                            {formatStoreCents(g.best.regular, g.best.currency, g.best.estimated)}
                           </span>
                         )}
                       </div>
@@ -504,11 +510,11 @@ function DealsTab({
                           </span>
                         )}
                         <span className="text-base font-extrabold text-text">
-                          {formatStoreCents(best.price, best.currency)}
+                          {formatStoreCents(best.price, best.currency, best.estimated)}
                         </span>
                         {best.cut > 0 && (
                           <span className="text-xs text-muted line-through">
-                            {formatStoreCents(best.regular, best.currency)}
+                            {formatStoreCents(best.regular, best.currency, best.estimated)}
                           </span>
                         )}
                       </div>
@@ -547,6 +553,30 @@ function DealsTab({
           </div>
         </>
       )}
+
+      {(hasEstimated || showCheapSharkCredit) && (
+        <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-subtle">
+          {hasEstimated && <span>{t('Prix marqués « ~ » estimés en dollars canadiens (taux Banque du Canada).')}</span>}
+          {hasEstimated && showCheapSharkCredit && <span aria-hidden>·</span>}
+          {showCheapSharkCredit && (
+            <span>
+              {t('Prix multi-boutiques fournis par')}{' '}
+              <a
+                href="https://www.cheapshark.com/"
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openShopLink('https://www.cheapshark.com/');
+                }}
+                className="font-semibold text-soft underline decoration-fg/30 underline-offset-2 hover:text-text"
+              >
+                CheapShark
+              </a>
+            </span>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -566,7 +596,7 @@ function FreeGamesTab({
   ownedTitles,
   onRetry,
 }: {
-  data?: { status: 'ok' | 'no-key' | 'error'; games: StoreFreeGame[] };
+  data?: StoreFreeGames;
   isLoading: boolean;
   freeState?: { lead: StoreReminderLead; reminders: { id: string; notifyAt: string }[]; claimed: { id: string; regular?: number | null; currency?: string }[] };
   ownedTitles: ReadonlySet<string>;
@@ -594,7 +624,12 @@ function FreeGamesTab({
   const lead = freeState?.lead ?? 'eve-19';
   const claimedCount = freeState?.claimed.length ?? 0;
   const claimedValue = useMemo(
-    () => (freeState?.claimed ?? []).reduce((sum, c) => sum + (typeof c.regular === 'number' && c.regular > 0 ? c.regular : 0), 0),
+    () =>
+      (freeState?.claimed ?? []).reduce(
+        (sum, c) =>
+          sum + ((!c.currency || c.currency === 'CAD') && typeof c.regular === 'number' && c.regular > 0 ? c.regular : 0),
+        0,
+      ),
     [freeState?.claimed],
   );
 
@@ -754,7 +789,7 @@ function FreeGamesTab({
                       <span className="font-display text-lg font-extrabold text-recent">{t('Gratuit')}</span>
                       {typeof g.regular === 'number' && g.regular > 0 && (
                         <span className="text-xs text-muted line-through">
-                          {formatStoreCents(g.regular, g.currency ?? 'CAD')}
+                          {formatStoreCents(g.regular, g.currency ?? 'CAD', g.regularEstimated)}
                         </span>
                       )}
                     </div>
@@ -901,6 +936,24 @@ function FreeGamesTab({
           </span>
         </p>
       )}
+
+      {data?.hasGamerPower && (
+        <p className="m-0 text-xs text-subtle">
+          {t('Jeux gratuits PC complétés par')}{' '}
+          <a
+            href="https://www.gamerpower.com/"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              openShopLink('https://www.gamerpower.com/');
+            }}
+            className="font-semibold text-soft underline decoration-fg/30 underline-offset-2 hover:text-text"
+          >
+            GamerPower
+          </a>
+        </p>
+      )}
     </div>
   );
 }
@@ -993,9 +1046,13 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
             const wishNorms = new Set(wishHits.map((w) => normalizeStoreTitle(w.title)));
             const ownedCount = games.filter((g) => ownedTitles.has(normalizeStoreTitle(g.title))).length;
             const left = formatTimeLeft(b.expiry, nowMs);
-            const firstTier = b.tiers[0];
-            const lastTier = b.tiers[b.tiers.length - 1];
-            const multiTier = b.tiers.length > 1 && lastTier && firstTier && lastTier.price > firstTier.price;
+            const pricedTiers = b.tiers.filter(
+              (tier): tier is typeof tier & { price: number } =>
+                typeof tier.price === 'number' && Number.isFinite(tier.price),
+            );
+            const firstTier = pricedTiers[0];
+            const lastTier = pricedTiers[pricedTiers.length - 1];
+            const multiTier = pricedTiers.length > 1 && lastTier && firstTier && lastTier.price > firstTier.price;
 
             return (
               <article
@@ -1012,7 +1069,7 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
                     </div>
                     <h2 className="m-0 font-display text-xl font-extrabold leading-snug text-text">{b.title}</h2>
                   </div>
-                  {firstTier && (
+                  {firstTier ? (
                     <div className="text-right tabular-nums">
                       <div className="font-display text-xl font-extrabold text-text">
                         {multiTier
@@ -1025,6 +1082,8 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
                         </div>
                       )}
                     </div>
+                  ) : (
+                    <div className="text-right text-sm font-bold text-subtle">{t('Prix au choix')}</div>
                   )}
                 </div>
 
@@ -1038,7 +1097,7 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
                           {(() => {
                             const solo = bestWishlistStorePrice(wishHits[0]);
                             return solo
-                              ? ` ${t('Seul, il coûte {price} au mieux.', { price: formatStoreCents(solo.price.final, solo.price.currency) })}`
+                              ? ` ${t('Seul, il coûte {price} au mieux.', { price: formatStoreCents(solo.price.final, solo.price.currency, solo.price.estimated) })}`
                               : '';
                           })()}
                         </>

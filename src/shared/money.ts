@@ -1,14 +1,15 @@
 import type { Game, Price } from './types';
 import { getLanguage, t } from './i18n';
 
-/** N° 66 : affichage d'un prix (centimes → « 19,79 $ » en CAD, « 14,79 € » en EUR), « Gratuit » si gratuit. */
+/** N° 66 : affichage d'un prix (centimes → « 19,79 $ » en CAD, « ~14,20 $ » si estimé, « Gratuit » si gratuit). */
 export function formatPrice(p: Price | null | undefined): string {
   if (!p) return '—';
   if (p.free || p.final === 0) return t('Gratuit');
   const currency = p.currency || 'CAD';
   const fr = getLanguage() === 'fr';
   const locale = currency === 'CAD' ? (fr ? 'fr-CA' : 'en-CA') : fr ? 'fr-FR' : 'en-IE';
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(p.final / 100);
+  const formatted = new Intl.NumberFormat(locale, { style: 'currency', currency }).format(p.final / 100);
+  return p.estimated ? `~${formatted}` : formatted;
 }
 
 export interface MoneyInsights {

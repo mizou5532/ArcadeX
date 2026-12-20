@@ -13,7 +13,7 @@ import { formatSteamSaleHeadline, formatSteamSaleRange, getSteamSaleStatus } fro
 import { bestWishlistOffer, discountedWishlistItems, maxWishlistDiscount } from '@shared/wishlist';
 import type { Game } from '@shared/types';
 import { api } from '../bridge';
-import { gamePath, useAction, useFriendsOverview, useHistoricalLows, useLibrary, useSettings, useWishlist } from '../hooks';
+import { gamePath, useAction, useFriendsOverview, useHistoricalLows, useLibrary, useSettings, useStoreNavOn, useWishlist } from '../hooks';
 import { FriendActivityList } from '../components/FriendActivity';
 import { actionErrorMessage, emitToast } from '../toast';
 import { ArtImage, CoverArt, titleGradient } from '../components/ArtImage';
@@ -347,12 +347,14 @@ export default function Home() {
     () => steamSpecials.filter((d) => d.price.discount >= specialsMinDiscount),
     [steamSpecials, specialsMinDiscount],
   );
+  const storeOn = useStoreNavOn();
   const homeDealAppIds = useMemo(() => {
+    if (!storeOn) return [];
     const ids: string[] = [];
     for (const item of wishlistDeals) if (item.platform === 'steam' && item.platformId) ids.push(item.platformId);
-    for (const deal of steamSpecials) if (deal.id) ids.push(deal.id);
+    for (const deal of filteredSpecials.slice(0, 12)) if (deal.id) ids.push(deal.id);
     return ids;
-  }, [wishlistDeals, steamSpecials]);
+  }, [storeOn, wishlistDeals, filteredSpecials]);
   const { data: historicalLows = {} } = useHistoricalLows(homeDealAppIds);
   const chooseSpecialsMin = (pct: number) => {
     setSpecialsMinDiscount(pct);

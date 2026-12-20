@@ -1072,7 +1072,7 @@ export default function Settings() {
         </form>
       </section>
 
-      {/* Boutique et comparateur de prix (IsThereAnyDeal) */}
+      {/* Boutique et comparateur de prix */}
       <section id="itad" aria-labelledby="itad-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -1081,13 +1081,18 @@ export default function Settings() {
               <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
             </h2>
             <p className="m-0 text-xs text-subtle">
-              {t('Une clé gratuite IsThereAnyDeal active la comparaison de prix sur toutes les boutiques officielles (GOG, Humble, Fanatical…), les bundles et le plus bas prix historique. Sans clé, Steam et les jeux gratuits Epic fonctionnent déjà.')}
+              {t('La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques officielles, plus bas historique, jeux gratuits et bundles). Les prix marqués « ~ » sont estimés en dollars canadiens grâce au taux de la Banque du Canada.')}
             </p>
           </div>
-          {settings?.itad?.configured && (
+          {settings?.itad?.configured ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
               <CheckCircle2 size={14} aria-hidden />
-              {t('Configuré')}
+              {t('Clé IsThereAnyDeal active')}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              {t('Actif sans clé')}
             </span>
           )}
         </div>
@@ -1100,24 +1105,10 @@ export default function Settings() {
           className="flex flex-col gap-4"
         >
           {!settings?.itad?.configured && (
-            <ol
-              aria-label={t('Obtenir une clé IsThereAnyDeal, pas à pas')}
-              className="m-0 flex list-none flex-col gap-2.5 rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-sm text-soft"
-            >
-              {[
-                <>{t('Clique sur')}{' '} <strong className="text-text">{t('« Obtenir une clé gratuite sur IsThereAnyDeal »')}</strong>{' '}{t('(en bas) : le site s’ouvre dans ton navigateur. C’est gratuit.')}</>,
-                <>{t('Connecte-toi (tu peux utiliser ton compte Steam ou un compte IsThereAnyDeal gratuit).')}</>,
-                <>{t('Clique sur')}{' '} <strong className="text-text">{t('« Create app »')}</strong>{t(', donne le nom « ArcadeX », puis enregistre : ta clé s’affiche aussitôt.')}</>,
-                <>{t('Copie la clé, colle-la dans le champ ci-dessous, puis clique sur')}{' '} <strong className="text-text">{t('« Enregistrer la clé »')}</strong>.</>,
-              ].map((step, i) => (
-                <li key={i} className="flex gap-3">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent-ink">
-                    {i + 1}
-                  </span>
-                  <span className="pt-0.5">{step}</span>
-                </li>
-              ))}
-            </ol>
+            <div className="rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-xs leading-relaxed text-soft">
+              <strong className="font-semibold text-text">{t('Bonus facultatif (IsThereAnyDeal) :')}</strong>{' '}
+              {t('si tu possèdes déjà une clé IsThereAnyDeal, tu peux la coller ci-dessous pour avoir les prix canadiens exacts sur chaque boutique. Sinon, rien à faire : IsThereAnyDeal a mis sur pause la création de nouvelles clés jusqu’au début 2027 et ArcadeX fonctionne très bien sans.')}
+            </div>
           )}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="itad-key" className="text-sm font-semibold text-text">
@@ -1128,7 +1119,7 @@ export default function Settings() {
               type="password"
               value={itadKey}
               onChange={(e) => setItadKey(e.target.value)}
-              placeholder={settings?.itad?.configured ? t('•••••••• (enregistrée)') : t('Ta clé IsThereAnyDeal')}
+              placeholder={settings?.itad?.configured ? t('•••••••• (enregistrée)') : t('Ta clé IsThereAnyDeal (facultatif)')}
               className={INPUT_CLS}
             />
           </div>
@@ -1139,7 +1130,7 @@ export default function Settings() {
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
             >
-              {t('Obtenir une clé gratuite sur IsThereAnyDeal')}
+              {t('Voir mes clés sur IsThereAnyDeal')}
               <ExternalLink size={12} aria-hidden />
             </a>
             <div className="flex items-center gap-2">

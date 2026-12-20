@@ -207,7 +207,10 @@ export function UpdateDialog({ state, onClose }: { state: AppUpdateState; onClos
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      previous?.focus?.({ preventScroll: true });
+      // Ne vole pas le focus si un autre dialogue (ex. palette Ctrl+K) s'est ouvert pendant l'animation de sortie.
+      if (!document.activeElement?.closest('[role="dialog"]')) {
+        previous?.focus?.({ preventScroll: true });
+      }
     };
   }, []);
 
@@ -219,7 +222,7 @@ export function UpdateDialog({ state, onClose }: { state: AppUpdateState; onClos
       className="no-drag fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[3px] sm:p-6"
       initial={reduced ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={reduced ? undefined : { opacity: 0 }}
+      exit={reduced ? undefined : { opacity: 0, pointerEvents: 'none' }}
       transition={{ duration: reduced ? 0 : 0.18 }}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

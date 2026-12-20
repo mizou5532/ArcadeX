@@ -228,28 +228,196 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     expect(post).toHaveBeenCalledTimes(3);
   });
 
-  it('sans clé : repli sur les soldes Steam, jeux gratuits Epic (avec badge possédé) et fiche Steam', async () => {
-    const { deps } = await makeDeps({ apiKey: async () => undefined });
+  it('sans clé (mode par défaut) : soldes multi-boutiques CheapShark, gratuits GamerPower + Epic, bundles RSS CAD et fiche enrichie Steam', async () => {
+    const get = vi.fn(async (url: string) => {
+      if (url.includes('/api/1.0/stores')) {
+        return [
+          { storeID: '1', storeName: 'Steam', isActive: 1 },
+          { storeID: '7', storeName: 'GOG', isActive: 1 },
+          { storeID: '15', storeName: 'Fanatical', isActive: 1 },
+        ];
+      }
+      if (url.includes('/api/1.0/deals') && url.includes('steamAppID=')) {
+        return [
+          {
+            gameID: '285827',
+            title: 'Hades II',
+            storeID: '15',
+            dealID: 'fanHades2Deal',
+            salePrice: '17.00',
+            normalPrice: '29.99',
+            isOnSale: '1',
+            savings: '43.31',
+            steamAppID: '1145350',
+          },
+        ];
+      }
+      if (url.includes('/api/1.0/deals')) {
+        return [
+          {
+            gameID: '285827',
+            title: 'Hades II',
+            storeID: '15',
+            dealID: 'fanHades2Deal',
+            salePrice: '17.00',
+            normalPrice: '29.99',
+            isOnSale: '1',
+            savings: '43.31',
+            steamAppID: '1145350',
+          },
+          {
+            gameID: '165363',
+            title: 'Hollow Knight',
+            storeID: '7',
+            dealID: 'gogHollowDeal',
+            salePrice: '7.49',
+            normalPrice: '14.99',
+            isOnSale: '1',
+            savings: '50.03',
+            steamAppID: '367520',
+          },
+        ];
+      }
+      if (url.includes('/api/1.0/games?ids=')) {
+        return {
+          '285827': {
+            info: { title: 'Hades II', steamAppID: '1145350' },
+            cheapestPriceEver: { price: '16.50', date: 1760000000 },
+            deals: [
+              { storeID: '15', dealID: 'fanHades2Deal', price: '17.00', retailPrice: '29.99', savings: '43.31' },
+              { storeID: '1', dealID: 'stmHades2Deal', price: '22.49', retailPrice: '29.99', savings: '25.00' },
+            ],
+          },
+        };
+      }
+      if (url.includes('/api/1.0/games?title=')) {
+        return [
+          { gameID: '285827', steamAppID: '1145350', external: 'Hades II', cheapest: '17.00', cheapestDealID: 'fanHades2Deal' },
+          { gameID: '165363', steamAppID: '367520', external: 'Hollow Knight', cheapest: '7.49', cheapestDealID: 'gogHollowDeal' },
+        ];
+      }
+      if (url.includes('gamerpower.com/api/giveaways')) {
+        return [
+          {
+            id: 3894,
+            title: 'Circle Empires (GOG) Giveaway',
+            worth: '$8.99',
+            platforms: 'PC, GOG',
+            type: 'Game',
+            status: 'Active',
+            end_date: '2026-12-24 23:59:00',
+            open_giveaway_url: 'https://www.gamerpower.com/open/circle-empires-gog-giveaway',
+          },
+          {
+            id: 3899,
+            title: 'Control (Epic Games) Giveaway',
+            worth: '$29.99',
+            platforms: 'PC, Epic Games Store',
+            type: 'Game',
+            status: 'Active',
+            end_date: '2026-12-25 16:00:00',
+            open_giveaway_url: 'https://www.gamerpower.com/open/control-epic-giveaway',
+          },
+        ];
+      }
+      return [];
+    });
+    const getText = vi.fn(async () => `<?xml version="1.0"?>
+      <rss version="2.0"><channel><item>
+        <guid>https://isthereanydeal.com/bundles/16999/</guid>
+        <title>Roguelite Winter Bundle by Humble Bundle</title>
+        <link>https://isthereanydeal.com/bundles/16999/</link>
+        <description><![CDATA[
+          <b>Tier 1</b><br />
+          <div>Price: $16.50</div>
+          <a href="https://isthereanydeal.com/game/hades-ii/info/">Hades II</a><br />
+          expires on Sat, 09 Jan 2027 06:00:00 +0100 | <a href=https://www.humblebundle.com/games/roguelite>go to bundle</a>
+        ]]></description>
+      </item></channel></rss>`);
+
+    const { deps } = await makeDeps({
+      apiKey: async () => undefined,
+      usdToCad: async () => 1.4,
+      get: get as never,
+      getText,
+    });
     const svc = new StoreService(deps);
 
+    const shops = await svc.shops();
+    expect(shops.map((s) => s.title)).toEqual(['Steam', 'GOG', 'Fanatical']);
+
     const deals = await svc.deals({ minCut: 20 });
-    expect(deals.status).toBe('no-key');
-    expect(deals.games.map((g) => g.title)).toEqual(['Hades II']); // Hollow Knight caché
+    expect(deals.status).toBe('ok');
+    expect(deals.source).toBe('cheapshark');
+    expect(deals.games.map((g) => g.title)).toEqual(['Hades II']); // Hollow Knight caché car possédé
+    expect(deals.games[0].best).toMatchObject({ shop: 'Fanatical', price: 2380, currency: 'CAD', estimated: true });
+    expect(deals.games[0].historyLow).toBe(2310); // 16.50 * 1.4
+    expect(deals.games[0].historyLowEstimated).toBe(true);
     expect(deals.games[0].friendIds).toEqual(['friend-1', 'friend-2']);
 
+    const search = await svc.search('hades');
+    expect(search.status).toBe('ok');
+    expect(search.games.map((g) => g.id)).toEqual(['cs:285827']);
+
     const free = await svc.freeGames();
-    expect(free.status).toBe('no-key');
-    expect(free.games.find((g) => g.title === 'Control')?.owned).toBeUndefined();
+    expect(free.status).toBe('ok');
+    expect(free.hasGamerPower).toBe(true);
+    // Control est dédupliqué en faveur de la fiche Epic officielle ; Circle Empires (GOG) est ajouté ; Hollow Knight marqué possédé
+    expect(free.games.filter((g) => g.title === 'Control')).toHaveLength(1);
+    expect(free.games.find((g) => g.title === 'Circle Empires')).toMatchObject({ shop: 'GOG', regular: 1259, regularEstimated: true });
     expect(free.games.find((g) => g.title === 'Hollow Knight')?.owned).toBe(true);
 
     const bundles = await svc.bundles();
-    expect(bundles).toEqual({ status: 'no-key', bundles: [] });
+    expect(bundles.status).toBe('ok');
+    expect(bundles.bundles).toHaveLength(1);
+    expect(bundles.bundles[0]).toMatchObject({ shop: 'Humble Bundle', title: 'Roguelite Winter Bundle' });
+
+    // Fiche complète : Fanatical en CAD estimé, Steam remplacé par le vrai prix Steam CAD (29,24 $), plus bas historique et bundle actif
+    const detail = await svc.details('cs:285827');
+    expect(detail.status).toBe('ok');
+    expect(detail.title).toBe('Hades II');
+    expect(detail.offers).toHaveLength(2);
+    expect(detail.offers[0]).toMatchObject({ shop: 'Fanatical', price: 2380, estimated: true });
+    expect(detail.offers[1]).toMatchObject({ shop: 'Steam', price: 2924, currency: 'CAD' });
+    expect(detail.offers[1].estimated).toBeUndefined();
+    expect(detail.historyLow).toEqual({ price: 2310, currency: 'CAD', estimated: true });
+    expect(detail.bundles).toHaveLength(1);
+    expect(detail.reviews[0]).toMatchObject({ source: 'Steam', score: 96 });
+
+    // Liste de souhaits sans clé : idsForSteamApps et priceDetailsForIds fonctionnent via CheapShark
+    const map = await svc.idsForSteamApps(['1145350']);
+    expect(map.get('1145350')).toBe('cs:285827');
+    const pd = await svc.priceDetailsForIds(['cs:285827']);
+    expect(pd.get('cs:285827')?.historyLow).toBe(2310);
+    expect(pd.get('cs:285827')?.historyLowEstimated).toBe(true);
+  });
+
+  it('sans clé : repli propre sur les soldes Steam et les gratuits Epic si CheapShark et GamerPower sont hors ligne', async () => {
+    const get = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    const getText = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    const { deps } = await makeDeps({ apiKey: async () => undefined, get: get as never, getText });
+    const svc = new StoreService(deps);
+
+    const deals = await svc.deals({ minCut: 20 });
+    expect(deals.status).toBe('ok');
+    expect(deals.source).toBe('steam');
+    expect(deals.games.map((g) => g.title)).toEqual(['Hades II']);
+
+    const free = await svc.freeGames();
+    expect(free.status).toBe('ok');
+    expect(free.games.some((g) => g.title === 'Control')).toBe(true);
+
+    const bundles = await svc.bundles();
+    expect(bundles).toEqual({ status: 'error', bundles: [] });
 
     const detail = await svc.details('steam:1145350');
-    expect(detail.status).toBe('no-key');
+    expect(detail.status).toBe('ok');
     expect(detail.title).toBe('Hades II');
     expect(detail.offers).toHaveLength(1);
-    expect(detail.reviews[0]).toMatchObject({ source: 'Steam', score: 96 });
   });
 
   it('fiche complète avec clé : réunit infos ITAD, prix, bundles actifs et captures Steam', async () => {
@@ -427,5 +595,55 @@ describe('StoreService (avec et sans clé IsThereAnyDeal)', () => {
     expect(bundles.bundles).toHaveLength(1);
     expect(bundles.bundles[0].tiers).toHaveLength(1);
     expect(bundles.bundles[0].tiers[0].price).toBe(1500);
+  });
+
+  it('sans clé : aligne le plus bas estimé sur le prix Steam CAD exact si Steam est encore moins cher', async () => {
+    const get = vi.fn(async (url: string) => {
+      if (url.includes('/api/1.0/stores')) {
+        return [
+          { storeID: '1', storeName: 'Steam', isActive: 1 },
+          { storeID: '7', storeName: 'GOG', isActive: 1 },
+        ];
+      }
+      if (url.includes('/api/1.0/games?ids=202350')) {
+        return {
+          '202350': {
+            info: { title: 'Cyberpunk 2077', steamAppID: '1091500' },
+            cheapestPriceEver: { price: '17.99', date: 1760000000 }, // 17.99 * 1.44 = 2591 cents (~25,91 $)
+            deals: [
+              { storeID: '1', dealID: 'stmCp2077', price: '17.99', retailPrice: '59.99', savings: '70.00' },
+              { storeID: '7', dealID: 'gogCp2077', price: '17.99', retailPrice: '59.99', savings: '70.00' },
+            ],
+          },
+        };
+      }
+      return [];
+    });
+    const { deps } = await makeDeps({
+      apiKey: async () => undefined,
+      usdToCad: async () => 1.44,
+      get: get as never,
+      getText: vi.fn(async () => '<rss><channel></channel></rss>'),
+      steamDetails: async () => ({
+        name: 'Cyberpunk 2077',
+        description: 'Night City.',
+        genres: ['RPG'],
+        tags: [],
+        screenshots: [],
+        developer: 'CD PROJEKT RED',
+        publisher: 'CD PROJEKT RED',
+        releaseYear: 2020,
+        // Prix régional canadien Steam exact : 23,99 $ (< ~25,91 $)
+        price: { currency: 'CAD', initial: 7999, final: 2399, discount: 70 },
+        fetchedAt: '2026-12-20T00:00:00Z',
+      }),
+    });
+    const svc = new StoreService(deps);
+    const detail = await svc.details('cs:202350');
+    expect(detail.offers[0]).toMatchObject({ shop: 'Steam', price: 2399 });
+    expect(detail.offers[0].estimated).toBeUndefined();
+    expect(detail.offers[1]).toMatchObject({ shop: 'GOG', price: 2591, estimated: true });
+    // Le plus bas historique ne reste pas au-dessus du prix actuel exact
+    expect(detail.historyLow).toEqual({ price: 2399, currency: 'CAD' });
   });
 });

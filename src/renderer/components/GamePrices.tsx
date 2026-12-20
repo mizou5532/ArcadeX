@@ -153,7 +153,7 @@ export function GamePrices({ game, dlc }: { game: Game; dlc: Dlc[] | null | unde
             <TrendingDown size={13} className="text-recent" aria-hidden />
             {t('Plus bas historique :')}{' '}
             <strong className="font-semibold text-text">
-              {formatPrice({ currency: low.currency, initial: low.amount, final: low.amount, discount: low.cut })}
+              {formatPrice({ currency: low.currency, initial: low.amount, final: low.amount, discount: low.cut, ...(low.estimated ? { estimated: true } : {}) })}
             </strong>
             {low.cut > 0 ? ` (−${low.cut} %)` : ''}
           </span>

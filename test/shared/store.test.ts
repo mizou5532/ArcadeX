@@ -40,6 +40,11 @@ describe('logique pure de la Boutique (shared/store)', () => {
     expect([c, a, b].sort(compareOffers).map((o) => o.shop)).toEqual(['Fanatical', 'GOG', 'Steam']);
     expect(bestOffer([c, a, b])?.shop).toBe('Fanatical');
     expect(bestOffer([])).toBeNull();
+
+    // En panne de taux de change : une offre USD ne passe pas faussement devant une offre CAD
+    const usdOffer = offer({ shopId: 7, shop: 'GOG', price: 1799, currency: 'USD' });
+    const cadSteam = offer({ shopId: 61, shop: 'Steam', price: 2399, currency: 'CAD' });
+    expect(bestOffer([usdOffer, cadSteam])?.shop).toBe('Steam');
   });
 
   it('détecte le plus bas prix historique et la proximité du plus bas (<= 10 %)', () => {

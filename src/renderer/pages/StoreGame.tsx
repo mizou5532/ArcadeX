@@ -29,6 +29,7 @@ import { FriendAvatar } from '../components/FriendsButton';
 import {
   ShopBadge,
   StoreErrorBox,
+  StoreNoKeyBanner,
   formatCheckedAgo,
   formatReleaseDate,
   formatStoreCents,
@@ -102,8 +103,10 @@ export default function StoreGame() {
   const best = useMemo(() => (detail ? bestOffer(detail.offers) : null), [detail]);
   const currency = best?.currency ?? detail?.historyLow?.currency ?? 'CAD';
   const lowCents = detail?.historyLow?.price ?? null;
-  const atLow = best != null && isAtHistoryLow(best.price, lowCents);
-  const nearLow = best != null && isNearHistoryLow(best.price, lowCents);
+  const lowCurrency = detail?.historyLow?.currency ?? currency;
+  const lowSameCurrency = best != null && (!detail?.historyLow?.currency || best.currency === detail.historyLow.currency);
+  const atLow = lowSameCurrency && isAtHistoryLow(best.price, lowCents);
+  const nearLow = lowSameCurrency && isNearHistoryLow(best.price, lowCents);
 
   // Cible rapide arrondie sous le prix actuel (ex. 30,34 $ → 25 $).
   const suggestedBelowCents = useMemo(() => {
@@ -121,12 +124,14 @@ export default function StoreGame() {
     setTargetPreset('low');
   }, [id]);
 
-  // Si le préréglage « plus bas » n'existe pas sur cette fiche (ex. sans clé ITAD), bascule sur un choix visible.
+  const lowPresetEligible = lowCents != null && lowCents > 0 && lowCurrency === 'CAD';
+
+  // Si le préréglage « plus bas » n'existe pas sur cette fiche (ou est en USD), bascule sur un choix visible.
   useEffect(() => {
-    if (targetPreset === 'low' && (lowCents == null || lowCents <= 0)) {
+    if (targetPreset === 'low' && !lowPresetEligible) {
       setTargetPreset(suggestedBelowCents != null ? 'below' : 'any');
     }
-  }, [targetPreset, lowCents, suggestedBelowCents]);
+  }, [targetPreset, lowPresetEligible, suggestedBelowCents]);
 
   useEffect(() => {
     if (lightboxIdx === null || !detail || detail.screenshots.length === 0) return;
@@ -142,7 +147,7 @@ export default function StoreGame() {
 
   const chosenTargetCents = (): number | undefined => {
     if (targetPreset === 'any') return undefined;
-    if (targetPreset === 'low') return lowCents && lowCents > 0 ? lowCents : undefined;
+    if (targetPreset === 'low') return lowPresetEligible ? lowCents : undefined;
     if (targetPreset === 'below') return suggestedBelowCents ?? undefined;
     if (targetPreset === 'custom') {
       const parsed = Number.parseFloat(customTarget.replace(',', '.'));
@@ -231,6 +236,8 @@ export default function StoreGame() {
           message={t('Impossible de charger la fiche de ce jeu pour l’instant.')}
           onRetry={() => void refetch()}
         />
+      ) : !detail.title && detail.status === 'no-key' ? (
+        <StoreNoKeyBanner />
       ) : !detail.title ? (
         <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
           <Search size={28} className="text-subtle" aria-hidden />
@@ -277,7 +284,7 @@ export default function StoreGame() {
                       </span>
                     )}
                     <span className="font-display text-2xl font-extrabold text-on-art">
-                      {formatStoreCents(best.price, best.currency)}
+                      {formatStoreCents(best.price, best.currency, best.estimated)}
                     </span>
                     <span className="text-sm text-on-art/85">{t('chez {shop}', { shop: best.shop })}</span>
                     {atLow && (
@@ -340,7 +347,13 @@ export default function StoreGame() {
                   </h2>
                   {lowCents != null && (
                     <span className="text-xs text-subtle tabular-nums">
-                      {t('Plus bas jamais vu : {price}', { price: formatStoreCents(lowCents, currency) })}
+                      {t('Plus bas jamais vu : {price}', {
+                        price: formatStoreCents(
+                          lowCents,
+                          detail.historyLow?.currency ?? currency,
+                          detail.historyLow?.estimated,
+                        ),
+                      })}
                     </span>
                   )}
                 </div>
@@ -386,10 +399,10 @@ export default function StoreGame() {
                               )}
                             </td>
                             <td className="px-2 py-2.5 text-right text-xs text-muted line-through tabular-nums">
-                              {o.cut > 0 ? formatStoreCents(o.regular, o.currency) : ''}
+                              {o.cut > 0 ? formatStoreCents(o.regular, o.currency, o.estimated) : ''}
                             </td>
                             <td className="px-2 py-2.5 text-right font-bold text-text tabular-nums">
-                              {formatStoreCents(o.price, o.currency)}
+                              {formatStoreCents(o.price, o.currency, o.estimated)}
                             </td>
                             <td className="py-2.5 pl-3 pr-2 text-right">
                               <button
@@ -412,11 +425,22 @@ export default function StoreGame() {
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-subtle">
                   <span>
                     {lowCents != null
-                      ? t('Plus bas prix jamais vu : {price}', { price: formatStoreCents(lowCents, currency) })
+                      ? t('Plus bas prix jamais vu : {price}', {
+                          price: formatStoreCents(
+                            lowCents,
+                            detail.historyLow?.currency ?? currency,
+                            detail.historyLow?.estimated,
+                          ),
+                        })
                       : t('Plus bas prix jamais vu : —')}
                   </span>
                   {checkedAgo && <span>{t('Prix vérifiés : {ago}', { ago: checkedAgo })}</span>}
                 </div>
+                {(detail.offers.some((o) => o.estimated) || detail.historyLow?.estimated) && (
+                  <p className="m-0 text-[11px] text-subtle">
+                    {t('Les prix marqués « ~ » sont estimés en dollars canadiens (taux Banque du Canada).')}
+                  </p>
+                )}
               </section>
 
               {/* Bundles actifs qui contiennent ce jeu */}
@@ -575,7 +599,7 @@ export default function StoreGame() {
                           {t('Sous {price}', { price: formatStoreCents(suggestedBelowCents, currency) })}
                         </button>
                       )}
-                      {lowCents != null && lowCents > 0 && (
+                      {lowPresetEligible && (
                         <button
                           type="button"
                           aria-pressed={targetPreset === 'low'}
@@ -586,7 +610,9 @@ export default function StoreGame() {
                               : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
                           }`}
                         >
-                          {t('Sous {price} (plus bas)', { price: formatStoreCents(lowCents, currency) })}
+                          {t('Sous {price} (plus bas)', {
+                            price: formatStoreCents(lowCents, lowCurrency, detail.historyLow?.estimated),
+                          })}
                         </button>
                       )}
                       <button

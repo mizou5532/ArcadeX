@@ -5,10 +5,17 @@ import { timeLeft } from '@shared/store';
 import { dateFormat, t } from '@shared/i18n';
 import { ArtImage, titleGradient } from './ArtImage';
 
-/** Formate un montant en centimes avec la devise donnée, ou « — » si inconnu. */
-export function formatStoreCents(cents: number | null | undefined, currency = 'CAD'): string {
+/** Formate un montant en centimes avec la devise donnée (« ~14,20 $ » si estimé), ou « — » si inconnu. */
+export function formatStoreCents(cents: number | null | undefined, currency = 'CAD', estimated = false): string {
   if (cents == null || !Number.isFinite(cents)) return '—';
-  return formatPrice({ currency, initial: cents, final: cents, discount: 0, ...(cents === 0 ? { free: true } : {}) });
+  return formatPrice({
+    currency,
+    initial: cents,
+    final: cents,
+    discount: 0,
+    ...(cents === 0 ? { free: true } : {}),
+    ...(estimated && cents > 0 ? { estimated: true } : {}),
+  });
 }
 
 /** Formate le temps restant avant la fin d'une offre (« 4 j 8 h », « 10 h », « 25 min »). */
@@ -65,7 +72,7 @@ function shopToken(shop: string): { abbr: string; cls: string } {
   if (s.includes('ea ') || s === 'ea') return { abbr: 'EA', cls: 'bg-ea/20 text-ea' };
   if (s.includes('humble')) return { abbr: 'H', cls: 'bg-accent/20 text-accent-ink' };
   if (s.includes('fanatical')) return { abbr: 'F', cls: 'bg-accent/20 text-accent-ink' };
-  if (s.includes('green man')) return { abbr: 'GM', cls: 'bg-recent/20 text-recent' };
+  if (s.includes('green man') || s.includes('greenman')) return { abbr: 'GM', cls: 'bg-recent/20 text-recent' };
   const abbr = shop
     .split(/\s+/)
     .map((w) => w.charAt(0).toUpperCase())

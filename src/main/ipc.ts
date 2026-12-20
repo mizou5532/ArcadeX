@@ -36,6 +36,7 @@ import {
 } from '@shared/demo-store';
 import type { StoreClaimInput, StoreDealsQuery, StoreReminderInput, StoreReminderLead } from '@shared/store';
 import type { StoreService } from './store-service';
+import type { ExchangeRateService } from './store-public';
 import type { StoreRemindersStore } from './store-reminders';
 import { isXboxLoginPage, redirectResult, XBOX_REDIRECT } from './xbox/auth';
 import type { XboxService } from './xbox/service';
@@ -44,6 +45,7 @@ import type { XboxService } from './xbox/service';
 export interface StoreFeatureIpc {
   service?: StoreService;
   reminders?: StoreRemindersStore;
+  fx?: ExchangeRateService;
 }
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
@@ -218,6 +220,7 @@ export function registerIpc(
   const xbox = platforms?.xbox;
   const storeSvc = storeFeature?.service;
   const storeReminders = storeFeature?.reminders;
+  const storeFx = storeFeature?.fx;
   const emptyFreeState = { lead: 'eve-19' as const, reminders: [], claimed: [] };
   const demoFree = createDemoFreeState();
   const notDemo = async (): Promise<void> => {
@@ -567,7 +570,17 @@ export function registerIpc(
     saveItadKey: (apiKey) => settings.saveItadKey(str(apiKey)),
     storeSearch: async (query) => {
       const q = str(query);
-      if ((await service.snapshot()).demo) return demoStoreSearch(q);
+      if ((await service.snapshot()).demo) {
+        const res = demoStoreSearch(q);
+        return {
+          ...res,
+          games: res.games.map((g) => ({
+            ...g,
+            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+          })),
+        };
+      }
       return storeSvc ? storeSvc.search(q) : { status: 'no-key', games: [] };
     },
     storeDetails: async (id) => {
@@ -575,7 +588,14 @@ export function registerIpc(
       if (!gid || gid.length > 120) {
         return { status: 'error', id: gid.slice(0, 120), title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
       }
-      if ((await service.snapshot()).demo) return demoStoreDetails(gid);
+      if ((await service.snapshot()).demo) {
+        const detail = demoStoreDetails(gid);
+        return {
+          ...detail,
+          offers: detail.offers.map((o) => (o.shopId !== 61 ? { ...o, estimated: true } : o)),
+          ...(detail.historyLow ? { historyLow: { ...detail.historyLow, estimated: true } } : {}),
+        };
+      }
       return storeSvc
         ? storeSvc.details(gid)
         : { status: 'no-key', id: gid, title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
@@ -590,15 +610,47 @@ export function registerIpc(
       if (Array.isArray(raw.shops)) clean.shops = raw.shops.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0).slice(0, 60);
       if (typeof raw.minCut === 'number' && Number.isFinite(raw.minCut)) clean.minCut = raw.minCut;
       if (typeof raw.offset === 'number' && Number.isFinite(raw.offset) && raw.offset >= 0) clean.offset = Math.floor(raw.offset);
-      if ((await service.snapshot()).demo) return demoStoreDeals(clean);
+      if ((await service.snapshot()).demo) {
+        const page = demoStoreDeals(clean);
+        return {
+          ...page,
+          source: 'cheapshark',
+          games: page.games.map((g) => ({
+            ...g,
+            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+          })),
+        };
+      }
       return storeSvc ? storeSvc.deals(clean) : { status: 'no-key', games: [], nextOffset: null };
     },
     storeFriendDeals: async () => {
-      if ((await service.snapshot()).demo) return demoStoreFriendDeals();
+      if ((await service.snapshot()).demo) {
+        const res = demoStoreFriendDeals();
+        return {
+          ...res,
+          games: res.games.map((g) => ({
+            ...g,
+            best: g.best && g.best.shopId !== 61 ? { ...g.best, estimated: true } : g.best,
+            ...(g.historyLow != null ? { historyLowEstimated: true } : {}),
+          })),
+        };
+      }
       return storeSvc ? storeSvc.friendDeals() : { status: 'no-friends', games: [] };
     },
     storeFreeGames: async () => {
-      if ((await service.snapshot()).demo) return demoStoreFreeGames();
+      if ((await service.snapshot()).demo) {
+        const res = demoStoreFreeGames();
+        return {
+          ...res,
+          hasGamerPower: true,
+          games: res.games.map((g) =>
+            g.shop !== 'Epic Games Store' && typeof g.regular === 'number' && g.regular > 0
+              ? { ...g, regularEstimated: true }
+              : g,
+          ),
+        };
+      }
       return storeSvc ? storeSvc.freeGames() : { status: 'no-key', games: [] };
     },
     storeBundles: async () => {
@@ -655,7 +707,7 @@ export function registerIpc(
     },
     clearCache: async () => {
       await service.clearCache();
-      await Promise.all([itad?.clearCache(), storeSvc?.clearCache()]);
+      await Promise.all([itad?.clearCache(), storeSvc?.clearCache(), wishlist?.clearCache(), storeFx?.clearCache()]);
     },
     getSystemPrefs: async () => ({
       ...(system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),

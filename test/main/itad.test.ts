@@ -163,4 +163,39 @@ describe('ItadLowService (n° 86)', () => {
     expect(after['1174180']?.isCurrentLow).toBe(true);
     expect(post).toHaveBeenCalledTimes(4);
   });
+
+  it('sans clé ITAD : interroge CheapShark et convertit le plus bas en CAD estimé', async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), 'arcadex-itad-'));
+    const cacheFile = path.join(tmpDir, 'itad-lows.json');
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { gameID: '285827', steamAppID: '1145350', salePrice: '16.50', normalPrice: '29.99' },
+      ])
+      .mockResolvedValueOnce({
+        '285827': {
+          info: { title: 'Hades II', steamAppID: '1145350' },
+          cheapestPriceEver: { price: '16.50', date: 1760000000 },
+          deals: [{ storeID: '1', dealID: 'abc', price: '16.50', retailPrice: '29.99', savings: '45' }],
+        },
+      });
+
+    const svc = new ItadLowService({
+      cacheFile,
+      apiKey: async () => undefined,
+      get,
+      usdToCad: async () => 1.4,
+      now: () => new Date('2026-12-20T12:00:00Z'),
+    });
+    const res = await svc.getLows(['1145350']);
+    expect(res['1145350']).toMatchObject({
+      amount: 2310, // 16.50 * 1.4
+      currency: 'CAD',
+      estimated: true,
+      cut: 45,
+      isCurrentLow: true,
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls[0][0]).toContain('storeID=1&steamAppID=1145350');
+  });
 });

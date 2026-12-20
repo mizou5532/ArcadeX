@@ -106,6 +106,9 @@ describe('liens ouverts dans le navigateur (openExternalUrl)', () => {
   it('accepte les boutiques PC officielles et les liens itad.link (aucun revendeur gris)', () => {
     for (const u of [
       'https://itad.link/0193abc/',
+      'https://www.cheapshark.com/redirect?dealID=abc%3D',
+      'https://www.gamerpower.com/open/circle-empires-gog-giveaway',
+      'https://www.gamerpower.com/',
       'https://www.gog.com/en/game/hollow_knight',
       'https://gog.com/game/hades',
       'https://www.humblebundle.com/games/indie-bundle',
@@ -126,6 +129,9 @@ describe('liens ouverts dans le navigateur (openExternalUrl)', () => {
       'https://loaded.com/game',
       'https://gog.com.evil.example/game',
       'https://evilgog.com/game',
+      'http://www.cheapshark.com/redirect?dealID=abc',
+      'https://www.cheapshark.com.evil.example/redirect?dealID=abc',
+      'https://www.gamerpower.com:8443/open/x',
       'http://www.gog.com/game/hades',
       'https://www.gog.com:8443/game/hades',
       `https://user:pass@${'www.gog.com'}/game/hades`,

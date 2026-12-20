@@ -42,6 +42,12 @@ describe('argent (n° 66)', () => {
     expect(m.free).toBe(1);
     expect(m.perHour).toBe(Math.round(3500 / 11));
   });
+  it('ajoute le préfixe « ~ » sur les prix estimés (jamais sur Gratuit)', () => {
+    const est = formatPrice({ currency: 'CAD', initial: 1420, final: 1420, discount: 0, estimated: true }).replace(/\s/g, ' ');
+    expect(est.startsWith('~')).toBe(true);
+    expect(est).toContain('14,20');
+    expect(formatPrice({ currency: 'CAD', initial: 0, final: 0, discount: 0, free: true, estimated: true })).toBe('Gratuit');
+  });
 });
 
 describe('prix en anglais', () => {
@@ -50,8 +56,10 @@ describe('prix en anglais', () => {
     setLanguage('en');
     try {
       expect(formatPrice({ currency: 'CAD', initial: 1979, final: 1979, discount: 0 })).toBe('$19.79');
+      expect(formatPrice({ currency: 'CAD', initial: 1979, final: 1979, discount: 0, estimated: true })).toBe('~$19.79');
       expect(formatPrice({ currency: 'EUR', initial: 1479, final: 1479, discount: 0 })).toBe('€14.79');
       expect(formatPrice({ currency: 'CAD', initial: 0, final: 0, discount: 0, free: true })).toBe('Free');
+      expect(formatPrice({ currency: 'CAD', initial: 0, final: 0, discount: 0, free: true, estimated: true })).toBe('Free');
     } finally {
       setLanguage('fr');
     }

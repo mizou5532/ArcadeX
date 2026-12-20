@@ -18,6 +18,13 @@ const ALLOWED_EXACT_HOSTS = new Set([
   // Compte Xbox : jaquettes (titlehub) et avatars (profil, amis), CDN officiels de Microsoft.
   'store-images.s-microsoft.com',
   'images-eds-ssl.xboxlive.com',
+  // Boutique sans clé : vignettes officielles renvoyées par CheapShark et GamerPower.
+  'www.gamerpower.com',
+  'www.cheapshark.com',
+  'cdn.fanatical.com',
+  'images.greenmangaming.com',
+  'sttc.gamersgate.com',
+  'hb.imgix.net',
 ]);
 
 export function isAllowedImageUrl(url: string): boolean {

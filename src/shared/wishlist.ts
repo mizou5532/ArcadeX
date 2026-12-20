@@ -13,6 +13,7 @@ export function storeOfferToPrice(o: StoreOffer): Price {
     final: o.price,
     discount: o.cut,
     ...(o.price === 0 ? { free: true } : {}),
+    ...(o.estimated ? { estimated: true } : {}),
   };
 }
 
@@ -55,7 +56,14 @@ export function bestWishlistOffer(item: WishlistItem): WishlistOfferMatch | null
     });
   }
   if (candidates.length === 0) return null;
-  candidates.sort((a, b) => a.price.final - b.price.final || b.price.discount - a.price.discount);
+  const preferredCurrency = item.steamPrice?.currency ?? item.epicPrice?.currency ?? 'CAD';
+  candidates.sort((a, b) => {
+    if (a.price.currency !== b.price.currency) {
+      if (a.price.currency === preferredCurrency) return -1;
+      if (b.price.currency === preferredCurrency) return 1;
+    }
+    return a.price.final - b.price.final || b.price.discount - a.price.discount;
+  });
   return candidates[0];
 }
 
@@ -87,7 +95,11 @@ export function isWishlistAlert(item: WishlistItem, settings: WishlistSettings =
   const maxDiscount = maxWishlistDiscount(item);
   const threshold = item.targetDiscount ?? settings.defaultDiscountThreshold;
   if (maxDiscount > 0 && threshold > 0 && maxDiscount >= threshold) return true;
-  if (item.targetPrice != null && item.targetPrice > 0 && best.price.final <= item.targetPrice) return true;
+  const expectedCurrency = item.steamPrice?.currency ?? item.epicPrice?.currency;
+  const currencyCompatible = expectedCurrency ? best.price.currency === expectedCurrency : best.price.currency !== 'USD';
+  if (item.targetPrice != null && item.targetPrice > 0 && currencyCompatible && best.price.final <= item.targetPrice) {
+    return true;
+  }
   return false;
 }
 

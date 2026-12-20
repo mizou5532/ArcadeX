@@ -138,8 +138,8 @@ export interface DownloadMonitorState {
   history: DownloadSpeedSample[];
 }
 export interface SteamReviews { score: number; label: string; total: number }
-/** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit. */
-export interface Price { currency: string; initial: number; final: number; discount: number; free?: boolean }
+/** N° 66 : prix actuel (centimes) dans la boutique ; `free` = jeu gratuit ; `estimated` = converti USD → CAD. */
+export interface Price { currency: string; initial: number; final: number; discount: number; free?: boolean; estimated?: boolean }
 /** N° 66 : un DLC du jeu dans la boutique Steam. */
 export interface Dlc { id: string; name: string; image?: string; price?: Price; releaseDate?: string }
 export interface TimeToBeat { main?: number; extra?: number; completionist?: number; source: 'igdb' }
@@ -343,8 +343,8 @@ export interface WishlistItem {
   otherOffers?: StoreOffer[];
   /** Nombre de boutiques officielles qui vendent ce jeu. */
   offerCount?: number;
-  /** Plus bas prix historique toutes boutiques (IsThereAnyDeal). */
-  historyLow?: { price: number; currency: string } | null;
+  /** Plus bas prix historique toutes boutiques (IsThereAnyDeal ou CheapShark). */
+  historyLow?: { price: number; currency: string; estimated?: boolean } | null;
   /** Bundles en cours qui contiennent ce jeu. */
   inBundles?: { id: string; title: string; shop: string; url: string }[];
   targetPrice?: number;
@@ -373,7 +373,7 @@ export interface WishlistAddInput {
   bestStoreOffer?: StoreOffer | null;
   otherOffers?: StoreOffer[];
   offerCount?: number;
-  historyLow?: { price: number; currency: string } | null;
+  historyLow?: { price: number; currency: string; estimated?: boolean } | null;
   steamUrl?: string;
   epicUrl?: string;
   targetPrice?: number;
@@ -386,13 +386,14 @@ export interface SteamSpecialDeal {
   price: Price;
   url: string;
 }
-/** N° 86 : plus bas prix historique (IsThereAnyDeal). */
+/** N° 86 : plus bas prix historique (IsThereAnyDeal ou CheapShark). */
 export interface HistoricalLow {
   amount: number;
   currency: string;
   cut: number;
   at?: string;
   isCurrentLow: boolean;
+  estimated?: boolean;
 }
 /** N° 77 : état de Sunshine et commande de lancement pour le mode salon. */
 export interface SalonInfo {

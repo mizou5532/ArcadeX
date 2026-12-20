@@ -47,4 +47,24 @@ Fichier partagé par les fils de travail : chaque fil a sa section. Lis d'abord 
 - `src/renderer/components/UpdateFeatureVisuals.tsx` & `AppUpdatePill.tsx` : mini-scènes illustrées, pastilles de résumé en haut, cartes avec icône colorée par sujet dans « Aussi dans cette version », 100 % sur les jetons CSS des thèmes (Néon, Nuit, Clair…).
 - **Vérifié** : 1 498 tests / 188 fichiers au vert (passés deux fois de suite), typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur (Nuit, Néon, Clair, `1100 × 700`, `880 × 560`).
 
+## 4. Boutique 100 % sans clé API (CheapShark, GamerPower, bundles publics et taux Banque du Canada) : FAITE, version 0.3.75
+
+**Contexte (20 déc. 2026)** : IsThereAnyDeal a mis en pause la création de nouvelles clés API jusqu’au T1 2027. Le propriétaire a choisi l’option **A** (tout faire marcher gratuitement sans aucune clé par défaut, tout en gardant la clé ITAD facultative si on en a déjà une) et le choix **1** (convertir les prix USD en dollars canadiens estimés `~` via la Banque du Canada, en gardant les prix Steam CAD exacts).
+
+**Ce qui a été fait**
+- **Sources publiques sans clé** (`src/main/store-public.ts`, `test/main/store-public.test.ts`) :
+  - `ExchangeRateService` : taux quotidien USD → CAD via l’API Valet de la Banque du Canada (`FXUSDCAD`, cache disque 24 h `cache/fx-usdcad.json`, pause 5 min en cas de panne, repli propre en `USD` explicite sans jamais inventer de taux).
+  - **CheapShark API v1** : boutiques officielles actives (`CHEAPSHARK_OFFICIAL_STORE_IDS`, aucun revendeur gris), soldes (`sortBy=Deal Rating&lowerPrice=0.01`), recherche, fiches complètes (`cs:<gameID>` et `steam:<appId>`), lookup par lots Steam (`storeID=1&steamAppID=...`, 0 troncature), `User-Agent: ArcadeX/1.0`, validation stricte de `dealID` sans double-encodage.
+  - **GamerPower API** : jeux gratuits PC fusionnés avec Epic (filtrage des tirages / clés tierces, déduplication, valeur régulière estimée en CAD, lien d’attribution cliquable vers `https://www.gamerpower.com/`).
+  - **Fil RSS public CA/CAD d’IsThereAnyDeal** : bundles actifs (Humble, Fanatical…) en CAD exacts sans clé, paliers sans prix fixe gérés en `null` → « Prix au choix » (jamais `0 $`).
+- **Intégration backend & sécurité** : `StoreService`, `ItadLowService`, `WishlistService` (`clearCache()` sur changement de clé ou vidage de cache), `navigation.ts` (`www.cheapshark.com`, `www.gamerpower.com`), `image-cache.ts` (6 CDN exacts de boutiques), protections multi-devises (`compareOffers`, `bestWishlistOffer`, `isWishlistAlert`, `StoreGame.tsx`, `WishlistContent.tsx`).
+- **Interface & traductions** : préfixe `~` dans `formatPrice` / `formatStoreCents`, mentions Banque du Canada + crédits CheapShark / GamerPower dans `Store.tsx` et `StoreGame.tsx`, carte Réglages `#itad` (« Actif sans clé » + explication pause ITAD 2027), mode démo harmonisé dans `bridge.ts` et `ipc.ts`, traductions EN complètes dans `src/shared/i18n/en.ts`.
+- **Correctif bonus (hors demande)** : `UpdateDialog` (`AppUpdatePill.tsx`) ne vole plus le focus d’un autre dialogue (ex. `Ctrl+K`) si celui-ci s’ouvre pendant son animation de fermeture (`test/renderer/app-update.test.tsx`).
+
+**Vérifié** : essai en direct sur les 6 vrais services publics (Banque du Canada, CheapShark, GamerPower, Epic, RSS ITAD, Steam), relecture complète code & sécurité par une 2e IA (4 points importants + finitions tous corrigés), **1 513 / 1 513** tests (189 fichiers) au vert deux fois de suite, `npm run typecheck` 0 erreur, `npm run build` et `npm run build:web` réussis, `npm run qa` Playwright 0 erreur (sombre/clair, 1440×900, 1100×700, 880×560, captures vérifiées visuellement).
+
+**Reste à essayer sur Windows et Mac**
+- Ouvrir la `0.3.75` installée sans saisir aucune clé dans Réglages : vérifier la Boutique (Soldes, Gratuits, Bundles, Fiche jeu avec Steam exact vs autres boutiques `~`, Recherche rapide `Ctrl+K`, Liste de souhaits et badge « Plus bas historique »).
+
+
 

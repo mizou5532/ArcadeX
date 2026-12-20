@@ -21,6 +21,7 @@ import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
 import { ItadLowService } from './itad';
 import { StoreService } from './store-service';
+import { ExchangeRateService } from './store-public';
 import { StoreRemindersStore } from './store-reminders';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
@@ -505,13 +506,18 @@ else app.whenReady().then(async () => {
     void discordRpc.sync(s.activeSession, activeGame);
   };
   const itadApiKey = async () => (await storage.readSecrets()).itad?.apiKey;
+  const fx = new ExchangeRateService({
+    cacheFile: join(app.getPath('userData'), 'cache', 'fx-usdcad.json'),
+  });
   const itad = new ItadLowService({
     cacheFile: join(app.getPath('userData'), 'cache', 'itad-lows.json'),
     apiKey: itadApiKey,
+    usdToCad: () => fx.getUsdToCad(),
   });
   const storeService = new StoreService({
     cacheFile: join(app.getPath('userData'), 'cache', 'store.json'),
     apiKey: itadApiKey,
+    usdToCad: () => fx.getUsdToCad(),
     ownedTitles: async () => (await service.snapshot()).games.map((g) => g.title),
     ownedAppIds: async () => (await service.snapshot()).games.filter((g) => g.platform === 'steam').map((g) => g.platformId),
     friends: () => friends.ownedGamesIndex(),
@@ -520,9 +526,6 @@ else app.whenReady().then(async () => {
     steamPrices: (ids) => getPrices(ids),
     steamDetails: (appId) => getAppDetails(appId),
   });
-  clearItadCaches = async () => {
-    await Promise.all([itad.clearCache(), storeService.clearCache()]);
-  };
   const storeReminders = new StoreRemindersStore(app.getPath('userData'));
   const wishlist = new WishlistService({
     dir: app.getPath('userData'),
@@ -532,6 +535,9 @@ else app.whenReady().then(async () => {
     isStoreEnabled: () => systemPrefs.get().showStore !== false,
     shouldEnrichStoreOnGet: () => systemPrefs.get().showStore !== false && storeService.hasActivity,
   });
+  clearItadCaches = async () => {
+    await Promise.all([itad.clearCache(), storeService.clearCache(), wishlist.clearCache()]);
+  };
   const saves = new SaveBackupService({
     userDataDir: app.getPath('userData'),
     getBackupRoot: () => systemPrefs.get().backupFolder ?? null,
@@ -582,7 +588,7 @@ else app.whenReady().then(async () => {
     diagnostics,
     { run: runStoreCommand, manual: manualGames, platform: process.platform },
     { xbox },
-    { service: storeService, reminders: storeReminders },
+    { service: storeService, reminders: storeReminders, fx },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =

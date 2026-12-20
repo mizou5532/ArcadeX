@@ -68,6 +68,8 @@ const EXTERNAL_HOSTS = new Set([
   'store.steampowered.com',
   'isthereanydeal.com',
   'itad.link',
+  'www.cheapshark.com',
+  'www.gamerpower.com',
   'steamcommunity.com',
   'www.pcgamingwiki.com',
   'moonlight-stream.org',

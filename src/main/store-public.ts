@@ -1,0 +1,652 @@
+import { readFile, rm } from 'node:fs/promises';
+import {
+  compareOffers,
+  type StoreBundle,
+  type StoreBundleTier,
+  type StoreFreeGame,
+  type StoreGameSummary,
+  type StoreOffer,
+  type StoreShop,
+} from '@shared/store';
+import { fetchJson } from './http';
+import { isAllowedImageUrl } from './image-cache';
+import { isAllowedExternalLink } from './navigation';
+import { writeFileAtomic } from './storage';
+
+/**
+ * Sources publiques gratuites et sans clé pour la Boutique (option A, 2026-12-20) :
+ * - Banque du Canada (Valet FXUSDCAD) : taux de change quotidien USD → CAD estimé (cache 24 h)
+ * - CheapShark API v1 : soldes, recherche, comparaison multi-boutiques officielles et plus bas historique
+ * - GamerPower API : jeux gratuits temporaires PC (Steam, GOG, Epic, Ubisoft, itch.io…)
+ * - Fil RSS public IsThereAnyDeal (CA/CAD) : bundles actifs Humble, Fanatical, GreenManGaming…
+ */
+
+export const PUBLIC_USER_AGENT = 'ArcadeX/1.0';
+export const BOC_FX_URL = 'https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1';
+export const CHEAPSHARK_API = 'https://www.cheapshark.com/api/1.0';
+export const GAMERPOWER_FREE_URL = 'https://www.gamerpower.com/api/giveaways?platform=pc&type=game';
+export const ITAD_BUNDLES_RSS_URL = 'https://isthereanydeal.com/feeds/CA/CAD/bundles.rss';
+
+const FX_TTL_MS = 24 * 60 * 60_000;
+const FX_FAIL_COOLDOWN_MS = 5 * 60_000;
+
+/** Boutiques officielles connues sur CheapShark (aucun revendeur gris) + ordre d'affichage préféré. */
+export const CHEAPSHARK_OFFICIAL_STORE_IDS = new Set([
+  1, // Steam
+  2, // GamersGate
+  3, // GreenManGaming
+  7, // GOG
+  8, // Origin / EA
+  11, // Humble Store
+  13, // Uplay / Ubisoft Connect
+  15, // Fanatical
+  21, // WinGameStore
+  23, // GameBillet
+  24, // Voidu
+  25, // Epic Games Store
+  27, // Gamesplanet
+  29, // 2Game
+  30, // IndieGala
+  31, // Blizzard Shop
+  32, // AllYouPlay
+  33, // DLGamer
+  34, // Noctre
+  35, // DreamGame
+]);
+
+const SHOP_PRIORITY = new Map<number, number>([
+  [1, 1], // Steam
+  [7, 2], // GOG
+  [25, 3], // Epic Games Store
+  [15, 4], // Fanatical
+  [3, 5], // GreenManGaming
+  [11, 6], // Humble Store
+  [13, 7], // Ubisoft Connect
+  [27, 8], // Gamesplanet
+  [2, 9], // GamersGate
+  [21, 10], // WinGameStore
+  [23, 11], // GameBillet
+]);
+
+/** Convertit un montant USD (en centimes) en CAD estimé si un taux est connu, sinon garde USD. */
+export function convertUsdCents(
+  usdCents: number,
+  fxRate: number | null,
+): { amount: number; currency: 'CAD' | 'USD'; estimated: boolean } {
+  if (fxRate != null && Number.isFinite(fxRate) && fxRate > 0) {
+    return { amount: Math.round(usdCents * fxRate), currency: 'CAD', estimated: true };
+  }
+  return { amount: Math.round(usdCents), currency: 'USD', estimated: false };
+}
+
+function parseDollarCents(raw: string | number | null | undefined): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? Math.round(raw * 100) : null;
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().replace(/^(?:CA\$|US\$|\$)\s*/i, '').replace(/,/g, '');
+  if (!cleaned || !/^\d+(?:\.\d{1,4})?$/.test(cleaned)) return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+}
+
+// ---- 1. Banque du Canada (FXUSDCAD) ------------------------------------------------------------
+
+export interface BankOfCanadaRate {
+  rate: number;
+  date: string;
+}
+
+export function parseBankOfCanadaRate(raw: unknown): BankOfCanadaRate | null {
+  const obs = (raw as { observations?: { d?: string; FXUSDCAD?: { v?: string } }[] } | null)?.observations;
+  if (!Array.isArray(obs) || obs.length === 0) return null;
+  for (let i = obs.length - 1; i >= 0; i--) {
+    const row = obs[i];
+    const v = row?.FXUSDCAD?.v;
+    if (typeof v !== 'string') continue;
+    const trimmed = v.trim();
+    if (!/^\d+(?:\.\d+)?$/.test(trimmed)) continue;
+    const rate = Number(trimmed);
+    if (Number.isFinite(rate) && rate >= 0.5 && rate <= 3.0) {
+      return { rate, date: typeof row.d === 'string' ? row.d : '' };
+    }
+  }
+  return null;
+}
+
+export interface ExchangeRateDeps {
+  cacheFile: string;
+  get?: <T>(url: string, headers: Record<string, string>) => Promise<T>;
+  now?: () => number;
+}
+
+interface FxCache {
+  at: number;
+  rate: number;
+  date: string;
+}
+
+export class ExchangeRateService {
+  private cache: FxCache | null | undefined = undefined;
+  private failedAt = 0;
+  private inflight: Promise<number | null> | null = null;
+  private readonly now: () => number;
+
+  constructor(private readonly deps: ExchangeRateDeps) {
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  private async loadCache(): Promise<FxCache | null> {
+    if (this.cache !== undefined) return this.cache;
+    try {
+      const raw = JSON.parse(await readFile(this.deps.cacheFile, 'utf8')) as Partial<FxCache>;
+      if (typeof raw?.at === 'number' && typeof raw?.rate === 'number' && raw.rate >= 0.5 && raw.rate <= 3.0) {
+        this.cache = { at: raw.at, rate: raw.rate, date: typeof raw.date === 'string' ? raw.date : '' };
+        return this.cache;
+      }
+    } catch {
+      /* cache absent ou illisible */
+    }
+    this.cache = null;
+    return null;
+  }
+
+  /** Vide le cache mémoire et disque du taux de change. */
+  async clearCache(): Promise<void> {
+    this.cache = undefined;
+    this.failedAt = 0;
+    this.inflight = null;
+    await rm(this.deps.cacheFile, { force: true }).catch(() => undefined);
+  }
+
+  async getUsdToCad(): Promise<number | null> {
+    const cached = await this.loadCache();
+    if (cached && this.now() - cached.at < FX_TTL_MS) return cached.rate;
+    if (this.failedAt > 0 && this.now() - this.failedAt < FX_FAIL_COOLDOWN_MS) return cached?.rate ?? null;
+    if (this.inflight) return this.inflight;
+    const run = (async () => {
+      try {
+        const headers = { 'User-Agent': PUBLIC_USER_AGENT };
+        const raw = this.deps.get
+          ? await this.deps.get<unknown>(BOC_FX_URL, headers)
+          : await fetchJson<unknown>(BOC_FX_URL, { headers, timeoutMs: 8000 });
+        const parsed = parseBankOfCanadaRate(raw);
+        if (parsed) {
+          this.failedAt = 0;
+          this.cache = { at: this.now(), rate: parsed.rate, date: parsed.date };
+          await writeFileAtomic(this.deps.cacheFile, JSON.stringify(this.cache)).catch(() => undefined);
+          return parsed.rate;
+        }
+      } catch {
+        /* repli silencieux sur le dernier taux connu ou USD exact */
+      }
+      this.failedAt = this.now();
+      return cached?.rate ?? null;
+    })();
+    this.inflight = run;
+    const clear = () => {
+      if (this.inflight === run) this.inflight = null;
+    };
+    run.then(clear, clear);
+    return run;
+  }
+}
+
+// ---- 2. CheapShark -----------------------------------------------------------------------------
+
+export function cheapSharkShopName(rawName: string): string {
+  const n = rawName.trim();
+  if (/^uplay$/i.test(n)) return 'Ubisoft Connect';
+  if (/^origin$/i.test(n)) return 'EA App';
+  return n;
+}
+
+/** Construit un lien de redirection CheapShark sûr (sans double-encoder un dealID déjà encodé). */
+export function cheapSharkDealUrl(dealId: string | null | undefined): string | null {
+  if (typeof dealId !== 'string') return null;
+  const trimmed = dealId.trim();
+  if (!/^[A-Za-z0-9%_~.-]{4,256}$/.test(trimmed)) return null;
+  const url = `https://www.cheapshark.com/redirect?dealID=${trimmed}`;
+  return isAllowedExternalLink(url) ? url : null;
+}
+
+const steamHeader = (appId: string) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
+
+export function pickCheapSharkImage(steamAppId: string | null | undefined, thumb: string | null | undefined): string | undefined {
+  const cleanApp = typeof steamAppId === 'string' && /^\d+$/.test(steamAppId) ? steamAppId : undefined;
+  const cleanThumb = typeof thumb === 'string' && isAllowedImageUrl(thumb) ? thumb : undefined;
+  // Les jeux Steam récents utilisent des URLs hachées (`/store_item_assets/...`) qui ne répondent pas sur l'ancien header fixe.
+  if (cleanThumb && cleanThumb.includes('/store_item_assets/')) return cleanThumb;
+  if (cleanApp) return steamHeader(cleanApp);
+  return cleanThumb;
+}
+
+export interface RawCheapSharkStore {
+  storeID?: string;
+  storeName?: string;
+  isActive?: number | boolean;
+}
+
+export function parseCheapSharkStores(raw: unknown): StoreShop[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StoreShop[] = [];
+  for (const s of raw as RawCheapSharkStore[]) {
+    const id = Number.parseInt(String(s?.storeID ?? ''), 10);
+    if (!Number.isInteger(id) || !CHEAPSHARK_OFFICIAL_STORE_IDS.has(id)) continue;
+    if (s?.isActive !== 1 && s?.isActive !== true) continue;
+    if (typeof s?.storeName !== 'string' || !s.storeName.trim()) continue;
+    out.push({ id, title: cheapSharkShopName(s.storeName), deals: 1 });
+  }
+  out.sort((a, b) => (SHOP_PRIORITY.get(a.id) ?? 99) - (SHOP_PRIORITY.get(b.id) ?? 99) || a.title.localeCompare(b.title));
+  return out;
+}
+
+export interface RawCheapSharkDeal {
+  gameID?: string;
+  title?: string;
+  storeID?: string;
+  dealID?: string;
+  salePrice?: string;
+  normalPrice?: string;
+  isOnSale?: string;
+  savings?: string;
+  steamAppID?: string | null;
+  thumb?: string;
+}
+
+export function parseCheapSharkDeals(
+  raw: unknown,
+  storeNames: ReadonlyMap<number, string>,
+  fxRate: number | null,
+): StoreGameSummary[] {
+  if (!Array.isArray(raw)) return [];
+  const byGame = new Map<string, StoreGameSummary>();
+
+  for (const d of raw as RawCheapSharkDeal[]) {
+    if (!d?.gameID || !/^\d+$/.test(d.gameID) || !d.title?.trim()) continue;
+    if (d.isOnSale !== '1') continue;
+    const shopId = Number.parseInt(String(d.storeID ?? ''), 10);
+    if (!CHEAPSHARK_OFFICIAL_STORE_IDS.has(shopId)) continue;
+    const shop = storeNames.get(shopId);
+    if (!shop) continue;
+    const url = cheapSharkDealUrl(d.dealID);
+    if (!url) continue;
+    const saleUsd = parseDollarCents(d.salePrice);
+    const normalUsd = parseDollarCents(d.normalPrice);
+    if (saleUsd == null || normalUsd == null) continue;
+
+    const saleConv = convertUsdCents(saleUsd, fxRate);
+    const normalConv = convertUsdCents(Math.max(normalUsd, saleUsd), fxRate);
+    const parsedSavings = typeof d.savings === 'string' ? Number.parseFloat(d.savings) : NaN;
+    const cut = Number.isFinite(parsedSavings)
+      ? Math.max(0, Math.min(100, Math.round(parsedSavings)))
+      : normalUsd > 0
+        ? Math.max(0, Math.min(100, Math.round((1 - saleUsd / normalUsd) * 100)))
+        : 0;
+
+    const offer: StoreOffer = {
+      shopId,
+      shop,
+      price: saleConv.amount,
+      regular: Math.max(normalConv.amount, saleConv.amount),
+      cut,
+      currency: saleConv.currency,
+      url,
+      ...(saleConv.estimated ? { estimated: true } : {}),
+    };
+
+    const existing = byGame.get(d.gameID);
+    if (existing?.best && compareOffers(offer, existing.best) >= 0) continue;
+
+    const appId = typeof d.steamAppID === 'string' && /^\d+$/.test(d.steamAppID) ? d.steamAppID : undefined;
+    const image = pickCheapSharkImage(appId, d.thumb);
+    const summary: StoreGameSummary = {
+      id: `cs:${d.gameID}`,
+      title: d.title.trim(),
+      best: offer,
+      offerCount: 1,
+      ...(appId ? { appId } : {}),
+      ...(image ? { image } : {}),
+    };
+    byGame.set(d.gameID, summary);
+  }
+
+  return [...byGame.values()];
+}
+
+export interface RawCheapSharkSearchHit {
+  gameID?: string;
+  steamAppID?: string | null;
+  external?: string;
+  cheapest?: string;
+  cheapestDealID?: string;
+  thumb?: string;
+}
+
+export interface CheapSharkSearchItem {
+  id: string;
+  gameId: string;
+  title: string;
+  appId?: string;
+  image?: string;
+  cheapestCents: number | null;
+  currency: 'CAD' | 'USD';
+  estimated: boolean;
+  dealUrl: string | null;
+}
+
+export function parseCheapSharkSearch(raw: unknown, fxRate: number | null): CheapSharkSearchItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: CheapSharkSearchItem[] = [];
+  for (const h of raw as RawCheapSharkSearchHit[]) {
+    if (!h?.gameID || !/^\d+$/.test(h.gameID) || !h.external?.trim()) continue;
+    const appId = typeof h.steamAppID === 'string' && /^\d+$/.test(h.steamAppID) ? h.steamAppID : undefined;
+    const image = pickCheapSharkImage(appId, h.thumb);
+    const usd = parseDollarCents(h.cheapest);
+    const conv = usd != null ? convertUsdCents(usd, fxRate) : null;
+    out.push({
+      id: `cs:${h.gameID}`,
+      gameId: h.gameID,
+      title: h.external.trim(),
+      ...(appId ? { appId } : {}),
+      ...(image ? { image } : {}),
+      cheapestCents: conv ? conv.amount : null,
+      currency: conv?.currency ?? (fxRate ? 'CAD' : 'USD'),
+      estimated: Boolean(conv?.estimated && conv.amount > 0),
+      dealUrl: cheapSharkDealUrl(h.cheapestDealID),
+    });
+  }
+  return out;
+}
+
+export interface RawCheapSharkGameEntry {
+  info?: { title?: string; steamAppID?: string | null; thumb?: string };
+  cheapestPriceEver?: { price?: string; date?: number };
+  deals?: { storeID?: string; dealID?: string; price?: string; retailPrice?: string; savings?: string }[];
+}
+
+export interface ParsedCheapSharkGame {
+  id: string;
+  gameId: string;
+  title: string;
+  appId?: string;
+  image?: string;
+  offers: StoreOffer[];
+  historyLow: { price: number; currency: string; estimated?: boolean; at?: string } | null;
+}
+
+export function parseCheapSharkGameDetail(
+  gameId: string,
+  raw: unknown,
+  storeNames: ReadonlyMap<number, string>,
+  fxRate: number | null,
+): ParsedCheapSharkGame | null {
+  const entry = raw as RawCheapSharkGameEntry | null;
+  const title = entry?.info?.title?.trim();
+  if (!title) return null;
+
+  const byShop = new Map<number, StoreOffer>();
+  for (const d of entry?.deals ?? []) {
+    const shopId = Number.parseInt(String(d?.storeID ?? ''), 10);
+    if (!CHEAPSHARK_OFFICIAL_STORE_IDS.has(shopId)) continue;
+    const shop = storeNames.get(shopId);
+    if (!shop) continue;
+    const url = cheapSharkDealUrl(d?.dealID);
+    if (!url) continue;
+    const priceUsd = parseDollarCents(d?.price);
+    if (priceUsd == null) continue;
+    const retailUsd = Math.max(parseDollarCents(d?.retailPrice) ?? priceUsd, priceUsd);
+    const convPrice = convertUsdCents(priceUsd, fxRate);
+    const convRetail = convertUsdCents(retailUsd, fxRate);
+    const parsedSavings = typeof d?.savings === 'string' ? Number.parseFloat(d.savings) : NaN;
+    const cut = Number.isFinite(parsedSavings)
+      ? Math.max(0, Math.min(100, Math.round(parsedSavings)))
+      : retailUsd > 0
+        ? Math.max(0, Math.min(100, Math.round((1 - priceUsd / retailUsd) * 100)))
+        : 0;
+
+    const offer: StoreOffer = {
+      shopId,
+      shop,
+      price: convPrice.amount,
+      regular: Math.max(convRetail.amount, convPrice.amount),
+      cut,
+      currency: convPrice.currency,
+      url,
+      ...(convPrice.estimated ? { estimated: true } : {}),
+    };
+    const prev = byShop.get(shopId);
+    if (!prev || compareOffers(offer, prev) < 0) byShop.set(shopId, offer);
+  }
+
+  const offers = [...byShop.values()].sort(compareOffers);
+  let historyLow: ParsedCheapSharkGame['historyLow'] = null;
+  const lowUsd = parseDollarCents(entry?.cheapestPriceEver?.price);
+  if (lowUsd != null && lowUsd > 0) {
+    const conv = convertUsdCents(lowUsd, fxRate);
+    const ts = entry?.cheapestPriceEver?.date;
+    historyLow = {
+      price: conv.amount,
+      currency: conv.currency,
+      ...(conv.estimated ? { estimated: true } : {}),
+      ...(typeof ts === 'number' && ts > 0 ? { at: new Date(ts * 1000).toISOString() } : {}),
+    };
+  }
+
+  const appId = typeof entry?.info?.steamAppID === 'string' && /^\d+$/.test(entry.info.steamAppID) ? entry.info.steamAppID : undefined;
+  const image = pickCheapSharkImage(appId, entry?.info?.thumb);
+  return {
+    id: `cs:${gameId}`,
+    gameId,
+    title,
+    ...(appId ? { appId } : {}),
+    ...(image ? { image } : {}),
+    offers,
+    historyLow,
+  };
+}
+
+// ---- 3. GamerPower (jeux gratuits PC) ----------------------------------------------------------
+
+export interface RawGamerPowerItem {
+  id?: number;
+  title?: string;
+  worth?: string;
+  platforms?: string;
+  type?: string;
+  status?: string;
+  end_date?: string;
+  open_giveaway_url?: string;
+  gamerpower_url?: string;
+  image?: string;
+  thumbnail?: string;
+}
+
+function gamerPowerShop(platforms: string, rawTitle: string): string | null {
+  const p = platforms.toLowerCase();
+  const t = rawTitle.toLowerCase();
+  if (t.includes('(stove)')) return null;
+  if (p.includes('epic games')) return 'Epic Games Store';
+  if (p.includes('steam')) return 'Steam';
+  if (p.includes('gog')) return 'GOG';
+  if (p.includes('ubisoft')) return 'Ubisoft Connect';
+  if (p.includes('xbox')) return 'Xbox';
+  if (p.includes('itch.io') || p.includes('itchio') || t.includes('(itch.io)') || t.includes('(itchio)')) return 'itch.io';
+  if (t.includes('(indiegala)')) return 'IndieGala';
+  if (p.includes('drm-free') || p.includes('pc')) return 'PC';
+  return null;
+}
+
+function cleanGiveawayTitle(rawTitle: string): string {
+  return rawTitle
+    .replace(/\s*\([^)]+\)\s*(?:key\s+)?giveaway\s*$/i, '')
+    .replace(/\s+(?:key\s+)?giveaway\s*$/i, '')
+    .trim();
+}
+
+function parseGamerPowerEndDate(raw: string | undefined): string | null {
+  if (!raw || raw.trim().toUpperCase() === 'N/A') return null;
+  const trimmed = raw.trim();
+  const m = /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})$/.exec(trimmed);
+  const iso = m ? `${m[1]}T${m[2]}Z` : trimmed;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+}
+
+export function parseGamerPowerGiveaways(raw: unknown, fxRate: number | null, nowMs: number): StoreFreeGame[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StoreFreeGame[] = [];
+  for (const it of raw as RawGamerPowerItem[]) {
+    if (typeof it?.id !== 'number' || !it.title?.trim()) continue;
+    if (it.status && it.status.toLowerCase() !== 'active') continue;
+    if (it.type && it.type.toLowerCase() !== 'game') continue;
+    // Écarte les tirages / clés à débloquer sur des sites tiers (ex. Alienware ARP).
+    if (/\bkey\s+giveaway\b/i.test(it.title)) continue;
+
+    const shop = gamerPowerShop(it.platforms ?? '', it.title);
+    if (!shop) continue;
+
+    const endsAt = parseGamerPowerEndDate(it.end_date);
+    if (endsAt && Date.parse(endsAt) <= nowMs) continue;
+
+    const url = isAllowedExternalLink(it.open_giveaway_url ?? '')
+      ? (it.open_giveaway_url as string)
+      : isAllowedExternalLink(it.gamerpower_url ?? '')
+        ? (it.gamerpower_url as string)
+        : null;
+    if (!url) continue;
+
+    const title = cleanGiveawayTitle(it.title);
+    if (!title) continue;
+
+    const worthUsd = parseDollarCents(it.worth);
+    const conv = worthUsd != null && worthUsd > 0 ? convertUsdCents(worthUsd, fxRate) : null;
+    const image =
+      it.image && isAllowedImageUrl(it.image)
+        ? it.image
+        : it.thumbnail && isAllowedImageUrl(it.thumbnail)
+          ? it.thumbnail
+          : undefined;
+
+    out.push({
+      id: `gp:${it.id}`,
+      title,
+      shop,
+      url,
+      endsAt,
+      kind: 'keep',
+      ...(image ? { image } : {}),
+      ...(conv ? { regular: conv.amount, currency: conv.currency, ...(conv.estimated ? { regularEstimated: true } : {}) } : {}),
+    });
+  }
+  return out;
+}
+
+// ---- 4. IsThereAnyDeal RSS public (bundles en CAD sans clé) ------------------------------------
+
+/** Décodage sûr et en une passe des entités HTML usuelles (aucune expansion récursive ni DTD). */
+function decodeHtmlEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (m, code: string) => {
+    const lower = code.toLowerCase();
+    if (lower === 'amp') return '&';
+    if (lower === 'lt') return '<';
+    if (lower === 'gt') return '>';
+    if (lower === 'quot') return '"';
+    if (lower === 'apos') return "'";
+    if (lower === 'nbsp') return ' ';
+    if (lower.startsWith('#x')) {
+      const cp = Number.parseInt(lower.slice(2), 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    if (lower.startsWith('#')) {
+      const cp = Number.parseInt(lower.slice(1), 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+    }
+    return m;
+  });
+}
+
+function extractTag(block: string, tag: string): string {
+  const m = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i').exec(block);
+  if (!m) return '';
+  return m[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/i, '$1').trim();
+}
+
+export function parseItadBundlesRss(xml: string, nowMs: number): StoreBundle[] {
+  if (typeof xml !== 'string' || !/<item>/i.test(xml)) return [];
+  const items = xml.match(/<item>[\s\S]*?<\/item>/gi) ?? [];
+  const out: StoreBundle[] = [];
+
+  for (const item of items) {
+    const guid = decodeHtmlEntities(extractTag(item, 'guid'));
+    const link = decodeHtmlEntities(extractTag(item, 'link'));
+    const rawTitle = decodeHtmlEntities(extractTag(item, 'title'));
+    const desc = extractTag(item, 'description');
+    if (!rawTitle || !desc) continue;
+
+    // Titre de la forme « Nom du bundle by Boutique »
+    const byIdx = rawTitle.lastIndexOf(' by ');
+    const title = (byIdx > 0 ? rawTitle.slice(0, byIdx) : rawTitle).trim();
+    const shop = (byIdx > 0 ? rawTitle.slice(byIdx + 4) : '—').trim();
+    if (!title) continue;
+
+    // Date d'expiration (« expires on Sat, 09 Jan 2027 06:00:36 +0100 »)
+    let expiry: string | null = null;
+    const expMatch = /expires on\s+([^|<\n]+)/i.exec(desc);
+    if (expMatch) {
+      const ms = Date.parse(expMatch[1].trim());
+      if (!Number.isNaN(ms)) {
+        if (ms <= nowMs) continue;
+        expiry = new Date(ms).toISOString();
+      }
+    }
+
+    // Lien direct de la boutique (« <a href=https://...>go to bundle</a> ») ou repli sur la fiche ITAD
+    const goMatch = /<a\s+href=(?:"([^"]+)"|'([^']+)'|([^\s>]+))[^>]*>\s*go to bundle\s*<\/a>/i.exec(desc);
+    const directUrl = decodeHtmlEntities(goMatch?.[1] ?? goMatch?.[2] ?? goMatch?.[3] ?? '');
+    const url = isAllowedExternalLink(directUrl)
+      ? directUrl
+      : isAllowedExternalLink(link)
+        ? link
+        : isAllowedExternalLink(guid)
+          ? guid
+          : null;
+    if (!url) continue;
+
+    // Paliers (`<b>Tier N</b>` suivis éventuellement de `Price: $7.22` et des liens de jeux)
+    const tierChunks = desc.split(/<b>\s*Tier\s+\d+\s*<\/b>/i).slice(1);
+    const tiers: StoreBundleTier[] = [];
+    for (const chunk of tierChunks) {
+      const priceMatch = /Price:\s*(CA\$|US\$|\$)\s*(\d+(?:\.\d{1,2})?)/i.exec(chunk);
+      const price = priceMatch ? Math.round(Number(priceMatch[2]) * 100) : null;
+      const tierCurrency = priceMatch && /^US\$$/i.test(priceMatch[1]) ? 'USD' : 'CAD';
+      const games: { id: string; title: string }[] = [];
+      const gameRe = /<a\s+href="https:\/\/isthereanydeal\.com\/game\/([^"/]+)\/info\/"[^>]*>([\s\S]*?)<\/a>/gi;
+      let gm: RegExpExecArray | null;
+      while ((gm = gameRe.exec(chunk)) !== null) {
+        const gTitle = decodeHtmlEntities(gm[2].replace(/<[^>]+>/g, '')).trim();
+        if (!gTitle) continue;
+        games.push({ id: `itad-slug:${gm[1]}`, title: gTitle });
+      }
+      if (games.length > 0) {
+        tiers.push({ price, currency: tierCurrency, games });
+      }
+    }
+    if (tiers.length === 0) continue;
+
+    tiers.sort((a, b) => (a.price ?? Number.MAX_SAFE_INTEGER) - (b.price ?? Number.MAX_SAFE_INTEGER));
+    const uniqueTitles = new Set(tiers.flatMap((t) => t.games.map((g) => g.title.toLowerCase())));
+    const idMatch = /\/bundles\/(\d+)/.exec(guid || link);
+    const id = idMatch ? `itad-rss:${idMatch[1]}` : `itad-rss:${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48)}`;
+
+    out.push({
+      id,
+      title,
+      shop,
+      url,
+      expiry,
+      tiers,
+      gameCount: uniqueTitles.size,
+    });
+  }
+
+  return out;
+}

@@ -330,8 +330,8 @@ function PaletteRow({
       ? offer.price === 0
         ? t('Gratuit')
         : offerCount > 1
-          ? t('dès {price}', { price: formatStoreCents(offer.price, offer.currency) })
-          : formatStoreCents(offer.price, offer.currency)
+          ? t('dès {price}', { price: formatStoreCents(offer.price, offer.currency, offer.estimated) })
+          : formatStoreCents(offer.price, offer.currency, offer.estimated)
       : '—';
 
     return (

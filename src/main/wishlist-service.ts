@@ -1,8 +1,8 @@
 import { steamLanguage } from './content-language';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { demoWishlistSnapshot } from '@shared/demo-wishlist';
-import { bundleGames, normalizeStoreTitle, type StoreBundles, type StoreOffer } from '@shared/store';
+import { bundleGames, compareOffers, normalizeStoreTitle, type StoreBundles, type StoreOffer } from '@shared/store';
 import type { Platform, Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
@@ -32,7 +32,9 @@ interface PersistedWishlistCache {
 
 export interface WishlistStoreBridge {
   idsForSteamApps(appIds: string[]): Promise<Map<string, string>>;
-  priceDetailsForIds(ids: string[]): Promise<Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>>;
+  priceDetailsForIds(
+    ids: string[],
+  ): Promise<Map<string, { offers: StoreOffer[]; historyLow: number | null; historyLowEstimated?: boolean; currency: string }>>;
   bundles(): Promise<StoreBundles>;
 }
 
@@ -44,11 +46,11 @@ export interface WishlistServiceDeps {
   steamPrices?: (appIds: string[]) => Promise<Map<string, Price | null>>;
   /** Vraies adresses des images de la boutique (remplaçable dans les tests). */
   storeAssets?: (appIds: readonly string[]) => Promise<Map<string, { header?: string; cover?: string }>>;
-  /** Service boutique (IsThereAnyDeal) : offres toutes boutiques et bundles en cours. */
+  /** Service boutique (CheapShark sans clé / IsThereAnyDeal avec clé) : offres toutes boutiques et bundles en cours. */
   store?: WishlistStoreBridge;
-  /** Vrai si la Boutique est activée (false → aucun appel ITAD/boutique). */
+  /** Vrai si la Boutique est activée (false → aucun appel boutique). */
   isStoreEnabled?: () => boolean;
-  /** Vrai si `get()` automatique peut enrichir via la Boutique (évite les appels ITAD dès le démarrage). */
+  /** Vrai si `get()` automatique peut enrichir via la Boutique (évite les appels dès le démarrage). */
   shouldEnrichStoreOnGet?: () => boolean;
   now?: () => Date;
 }
@@ -86,15 +88,17 @@ function sanitizeStoreOffer(raw: unknown): StoreOffer | null {
   };
   if (typeof raw.expiry === 'string' && !Number.isNaN(Date.parse(raw.expiry))) offer.expiry = raw.expiry;
   if (typeof raw.storeLow === 'number' && Number.isFinite(raw.storeLow) && raw.storeLow >= 0) offer.storeLow = Math.round(raw.storeLow);
+  if (raw.estimated === true) offer.estimated = true;
   return offer;
 }
 
-function sanitizeHistoryLow(raw: unknown): { price: number; currency: string } | null {
+function sanitizeHistoryLow(raw: unknown): { price: number; currency: string; estimated?: boolean } | null {
   if (!isObject(raw)) return null;
   if (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price < 0) return null;
   return {
     price: Math.round(raw.price),
     currency: typeof raw.currency === 'string' && raw.currency.length <= 8 ? raw.currency : 'CAD',
+    ...(raw.estimated === true ? { estimated: true } : {}),
   };
 }
 
@@ -183,6 +187,7 @@ export class WishlistService {
   private user: PersistedUserWishlist | null = null;
   private cache: PersistedWishlistCache | null = null;
   private loaded = false;
+  private forceStoreEnrichNext = false;
   /** Promesse de chargement partagée : tous les appelants concurrents attendent la même lecture. */
   private loadPromise: Promise<void> | null = null;
   private inflight: Promise<WishlistSnapshot> | null = null;
@@ -282,13 +287,27 @@ export class WishlistService {
     };
   }
 
+  /** Vide le cache disque et mémoire (ex. changement de clé IsThereAnyDeal ou vidage du cache). */
+  async clearCache(): Promise<void> {
+    this.cache = null;
+    this.forceStoreEnrichNext = true;
+    await rm(this.cacheFile, { force: true }).catch(() => undefined);
+  }
+
   async get(): Promise<WishlistSnapshot> {
     if (await this.deps.isDemo()) return demoWishlistSnapshot();
     await this.ensureLoaded();
     const nowMs = this.now().getTime();
     const fresh = this.cache && nowMs - Date.parse(this.cache.updatedAt) < CACHE_TTL_MS;
     if (!fresh) {
-      const enrich = this.deps.shouldEnrichStoreOnGet ? this.deps.shouldEnrichStoreOnGet() : true;
+      const force = this.forceStoreEnrichNext;
+      this.forceStoreEnrichNext = false;
+      const storeEnabled = this.deps.isStoreEnabled ? this.deps.isStoreEnabled() : true;
+      const enrich = force
+        ? storeEnabled
+        : this.deps.shouldEnrichStoreOnGet
+          ? this.deps.shouldEnrichStoreOnGet()
+          : true;
       return this.runRefresh(enrich);
     }
     if (await this.resolveImages()) {
@@ -301,6 +320,7 @@ export class WishlistService {
   async refresh(): Promise<WishlistSnapshot> {
     if (await this.deps.isDemo()) return demoWishlistSnapshot();
     await this.ensureLoaded();
+    this.forceStoreEnrichNext = false;
     return this.runRefresh(this.deps.isStoreEnabled ? this.deps.isStoreEnabled() : true);
   }
 
@@ -424,14 +444,16 @@ export class WishlistService {
 
     const itadIds = new Set<string>();
     for (const it of allItems) {
-      const id = it.itadId ?? (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined);
+      const id = (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined) ?? it.itadId;
       if (id) itadIds.add(id);
     }
     const priceDetails = itadIds.size > 0
-      ? await store.priceDetailsForIds([...itadIds]).catch(() => new Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>())
-      : new Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>();
+      ? await store
+          .priceDetailsForIds([...itadIds])
+          .catch(() => new Map<string, { offers: StoreOffer[]; historyLow: number | null; historyLowEstimated?: boolean; currency: string }>())
+      : new Map<string, { offers: StoreOffer[]; historyLow: number | null; historyLowEstimated?: boolean; currency: string }>();
 
-    // Index des bundles actifs par ID ITAD et par titre normalisé.
+    // Index des bundles actifs par ID et par titre normalisé.
     const bundlesById = new Map<string, { id: string; title: string; shop: string; url: string }[]>();
     const bundlesByTitle = new Map<string, { id: string; title: string; shop: string; url: string }[]>();
     if (bundlesRes.status === 'ok') {
@@ -453,12 +475,33 @@ export class WishlistService {
 
     let userChanged = false;
     const apply = (it: WishlistItem, isManual: boolean): WishlistItem => {
-      const itadId = it.itadId ?? (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined);
+      const itadId = (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined) ?? it.itadId;
       const pd = itadId ? priceDetails.get(itadId) : undefined;
-      const best = pd?.offers[0] ?? null;
-      const others = pd ? pd.offers.slice(1, 4) : undefined;
-      const offerCount = pd ? pd.offers.length : undefined;
-      const historyLow = pd && pd.historyLow != null ? { price: pd.historyLow, currency: pd.currency } : undefined;
+      let offers = pd?.offers;
+      // Si le prix Steam exact en CAD est déjà connu, évite qu'une estimation USD → CAD Steam ne le remplace.
+      if (offers && it.steamPrice) {
+        const exactSteam: StoreOffer = {
+          shopId: 61,
+          shop: 'Steam',
+          price: it.steamPrice.free ? 0 : it.steamPrice.final,
+          regular: it.steamPrice.initial,
+          cut: it.steamPrice.discount,
+          currency: it.steamPrice.currency || 'CAD',
+          url: it.steamUrl ?? `https://store.steampowered.com/app/${it.platformId}`,
+        };
+        const shouldReplaceSteam = (o: StoreOffer) =>
+          o.shop.toLowerCase() === 'steam' && (Boolean(o.estimated) || o.currency !== exactSteam.currency);
+        if (offers.some(shouldReplaceSteam)) {
+          offers = offers.map((o) => (shouldReplaceSteam(o) ? exactSteam : o)).sort(compareOffers);
+        }
+      }
+      const best = offers?.[0] ?? null;
+      const others = offers ? offers.slice(1, 4) : undefined;
+      const offerCount = offers ? offers.length : undefined;
+      const historyLow =
+        pd && pd.historyLow != null
+          ? { price: pd.historyLow, currency: pd.currency, ...(pd.historyLowEstimated ? { estimated: true } : {}) }
+          : undefined;
       const matchedBundles = new Map<string, { id: string; title: string; shop: string; url: string }>();
       if (itadId) for (const ref of bundlesById.get(itadId) ?? []) matchedBundles.set(ref.id, ref);
       const norm = normalizeStoreTitle(it.title);

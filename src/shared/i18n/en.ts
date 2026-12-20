@@ -2188,4 +2188,17 @@ export const en = {
   "{n} améliorations": "{n} improvements",
   "{n} correction": "{n} fix",
   "{n} corrections": "{n} fixes",
+  // Boutique sans clé (CheapShark, GamerPower, bundles publics, taux Banque du Canada)
+  "La Boutique fonctionne déjà sans aucune clé (soldes sur les boutiques officielles, plus bas historique, jeux gratuits et bundles). Les prix marqués « ~ » sont estimés en dollars canadiens grâce au taux de la Banque du Canada.": "The Store already works without any API key (deals across official stores, historical lows, free games and bundles). Prices marked “~” are estimated in Canadian dollars using the Bank of Canada rate.",
+  "Clé IsThereAnyDeal active": "IsThereAnyDeal key active",
+  "Actif sans clé": "Active without a key",
+  "Bonus facultatif (IsThereAnyDeal) :": "Optional bonus (IsThereAnyDeal):",
+  "si tu possèdes déjà une clé IsThereAnyDeal, tu peux la coller ci-dessous pour avoir les prix canadiens exacts sur chaque boutique. Sinon, rien à faire : IsThereAnyDeal a mis sur pause la création de nouvelles clés jusqu’au début 2027 et ArcadeX fonctionne très bien sans.": "if you already have an IsThereAnyDeal key, you can paste it below for exact Canadian prices on every store. Otherwise, nothing to do: IsThereAnyDeal paused new key registrations until early 2027, and ArcadeX works great without one.",
+  "Ta clé IsThereAnyDeal (facultatif)": "Your IsThereAnyDeal key (optional)",
+  "Voir mes clés sur IsThereAnyDeal": "View my keys on IsThereAnyDeal",
+  "Prix marqués « ~ » estimés en dollars canadiens (taux Banque du Canada).": "Prices marked “~” are estimated in Canadian dollars (Bank of Canada rate).",
+  "Les prix marqués « ~ » sont estimés en dollars canadiens (taux Banque du Canada).": "Prices marked “~” are estimated in Canadian dollars (Bank of Canada rate).",
+  "Prix multi-boutiques fournis par": "Multi-store prices provided by",
+  "Jeux gratuits PC complétés par": "PC free games supplemented by",
+  "Prix au choix": "Build your own",
 } satisfies Record<string, string>;

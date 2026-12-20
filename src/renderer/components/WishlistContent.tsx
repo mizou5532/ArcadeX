@@ -97,12 +97,14 @@ export function WishlistContent({
   const storeOn = useStoreNavOn();
   const autoEnrichedRef = useRef(false);
 
+  const [autoEnriching, setAutoEnriching] = useState(false);
+
   // Dès que l'utilisateur consulte la liste de souhaits, les alertes actuelles sont marquées comme vues.
   useEffect(() => {
     if (snapshot && !isLoading) markWishlistAlertsSeen(snapshot);
   }, [snapshot, isLoading]);
 
-  // Si la liste vient du démarrage (sans enrichissement Boutique pour ne pas interroger ITAD avant ouverture),
+  // Si la liste vient du démarrage (sans enrichissement Boutique pour ne pas interroger la Boutique avant ouverture),
   // charge les prix multi-boutiques et les bundles une seule fois à l'ouverture de l'écran.
   useEffect(() => {
     if (autoEnrichedRef.current || !storeOn || isLoading || !snapshot || snapshot.items.length === 0) return;
@@ -111,10 +113,12 @@ export function WishlistContent({
       return;
     }
     autoEnrichedRef.current = true;
+    setAutoEnriching(true);
     void api
       .refreshWishlist()
       .then((next) => queryClient.setQueryData(['wishlist'], next))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setAutoEnriching(false));
   }, [storeOn, isLoading, snapshot, queryClient]);
 
   const [filter, setFilter] = useState<FilterMode>('all');
@@ -129,10 +133,14 @@ export function WishlistContent({
   const settings = snapshot?.settings ?? DEFAULT_WISHLIST_SETTINGS;
   const items = snapshot?.items ?? [];
   const soonSale = useMemo(() => upcomingSoonSale(), []);
-  // N'interroge ItadLowService que pour les jeux qui n'ont pas déjà leur plus bas historique via la Boutique.
+  // N'interroge ItadLowService que pour les jeux qui n'ont pas déjà leur plus bas historique via la Boutique
+  // et attend la fin de l'enrichissement initial pour ne pas doubler les requêtes CheapShark / Banque du Canada.
   const steamAppIds = useMemo(
-    () => items.filter((i) => i.platform === 'steam' && /^\d+$/.test(i.platformId) && i.historyLow == null).map((i) => i.platformId),
-    [items],
+    () =>
+      autoEnriching
+        ? []
+        : items.filter((i) => i.platform === 'steam' && /^\d+$/.test(i.platformId) && i.historyLow == null).map((i) => i.platformId),
+    [autoEnriching, items],
   );
   const { data: historicalLows = {} } = useHistoricalLows(steamAppIds);
 
@@ -367,7 +375,9 @@ export function WishlistContent({
             const isEditing = editingTarget?.id === item.id;
             const sheetLink = wishlistStoreLink(item);
             const atLow =
-              (best != null && isAtHistoryLow(best.price.final, item.historyLow?.price)) ||
+              (best != null &&
+                (!item.historyLow?.currency || best.price.currency === item.historyLow.currency) &&
+                isAtHistoryLow(best.price.final, item.historyLow?.price)) ||
               (item.platform === 'steam' && Boolean(historicalLows[item.platformId]?.isCurrentLow));
             const bestShopLower = best?.shop.toLowerCase() ?? '';
             const shownInSteamCell = bestShopLower === 'steam' && item.steamPrice != null;
@@ -450,7 +460,7 @@ export function WishlistContent({
                           {t('ensuite {list}', {
                             list: item.otherOffers
                               .slice(0, 2)
-                              .map((o) => `${o.shop} ${formatStoreCents(o.price, o.currency)}`)
+                              .map((o) => `${o.shop} ${formatStoreCents(o.price, o.currency, o.estimated)}`)
                               .join(', '),
                           })}
                         </span>
