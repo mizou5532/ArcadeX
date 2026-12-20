@@ -245,7 +245,7 @@ export function FriendsButton({ className = '' }: { className?: string }) {
         aria-haspopup="dialog"
         title={t('Amis Steam')}
         onClick={toggle}
-        className={`ghost no-drag relative flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border text-sm font-semibold text-text ${label ? 'px-3.5' : 'w-11 justify-center'} ${className}`}
+        className={`ghost no-drag relative flex h-11 @max-[74rem]:h-10 @max-[62rem]:h-9 cursor-pointer items-center gap-2 @max-[62rem]:gap-1.5 rounded-full border border-border text-sm @max-[62rem]:text-xs font-semibold text-text ${label ? 'px-3.5 @max-[74rem]:px-3 @max-[62rem]:px-2.5' : 'w-11 @max-[74rem]:w-10 @max-[62rem]:w-9 justify-center'} ${className}`}
       >
         <Users size={18} className={inGame ? 'text-recent' : ''} aria-hidden />
         {/* Barre étroite : le nombre seul (« 2 ») au lieu de « 2 en jeu ». */}

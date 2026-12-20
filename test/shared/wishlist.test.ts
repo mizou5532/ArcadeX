@@ -72,4 +72,33 @@ describe('logique pure wishlist (n° 72 et 83)', () => {
   it('construit le lien IsThereAnyDeal', () => {
     expect(isThereAnyDealUrl('Alan Wake 2')).toBe('https://isthereanydeal.com/search/?q=Alan%20Wake%202');
   });
+
+  it('prend en compte la meilleure offre multi-boutiques (GOG, Fanatical…) pour le prix et les alertes', () => {
+    const multi: WishlistItem = {
+      id: 'steam:1145350',
+      title: 'Hades II',
+      platform: 'steam',
+      platformId: '1145350',
+      steamPrice: { currency: 'CAD', initial: 3899, final: 3899, discount: 0 },
+      bestStoreOffer: {
+        shopId: 16,
+        shop: 'Fanatical',
+        price: 2599,
+        regular: 3899,
+        cut: 33,
+        currency: 'CAD',
+        url: 'https://www.fanatical.com/en/game/hades-ii',
+      },
+      targetPrice: 2800,
+    };
+    const best = bestWishlistOffer(multi);
+    expect(best?.platform).toBe('manual');
+    expect(best?.shop).toBe('Fanatical');
+    expect(best?.price.final).toBe(2599);
+    expect(best?.price.discount).toBe(33);
+    expect(best?.url).toBe('https://www.fanatical.com/en/game/hades-ii');
+    // Cible 28 $ atteinte chez Fanatical (25,99 $) même si Steam est plein prix
+    expect(isWishlistAlert(multi, { defaultDiscountThreshold: 50 })).toBe(true);
+    expect(discountedWishlistItems([itemB, multi]).map((i) => i.id)).toEqual(['steam:1145350']);
+  });
 });

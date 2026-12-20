@@ -42,6 +42,8 @@ export interface Secrets {
   igdb?: { clientId: string; clientSecret: string };
   /** N° 35 : clé API SteamGridDB (facultative). */
   steamgriddb?: { apiKey: string };
+  /** Boutique : clé API IsThereAnyDeal (facultative, prix toutes boutiques et plus bas historique). */
+  itad?: { apiKey: string };
   /** Compte Xbox : jeton de renouvellement Microsoft et identité (jetons Xbox courts : en mémoire seulement). */
   xbox?: { refreshToken: string; xuid: string; gamertag: string; avatarUrl?: string };
 }

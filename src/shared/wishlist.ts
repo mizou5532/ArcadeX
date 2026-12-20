@@ -1,31 +1,86 @@
+import type { StoreOffer } from './store';
 import type { Platform, Price, WishlistItem, WishlistSettings } from './types';
 
 export const DEFAULT_WISHLIST_SETTINGS: WishlistSettings = {
   defaultDiscountThreshold: 50,
 };
 
-/** Retourne la meilleure offre active (prix le plus bas, ou rabais le plus fort) entre Steam et Epic.
- *  Une offre gratuite (0 $) est une offre comme une autre : c'est même la meilleure possible. */
-export function bestWishlistOffer(item: WishlistItem): { platform: Platform; price: Price } | null {
-  const candidates: { platform: Platform; price: Price }[] = [];
+/** Convertit une offre de boutique (`StoreOffer`) en `Price` affichable et comparable. */
+export function storeOfferToPrice(o: StoreOffer): Price {
+  return {
+    currency: o.currency || 'CAD',
+    initial: o.regular,
+    final: o.price,
+    discount: o.cut,
+    ...(o.price === 0 ? { free: true } : {}),
+  };
+}
+
+function shopToPlatform(shop: string): Platform {
+  const s = shop.toLowerCase();
+  if (s.includes('steam')) return 'steam';
+  if (s.includes('epic')) return 'epic';
+  if (s.includes('gog')) return 'gog';
+  if (s.includes('ubisoft') || s.includes('uplay')) return 'ubisoft';
+  if (s.includes('xbox') || s.includes('microsoft')) return 'xbox';
+  if (s.includes('ea ') || s === 'ea' || s.includes('origin')) return 'ea';
+  if (s.includes('battle.net') || s.includes('blizzard')) return 'battlenet';
+  if (s.includes('amazon')) return 'amazon';
+  if (s.includes('rockstar')) return 'rockstar';
+  return 'manual';
+}
+
+export interface WishlistOfferMatch {
+  platform: Platform;
+  price: Price;
+  shop?: string;
+  url?: string;
+}
+
+/**
+ * Retourne la meilleure offre active (prix le plus bas, ou rabais le plus fort) parmi Steam, Epic
+ * et toutes les boutiques officielles suivies via IsThereAnyDeal.
+ * Une offre gratuite (0 $) est une offre comme une autre : c'est même la meilleure possible.
+ */
+export function bestWishlistOffer(item: WishlistItem): WishlistOfferMatch | null {
+  const candidates: WishlistOfferMatch[] = [];
   if (item.steamPrice) candidates.push({ platform: 'steam', price: item.steamPrice });
   if (item.epicPrice) candidates.push({ platform: 'epic', price: item.epicPrice });
+  if (item.bestStoreOffer) {
+    candidates.push({
+      platform: shopToPlatform(item.bestStoreOffer.shop),
+      price: storeOfferToPrice(item.bestStoreOffer),
+      shop: item.bestStoreOffer.shop,
+      url: item.bestStoreOffer.url,
+    });
+  }
   if (candidates.length === 0) return null;
   candidates.sort((a, b) => a.price.final - b.price.final || b.price.discount - a.price.discount);
   return candidates[0];
 }
 
+/** Meilleure offre avec nom de boutique et lien prêts à afficher dans la liste de souhaits. */
+export function bestWishlistStorePrice(item: WishlistItem): { shop: string; price: Price; url?: string } | null {
+  const best = bestWishlistOffer(item);
+  if (!best) return null;
+  if (best.shop) return { shop: best.shop, price: best.price, url: best.url };
+  if (best.platform === 'steam') return { shop: 'Steam', price: best.price, url: item.steamUrl };
+  if (best.platform === 'epic') return { shop: 'Epic Games', price: best.price, url: item.epicUrl };
+  return { shop: best.platform, price: best.price, url: best.url };
+}
+
 /** Rabais effectif d'un prix : un jeu devenu gratuit vaut 100 % de rabais. */
 const effectiveDiscount = (p: Price): number => ((p.free || p.final === 0) && p.initial > 0 ? 100 : p.discount);
 
-/** Retourne le plus fort pourcentage de réduction disponible sur Steam ou Epic. */
+/** Retourne le plus fort pourcentage de réduction disponible sur Steam, Epic ou toute autre boutique. */
 export function maxWishlistDiscount(item: WishlistItem): number {
   const s = item.steamPrice ? effectiveDiscount(item.steamPrice) : 0;
   const e = item.epicPrice ? effectiveDiscount(item.epicPrice) : 0;
-  return Math.max(s, e);
+  const b = item.bestStoreOffer ? effectiveDiscount(storeOfferToPrice(item.bestStoreOffer)) : 0;
+  return Math.max(s, e, b);
 }
 
-/** Vrai si le jeu suivi déclenche une alerte de rabais (seuil % ou prix cible atteint). */
+/** Vrai si le jeu suivi déclenche une alerte de rabais (seuil % ou prix cible atteint dans n'importe quelle boutique). */
 export function isWishlistAlert(item: WishlistItem, settings: WishlistSettings = DEFAULT_WISHLIST_SETTINGS): boolean {
   const best = bestWishlistOffer(item);
   if (!best) return false;

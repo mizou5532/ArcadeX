@@ -24,8 +24,27 @@ import type { DiagnosticsService } from './diagnostics';
 import { applyWindowMaterial, sanitizeSymbolColor, usesNativeWindowControls } from './window-chrome';
 import { storeLaunchCommand } from './stores/launch';
 import { isAllowedManualPath, titleFromPath, type ManualGamesStore } from './stores/manual';
+import {
+  DEMO_STORE_SHOPS,
+  createDemoFreeState,
+  demoStoreBundles,
+  demoStoreDeals,
+  demoStoreDetails,
+  demoStoreFreeGames,
+  demoStoreFriendDeals,
+  demoStoreSearch,
+} from '@shared/demo-store';
+import type { StoreClaimInput, StoreDealsQuery, StoreReminderInput, StoreReminderLead } from '@shared/store';
+import type { StoreService } from './store-service';
+import type { StoreRemindersStore } from './store-reminders';
 import { isXboxLoginPage, redirectResult, XBOX_REDIRECT } from './xbox/auth';
 import type { XboxService } from './xbox/service';
+
+/** Boutique comparateur de prix et rappels des jeux gratuits. */
+export interface StoreFeatureIpc {
+  service?: StoreService;
+  reminders?: StoreRemindersStore;
+}
 
 /** N° 74 : connecteurs — exécution des commandes de lancement et jeux ajoutés à la main. */
 export interface StoresIpc {
@@ -194,8 +213,13 @@ export function registerIpc(
   diagnostics?: DiagnosticsService,
   stores?: StoresIpc,
   platforms?: PlatformsIpc,
+  storeFeature?: StoreFeatureIpc,
 ): void {
   const xbox = platforms?.xbox;
+  const storeSvc = storeFeature?.service;
+  const storeReminders = storeFeature?.reminders;
+  const emptyFreeState = { lead: 'eve-19' as const, reminders: [], claimed: [] };
+  const demoFree = createDemoFreeState();
   const notDemo = async (): Promise<void> => {
     // Demo games are not really owned: the renderer shows "Mode démo : action simulée".
     if ((await service.snapshot()).demo) throw new Error('demo');
@@ -233,7 +257,10 @@ export function registerIpc(
       itad && Array.isArray(ids) ? itad.getLows(ids.filter((x): x is string => typeof x === 'string')) : Promise.resolve({}),
     getWishlist: () => (wishlist ? wishlist.get() : Promise.resolve(emptyWishlist)),
     refreshWishlist: () => (wishlist ? wishlist.refresh() : Promise.resolve(emptyWishlist)),
-    addWishlistItem: (input) => (wishlist ? wishlist.addItem(input as WishlistAddInput) : Promise.resolve(emptyWishlist)),
+    addWishlistItem: (input) => {
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Argument invalide');
+      return wishlist ? wishlist.addItem(input as WishlistAddInput) : Promise.resolve(emptyWishlist);
+    },
     removeWishlistItem: (id) => (wishlist ? wishlist.removeItem(str(id)) : Promise.resolve(emptyWishlist)),
     updateWishlistTarget: (id, targetPrice, targetDiscount) =>
       wishlist
@@ -537,12 +564,99 @@ export function registerIpc(
     epicLogout: () => settings.epicLogout(),
     saveIgdb: (input) => settings.saveIgdb({ clientId: str(input?.clientId), clientSecret: str(input?.clientSecret) }),
     saveSteamGridDb: (apiKey) => settings.saveSteamGridDb(str(apiKey)),
+    saveItadKey: (apiKey) => settings.saveItadKey(str(apiKey)),
+    storeSearch: async (query) => {
+      const q = str(query);
+      if ((await service.snapshot()).demo) return demoStoreSearch(q);
+      return storeSvc ? storeSvc.search(q) : { status: 'no-key', games: [] };
+    },
+    storeDetails: async (id) => {
+      const gid = str(id).trim();
+      if (!gid || gid.length > 120) {
+        return { status: 'error', id: gid.slice(0, 120), title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
+      }
+      if ((await service.snapshot()).demo) return demoStoreDetails(gid);
+      return storeSvc
+        ? storeSvc.details(gid)
+        : { status: 'no-key', id: gid, title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
+    },
+    storeShops: async () => {
+      if ((await service.snapshot()).demo) return [...DEMO_STORE_SHOPS];
+      return storeSvc ? storeSvc.shops() : [];
+    },
+    storeDeals: async (query) => {
+      const raw = (query && typeof query === 'object' ? query : {}) as StoreDealsQuery;
+      const clean: StoreDealsQuery = {};
+      if (Array.isArray(raw.shops)) clean.shops = raw.shops.filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n > 0).slice(0, 60);
+      if (typeof raw.minCut === 'number' && Number.isFinite(raw.minCut)) clean.minCut = raw.minCut;
+      if (typeof raw.offset === 'number' && Number.isFinite(raw.offset) && raw.offset >= 0) clean.offset = Math.floor(raw.offset);
+      if ((await service.snapshot()).demo) return demoStoreDeals(clean);
+      return storeSvc ? storeSvc.deals(clean) : { status: 'no-key', games: [], nextOffset: null };
+    },
+    storeFriendDeals: async () => {
+      if ((await service.snapshot()).demo) return demoStoreFriendDeals();
+      return storeSvc ? storeSvc.friendDeals() : { status: 'no-friends', games: [] };
+    },
+    storeFreeGames: async () => {
+      if ((await service.snapshot()).demo) return demoStoreFreeGames();
+      return storeSvc ? storeSvc.freeGames() : { status: 'no-key', games: [] };
+    },
+    storeBundles: async () => {
+      if ((await service.snapshot()).demo) return demoStoreBundles();
+      return storeSvc ? storeSvc.bundles() : { status: 'no-key', bundles: [] };
+    },
+    getStoreFreeState: async () => {
+      if ((await service.snapshot()).demo) return demoFree.get();
+      return storeReminders ? storeReminders.get() : emptyFreeState;
+    },
+    setStoreReminderLead: async (lead) => {
+      const l = str(lead);
+      if (l !== 'eve-19' && l !== '24h' && l !== '6h') throw new Error('Argument invalide');
+      if ((await service.snapshot()).demo) return demoFree.setLead(l as StoreReminderLead);
+      return storeReminders ? storeReminders.setLead(l as StoreReminderLead) : emptyFreeState;
+    },
+    toggleStoreReminder: async (input) => {
+      if (!input || typeof input !== 'object') throw new Error('Argument invalide');
+      const r = input as unknown as Record<string, unknown>;
+      const clean: StoreReminderInput = {
+        id: str(r.id),
+        title: str(r.title),
+        shop: str(r.shop),
+        url: str(r.url),
+        ...(typeof r.endsAt === 'string' || r.endsAt === null ? { endsAt: r.endsAt } : {}),
+        ...(typeof r.startsAt === 'string' || r.startsAt === null ? { startsAt: r.startsAt } : {}),
+        ...(r.upcoming === true ? { upcoming: true } : {}),
+      };
+      if ((await service.snapshot()).demo) return demoFree.toggleReminder(clean);
+      return storeReminders ? storeReminders.toggleReminder(clean) : emptyFreeState;
+    },
+    markStoreFreeClaimed: async (input) => {
+      if (!input || typeof input !== 'object') throw new Error('Argument invalide');
+      const c = input as unknown as Record<string, unknown>;
+      const clean: StoreClaimInput = {
+        id: str(c.id),
+        title: str(c.title),
+        shop: str(c.shop),
+        ...(typeof c.regular === 'number' && Number.isFinite(c.regular) ? { regular: c.regular } : {}),
+        ...(typeof c.currency === 'string' ? { currency: c.currency } : {}),
+      };
+      if ((await service.snapshot()).demo) return demoFree.markClaimed(clean);
+      return storeReminders ? storeReminders.markClaimed(clean) : emptyFreeState;
+    },
+    unmarkStoreFreeClaimed: async (id) => {
+      const gid = str(id);
+      if ((await service.snapshot()).demo) return demoFree.unmarkClaimed(gid);
+      return storeReminders ? storeReminders.unmarkClaimed(gid) : emptyFreeState;
+    },
     setDemo: async (on) => {
       const view = await settings.setDemo(on === true);
       void friends?.refresh(true);
       return view;
     },
-    clearCache: () => service.clearCache(),
+    clearCache: async () => {
+      await service.clearCache();
+      await Promise.all([itad?.clearCache(), storeSvc?.clearCache()]);
+    },
     getSystemPrefs: async () => ({
       ...(system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),
       epicUpdaterAvailable: service.canUpdateEpic,
@@ -556,6 +670,7 @@ export function registerIpc(
       if (p.steamUpdateMode === 'direct' || p.steamUpdateMode === 'downloads') clean.steamUpdateMode = p.steamUpdateMode;
       if (p.epicUpdateMode === 'launcher' || p.epicUpdateMode === 'steammm') clean.epicUpdateMode = p.epicUpdateMode;
       if (typeof p.showFriends === 'boolean') clean.showFriends = p.showFriends;
+      if (typeof p.showStore === 'boolean') clean.showStore = p.showStore;
       if (typeof p.discordRpc === 'boolean') clean.discordRpc = p.discordRpc;
       if (typeof p.autoPauseUpdates === 'boolean') clean.autoPauseUpdates = p.autoPauseUpdates;
       if (typeof p.autoSalonOnMoonlight === 'boolean') clean.autoSalonOnMoonlight = p.autoSalonOnMoonlight;

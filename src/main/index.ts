@@ -20,6 +20,10 @@ import { registerIpc } from './ipc';
 import { DiscordRpcService } from './discord-rpc';
 import { WishlistService } from './wishlist-service';
 import { ItadLowService } from './itad';
+import { StoreService } from './store-service';
+import { StoreRemindersStore } from './store-reminders';
+import { getEpicFreeGames } from './epic/free-games';
+import { getSteamSpecials } from './steam/specials';
 import { SaveBackupService } from './saves';
 import { DiagnosticsService } from './diagnostics';
 import { detectRunningSteamAppId, isSteamRunning, launchUrl, runningProcesses } from './launcher';
@@ -35,7 +39,7 @@ import { SyncService } from './sync-service';
 import { hostname } from 'node:os';
 import { FriendProfileService } from './friend-profile-service';
 import { getBadges, getFriendList, getPlayerSummaries, getRecentlyPlayed, getSteamLevel, getStoreGenres } from './steam/friends-api';
-import { getAchievements, getOwnedGames } from './steam/api';
+import { getAchievements, getAppDetails, getOwnedGames, getPrices } from './steam/api';
 import { AppUpdateService, packagedUpdater } from './updater';
 import { MacSelfUpdater } from './mac-self-update';
 import { createHash } from 'node:crypto';
@@ -336,7 +340,14 @@ else app.whenReady().then(async () => {
     forceDemo: process.env.STEAMMM_DEMO === '1',
   });
   tokenSource = () => service.freshEpicAccessToken();
-  const settings = new SettingsService({ storage, library: service, steamPath, legendaryLogout: () => epicUpdater.logout() });
+  let clearItadCaches: (() => Promise<void>) | null = null;
+  const settings = new SettingsService({
+    storage,
+    library: service,
+    steamPath,
+    legendaryLogout: () => epicUpdater.logout(),
+    onItadKeyChange: () => clearItadCaches?.(),
+  });
   // Self-update from GitHub Releases (public repo, no token): only the installed app has an
   // app-update.yml; in dev, autoUpdater is never even created.
   const appUpdate = new AppUpdateService({
@@ -493,13 +504,33 @@ else app.whenReady().then(async () => {
     const activeGame = s.games.find((g) => g.id === s.activeSession!.gameId) ?? null;
     void discordRpc.sync(s.activeSession, activeGame);
   };
+  const itadApiKey = async () => (await storage.readSecrets()).itad?.apiKey;
+  const itad = new ItadLowService({
+    cacheFile: join(app.getPath('userData'), 'cache', 'itad-lows.json'),
+    apiKey: itadApiKey,
+  });
+  const storeService = new StoreService({
+    cacheFile: join(app.getPath('userData'), 'cache', 'store.json'),
+    apiKey: itadApiKey,
+    ownedTitles: async () => (await service.snapshot()).games.map((g) => g.title),
+    ownedAppIds: async () => (await service.snapshot()).games.filter((g) => g.platform === 'steam').map((g) => g.platformId),
+    friends: () => friends.ownedGamesIndex(),
+    epicFree: () => getEpicFreeGames(),
+    steamSpecials: () => getSteamSpecials(),
+    steamPrices: (ids) => getPrices(ids),
+    steamDetails: (appId) => getAppDetails(appId),
+  });
+  clearItadCaches = async () => {
+    await Promise.all([itad.clearCache(), storeService.clearCache()]);
+  };
+  const storeReminders = new StoreRemindersStore(app.getPath('userData'));
   const wishlist = new WishlistService({
     dir: app.getPath('userData'),
     getSteamId: async () => (await storage.readSecrets()).steam?.steamId ?? null,
     isDemo: () => service.demoMode(),
-  });
-  const itad = new ItadLowService({
-    cacheFile: join(app.getPath('userData'), 'cache', 'itad-lows.json'),
+    store: storeService,
+    isStoreEnabled: () => systemPrefs.get().showStore !== false,
+    shouldEnrichStoreOnGet: () => systemPrefs.get().showStore !== false && storeService.hasActivity,
   });
   const saves = new SaveBackupService({
     userDataDir: app.getPath('userData'),
@@ -551,6 +582,7 @@ else app.whenReady().then(async () => {
     diagnostics,
     { run: runStoreCommand, manual: manualGames, platform: process.platform },
     { xbox },
+    { service: storeService, reminders: storeReminders },
   );
   const salonEnv = detectSalonInfo(process.execPath);
   const initialMoonlightActive =
@@ -746,10 +778,38 @@ else app.whenReady().then(async () => {
     void service.tickSteamUpdates();
   }, 1_500);
   setInterval(() => void xbox.tick(), 30_000);
+  // Rappels de jeux gratuits : vérification locale (zéro réseau) toutes les 15 min.
+  const checkFreeReminders = async () => {
+    if (!systemPrefs.get().notifications || !Notification.isSupported()) return;
+    const due = await storeReminders.dueReminders(Date.now(), 3).catch(() => []);
+    for (const r of due) {
+      const title = r.upcoming ? t('Jeu gratuit disponible') : t('Dernier rappel : jeu gratuit');
+      const body = r.upcoming
+        ? t('{title} est maintenant gratuit sur {shop}.', { title: r.title, shop: r.shop })
+        : t('{title} reste gratuit sur {shop} encore un moment : pense à le récupérer.', { title: r.title, shop: r.shop });
+      const n = new Notification({ title, body });
+      n.on('click', () => {
+        showMainWindow();
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          const cur = mainWindow.webContents.getURL();
+          const base = cur.split('#')[0];
+          if (base) void mainWindow.loadURL(`${base}#/store?tab=free`).catch(() => undefined);
+        }
+      });
+      n.show();
+    }
+  };
+  const reminderBoot = setTimeout(() => void checkFreeReminders(), 30_000);
+  reminderBoot.unref?.();
+  const reminderInterval = setInterval(() => void checkFreeReminders(), 15 * 60_000);
+  reminderInterval.unref?.();
   const stopUpdateChecks = appUpdate.schedule(10_000, 60 * 60_000);
   app.on('before-quit', () => {
     quitting = true;
     if (sunshineWatcher) clearInterval(sunshineWatcher);
+    clearTimeout(reminderBoot);
+    clearInterval(reminderInterval);
+    void storeService.flush();
     service.dispose();
     stopUpdateChecks();
     discordRpc.disconnect();

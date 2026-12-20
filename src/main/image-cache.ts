@@ -9,7 +9,7 @@ import path from 'node:path';
  */
 
 /** Hôtes d'images autorisés (suffixes exacts) : le protocole ne doit pas servir de proxy ouvert. */
-const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com', 'gog-statics.com'];
+const ALLOWED_HOST_SUFFIXES = ['steamstatic.com', 'steampowered.com', 'steamusercontent.com', 'epicgames.com', 'unrealengine.com', 'igdb.com', 'steamgriddb.com', 'gog-statics.com', 'isthereanydeal.com'];
 /** CDN Akamai officiels de Valve utilisés notamment pour les icônes de succès et avatars Steam. */
 const ALLOWED_EXACT_HOSTS = new Set([
   'steamcdn-a.akamaihd.net',
@@ -27,7 +27,7 @@ export function isAllowedImageUrl(url: string): boolean {
   } catch {
     return false;
   }
-  if (u.protocol !== 'https:') return false;
+  if (u.protocol !== 'https:' || u.username || u.password || u.port !== '') return false;
   const host = u.hostname.toLowerCase();
   if (ALLOWED_EXACT_HOSTS.has(host)) return true;
   return ALLOWED_HOST_SUFFIXES.some((s) => host === s || host.endsWith(`.${s}`));

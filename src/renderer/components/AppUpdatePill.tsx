@@ -300,17 +300,25 @@ export function AppUpdatePill() {
   if (!pending || !state) return null;
 
   const percent = Math.round(state.percent ?? 0);
+  const label =
+    state.status === 'downloading'
+      ? t('Téléchargement… {percent} %', { percent })
+      : state.status === 'downloaded'
+        ? t('Prête à installer')
+        : t('Nouvelle version');
   return (
     <>
       <button
         type="button"
+        aria-label={label}
+        title={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="no-drag flex h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition-transform hover:scale-[1.03]"
+        className="no-drag flex h-11 @max-[74rem]:h-10 @max-[62rem]:h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full bg-accent px-4 @max-[74rem]:px-3 @max-[58rem]:w-9 @max-[58rem]:justify-center @max-[58rem]:px-0 text-sm @max-[74rem]:text-[13px] font-bold text-on-accent transition-transform hover:scale-[1.03]"
       >
-        <Sparkles size={16} aria-hidden />
-        {state.status === 'downloading' ? t('Téléchargement… {percent} %', { percent }) : state.status === 'downloaded' ? t('Prête à installer') : t('Nouvelle version')}
+        <Sparkles size={16} aria-hidden className="shrink-0" />
+        <span className="@max-[58rem]:hidden">{label}</span>
       </button>
       <AnimatePresence>{open && <UpdateDialog state={state} onClose={() => setOpen(false)} />}</AnimatePresence>
     </>

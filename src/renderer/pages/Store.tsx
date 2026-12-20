@@ -1,0 +1,1113 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Bell,
+  BellRing,
+  Check,
+  Clock,
+  ExternalLink,
+  Gift,
+  Heart,
+  Package,
+  Sparkles,
+  Tag,
+  TrendingDown,
+  Undo2,
+  Users,
+} from 'lucide-react';
+import {
+  bundleGames,
+  bundleWishlistMatches,
+  isAtHistoryLow,
+  normalizeStoreTitle,
+  type StoreFreeGame,
+  type StoreGameSummary,
+  type StoreReminderLead,
+} from '@shared/store';
+import { bestWishlistStorePrice } from '@shared/wishlist';
+import { plural, t } from '@shared/i18n';
+import { api } from '../bridge';
+import { FriendAvatar } from '../components/FriendsButton';
+import {
+  ShopBadge,
+  StoreArt,
+  StoreErrorBox,
+  StoreGridSkeleton,
+  StoreNoKeyBanner,
+  formatShortDateTime,
+  formatStoreCents,
+  formatTimeLeft,
+} from '../components/StoreShared';
+import { WishlistContent } from '../components/WishlistContent';
+import {
+  storeGamePath,
+  useFriendsOverview,
+  useLibrary,
+  useStoreBundles,
+  useStoreFreeGames,
+  useStoreFreeState,
+  useStoreFriendDeals,
+  useStoreShops,
+  useWishlist,
+} from '../hooks';
+import { actionErrorMessage, emitToast } from '../toast';
+
+type StoreTab = 'deals' | 'free' | 'bundles' | 'wishlist';
+type DealsSort = 'cut' | 'price';
+
+const VALID_TABS = new Set<StoreTab>(['deals', 'free', 'bundles', 'wishlist']);
+const MIN_CUTS = [0, 25, 50, 75] as const;
+
+function parseTab(raw: string | null): StoreTab {
+  return raw && VALID_TABS.has(raw as StoreTab) ? (raw as StoreTab) : 'deals';
+}
+
+const openShopLink = (url: string) => {
+  void api.openExternalUrl(url).catch((e) => emitToast(actionErrorMessage(e)));
+};
+
+export default function Store() {
+  const [params, setParams] = useSearchParams();
+  const tab = parseTab(params.get('tab'));
+  const setTab = (next: StoreTab) => {
+    setParams(next === 'deals' ? {} : { tab: next }, { replace: true });
+    document.querySelector('main')?.scrollTo({ top: 0 });
+  };
+
+  // Données chargées seulement une fois la Boutique ouverte (jamais au lancement de l'appli).
+  const { data: library } = useLibrary();
+  const { data: wishlistSnap } = useWishlist();
+  const { data: freeGamesRes, isLoading: freeLoading, refetch: refetchFree } = useStoreFreeGames(true);
+  const { data: freeState } = useStoreFreeState(tab === 'free');
+  const { data: friendsOverview } = useFriendsOverview();
+
+  const ownedTitles = useMemo(
+    () => new Set((library?.games ?? []).map((g) => normalizeStoreTitle(g.title)).filter(Boolean)),
+    [library?.games],
+  );
+
+  const friendsById = useMemo(
+    () => new Map((friendsOverview?.friends ?? []).map((f) => [f.presence.steamId, f.presence])),
+    [friendsOverview?.friends],
+  );
+
+  const activeFreeCount = useMemo(
+    () => (freeGamesRes?.games ?? []).filter((g) => !g.upcoming).length,
+    [freeGamesRes?.games],
+  );
+  const wishlistAlerts = wishlistSnap?.alertCount ?? 0;
+
+  const tabs: { id: StoreTab; label: string; icon: typeof Tag; badge?: number }[] = [
+    { id: 'deals', label: t('Soldes'), icon: Tag },
+    { id: 'free', label: t('Gratuits'), icon: Gift, ...(activeFreeCount > 0 ? { badge: activeFreeCount } : {}) },
+    { id: 'bundles', label: t('Bundles'), icon: Package },
+    { id: 'wishlist', label: t('Liste de souhaits'), icon: Heart, ...(wishlistAlerts > 0 ? { badge: wishlistAlerts } : {}) },
+  ];
+
+  return (
+    <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-5 py-7 pb-20 sm:px-8 lg:px-10">
+      <nav aria-label={t('Sections de la boutique')} className="flex flex-wrap items-center gap-2">
+        {tabs.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={active ? 'page' : undefined}
+              onClick={() => setTab(item.id)}
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+                active
+                  ? 'border-text bg-text text-on-light'
+                  : 'border-fg/12 bg-surface text-soft hover:border-fg/25 hover:text-text'
+              }`}
+            >
+              <Icon size={16} aria-hidden />
+              <span>{item.label}</span>
+              {item.badge != null && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    active ? 'bg-accent text-on-accent' : 'bg-accent/20 text-accent-ink'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      {tab === 'deals' && <DealsTab ownedTitles={ownedTitles} friendsById={friendsById} />}
+      {tab === 'free' && (
+        <FreeGamesTab
+          data={freeGamesRes}
+          isLoading={freeLoading}
+          freeState={freeState}
+          ownedTitles={ownedTitles}
+          onRetry={() => void refetchFree()}
+        />
+      )}
+      {tab === 'bundles' && <BundlesTab ownedTitles={ownedTitles} />}
+      {tab === 'wishlist' && <WishlistContent embedded onOpenBundles={() => setTab('bundles')} />}
+    </div>
+  );
+}
+
+// ---- Onglet Soldes ---------------------------------------------------------------------------
+
+function DealsTab({
+  ownedTitles,
+  friendsById,
+}: {
+  ownedTitles: ReadonlySet<string>;
+  friendsById: ReadonlyMap<string, { steamId: string; name: string; avatarUrl?: string }>;
+}) {
+  const [selectedShops, setSelectedShops] = useState<number[]>([]);
+  const [minCut, setMinCut] = useState<number>(0);
+  const [lowOnly, setLowOnly] = useState(false);
+  const [sort, setSort] = useState<DealsSort>('cut');
+  const [showAllShops, setShowAllShops] = useState(false);
+  const [showAllFriends, setShowAllFriends] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  const { data: shops = [] } = useStoreShops(true);
+  const { data: friendDealsRes } = useStoreFriendDeals(true);
+
+  const shopsKey = selectedShops.slice().sort((a, b) => a - b).join(',');
+  const dealsQuery = useInfiniteQuery({
+    queryKey: ['store-deals', shopsKey, minCut],
+    queryFn: ({ pageParam }) =>
+      api.storeDeals({
+        ...(selectedShops.length ? { shops: selectedShops } : {}),
+        ...(minCut > 0 ? { minCut } : {}),
+        offset: pageParam,
+      }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.nextOffset ?? undefined,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = dealsQuery;
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !hasNextPage || isFetchingNextPage || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void fetchNextPage();
+      },
+      { rootMargin: '240px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const status = dealsQuery.data?.pages[0]?.status;
+  const allGames = useMemo(() => {
+    const seen = new Set<string>();
+    const out: StoreGameSummary[] = [];
+    for (const page of dealsQuery.data?.pages ?? []) {
+      for (const g of page.games) {
+        if (seen.has(g.id) || ownedTitles.has(normalizeStoreTitle(g.title))) continue;
+        seen.add(g.id);
+        out.push(g);
+      }
+    }
+    const filtered = lowOnly ? out.filter((g) => g.best && isAtHistoryLow(g.best.price, g.historyLow)) : out;
+    if (sort === 'price') {
+      return [...filtered].sort((a, b) => (a.best?.price ?? Infinity) - (b.best?.price ?? Infinity));
+    }
+    return [...filtered].sort((a, b) => (b.best?.cut ?? 0) - (a.best?.cut ?? 0) || (a.best?.price ?? 0) - (b.best?.price ?? 0));
+  }, [dealsQuery.data, ownedTitles, lowOnly, sort]);
+
+  const friendDeals = useMemo(
+    () => (friendDealsRes?.games ?? []).filter((g) => !ownedTitles.has(normalizeStoreTitle(g.title))),
+    [friendDealsRes?.games, ownedTitles],
+  );
+
+  const toggleShop = (id: number) => {
+    setSelectedShops((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const resetFilters = () => {
+    setSelectedShops([]);
+    setMinCut(0);
+    setLowOnly(false);
+  };
+
+  const visibleShops = showAllShops ? shops : shops.slice(0, 8);
+  const hasFilters = selectedShops.length > 0 || minCut > 0 || lowOnly;
+
+  return (
+    <div className="flex flex-col gap-7">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
+            {t('Soldes')}
+          </h1>
+          <p className="m-0 text-sm text-subtle">
+            {t('Les meilleurs rabais sur PC, boutiques officielles seulement · tes jeux déjà possédés sont cachés')}
+          </p>
+        </div>
+        <div className="flex items-center gap-2" role="group" aria-label={t('Trier les soldes')}>
+          <button
+            type="button"
+            aria-pressed={sort === 'cut'}
+            onClick={() => setSort('cut')}
+            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+              sort === 'cut' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+            }`}
+          >
+            {t('Plus gros rabais')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={sort === 'price'}
+            onClick={() => setSort('price')}
+            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+              sort === 'price' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+            }`}
+          >
+            {t('Moins cher d’abord')}
+          </button>
+        </div>
+      </header>
+
+      {status === 'no-key' && <StoreNoKeyBanner />}
+
+      {/* En solde, et tes amis l'ont */}
+      {friendDeals.length > 0 && (
+        <section aria-label={t('En solde, et tes amis l’ont')} className="flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <h2 className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold text-text">
+                <Users size={20} className="text-accent-ink" aria-hidden />
+                {t('En solde, et tes amis l’ont')}
+              </h2>
+              <p className="m-0 text-xs text-subtle">{t('Pour jouer ensemble sans payer le gros prix')}</p>
+            </div>
+            {friendDeals.length > 6 && (
+              <button
+                type="button"
+                aria-expanded={showAllFriends}
+                onClick={() => setShowAllFriends((v) => !v)}
+                className="ghost h-9 cursor-pointer rounded-full border border-fg/12 px-3.5 text-xs font-semibold text-text"
+              >
+                {showAllFriends ? t('Voir moins') : t('Voir les {n}', { n: friendDeals.length })}
+              </button>
+            )}
+          </div>
+          <ul
+            className={
+              showAllFriends
+                ? 'm-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                : 'm-0 grid list-none auto-cols-[minmax(220px,260px)] grid-flow-col gap-4 overflow-x-auto p-0 pb-1.5 [scroll-snap-type:x_mandatory]'
+            }
+          >
+            {(showAllFriends ? friendDeals : friendDeals.slice(0, 8)).map((g) => (
+              <li key={g.id} className="snap-start">
+                <Link
+                  to={storeGamePath(g.id)}
+                  className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
+                >
+                  <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
+                  <div className="flex flex-1 flex-col gap-2 p-3.5">
+                    <span className="truncate text-sm font-bold text-text group-hover:underline">{g.title}</span>
+                    {g.best && (
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                        {g.best.cut > 0 && (
+                          <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
+                            −{g.best.cut} %
+                          </span>
+                        )}
+                        <span className="text-base font-extrabold text-text">
+                          {formatStoreCents(g.best.price, g.best.currency)}
+                        </span>
+                        {g.best.cut > 0 && (
+                          <span className="text-xs text-muted line-through">
+                            {formatStoreCents(g.best.regular, g.best.currency)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="mt-auto flex items-center gap-2 pt-1">
+                      <span className="flex -space-x-1.5">
+                        {g.friendIds.slice(0, 4).map((fid) => {
+                          const p = friendsById.get(fid);
+                          return (
+                            <span key={fid} className="rounded-full ring-2 ring-surface">
+                              <FriendAvatar name={p?.name ?? '?'} url={p?.avatarUrl} size={22} />
+                            </span>
+                          );
+                        })}
+                      </span>
+                      <span className="truncate text-xs font-medium text-subtle">
+                        {plural(g.friendIds.length, '{n} ami l’a', '{n} amis l’ont')}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Filtres */}
+      <div className="flex flex-col gap-3 rounded-[20px] border border-fg/[.06] bg-surface p-4">
+        {shops.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtrer par boutique')}>
+            <button
+              type="button"
+              aria-pressed={selectedShops.length === 0}
+              onClick={() => setSelectedShops([])}
+              className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                selectedShops.length === 0
+                  ? 'border-accent bg-accent/15 text-text'
+                  : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+              }`}
+            >
+              {t('Toutes les boutiques')}
+            </button>
+            {visibleShops.map((shop) => {
+              const on = selectedShops.includes(shop.id);
+              return (
+                <button
+                  key={shop.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleShop(shop.id)}
+                  className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                    on
+                      ? 'border-accent bg-accent/15 text-text'
+                      : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+                  }`}
+                >
+                  {shop.title}
+                </button>
+              );
+            })}
+            {shops.length > 8 && (
+              <button
+                type="button"
+                onClick={() => setShowAllShops((v) => !v)}
+                className="cursor-pointer px-2 text-xs font-semibold text-accent-ink hover:underline"
+              >
+                {showAllShops ? t('Moins de boutiques') : t('+{n} autres', { n: shops.length - 8 })}
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtres de rabais')}>
+          {MIN_CUTS.map((pct) => {
+            const on = minCut === pct;
+            return (
+              <button
+                key={pct}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setMinCut(pct)}
+                className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  on
+                    ? 'border-accent bg-accent/15 text-text'
+                    : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+                }`}
+              >
+                {pct === 0 ? t('Tous les rabais') : t('−{pct} % et plus', { pct })}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={lowOnly}
+            onClick={() => setLowOnly((v) => !v)}
+            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+              lowOnly
+                ? 'border-recent/50 bg-recent/15 text-recent'
+                : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+            }`}
+          >
+            <TrendingDown size={13} aria-hidden />
+            {t('Plus bas seulement')}
+          </button>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="ml-auto cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
+            >
+              {t('Retirer les filtres')}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Grille Vitrine des soldes */}
+      {dealsQuery.isLoading ? (
+        <StoreGridSkeleton count={8} />
+      ) : status === 'error' && allGames.length === 0 ? (
+        <StoreErrorBox
+          message={t('Prix indisponibles pour l’instant. Le service de prix ne répond pas.')}
+          onRetry={() => void dealsQuery.refetch()}
+        />
+      ) : allGames.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
+          <Tag size={28} className="text-subtle" aria-hidden />
+          <p className="m-0 text-base font-bold text-text">{t('Aucun rabais avec ces filtres')}</p>
+          <p className="m-0 text-sm text-subtle">{t('Essaie un rabais moins élevé ou ajoute d’autres boutiques.')}</p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {dealsQuery.hasNextPage && (
+              <button
+                type="button"
+                disabled={dealsQuery.isFetchingNextPage}
+                onClick={() => void dealsQuery.fetchNextPage()}
+                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 bg-surface px-4 text-sm font-semibold text-text disabled:opacity-60"
+              >
+                {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
+              </button>
+            )}
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+              >
+                {t('Retirer les filtres')}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {allGames.map((g) => {
+              const best = g.best;
+              const atLow = best ? isAtHistoryLow(best.price, g.historyLow) : false;
+              const friendCount = g.friendIds?.length ?? 0;
+              return (
+                <Link
+                  key={g.id}
+                  to={storeGamePath(g.id)}
+                  className="group flex flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
+                >
+                  <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
+                  <div className="flex flex-1 flex-col gap-2 p-3.5">
+                    <h3 className="m-0 truncate text-[15px] font-bold text-text group-hover:underline">{g.title}</h3>
+                    {best && (
+                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                        {best.cut > 0 && (
+                          <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
+                            −{best.cut} %
+                          </span>
+                        )}
+                        <span className="text-base font-extrabold text-text">
+                          {formatStoreCents(best.price, best.currency)}
+                        </span>
+                        {best.cut > 0 && (
+                          <span className="text-xs text-muted line-through">
+                            {formatStoreCents(best.regular, best.currency)}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                      {best && <ShopBadge shop={best.shop} />}
+                      {atLow && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
+                          <TrendingDown size={11} aria-hidden />
+                          {t('Plus bas')}
+                        </span>
+                      )}
+                    </div>
+                    {friendCount > 0 && (
+                      <span className="text-xs text-subtle">
+                        {plural(friendCount, '{n} ami l’a', '{n} amis l’ont')}
+                      </span>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          <div ref={loadMoreRef} className="flex justify-center pt-2">
+            {dealsQuery.hasNextPage && (
+              <button
+                type="button"
+                disabled={dealsQuery.isFetchingNextPage}
+                onClick={() => void dealsQuery.fetchNextPage()}
+                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 bg-surface px-5 text-sm font-semibold text-text disabled:opacity-60"
+              >
+                {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---- Onglet Gratuits -------------------------------------------------------------------------
+
+const LEAD_OPTIONS: { id: StoreReminderLead; label: () => string }[] = [
+  { id: 'eve-19', label: () => t('La veille, 19:00') },
+  { id: '24h', label: () => t('24 h avant') },
+  { id: '6h', label: () => t('6 h avant') },
+];
+
+function FreeGamesTab({
+  data,
+  isLoading,
+  freeState,
+  ownedTitles,
+  onRetry,
+}: {
+  data?: { status: 'ok' | 'no-key' | 'error'; games: StoreFreeGame[] };
+  isLoading: boolean;
+  freeState?: { lead: StoreReminderLead; reminders: { id: string; notifyAt: string }[]; claimed: { id: string; regular?: number | null; currency?: string }[] };
+  ownedTitles: ReadonlySet<string>;
+  onRetry: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const games = data?.games ?? [];
+  const active = useMemo(() => games.filter((g) => !g.upcoming), [games]);
+  const upcoming = useMemo(() => games.filter((g) => g.upcoming), [games]);
+
+  const reminderById = useMemo(
+    () => new Map((freeState?.reminders ?? []).map((r) => [r.id, r])),
+    [freeState?.reminders],
+  );
+  const claimedIds = useMemo(() => new Set((freeState?.claimed ?? []).map((c) => c.id)), [freeState?.claimed]);
+
+  const lead = freeState?.lead ?? 'eve-19';
+  const claimedCount = freeState?.claimed.length ?? 0;
+  const claimedValue = useMemo(
+    () => (freeState?.claimed ?? []).reduce((sum, c) => sum + (typeof c.regular === 'number' && c.regular > 0 ? c.regular : 0), 0),
+    [freeState?.claimed],
+  );
+
+  const changeLead = async (next: StoreReminderLead) => {
+    try {
+      const updated = await api.setStoreReminderLead(next);
+      queryClient.setQueryData(['store-free-state'], updated);
+      toastSaved(t('Heure des rappels mise à jour'));
+    } catch (e) {
+      emitToast(actionErrorMessage(e));
+    }
+  };
+
+  const toastSaved = (msg: string) => emitToast(msg);
+
+  const toggleReminder = async (g: StoreFreeGame) => {
+    setBusyId(g.id);
+    try {
+      const wasSet = reminderById.has(g.id);
+      const updated = await api.toggleStoreReminder({
+        id: g.id,
+        title: g.title,
+        shop: g.shop,
+        url: g.url,
+        endsAt: g.endsAt ?? null,
+        startsAt: g.startsAt ?? null,
+        upcoming: g.upcoming,
+      });
+      queryClient.setQueryData(['store-free-state'], updated);
+      const isNowSet = updated.reminders.some((r) => r.id === g.id);
+      if (wasSet && !isNowSet) toastSaved(t('Rappel retiré'));
+      else if (!wasSet && isNowSet) toastSaved(t('Rappel programmé pour {title}', { title: g.title }));
+    } catch (e) {
+      emitToast(actionErrorMessage(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const claimGame = async (g: StoreFreeGame) => {
+    try {
+      await api.openExternalUrl(g.url);
+    } catch (e) {
+      emitToast(actionErrorMessage(e));
+      return;
+    }
+    try {
+      const updated = await api.markStoreFreeClaimed({
+        id: g.id,
+        title: g.title,
+        shop: g.shop,
+        regular: g.regular ?? null,
+        currency: g.currency ?? 'CAD',
+      });
+      queryClient.setQueryData(['store-free-state'], updated);
+    } catch {
+      /* le lien externe est déjà ouvert */
+    }
+  };
+
+  const undoClaim = async (id: string) => {
+    try {
+      const updated = await api.unmarkStoreFreeClaimed(id);
+      queryClient.setQueryData(['store-free-state'], updated);
+    } catch (e) {
+      emitToast(actionErrorMessage(e));
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
+            {t('Jeux gratuits')}
+          </h1>
+          <p className="m-0 text-sm text-subtle">
+            {t('À récupérer cette semaine sur Epic, GOG et Steam · on te rappelle avant la fin')}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Moment des rappels')}>
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-subtle">
+            <Bell size={14} className="text-accent-ink" aria-hidden />
+            {t('Rappels :')}
+          </span>
+          {LEAD_OPTIONS.map((opt) => {
+            const on = lead === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => void changeLead(opt.id)}
+                className={`h-9 cursor-pointer rounded-full border px-3 text-xs font-semibold transition-colors ${
+                  on ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+                }`}
+              >
+                {opt.label()}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {data?.status === 'no-key' && (
+        <StoreNoKeyBanner
+          detail={t('Sans clé IsThereAnyDeal, seuls les jeux gratuits Epic sont affichés. Ajoute ta clé gratuite dans les Réglages pour voir aussi GOG et Steam.')}
+        />
+      )}
+
+      {isLoading ? (
+        <StoreGridSkeleton count={3} />
+      ) : data?.status === 'error' && games.length === 0 ? (
+        <StoreErrorBox
+          message={t('Impossible de charger les jeux gratuits pour l’instant.')}
+          onRetry={onRetry}
+        />
+      ) : active.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
+          <Gift size={28} className="text-subtle" aria-hidden />
+          <p className="m-0 text-base font-bold text-text">{t('Aucun jeu gratuit en ce moment')}</p>
+          <p className="m-0 text-sm text-subtle">{t('Epic annonce le prochain jeudi à 11:00.')}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {active.map((g) => {
+            const owned = Boolean(g.owned) || ownedTitles.has(normalizeStoreTitle(g.title));
+            const claimed = claimedIds.has(g.id);
+            const reminder = reminderById.get(g.id);
+            const left = formatTimeLeft(g.endsAt, nowMs);
+            const endLabel = formatShortDateTime(g.endsAt);
+            const isTry = g.kind === 'try';
+            const friendCount = g.friendIds?.length ?? 0;
+
+            return (
+              <article
+                key={g.id}
+                className="flex flex-col overflow-hidden rounded-[22px] border border-fg/[.07] bg-surface"
+              >
+                <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
+                <div className="flex flex-1 flex-col gap-3 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <ShopBadge shop={g.shop} />
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        isTry ? 'bg-fg/10 text-soft' : 'bg-recent/15 text-recent'
+                      }`}
+                    >
+                      {isTry ? t('À essayer gratuitement') : t('À garder pour toujours')}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <h2 className="m-0 font-display text-lg font-extrabold leading-snug text-text">{g.title}</h2>
+                    <div className="flex flex-wrap items-baseline gap-2 tabular-nums">
+                      <span className="font-display text-lg font-extrabold text-recent">{t('Gratuit')}</span>
+                      {typeof g.regular === 'number' && g.regular > 0 && (
+                        <span className="text-xs text-muted line-through">
+                          {formatStoreCents(g.regular, g.currency ?? 'CAD')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-subtle">
+                    {left && (
+                      <span className="inline-flex items-center gap-1 font-medium text-soft">
+                        <Clock size={12} aria-hidden />
+                        {isTry ? t('Finit dans {left}', { left }) : t('Se termine dans {left}', { left })}
+                      </span>
+                    )}
+                    {endLabel && <span>· {endLabel}</span>}
+                    {friendCount > 0 && <span>· {plural(friendCount, '{n} ami l’a', '{n} amis l’ont')}</span>}
+                  </div>
+
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+                    {owned ? (
+                      <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-recent/15 px-3.5 text-xs font-bold text-recent">
+                        <Check size={14} aria-hidden />
+                        {t('Déjà dans ta bibliothèque')}
+                      </span>
+                    ) : claimed ? (
+                      <>
+                        <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-recent/15 px-3.5 text-xs font-bold text-recent">
+                          <Check size={14} aria-hidden />
+                          {t('Récupéré')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void undoClaim(g.id)}
+                          className="ghost inline-flex h-9 cursor-pointer items-center gap-1 rounded-full border border-fg/12 px-3 text-xs font-semibold text-subtle hover:text-text"
+                        >
+                          <Undo2 size={12} aria-hidden />
+                          {t('Annuler')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void claimGame(g)}
+                          className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-on-accent"
+                        >
+                          <span>{t('Récupérer sur {shop}', { shop: g.shop })}</span>
+                          <ExternalLink size={12} aria-hidden />
+                        </button>
+                        {g.endsAt && (
+                          <button
+                            type="button"
+                            disabled={busyId === g.id}
+                            aria-pressed={Boolean(reminder)}
+                            onClick={() => void toggleReminder(g)}
+                            className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                              reminder
+                                ? 'border-accent bg-accent/15 text-text'
+                                : 'border-fg/15 bg-bg text-soft hover:border-fg/30 hover:text-text'
+                            }`}
+                          >
+                            {reminder ? <BellRing size={13} aria-hidden /> : <Bell size={13} aria-hidden />}
+                            {reminder ? t('Rappel activé') : t('Me le rappeler')}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {reminder && !owned && !claimed && (
+                    <span className="text-[11px] text-subtle">
+                      {t('Rappel prévu : {date}', { date: formatShortDateTime(reminder.notifyAt) ?? '—' })}
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Bientôt gratuit sur Epic (jeu mystère / prochaine semaine) */}
+      {upcoming.length > 0 && (
+        <section aria-label={t('Bientôt gratuit')} className="flex flex-col gap-3">
+          <h2 className="m-0 font-display text-xl font-extrabold text-text">{t('Bientôt gratuit')}</h2>
+          <div className="flex flex-col gap-3">
+            {upcoming.map((g) => {
+              const reminder = reminderById.get(g.id);
+              const startLabel = formatShortDateTime(g.startsAt);
+              return (
+                <div
+                  key={g.id}
+                  className="flex flex-wrap items-center gap-4 rounded-[20px] border border-fg/[.07] bg-surface p-4"
+                >
+                  {g.image ? (
+                    <StoreArt src={g.image} title={g.title} className="h-[58px] w-[124px] shrink-0 rounded-xl" />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="flex h-[58px] w-[124px] shrink-0 items-center justify-center rounded-xl bg-surface-2 font-display text-2xl font-extrabold text-subtle"
+                    >
+                      ?
+                    </div>
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-sm font-bold text-text">{g.title}</span>
+                    <span className="text-xs text-subtle">
+                      {startLabel ? t('Disponible le {date} · {shop}', { date: startLabel, shop: g.shop }) : g.shop}
+                    </span>
+                  </div>
+                  {g.startsAt && (
+                    <button
+                      type="button"
+                      disabled={busyId === g.id}
+                      aria-pressed={Boolean(reminder)}
+                      onClick={() => void toggleReminder(g)}
+                      className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                        reminder
+                          ? 'border-accent bg-accent/15 text-text'
+                          : 'border-fg/15 bg-bg text-soft hover:border-fg/30 hover:text-text'
+                      }`}
+                    >
+                      {reminder ? <BellRing size={13} aria-hidden /> : <Bell size={13} aria-hidden />}
+                      {reminder ? t('Alerte activée') : t('M’avertir')}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Petit bilan des jeux gratuits récupérés */}
+      {claimedCount > 0 && (
+        <p className="m-0 flex items-center gap-2 text-sm text-subtle">
+          <Sparkles size={15} className="shrink-0 text-accent-ink" aria-hidden />
+          <span>
+            {claimedValue > 0
+              ? t('Tu as récupéré {count}, pour une valeur estimée de {value}.', {
+                  count: plural(claimedCount, '{n} jeu gratuit', '{n} jeux gratuits'),
+                  value: formatStoreCents(claimedValue, 'CAD'),
+                })
+              : t('Tu as récupéré {count}.', {
+                  count: plural(claimedCount, '{n} jeu gratuit', '{n} jeux gratuits'),
+                })}
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---- Onglet Bundles --------------------------------------------------------------------------
+
+function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
+  const { data, isLoading, refetch } = useStoreBundles(true);
+  const { data: wishlistSnap } = useWishlist();
+  const [shopFilter, setShopFilter] = useState<string>('all');
+  const [nowMs] = useState(() => Date.now());
+
+  const wishlistItems = wishlistSnap?.items ?? [];
+  const bundles = data?.bundles ?? [];
+  const shops = useMemo(() => [...new Set(bundles.map((b) => b.shop))].sort(), [bundles]);
+
+  const visible = useMemo(() => {
+    const filtered = shopFilter === 'all' ? bundles : bundles.filter((b) => b.shop === shopFilter);
+    // Met en premier les bundles qui contiennent un jeu de ta liste de souhaits.
+    return [...filtered].sort((a, b) => {
+      const aw = bundleWishlistMatches(a, wishlistItems).length;
+      const bw = bundleWishlistMatches(b, wishlistItems).length;
+      return bw - aw;
+    });
+  }, [bundles, shopFilter, wishlistItems]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
+            {t('Bundles')}
+          </h1>
+          <p className="m-0 text-sm text-subtle">
+            {t('Plusieurs jeux pour un petit prix (Humble, Fanatical…) · on te signale ceux qui contiennent un jeu de ta liste')}
+          </p>
+        </div>
+
+        {shops.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtrer les bundles par boutique')}>
+            <button
+              type="button"
+              aria-pressed={shopFilter === 'all'}
+              onClick={() => setShopFilter('all')}
+              className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                shopFilter === 'all' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+              }`}
+            >
+              {t('Tous')}
+            </button>
+            {shops.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={shopFilter === s}
+                onClick={() => setShopFilter(s)}
+                className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  shopFilter === s ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {data?.status === 'no-key' ? (
+        <StoreNoKeyBanner
+          detail={t('Les bundles Humble et Fanatical demandent ta clé gratuite IsThereAnyDeal dans les Réglages.')}
+        />
+      ) : isLoading ? (
+        <StoreGridSkeleton count={4} />
+      ) : data?.status === 'error' ? (
+        <StoreErrorBox
+          message={t('Impossible de charger les bundles pour l’instant.')}
+          onRetry={() => void refetch()}
+        />
+      ) : visible.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
+          <Package size={28} className="text-subtle" aria-hidden />
+          <p className="m-0 text-base font-bold text-text">{t('Aucun bundle en cours')}</p>
+          <p className="m-0 text-sm text-subtle">{t('Les nouveaux bundles arrivent souvent le mardi.')}</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          {visible.map((b) => {
+            const games = bundleGames(b);
+            const wishHits = bundleWishlistMatches(b, wishlistItems);
+            const wishNorms = new Set(wishHits.map((w) => normalizeStoreTitle(w.title)));
+            const ownedCount = games.filter((g) => ownedTitles.has(normalizeStoreTitle(g.title))).length;
+            const left = formatTimeLeft(b.expiry, nowMs);
+            const firstTier = b.tiers[0];
+            const lastTier = b.tiers[b.tiers.length - 1];
+            const multiTier = b.tiers.length > 1 && lastTier && firstTier && lastTier.price > firstTier.price;
+
+            return (
+              <article
+                key={b.id}
+                className={`flex flex-col gap-4 rounded-[22px] border bg-surface p-5 ${
+                  wishHits.length > 0 ? 'border-accent/60' : 'border-fg/[.07]'
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
+                      <ShopBadge shop={b.shop} />
+                      {left && <span>· {t('Finit dans {left}', { left })}</span>}
+                    </div>
+                    <h2 className="m-0 font-display text-xl font-extrabold leading-snug text-text">{b.title}</h2>
+                  </div>
+                  {firstTier && (
+                    <div className="text-right tabular-nums">
+                      <div className="font-display text-xl font-extrabold text-text">
+                        {multiTier
+                          ? t('dès {price}', { price: formatStoreCents(firstTier.price, firstTier.currency) })
+                          : formatStoreCents(firstTier.price, firstTier.currency)}
+                      </div>
+                      {multiTier && lastTier && (
+                        <div className="text-xs text-subtle">
+                          {t('jusqu’à {price}', { price: formatStoreCents(lastTier.price, lastTier.currency) })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {wishHits.length > 0 && (
+                  <div className="flex items-start gap-2.5 rounded-[14px] bg-accent/12 px-3.5 py-2.5 text-sm text-text">
+                    <Heart size={15} className="mt-0.5 shrink-0 text-accent-ink" aria-hidden />
+                    <span>
+                      {wishHits.length === 1 ? (
+                        <>
+                          <strong>{wishHits[0].title}</strong> {t('est dans ta liste de souhaits.')}
+                          {(() => {
+                            const solo = bestWishlistStorePrice(wishHits[0]);
+                            return solo
+                              ? ` ${t('Seul, il coûte {price} au mieux.', { price: formatStoreCents(solo.price.final, solo.price.currency) })}`
+                              : '';
+                          })()}
+                        </>
+                      ) : (
+                        t('{n} jeux de ta liste de souhaits sont dans ce bundle : {titles}.', {
+                          n: wishHits.length,
+                          titles: wishHits.map((w) => w.title).join(', '),
+                        })
+                      )}
+                    </span>
+                  </div>
+                )}
+
+                <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3">
+                  {games.slice(0, 9).map((g) => {
+                    const norm = normalizeStoreTitle(g.title);
+                    const owned = ownedTitles.has(norm);
+                    const wished = wishNorms.has(norm);
+                    return (
+                      <li
+                        key={g.id}
+                        className={`flex items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                          wished
+                            ? 'border-accent/45 bg-accent/10 text-text'
+                            : owned
+                              ? 'border-fg/[.06] bg-surface-2/60 text-subtle'
+                              : 'border-fg/[.07] bg-surface-2 text-text'
+                        }`}
+                      >
+                        <span className="truncate" title={g.title}>
+                          {g.title}
+                        </span>
+                        {owned && (
+                          <span className="shrink-0 rounded-full bg-recent/15 px-1.5 py-0.5 text-[10px] font-bold text-recent">
+                            {t('À toi')}
+                          </span>
+                        )}
+                        {!owned && wished && (
+                          <Heart size={12} className="shrink-0 text-accent-ink" aria-label={t('Dans ta liste de souhaits')} />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {games.length > 9 && (
+                  <span className="text-xs text-subtle">
+                    {t('+{n} autres jeux dans ce bundle', { n: games.length - 9 })}
+                  </span>
+                )}
+
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <span className="text-xs text-subtle">
+                    {plural(b.gameCount, '{n} jeu', '{n} jeux')}
+                    {ownedCount > 0 ? ` · ${t('tu en as déjà {n}', { n: ownedCount })}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openShopLink(b.url)}
+                    className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-on-accent"
+                  >
+                    <span>{t('Voir sur {shop}', { shop: b.shop })}</span>
+                    <ExternalLink size={12} aria-hidden />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

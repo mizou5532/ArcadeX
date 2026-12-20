@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { SyncCard } from '../components/SyncCard';
 import { StoresCard } from '../components/StoresCard';
 import { PlatformAccountsCard } from '../components/PlatformAccountsCard';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { AppUpdateState, DiagnosticRecordingState, GameBarGuideStatus, SettingsView, SystemPrefs } from '@shared/types';
@@ -72,6 +72,7 @@ const INPUT_CLS =
 
 export default function Settings() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const isWelcome = params.get('welcome') === '1';
   const queryClient = useQueryClient();
@@ -133,12 +134,31 @@ export default function Settings() {
   const changeSystem = (patch: Partial<Omit<SystemPrefs, 'supported'>>) => {
     void api
       .setSystemPrefs(patch)
-      .then(setSystemPrefs)
+      .then((next) => {
+        setSystemPrefs(next);
+        queryClient.setQueryData(['system-prefs'], next);
+      })
       .catch(() => toast(t("L'action a échoué. Réessaie.")));
   };
   // N° 35 : SteamGridDB
   const [sgdbKey, setSgdbKey] = useState('');
   const [sgdbBusy, setSgdbBusy] = useState(false);
+  // Boutique / IsThereAnyDeal
+  const [itadKey, setItadKey] = useState('');
+  const [itadBusy, setItadBusy] = useState(false);
+
+  // Défilement automatique vers la carte demandée (ex. /settings#itad depuis la Boutique).
+  useEffect(() => {
+    const hash = location.hash.replace(/^#/, '');
+    if (!hash) return;
+    const id = window.requestAnimationFrame(() => {
+      const el = document.getElementById(hash);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [location.hash]);
 
   // Apparence (n° 30) : appliquée et retenue immédiatement
   const appearance = useAppearance();
@@ -281,6 +301,36 @@ export default function Settings() {
       toast(errMsg(err));
     } finally {
       setSgdbBusy(false);
+    }
+  };
+
+  const handleSaveItad = async (key: string) => {
+    setItadBusy(true);
+    try {
+      applySettings(await api.saveItadKey(key));
+      setItadKey('');
+      for (const queryKey of [
+        ['store-shops'],
+        ['store-deals'],
+        ['store-friend-deals'],
+        ['store-free-games'],
+        ['store-bundles'],
+        ['store-game'],
+        ['historical-lows'],
+        ['wishlist'],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+      toast(key ? t('Clé IsThereAnyDeal enregistrée') : t('Clé IsThereAnyDeal retirée'));
+    } catch (err) {
+      const m = errMsg(err);
+      toast(
+        m.includes('invalid-itad-key')
+          ? t('Clé IsThereAnyDeal invalide : copie uniquement la clé sans espace ni retour à la ligne.')
+          : m,
+      );
+    } finally {
+      setItadBusy(false);
     }
   };
 
@@ -1020,6 +1070,108 @@ export default function Settings() {
             </div>
           </div>
         </form>
+      </section>
+
+      {/* Boutique et comparateur de prix (IsThereAnyDeal) */}
+      <section id="itad" aria-labelledby="itad-title" className="flex flex-col gap-5 rounded-[22px] border border-fg/[.08] bg-surface p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="itad-title" className="m-0 font-display text-xl font-extrabold">
+              {t('Boutique et comparateur de prix')}{' '}
+              <span className="text-sm font-medium text-subtle">{t('(facultatif)')}</span>
+            </h2>
+            <p className="m-0 text-xs text-subtle">
+              {t('Une clé gratuite IsThereAnyDeal active la comparaison de prix sur toutes les boutiques officielles (GOG, Humble, Fanatical…), les bundles et le plus bas prix historique. Sans clé, Steam et les jeux gratuits Epic fonctionnent déjà.')}
+            </p>
+          </div>
+          {settings?.itad?.configured && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-recent/15 px-3 py-1 text-xs font-semibold text-recent">
+              <CheckCircle2 size={14} aria-hidden />
+              {t('Configuré')}
+            </span>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (itadKey.trim()) void handleSaveItad(itadKey.trim());
+          }}
+          className="flex flex-col gap-4"
+        >
+          {!settings?.itad?.configured && (
+            <ol
+              aria-label={t('Obtenir une clé IsThereAnyDeal, pas à pas')}
+              className="m-0 flex list-none flex-col gap-2.5 rounded-[14px] border border-fg/[.06] bg-fg/[.03] p-4 text-sm text-soft"
+            >
+              {[
+                <>{t('Clique sur')}{' '} <strong className="text-text">{t('« Obtenir une clé gratuite sur IsThereAnyDeal »')}</strong>{' '}{t('(en bas) : le site s’ouvre dans ton navigateur. C’est gratuit.')}</>,
+                <>{t('Connecte-toi (tu peux utiliser ton compte Steam ou un compte IsThereAnyDeal gratuit).')}</>,
+                <>{t('Clique sur')}{' '} <strong className="text-text">{t('« Create app »')}</strong>{t(', donne le nom « ArcadeX », puis enregistre : ta clé s’affiche aussitôt.')}</>,
+                <>{t('Copie la clé, colle-la dans le champ ci-dessous, puis clique sur')}{' '} <strong className="text-text">{t('« Enregistrer la clé »')}</strong>.</>,
+              ].map((step, i) => (
+                <li key={i} className="flex gap-3">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent/15 text-xs font-bold text-accent-ink">
+                    {i + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="itad-key" className="text-sm font-semibold text-text">
+              {t('Clé IsThereAnyDeal')}
+            </label>
+            <input
+              id="itad-key"
+              type="password"
+              value={itadKey}
+              onChange={(e) => setItadKey(e.target.value)}
+              placeholder={settings?.itad?.configured ? t('•••••••• (enregistrée)') : t('Ta clé IsThereAnyDeal')}
+              className={INPUT_CLS}
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <a
+              href="https://isthereanydeal.com/apps/my/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-steam hover:underline"
+            >
+              {t('Obtenir une clé gratuite sur IsThereAnyDeal')}
+              <ExternalLink size={12} aria-hidden />
+            </a>
+            <div className="flex items-center gap-2">
+              {settings?.itad?.configured && (
+                <button
+                  type="button"
+                  disabled={itadBusy}
+                  onClick={() => void handleSaveItad('')}
+                  className="ghost h-11 cursor-pointer rounded-full px-4 text-sm font-semibold text-subtle disabled:opacity-60"
+                >
+                  {t('Retirer la clé')}
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={itadBusy || !itadKey.trim()}
+                className="ghost h-11 cursor-pointer rounded-full border border-fg/15 px-5 text-sm font-semibold text-text disabled:opacity-60"
+              >
+                {itadBusy ? t('Enregistrement…') : t('Enregistrer la clé')}
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {!isWelcome && systemPrefs && (
+          <AppearanceSwitch
+            label={t('Afficher la Boutique')}
+            hint={t('Affiche l’onglet Boutique (soldes, jeux gratuits, bundles) et les prix en boutique dans la recherche rapide.')}
+            on={systemPrefs.showStore !== false}
+            onChange={(on) => changeSystem({ showStore: on })}
+          />
+        )}
       </section>
 
       {/* N° 38 : Windows */}

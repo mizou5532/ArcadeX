@@ -168,6 +168,7 @@ export async function getSteamReviews(appId: string): Promise<GameMeta['steamRev
 export async function getAppDetails(appId: string, limiter: RateLimiter = storeLimiter): Promise<GameMeta | null> {
   type Movie = { mp4?: { '480'?: string; max?: string }; webm?: { '480'?: string; max?: string } };
   type Entry = { success: boolean; data?: {
+    name?: string;
     short_description?: string; genres?: { description: string }[]; categories?: { description: string }[];
     metacritic?: { score: number }; developers?: string[]; publishers?: string[];
     screenshots?: { path_full: string }[]; release_date?: { date?: string };
@@ -190,6 +191,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     screenshots: (d.screenshots ?? []).map((s) => s.path_full),
     fetchedAt: new Date().toISOString(),
   };
+  if (d.name) meta.name = d.name;
   if (d.short_description) meta.description = cleanText(d.short_description);
   if (d.developers?.[0]) meta.developer = d.developers[0];
   if (d.publishers?.[0]) meta.publisher = d.publishers[0];

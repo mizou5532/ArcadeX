@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // chargent maintenant à la demande (React.lazy), et la construction de l'appli compresse le code.
 const app = readFileSync(join(__dirname, '../../src/renderer/App.tsx'), 'utf8');
 
-const LAZY_PAGES = ['GameDetail', 'Stats', 'Salon', 'Settings', 'Wishlist', 'FriendProfile', 'FriendsHub', 'PersonProfile'];
+const LAZY_PAGES = ['GameDetail', 'Stats', 'Salon', 'Settings', 'Wishlist', 'Store', 'StoreGame', 'FriendProfile', 'FriendsHub', 'PersonProfile'];
 const EAGER_PAGES = ['Home', 'Library'];
 
 describe('chargement des pages à la demande (n° 19)', () => {

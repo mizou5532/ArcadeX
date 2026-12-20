@@ -17,6 +17,8 @@ export interface SettingsDeps {
   exchangeAuthCode?: typeof exchangeAuthCode;
   /** #6 : ferme aussi la session de Legendary (outil des mises à jour Epic) à la déconnexion. */
   legendaryLogout?: () => Promise<void>;
+  /** Boutique : vide les caches IsThereAnyDeal quand la clé est ajoutée ou retirée. */
+  onItadKeyChange?: () => void | Promise<void>;
 }
 
 /**
@@ -94,7 +96,7 @@ export class SettingsService {
     }
     const epic: SettingsView['epic'] = { loggedIn: !!s.epic };
     if (s.epic?.displayName) epic.displayName = s.epic.displayName;
-    return { steam, epic, igdb: { configured: !!s.igdb }, steamgriddb: { configured: !!s.steamgriddb?.apiKey }, demo };
+    return { steam, epic, igdb: { configured: !!s.igdb }, steamgriddb: { configured: !!s.steamgriddb?.apiKey }, itad: { configured: !!s.itad?.apiKey }, demo };
   }
 
   /** Rejects with Error('bad-key' | 'profile-not-found' | 'network'). */
@@ -148,6 +150,17 @@ export class SettingsService {
   async saveSteamGridDb(apiKey: string): Promise<SettingsView> {
     const key = apiKey.trim();
     await this.deps.library.updateSecrets(({ steamgriddb: _old, ...s }) => (key ? { ...s, steamgriddb: { apiKey: key } } : s));
+    return this.getSettings();
+  }
+
+  /** Boutique : clé IsThereAnyDeal (prix multi-boutiques, plus bas historique) ; vide = supprimer. */
+  async saveItadKey(apiKey: string): Promise<SettingsView> {
+    const key = apiKey.trim();
+    if (key && !/^[\x21-\x7E]{1,256}$/.test(key)) {
+      throw new Error('invalid-itad-key');
+    }
+    await this.deps.library.updateSecrets(({ itad: _old, ...s }) => (key ? { ...s, itad: { apiKey: key } } : s));
+    await this.deps.onItadKeyChange?.();
     return this.getSettings();
   }
 

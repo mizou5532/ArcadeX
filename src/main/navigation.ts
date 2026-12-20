@@ -67,10 +67,46 @@ const EXTERNAL_HOSTS = new Set([
   'store.epicgames.com',
   'store.steampowered.com',
   'isthereanydeal.com',
+  'itad.link',
   'steamcommunity.com',
   'www.pcgamingwiki.com',
   'moonlight-stream.org',
 ]);
+
+/** Boutiques PC officielles permises (aucun revendeur de clés gris) : hôte exact ou sous-domaine direct. */
+const OFFICIAL_STORE_DOMAINS = [
+  'gog.com',
+  'humblebundle.com',
+  'fanatical.com',
+  'greenmangaming.com',
+  'ubisoft.com',
+  'xbox.com',
+  'microsoft.com',
+  'ea.com',
+  'battle.net',
+  'gamesplanet.com',
+  'gamersgate.com',
+  'wingamestore.com',
+  'macgamestore.com',
+  'indiegala.com',
+  'gamebillet.com',
+  'dlgamer.com',
+  'dreamgame.com',
+  'voidu.com',
+  '2game.com',
+  'joybuggy.com',
+  'nuuvem.com',
+  'itch.io',
+  'planetplay.com',
+  'allyouplay.com',
+  'newegg.com',
+  'newegg.ca',
+  'directg.net',
+  'noctre.com',
+  'etail.market',
+  'firesquid.games',
+  'playsum.live',
+];
 
 /**
  * Lien que `openExternalUrl` peut ouvrir. L'adresse est décortiquée (protocole https exact, aucun
@@ -82,6 +118,7 @@ export function isAllowedExternalLink(url: string): boolean {
   if (!u) return false;
   const host = u.hostname.toLowerCase();
   if (EXTERNAL_HOSTS.has(host)) return u.port === '';
+  if (u.port === '' && OFFICIAL_STORE_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`))) return true;
   // Sunshine (diffusion vers la télé) : sa page GitHub et son interface locale.
   if (host === 'github.com') return u.port === '' && (u.pathname === '/LizardByte/Sunshine' || u.pathname.startsWith('/LizardByte/Sunshine/'));
   if (host === 'localhost') return u.port === '47990';

@@ -371,6 +371,50 @@ export class FriendsService extends EventEmitter {
     return { status: 'ok', friends, events: (this.history?.events ?? []).filter((ev) => this.ids.includes(ev.friendId)) };
   }
 
+  /** Index AppID → amis et AppID → titre (cache local, aucun appel Steam) pour la Boutique. */
+  async ownedGamesIndex(): Promise<{ byApp: Map<string, string[]>; names: Map<string, string> } | null> {
+    if (!this.deps.enabled()) return null;
+    if (await this.deps.isDemo()) {
+      const ov = demoFriendsOverview(new Date(this.now()));
+      const byApp = new Map<string, string[]>();
+      const names = new Map<string, string>();
+      for (const f of ov.friends) {
+        if (f.presence.gameAppId && f.presence.gameName) names.set(f.presence.gameAppId, f.presence.gameName);
+        if (Array.isArray(f.recent)) for (const r of f.recent) if (r.name) names.set(r.appId, r.name);
+        if (Array.isArray(f.games)) {
+          for (const [appId] of f.games) {
+            const list = byApp.get(appId);
+            if (list) list.push(f.presence.steamId);
+            else byApp.set(appId, [f.presence.steamId]);
+          }
+        }
+      }
+      for (const ev of ov.events) if (ev.appId && ev.name && !names.has(ev.appId)) names.set(ev.appId, ev.name);
+      return { byApp, names };
+    }
+    const steam = await this.deps.getSteam().catch(() => null);
+    if (!steam || this.state.state === 'private-list' || this.state.state === 'error') return null;
+    if (!this.cacheLoaded && steam.steamId === this.account) await this.loadCache();
+    const byApp = new Map<string, string[]>();
+    const names = new Map<string, string>();
+    const known = this.ids.length ? this.ids : Object.keys(this.owned);
+    for (const f of this.state.friends) {
+      if (f.gameAppId && f.gameName) names.set(f.gameAppId, f.gameName);
+    }
+    for (const id of known) {
+      const e = this.owned[id];
+      if (!e || e.games === 'private') continue;
+      if (Array.isArray(e.recent)) for (const r of e.recent) if (r.name && !names.has(r.appId)) names.set(r.appId, r.name);
+      for (const g of e.games) {
+        if (g.name && !names.has(g.appId)) names.set(g.appId, g.name);
+        const list = byApp.get(g.appId);
+        if (list) list.push(id);
+        else byApp.set(g.appId, [id]);
+      }
+    }
+    return { byApp, names };
+  }
+
   private startOwnedLoop(steam: { apiKey: string; steamId: string }): void {
     if (this.ownedRun) return;
     const gen = this.generation;

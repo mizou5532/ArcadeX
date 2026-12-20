@@ -97,4 +97,70 @@ describe('ItadLowService (n° 86)', () => {
     const svc = new ItadLowService({ cacheFile, post });
     await expect(svc.getLows(['1174180'])).resolves.toEqual({});
   });
+
+  it('lit la clé IsThereAnyDeal depuis les secrets (asynchrone) et la transmet aux requêtes', async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), 'arcadex-itad-'));
+    const cacheFile = path.join(tmpDir, 'itad-lows.json');
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce({ 'app/1174180': 'uuid-rdr2' })
+      .mockResolvedValueOnce({
+        prices: [
+          {
+            id: 'uuid-rdr2',
+            current: { price: { amountInt: 2639, currency: 'CAD' }, cut: 67 },
+            lowest: { price: { amountInt: 2639, currency: 'CAD' }, cut: 67 },
+          },
+        ],
+      });
+
+    const svc = new ItadLowService({
+      cacheFile,
+      apiKey: async () => '  secret-itad-key  ',
+      post,
+      now: () => new Date('2026-06-01T12:00:00Z'),
+    });
+    const res = await svc.getLows(['1174180']);
+    expect(res['1174180']?.isCurrentLow).toBe(true);
+    expect(post).toHaveBeenNthCalledWith(
+      1,
+      'https://api.isthereanydeal.com/lookup/id/shop/61/v1',
+      ['app/1174180'],
+      { 'ITAD-API-Key': 'secret-itad-key' },
+    );
+    expect(post).toHaveBeenNthCalledWith(
+      2,
+      'https://api.isthereanydeal.com/games/overview/v2?country=CA',
+      ['uuid-rdr2'],
+      { 'ITAD-API-Key': 'secret-itad-key' },
+    );
+  });
+
+  it('clearCache efface les entrées nulles mémorisées avant l’ajout de la clé', async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), 'arcadex-itad-'));
+    const cacheFile = path.join(tmpDir, 'itad-lows.json');
+    let key: string | undefined;
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce({ 'app/1174180': 'uuid-rdr2' })
+      .mockResolvedValueOnce({ prices: [] })
+      .mockResolvedValueOnce({ 'app/1174180': 'uuid-rdr2' })
+      .mockResolvedValueOnce({
+        prices: [
+          {
+            id: 'uuid-rdr2',
+            current: { price: { amountInt: 1999, currency: 'CAD' }, cut: 75 },
+            lowest: { price: { amountInt: 1999, currency: 'CAD' }, cut: 75 },
+          },
+        ],
+      });
+
+    const svc = new ItadLowService({ cacheFile, apiKey: async () => key, post });
+    expect(await svc.getLows(['1174180'])).toEqual({});
+    key = 'added-later';
+    await svc.clearCache();
+    const after = await svc.getLows(['1174180']);
+    expect(after['1174180']?.isCurrentLow).toBe(true);
+    expect(post).toHaveBeenCalledTimes(4);
+  });
 });

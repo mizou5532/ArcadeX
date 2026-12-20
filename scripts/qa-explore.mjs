@@ -32,7 +32,9 @@ async function waitForServer(url, timeoutMs = 15_000) {
 }
 
 async function loadPlaywright() {
-  for (const load of [() => import('playwright'), () => import('playwright-core'), () => createRequire(import.meta.url)('playwright')]) {
+  const req = createRequire(import.meta.url);
+  const extra = process.env.PLAYWRIGHT_PATH ? [() => req(process.env.PLAYWRIGHT_PATH)] : [];
+  for (const load of [...extra, () => import('playwright'), () => import('playwright-core'), () => req('playwright'), () => req('playwright-core')]) {
     try {
       const mod = await load();
       return mod.chromium ? mod : mod.default;
@@ -63,15 +65,15 @@ try {
   const log = [];
   const ok = (m) => log.push('OK   ' + m);
   const ko = (m) => { log.push('FAIL ' + m); exitCode = 1; };
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.QA_CHROME_PATH ? { executablePath: process.env.QA_CHROME_PATH } : undefined);
   try {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   // Ce parcours vérifie les textes français : l'interface démarre en anglais par défaut.
   await ctx.addInitScript(() => { try { localStorage.setItem('steammm.language', 'fr'); } catch {} });
   const p = await ctx.newPage();
   const errs = [];
-  // External artwork (Steam/Epic CDN) is unreachable offline; the fallbacks are what we test.
-  const external = (t) => /steamstatic\.com|epicgames\.com|akamaihd\.net|igdb\.com/.test(t);
+  // External artwork (Steam/Epic/ITAD CDN) is unreachable offline; the fallbacks are what we test.
+  const external = (t) => /steamstatic\.com|epicgames\.com|akamaihd\.net|igdb\.com|isthereanydeal\.com/.test(t);
   p.on('console', (m) => { if (m.type() === 'error' && !external(m.text()) && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
   p.on('pageerror', (e) => errs.push('PAGEERROR ' + e));
   p.on('requestfailed', (r) => { if (!external(r.url())) errs.push('REQFAIL ' + r.url().slice(0, 120) + ' ' + (r.failure() || {}).errorText); });
@@ -399,13 +401,114 @@ try {
     if (await p.getByRole('complementary', { name: /^Tes amis sur/ }).count()) throw new Error('card shown without friends on Rockstar');
   });
 
+  // BOUTIQUE COMPARATEUR DE PRIX (Vitrine)
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await step('boutique: soldes, bande amis et filtres', async () => {
+    await go('#/library'); await p.waitForTimeout(600);
+    await p.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Boutique' }).click();
+    await p.waitForTimeout(1000);
+    if (!(await p.getByRole('heading', { level: 1, name: 'Soldes' }).count())) throw new Error('Soldes heading missing');
+    if (!(await p.getByText('En solde, et tes amis l’ont').count())) throw new Error('friend deals strip missing');
+    if (await p.getByText('Red Dead Redemption 2').count()) throw new Error('owned game leaked into Soldes');
+    await shot('38-store-deals'); await audit('store-deals');
+    await p.getByRole('button', { name: 'GOG' }).click(); await p.waitForTimeout(400);
+    if (!(await p.getByText('Cyberpunk 2077').count())) throw new Error('Cyberpunk 2077 missing under GOG');
+    await p.getByRole('button', { name: 'Retirer les filtres' }).click(); await p.waitForTimeout(300);
+  });
+  await step('boutique: fiche jeu, tableau boutiques et suivi prix', async () => {
+    await p.getByText('Cyberpunk 2077').first().click(); await p.waitForTimeout(1000);
+    if (!p.url().includes('#/store/game/')) throw new Error('url=' + p.url());
+    if (!(await p.getByRole('heading', { level: 1, name: 'Cyberpunk 2077' }).count())) throw new Error('title missing');
+    if (!(await p.getByText('Prix dans 4 boutiques').count())) throw new Error('offers table missing');
+    await shot('39-store-game'); await audit('store-game');
+    await p.getByRole('button', { name: /Ajouter à ma liste de souhaits/ }).click(); await p.waitForTimeout(400);
+    if (!(await p.getByRole('button', { name: /Ne plus suivre/ }).count())) throw new Error('wishlist toggle did not update');
+    await p.getByRole('button', { name: /Ne plus suivre/ }).click(); await p.waitForTimeout(300);
+  });
+  await step('boutique: gratuits, rappel et déjà possédé', async () => {
+    await go('#/store?tab=free'); await p.waitForTimeout(900);
+    if (!(await p.getByText('Jeux gratuits').count())) throw new Error('Jeux gratuits missing');
+    if (!(await p.getByText('Déjà dans ta bibliothèque').count())) throw new Error('owned freebie badge missing');
+    const remind = p.getByRole('button', { name: /Me le rappeler/ }).first();
+    await remind.click(); await p.waitForTimeout(400);
+    if (!(await p.getByRole('button', { name: /Rappel activé/ }).count())) throw new Error('reminder did not activate');
+    await shot('40-store-free'); await audit('store-free');
+  });
+  await step('boutique: bundles et alerte liste de souhaits', async () => {
+    await go('#/store?tab=bundles'); await p.waitForTimeout(900);
+    if (!(await p.getByText('Humble Choice du mois').count())) throw new Error('Humble bundle missing');
+    if (!(await p.getByText(/est dans ta liste de souhaits/).count())) throw new Error('wishlist match alert missing');
+    await shot('41-store-bundles'); await audit('store-bundles');
+  });
+  await step('boutique: liste de souhaits multi-boutiques', async () => {
+    await go('#/store?tab=wishlist'); await p.waitForTimeout(900);
+    if (!(await p.getByText('Dans un bundle').count())) throw new Error('bundle badge missing in wishlist');
+    await shot('42-store-wishlist'); await audit('store-wishlist');
+  });
+  await step('boutique: prix dans la recherche rapide (Ctrl+K)', async () => {
+    await go('#/library'); await p.waitForTimeout(500);
+    await p.keyboard.press('Control+k');
+    await p.keyboard.type('cyberpunk');
+    await p.waitForTimeout(700);
+    if (!(await p.getByRole('option', { name: /Cyberpunk 2077 — En boutique/ }).count())) throw new Error('store price missing in palette');
+    await shot('43-search-store');
+    await p.keyboard.press('Escape');
+  });
+  await step('boutique: carte IsThereAnyDeal dans les Réglages', async () => {
+    await go('#/settings#itad'); await p.waitForTimeout(800);
+    const itad = p.locator('#itad');
+    await itad.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+    if (!(await itad.getByText('Boutique et comparateur de prix').count())) throw new Error('ITAD card missing');
+    await shot('44-settings-itad');
+  });
+  await step('boutique: thème clair (Clair)', async () => {
+    await p.keyboard.press('Control+k');
+    await p.keyboard.type('clair');
+    await p.waitForTimeout(250);
+    await p.getByRole('option', { name: 'Thème : Clair' }).click();
+    await p.waitForTimeout(400);
+    await go('#/store'); await p.evaluate(() => document.querySelector('main')?.scrollTo(0, 0)); await p.waitForTimeout(900); await shot('45-store-deals-light'); await audit('store-deals-light');
+    await go('#/store?tab=free'); await p.evaluate(() => document.querySelector('main')?.scrollTo(0, 0)); await p.waitForTimeout(800); await shot('46-store-free-light'); await audit('store-free-light');
+    await go('#/store/game/demo-itad-cp2077'); await p.evaluate(() => document.querySelector('main')?.scrollTo(0, 0)); await p.waitForTimeout(800); await shot('47-store-game-light'); await audit('store-game-light');
+    // Retour au thème Nuit
+    await p.keyboard.press('Control+k');
+    await p.keyboard.type('nuit');
+    await p.waitForTimeout(250);
+    await p.getByRole('option', { name: 'Thème : Nuit' }).click();
+    await p.waitForTimeout(300);
+  });
+
   await p.reload();
 
-  // SMALL WINDOW
+  // SMALL WINDOW (1100 × 700)
   await p.setViewportSize({ width: 1100, height: 700 });
-  for (const [n, h] of [['24-s-home', '#/'], ['25-s-library', '#/library'], ['26-s-game', '#/game/steam%3A1030300'], ['27-s-stats', '#/stats'], ['28-s-settings', '#/settings'], ['28b-s-friends', '#/friends'], ['28c-s-person', '#/ami/ami%3Ade0000000004']]) {
-    await step('small ' + n, async () => { await go(h); await p.waitForTimeout(1200); await shot(n); await audit(n); });
+  for (const [n, h] of [['24-s-home', '#/'], ['25-s-library', '#/library'], ['26-s-game', '#/game/steam%3A1030300'], ['27-s-stats', '#/stats'], ['28-s-settings', '#/settings'], ['28b-s-friends', '#/friends'], ['28c-s-person', '#/ami/ami%3Ade0000000004'], ['28d-s-store', '#/store'], ['28e-s-store-free', '#/store?tab=free'], ['28f-s-store-game', '#/store/game/demo-itad-cp2077']]) {
+    await step('small ' + n, async () => { await go(h); await p.waitForTimeout(1000); await shot(n); await audit(n); });
   }
+  // VERY SMALL WINDOW (880 × 560) — barre sur 1 ligne sans débordement + Boutique lisible
+  await p.setViewportSize({ width: 880, height: 560 });
+  await step('very small 880x560 top bar + boutique', async () => {
+    await go('#/store'); await p.waitForTimeout(900);
+    const check = await p.evaluate(() => {
+      const header = document.querySelector('header');
+      const hr = header.getBoundingClientRect();
+      const spills = [];
+      for (const b of header.querySelectorAll('button, a')) {
+        const r = b.getBoundingClientRect(); if (!r.width) continue;
+        if (r.right > hr.right + 1) spills.push('OVER_RIGHT:' + (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 20));
+        for (const c of b.querySelectorAll('*')) {
+          const cr = c.getBoundingClientRect();
+          if (cr.width && (cr.right > r.right + 1 || cr.left < r.left - 1)) spills.push(`${(b.getAttribute('aria-label') || b.textContent).trim().slice(0, 20)} > ${c.tagName}`);
+        }
+      }
+      return { height: hr.height, spills };
+    });
+    await shot('48-xs-store-deals'); await audit('xs-store-deals');
+    if (check.height > 84) throw new Error('880px header height ' + check.height);
+    if (check.spills.length) throw new Error('880px spills: ' + JSON.stringify(check.spills));
+    await go('#/store?tab=free'); await p.waitForTimeout(800); await shot('49-xs-store-free'); await audit('xs-store-free');
+    await go('#/store/game/demo-itad-cp2077'); await p.waitForTimeout(800); await shot('50-xs-store-game'); await audit('xs-store-game');
+  });
   // LARGE WINDOW
   await p.setViewportSize({ width: 1920, height: 1080 });
   for (const [n, h] of [['29-l-home', '#/'], ['30-l-library', '#/library'], ['31-l-game', '#/game/steam%3A1030300'], ['31b-l-friends', '#/friends']]) {

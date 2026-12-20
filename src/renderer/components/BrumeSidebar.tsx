@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Heart, Home, Library, Settings, Tag, Tv, Users } from 'lucide-react';
+import { BarChart3, Heart, Home, Library, Settings, ShoppingBag, Tag, Tv, Users } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { isFriendsPath, useFriendsNavOn, useLibrary, useSettings, useWishlist } from '../hooks';
+import { isFriendsPath, isStorePath, useFriendsNavOn, useLibrary, useSettings, useStoreNavOn, useWishlist } from '../hooks';
 import { imageSrc } from '../image-src';
 import { api } from '../bridge';
 import { useUnseenWishlistAlerts } from '../wishlist-seen';
@@ -9,7 +9,7 @@ import { plural, t } from '@shared/i18n';
 
 /**
  * Colonne latérale douce du thème « Brume du Matin » :
- * navigation aérée à gauche (Accueil, Mes jeux, Favoris, Statistiques, Réglages)
+ * navigation aérée à gauche (Accueil, Mes jeux, Favoris, Statistiques, Boutique, Amis, Réglages)
  * et résumé discret de la bibliothèque en bas.
  */
 export function BrumeSidebar() {
@@ -20,6 +20,7 @@ export function BrumeSidebar() {
   const { data: wishlistSnap } = useWishlist();
   const wishlistAlerts = useUnseenWishlistAlerts(wishlistSnap);
   const friendsOn = useFriendsNavOn();
+  const storeOn = useStoreNavOn();
   const [avatarFailed, setAvatarFailed] = useState(false);
 
   const avatarUrl = !data?.demo ? settings?.steam.avatarUrl : undefined;
@@ -88,6 +89,12 @@ export function BrumeSidebar() {
             <BarChart3 size={16} aria-hidden />
             <span>{t('Statistiques')}</span>
           </NavLink>
+          {storeOn && (
+            <NavLink to="/store" className={itemCls(isStorePath(pathname))}>
+              <ShoppingBag size={16} aria-hidden />
+              <span>{t('Boutique')}</span>
+            </NavLink>
+          )}
           {friendsOn && (
             <NavLink to="/friends" className={itemCls(isFriendsPath(pathname))}>
               <Users size={16} aria-hidden />

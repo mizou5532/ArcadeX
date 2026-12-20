@@ -35,12 +35,14 @@ const FriendsHub = lazyPage(() => import('./pages/FriendsHub'));
 const PersonProfile = lazyPage(() => import('./pages/PersonProfile'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Wishlist = lazyPage(() => import('./pages/Wishlist'));
+const Store = lazyPage(() => import('./pages/Store'));
+const StoreGame = lazyPage(() => import('./pages/StoreGame'));
 const Salon = lazyPage(() => import('./pages/Salon'));
 
 /** Charge d'avance les pages à la demande : quand l'appli est au repos après le démarrage (pas
  *  d'écran vide à la première visite), et dans les tests. */
 export function preloadPages(): Promise<unknown> {
-  return Promise.all([GameDetail, Stats, FriendProfile, FriendsHub, PersonProfile, Settings, Wishlist, Salon].map((page) => page.preload()));
+  return Promise.all([GameDetail, Stats, FriendProfile, FriendsHub, PersonProfile, Settings, Wishlist, Store, StoreGame, Salon].map((page) => page.preload()));
 }
 
 /** Pages dont la barre du haut flotte, translucide, sur une bannière. */
@@ -180,6 +182,8 @@ export function Shell() {
                 <Route path="/friends" element={<FriendsHub />} />
                 <Route path="/ami/:id" element={<PersonProfile />} />
                 <Route path="/wishlist" element={<Wishlist />} />
+                <Route path="/store" element={<Store />} />
+                <Route path="/store/game/:id" element={<StoreGame />} />
                 <Route path="/salon" element={<Salon />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<Navigate to="/" replace />} />

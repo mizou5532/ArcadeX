@@ -1,7 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { readFile, rm } from 'node:fs/promises';
 import type { HistoricalLow } from '@shared/types';
 import { fetchJson } from './http';
+import { writeFileAtomic } from './storage';
 
 /**
  * N° 86 : badge « Plus bas prix historique » via IsThereAnyDeal (API v2).
@@ -12,6 +12,7 @@ import { fetchJson } from './http';
 const LOOKUP_URL = 'https://api.isthereanydeal.com/lookup/id/shop/61/v1';
 const OVERVIEW_URL = 'https://api.isthereanydeal.com/games/overview/v2';
 const CACHE_TTL_MS = 12 * 60 * 60_000;
+const MAX_CACHE_ENTRIES = 1000;
 
 interface CachedLowEntry {
   at: string;
@@ -20,8 +21,8 @@ interface CachedLowEntry {
 
 export interface ItadDeps {
   cacheFile: string;
-  apiKey?: () => string | undefined;
-  post?: <T>(url: string, body: unknown) => Promise<T>;
+  apiKey?: () => string | undefined | Promise<string | undefined>;
+  post?: <T>(url: string, body: unknown, headers?: Record<string, string>) => Promise<T>;
   now?: () => Date;
 }
 
@@ -63,17 +64,17 @@ export function parseItadOverview(
   return out;
 }
 
-async function defaultPost<T>(url: string, body: unknown): Promise<T> {
+async function defaultPost<T>(url: string, body: unknown, headers?: Record<string, string>): Promise<T> {
   return fetchJson<T>(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 }
 
 export class ItadLowService {
   private cache: Record<string, CachedLowEntry> | null = null;
-  private readonly postFn: <T>(url: string, body: unknown) => Promise<T>;
+  private readonly postFn: <T>(url: string, body: unknown, headers?: Record<string, string>) => Promise<T>;
   private readonly now: () => Date;
 
   constructor(private readonly deps: ItadDeps) {
@@ -94,10 +95,21 @@ export class ItadLowService {
 
   private async saveCache(): Promise<void> {
     if (!this.cache) return;
-    await mkdir(path.dirname(this.deps.cacheFile), { recursive: true });
-    const tmp = `${this.deps.cacheFile}.${process.pid}.tmp`;
-    await writeFile(tmp, JSON.stringify(this.cache), 'utf8');
-    await rename(tmp, this.deps.cacheFile);
+    const nowMs = this.now().getTime();
+    const entries = Object.entries(this.cache).filter(([, v]) => nowMs - Date.parse(v.at) < CACHE_TTL_MS);
+    if (entries.length > MAX_CACHE_ENTRIES) {
+      entries.sort((a, b) => Date.parse(b[1].at) - Date.parse(a[1].at));
+      entries.length = MAX_CACHE_ENTRIES;
+    }
+    const pruned = Object.fromEntries(entries);
+    for (const k of Object.keys(this.cache)) if (!(k in pruned)) delete this.cache[k];
+    await writeFileAtomic(this.deps.cacheFile, JSON.stringify(this.cache));
+  }
+
+  /** Vide le cache mémoire et disque (appelé quand la clé IsThereAnyDeal change ou que l'utilisateur vide le cache). */
+  async clearCache(): Promise<void> {
+    this.cache = {};
+    await rm(this.deps.cacheFile, { force: true }).catch(() => undefined);
   }
 
   async getLows(steamAppIds: readonly string[]): Promise<Record<string, HistoricalLow>> {
@@ -121,10 +133,14 @@ export class ItadLowService {
     if (missing.length === 0) return result;
 
     try {
-      const key = this.deps.apiKey?.() ?? process.env.ARCADEX_ITAD_KEY;
-      const keyParam = key ? `&key=${encodeURIComponent(key)}` : '';
+      const rawKey = (await this.deps.apiKey?.()) ?? process.env.ARCADEX_ITAD_KEY;
+      const key = rawKey?.trim() || undefined;
+      // Clé envoyée uniquement par en-tête HTTP (jamais dans l'URL) pour ne jamais fuiter dans un journal.
+      const headers = key ? { 'ITAD-API-Key': key } : undefined;
       const lookupBody = missing.map((id) => `app/${id}`);
-      const lookup = await this.postFn<Record<string, string | null>>(LOOKUP_URL, lookupBody);
+      const lookup = headers
+        ? await this.postFn<Record<string, string | null>>(LOOKUP_URL, lookupBody, headers)
+        : await this.postFn<Record<string, string | null>>(LOOKUP_URL, lookupBody);
 
       const idToAppId = new Map<string, string>();
       const uuids: string[] = [];
@@ -140,7 +156,9 @@ export class ItadLowService {
         uuids.length > 0
           ? parseItadOverview(
               idToAppId,
-              await this.postFn<{ prices?: RawOverviewPrice[] }>(`${OVERVIEW_URL}?country=CA${keyParam}`, uuids),
+              headers
+                ? await this.postFn<{ prices?: RawOverviewPrice[] }>(`${OVERVIEW_URL}?country=CA`, uuids, headers)
+                : await this.postFn<{ prices?: RawOverviewPrice[] }>(`${OVERVIEW_URL}?country=CA`, uuids),
             )
           : {};
 

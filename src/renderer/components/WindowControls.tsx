@@ -3,7 +3,7 @@ import { Copy, Minus, Square, X } from 'lucide-react';
 import { api } from '../bridge';
 import { t } from '@shared/i18n';
 
-const BTN = 'ghost no-drag flex h-9 w-10 items-center justify-center rounded-lg text-muted hover:text-text';
+const BTN = 'ghost no-drag flex h-9 w-10 @max-[62rem]:w-8 items-center justify-center rounded-lg text-muted hover:text-text';
 
 /** Largeur des boutons natifs de Windows (CSS px, zoom compris) ; repli : 3 × 46 px. */
 const NATIVE_CONTROLS_WIDTH = 'calc(100vw - env(titlebar-area-x, calc(100vw - 138px)) - env(titlebar-area-width, 0px))';
@@ -29,10 +29,10 @@ export function WindowControls() {
 
   // Mac : les feux tricolores sont à gauche (place réservée par la barre du haut) : rien à droite.
   if (native && api.platform() === 'darwin') return null;
-  if (native) return <div aria-hidden data-testid="native-controls-space" className="-mr-6 shrink-0 self-stretch" style={{ width: NATIVE_CONTROLS_WIDTH }} />;
+  if (native) return <div aria-hidden data-testid="native-controls-space" className="-mr-6 @max-[74rem]:-mr-4 @max-[62rem]:-mr-3 shrink-0 self-stretch" style={{ width: NATIVE_CONTROLS_WIDTH }} />;
 
   return (
-    <div className="ml-2 flex items-center">
+    <div className="ml-2 @max-[62rem]:ml-1 flex items-center">
       <button type="button" aria-label={t('Réduire')} className={BTN} onClick={() => api.windowControl('minimize')}>
         <Minus size={16} />
       </button>

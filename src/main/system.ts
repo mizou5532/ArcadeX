@@ -11,7 +11,7 @@ import { t } from '@shared/i18n';
  * terminée ». Ce module ne touche pas à Electron : `index.ts` branche Tray, Notification, etc.
  */
 
-export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en' };
+export const DEFAULT_SYSTEM_PREFS: Omit<SystemPrefs, 'supported'> = { launchAtStartup: false, closeToTray: false, notifications: true, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, showStore: true, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en' };
 
 /** Argument de ligne de commande qui lance un jeu (raccourcis de la barre des tâches). */
 export const PLAY_ARG = '--play=';
@@ -91,6 +91,7 @@ export class SystemPrefsStore {
       if (v.steamUpdateMode === 'direct' || v.steamUpdateMode === 'downloads') this.prefs.steamUpdateMode = v.steamUpdateMode;
       if (v.epicUpdateMode === 'launcher' || v.epicUpdateMode === 'steammm') this.prefs.epicUpdateMode = v.epicUpdateMode;
       if (typeof v.showFriends === 'boolean') this.prefs.showFriends = v.showFriends;
+      if (typeof v.showStore === 'boolean') this.prefs.showStore = v.showStore;
       if (typeof v.discordRpc === 'boolean') this.prefs.discordRpc = v.discordRpc;
       if (typeof v.autoPauseUpdates === 'boolean') this.prefs.autoPauseUpdates = v.autoPauseUpdates;
       if (typeof v.autoSalonOnMoonlight === 'boolean') this.prefs.autoSalonOnMoonlight = v.autoSalonOnMoonlight;
@@ -122,6 +123,7 @@ export class SystemPrefsStore {
     if (patch.steamUpdateMode === 'direct' || patch.steamUpdateMode === 'downloads') this.prefs.steamUpdateMode = patch.steamUpdateMode;
     if (patch.epicUpdateMode === 'launcher' || patch.epicUpdateMode === 'steammm') this.prefs.epicUpdateMode = patch.epicUpdateMode;
     if (typeof patch.showFriends === 'boolean') this.prefs.showFriends = patch.showFriends;
+    if (typeof patch.showStore === 'boolean') this.prefs.showStore = patch.showStore;
     if (typeof patch.discordRpc === 'boolean') this.prefs.discordRpc = patch.discordRpc;
     if (typeof patch.autoPauseUpdates === 'boolean') this.prefs.autoPauseUpdates = patch.autoPauseUpdates;
     if (typeof patch.autoSalonOnMoonlight === 'boolean') this.prefs.autoSalonOnMoonlight = patch.autoSalonOnMoonlight;
@@ -133,7 +135,7 @@ export class SystemPrefsStore {
     if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language }));
+    await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, showStore: this.prefs.showStore !== false, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language }));
     await rename(tmp, this.file);
     return this.get();
   }

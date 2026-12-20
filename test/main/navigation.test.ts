@@ -102,5 +102,34 @@ describe('liens ouverts dans le navigateur (openExternalUrl)', () => {
       'pas une adresse',
     ]) expect(isAllowedExternalLink(u), u).toBe(false);
   });
+
+  it('accepte les boutiques PC officielles et les liens itad.link (aucun revendeur gris)', () => {
+    for (const u of [
+      'https://itad.link/0193abc/',
+      'https://www.gog.com/en/game/hollow_knight',
+      'https://gog.com/game/hades',
+      'https://www.humblebundle.com/games/indie-bundle',
+      'https://www.fanatical.com/en/bundle/platinum',
+      'https://www.greenmangaming.com/games/clair-obscur/',
+      'https://store.ubisoft.com/ca/game',
+      'https://www.xbox.com/fr-CA/games/store/x',
+      'https://us.shop.battle.net/en-us/product/diablo-iv',
+      'https://uk.gamesplanet.com/game/demo',
+      'https://www.wingamestore.com/product/123/',
+    ]) expect(isAllowedExternalLink(u), u).toBe(true);
+
+    for (const u of [
+      'https://www.g2a.com/game',
+      'https://www.kinguin.net/game',
+      'https://www.eneba.com/game',
+      'https://www.cdkeys.com/game',
+      'https://loaded.com/game',
+      'https://gog.com.evil.example/game',
+      'https://evilgog.com/game',
+      'http://www.gog.com/game/hades',
+      'https://www.gog.com:8443/game/hades',
+      `https://user:pass@${'www.gog.com'}/game/hades`,
+    ]) expect(isAllowedExternalLink(u), u).toBe(false);
+  });
 });
 

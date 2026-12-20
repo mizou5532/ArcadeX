@@ -254,9 +254,90 @@ export const gamePath = (id: string) => `/game/${encodeURIComponent(id)}`;
 export const friendPath = (steamId: string) => `/friend/${encodeURIComponent(steamId)}`;
 /** Fiche d'un ami multi-plateformes (`ami:<12 hex>`). */
 export const personPath = (id: string) => `/ami/${encodeURIComponent(id)}`;
+/** Fiche d'un jeu de la boutique comparateur de prix. */
+export const storeGamePath = (id: string) => `/store/game/${encodeURIComponent(id)}`;
 
 /** Pages de la section Amis : la page Amis, le profil Steam d'un ami, la fiche d'un ami. */
 export const isFriendsPath = (pathname: string): boolean => pathname.startsWith('/friend') || pathname.startsWith('/ami/');
+/** Pages de la section Boutique : la boutique et ses fiches de jeu. */
+export const isStorePath = (pathname: string): boolean => pathname === '/store' || pathname.startsWith('/store/');
+
+/** Préférences système partagées (affichage de la Boutique, notifications, etc.). */
+export function useSystemPrefs() {
+  return useQuery({ queryKey: ['system-prefs'], queryFn: () => api.getSystemPrefs(), staleTime: 5 * 60_000 });
+}
+
+/** Entrée « Boutique » de la navigation (activée par défaut ; masquable dans les Réglages). */
+export function useStoreNavOn(): boolean {
+  const { data } = useSystemPrefs();
+  return data?.showStore !== false;
+}
+
+/** Liste des boutiques officielles suivies (chargée seulement quand la Boutique s'ouvre). */
+export function useStoreShops(enabled: boolean) {
+  return useQuery({
+    queryKey: ['store-shops'],
+    queryFn: () => api.storeShops(),
+    enabled,
+    staleTime: 24 * 60 * 60_000,
+    retry: false,
+  });
+}
+
+/** Soldes sur les jeux que des amis Steam possèdent déjà. */
+export function useStoreFriendDeals(enabled: boolean) {
+  return useQuery({
+    queryKey: ['store-friend-deals'],
+    queryFn: () => api.storeFriendDeals(),
+    enabled,
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
+/** Jeux gratuits de la semaine (Epic, GOG, Steam et autres). */
+export function useStoreFreeGames(enabled: boolean) {
+  return useQuery({
+    queryKey: ['store-free-games'],
+    queryFn: () => api.storeFreeGames(),
+    enabled,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}
+
+/** État des rappels et jeux gratuits déjà récupérés. */
+export function useStoreFreeState(enabled: boolean) {
+  return useQuery({
+    queryKey: ['store-free-state'],
+    queryFn: () => api.getStoreFreeState(),
+    enabled,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+}
+
+/** Bundles actifs (Humble, Fanatical…). */
+export function useStoreBundles(enabled: boolean) {
+  return useQuery({
+    queryKey: ['store-bundles'],
+    queryFn: () => api.storeBundles(),
+    enabled,
+    staleTime: 60 * 60_000,
+    retry: false,
+  });
+}
+
+/** Fiche complète d'un jeu de la boutique. */
+export function useStoreGameDetail(id: string) {
+  return useQuery({
+    queryKey: ['store-game', id],
+    queryFn: () => api.storeDetails(id),
+    enabled: !!id,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}
 
 /**
  * Entrée « Amis » de la navigation : la page sert aussi aux amis des autres plateformes, même sans Steam

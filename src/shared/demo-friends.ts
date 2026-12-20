@@ -29,6 +29,49 @@ const OWNERS: Record<string, (Omit<FriendGameEntry, 'inGame' | 'achievements'> &
     { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 5400, lastPlayed: '2025-08-02T20:00:00.000Z', ach: [63, 63] },
     { steamId: 'demo-yanis', name: 'Yanis', playtimeMinutes: 2950, lastPlayed: '2024-03-10T20:00:00.000Z', ach: null },
   ],
+  '1174180': [
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 6420, lastPlayed: '2026-11-10T22:00:00.000Z', ach: [32, 51] },
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 2880, lastPlayed: '2026-10-18T19:00:00.000Z', ach: [18, 51] },
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 540, lastPlayed: '2026-09-05T15:00:00.000Z', ach: [6, 51] },
+  ],
+  '1091500': [
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 5100, lastPlayed: '2026-11-18T21:00:00.000Z', ach: [40, 57] },
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 3720, lastPlayed: '2026-11-02T20:00:00.000Z', ach: [31, 57] },
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 1920, lastPlayed: '2026-08-11T17:00:00.000Z', ach: [15, 57] },
+    { steamId: 'demo-yanis', name: 'Yanis', playtimeMinutes: 840, lastPlayed: '2026-06-22T22:00:00.000Z', ach: null },
+  ],
+  '1426210': [
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 900, lastPlayed: '2026-11-14T20:00:00.000Z', ach: [19, 20] },
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 840, lastPlayed: '2026-11-14T20:00:00.000Z', ach: [19, 20] },
+    { steamId: 'demo-nora', name: 'Nora', playtimeMinutes: 420, lastPlayed: '2026-10-01T18:00:00.000Z', ach: [9, 20] },
+  ],
+  '1086940': [
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 7320, lastPlayed: '2026-11-26T22:30:00.000Z', ach: [39, 54] },
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 4080, lastPlayed: '2026-11-20T21:00:00.000Z', ach: [24, 54] },
+    { steamId: 'demo-ines', name: 'Inès', playtimeMinutes: 1620, lastPlayed: '2026-11-05T19:00:00.000Z', ach: [11, 54] },
+  ],
+  '1245620': [
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 8820, lastPlayed: '2026-11-21T23:00:00.000Z', ach: [42, 42] },
+    { steamId: 'demo-yanis', name: 'Yanis', playtimeMinutes: 4920, lastPlayed: '2026-10-12T20:00:00.000Z', ach: [29, 42] },
+  ],
+  '2215430': [
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 2580, lastPlayed: '2026-11-19T21:00:00.000Z', ach: [34, 77] },
+  ],
+  '2246340': [
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 3120, lastPlayed: '2026-11-28T19:00:00.000Z', ach: [26, 50] },
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 1440, lastPlayed: '2026-11-24T20:00:00.000Z', ach: [14, 50] },
+  ],
+  '1903340': [
+    { steamId: 'demo-karim', name: 'Karim', playtimeMinutes: 2460, lastPlayed: '2026-11-27T21:00:00.000Z', ach: [28, 55] },
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 720, lastPlayed: '2026-11-25T19:30:00.000Z', ach: [10, 55] },
+  ],
+  '2001120': [
+    { steamId: 'demo-sarah', name: 'Sarah', playtimeMinutes: 960, lastPlayed: '2026-11-22T20:00:00.000Z', ach: [18, 20] },
+    { steamId: 'demo-lucas', name: 'Lucas', playtimeMinutes: 960, lastPlayed: '2026-11-22T20:00:00.000Z', ach: [18, 20] },
+  ],
+  '1244090': [
+    { steamId: 'demo-nora', name: 'Nora', playtimeMinutes: 1860, lastPlayed: '2026-10-15T18:00:00.000Z', ach: [24, 42] },
+  ],
 };
 
 export function demoFriendsForGame(appId: string, withAchievements: boolean, now: Date = new Date()): GameFriends {

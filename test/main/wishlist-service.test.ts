@@ -148,4 +148,134 @@ describe('WishlistService (n° 72)', () => {
     expect(persisted.manualItems.map((i) => i.id)).toContain('epic:alan-wake-2');
     expect(persisted.targets['epic:alan-wake-2']?.targetPrice).toBe(1999);
   });
+
+  it('enrichit la liste de souhaits avec toutes les boutiques officielles et signale les bundles actifs', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    dirs.push(dir);
+
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.includes('IWishlistService')) return { response: { items: [{ appid: 1145350 }] } };
+      if (url.includes('IStoreBrowseService')) return { response: { store_items: [{ appid: 1145350, name: 'Hades II' }] } };
+      return {};
+    });
+
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => '76561198000000000',
+      isDemo: async () => false,
+      fetch: fetchFn as never,
+      steamPrices: async () => new Map([['1145350', { currency: 'CAD', initial: 3899, final: 3899, discount: 0 }]]),
+      store: {
+        idsForSteamApps: async () => new Map([['1145350', 'itad-hades-2']]),
+        priceDetailsForIds: async () =>
+          new Map([
+            [
+              'itad-hades-2',
+              {
+                offers: [
+                  { shopId: 16, shop: 'Fanatical', price: 2499, regular: 3899, cut: 36, currency: 'CAD', url: 'https://www.fanatical.com/hades-ii' },
+                  { shopId: 35, shop: 'GOG', price: 2799, regular: 3899, cut: 28, currency: 'CAD', url: 'https://www.gog.com/hades-ii' },
+                  { shopId: 61, shop: 'Steam', price: 3899, regular: 3899, cut: 0, currency: 'CAD', url: 'https://store.steampowered.com/app/1145350' },
+                ],
+                historyLow: 2499,
+                currency: 'CAD',
+              },
+            ],
+          ]),
+        bundles: async () => ({
+          status: 'ok',
+          bundles: [
+            {
+              id: 'b-roguelite',
+              title: 'Humble Roguelites',
+              shop: 'Humble Bundle',
+              url: 'https://www.humblebundle.com/games/roguelites',
+              expiry: '2026-12-30T00:00:00Z',
+              gameCount: 5,
+              tiers: [{ price: 1500, currency: 'CAD', games: [{ id: 'itad-hades-2', title: 'Hades II' }] }],
+            },
+          ],
+        }),
+      },
+      now: () => new Date('2026-12-19T12:00:00Z'),
+    });
+
+    const snap = await svc.get();
+    const item = snap.items.find((i) => i.id === 'steam:1145350');
+    expect(item?.itadId).toBe('itad-hades-2');
+    expect(item?.bestStoreOffer?.shop).toBe('Fanatical');
+    expect(item?.bestStoreOffer?.price).toBe(2499);
+    expect(item?.otherOffers?.map((o) => o.shop)).toEqual(['GOG', 'Steam']);
+    expect(item?.offerCount).toBe(3);
+    expect(item?.historyLow).toEqual({ price: 2499, currency: 'CAD' });
+    expect(item?.inBundles).toEqual([{ id: 'b-roguelite', title: 'Humble Roguelites', shop: 'Humble Bundle', url: 'https://www.humblebundle.com/games/roguelites' }]);
+  });
+
+  it('n’interroge pas la Boutique sur get() au démarrage quand shouldEnrichStoreOnGet renvoie false, mais enrichit sur refresh()', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    dirs.push(dir);
+
+    const priceDetailsForIds = vi.fn(async () => new Map());
+    const bundles = vi.fn(async () => ({ status: 'ok' as const, bundles: [] }));
+    const fetchFn = vi.fn(async (url: string) => {
+      if (url.includes('IWishlistService')) return { response: { items: [{ appid: 1145350 }] } };
+      if (url.includes('IStoreBrowseService')) return { response: { store_items: [{ appid: 1145350, name: 'Hades II' }] } };
+      return {};
+    });
+
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => '76561198000000000',
+      isDemo: async () => false,
+      fetch: fetchFn as never,
+      steamPrices: async () => new Map([['1145350', { currency: 'CAD', initial: 3899, final: 3899, discount: 0 }]]),
+      store: {
+        idsForSteamApps: vi.fn(async () => new Map([['1145350', 'itad-hades-2']])),
+        priceDetailsForIds,
+        bundles,
+      },
+      shouldEnrichStoreOnGet: () => false,
+      now: () => new Date('2026-12-19T12:00:00Z'),
+    });
+
+    await svc.get();
+    expect(priceDetailsForIds).not.toHaveBeenCalled();
+    expect(bundles).not.toHaveBeenCalled();
+
+    await svc.refresh();
+    expect(priceDetailsForIds).toHaveBeenCalledTimes(1);
+    expect(bundles).toHaveBeenCalledTimes(1);
+  });
+
+  it('nettoie une offre ou une image non autorisée passée à addItem()', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'steammm-wl-'));
+    dirs.push(dir);
+
+    const svc = new WishlistService({
+      dir,
+      getSteamId: async () => null,
+      isDemo: async () => false,
+      fetch: (async () => ({})) as never,
+      steamPrices: async () => new Map(),
+      now: () => new Date('2026-12-19T12:00:00Z'),
+    });
+
+    const snap = await svc.addItem({
+      title: 'Test Game',
+      platform: 'manual',
+      image: 'https://evil.example.com/x.png',
+      bestStoreOffer: {
+        shopId: 35,
+        shop: 'GOG',
+        price: 999,
+        regular: 1999,
+        cut: 50,
+        currency: 'CAD',
+        url: 'https://evil.example.com/phish',
+      },
+    });
+    expect(snap.items).toHaveLength(1);
+    expect(snap.items[0].image).toBeUndefined();
+    expect(snap.items[0].bestStoreOffer).toBeUndefined();
+  });
 });

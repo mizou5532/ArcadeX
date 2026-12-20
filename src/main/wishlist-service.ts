@@ -2,17 +2,20 @@ import { steamLanguage } from './content-language';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { demoWishlistSnapshot } from '@shared/demo-wishlist';
-import type { Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
+import { bundleGames, normalizeStoreTitle, type StoreBundles, type StoreOffer } from '@shared/store';
+import type { Platform, Price, WishlistAddInput, WishlistItem, WishlistSettings, WishlistSnapshot } from '@shared/types';
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
+import { isAllowedImageUrl } from './image-cache';
+import { isAllowedExternalLink } from './navigation';
 import { getPrices, getStoreAssets, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
 import { t } from '@shared/i18n';
 
 /**
- * N° 72 : service de wishlist unifiée Steam + Epic.
+ * N° 72 : service de wishlist multi-boutiques (Steam, Epic et toutes les boutiques officielles via IsThereAnyDeal).
  * Contrainte boutique : cache disque (`cache/wishlist.json`), rafraîchissement au lancement
  * seulement (TTL 6 h), requêtes groupées (`IWishlistService/GetWishlist/v1`,
- * `IStoreBrowseService/GetItems/v1`, et `getPrices` par lots de 100). Aucun appel par jeu affiché.
+ * `IStoreBrowseService/GetItems/v1`, `getPrices` par lots de 100 et `priceDetailsForIds` en un lot). Aucun appel par jeu affiché.
  */
 
 interface PersistedUserWishlist {
@@ -27,6 +30,12 @@ interface PersistedWishlistCache {
   steamItems: WishlistItem[];
 }
 
+export interface WishlistStoreBridge {
+  idsForSteamApps(appIds: string[]): Promise<Map<string, string>>;
+  priceDetailsForIds(ids: string[]): Promise<Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>>;
+  bundles(): Promise<StoreBundles>;
+}
+
 export interface WishlistServiceDeps {
   dir: string;
   getSteamId: () => Promise<string | null>;
@@ -35,12 +44,19 @@ export interface WishlistServiceDeps {
   steamPrices?: (appIds: string[]) => Promise<Map<string, Price | null>>;
   /** Vraies adresses des images de la boutique (remplaçable dans les tests). */
   storeAssets?: (appIds: readonly string[]) => Promise<Map<string, { header?: string; cover?: string }>>;
+  /** Service boutique (IsThereAnyDeal) : offres toutes boutiques et bundles en cours. */
+  store?: WishlistStoreBridge;
+  /** Vrai si la Boutique est activée (false → aucun appel ITAD/boutique). */
+  isStoreEnabled?: () => boolean;
+  /** Vrai si `get()` automatique peut enrichir via la Boutique (évite les appels ITAD dès le démarrage). */
+  shouldEnrichStoreOnGet?: () => boolean;
   now?: () => Date;
 }
 
 const CACHE_TTL_MS = 6 * 60 * 60_000;
 const STORE_ITEMS_URL = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/';
 const STEAM_WISHLIST_URL = 'https://api.steampowered.com/IWishlistService/GetWishlist/v1/';
+const VALID_PLATFORMS = new Set<Platform>(['steam', 'epic', 'xbox', 'riot', 'battlenet', 'ubisoft', 'ea', 'gog', 'amazon', 'rockstar', 'manual']);
 
 /**
  * Les jeux récents rangent leurs images sous une adresse « hachée »
@@ -50,6 +66,76 @@ const STEAM_WISHLIST_URL = 'https://api.steampowered.com/IWishlistService/GetWis
 const isResolvedImage = (url: string | undefined): boolean => !!url && url.includes('/store_item_assets/');
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function sanitizeStoreOffer(raw: unknown): StoreOffer | null {
+  if (!isObject(raw)) return null;
+  if (typeof raw.shopId !== 'number' || !Number.isInteger(raw.shopId) || raw.shopId <= 0) return null;
+  if (typeof raw.shop !== 'string' || !raw.shop.trim() || raw.shop.length > 80) return null;
+  if (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price < 0) return null;
+  if (typeof raw.regular !== 'number' || !Number.isFinite(raw.regular) || raw.regular < 0) return null;
+  if (typeof raw.cut !== 'number' || !Number.isFinite(raw.cut)) return null;
+  if (typeof raw.url !== 'string' || raw.url.length > 2048 || !isAllowedExternalLink(raw.url)) return null;
+  const offer: StoreOffer = {
+    shopId: raw.shopId,
+    shop: raw.shop.trim(),
+    price: Math.round(raw.price),
+    regular: Math.max(Math.round(raw.regular), Math.round(raw.price)),
+    cut: Math.max(0, Math.min(100, Math.round(raw.cut))),
+    currency: typeof raw.currency === 'string' && raw.currency.length <= 8 ? raw.currency : 'CAD',
+    url: raw.url,
+  };
+  if (typeof raw.expiry === 'string' && !Number.isNaN(Date.parse(raw.expiry))) offer.expiry = raw.expiry;
+  if (typeof raw.storeLow === 'number' && Number.isFinite(raw.storeLow) && raw.storeLow >= 0) offer.storeLow = Math.round(raw.storeLow);
+  return offer;
+}
+
+function sanitizeHistoryLow(raw: unknown): { price: number; currency: string } | null {
+  if (!isObject(raw)) return null;
+  if (typeof raw.price !== 'number' || !Number.isFinite(raw.price) || raw.price < 0) return null;
+  return {
+    price: Math.round(raw.price),
+    currency: typeof raw.currency === 'string' && raw.currency.length <= 8 ? raw.currency : 'CAD',
+  };
+}
+
+function sanitizeWishlistItem(raw: unknown): WishlistItem | null {
+  if (!isObject(raw)) return null;
+  if (typeof raw.id !== 'string' || !raw.id || typeof raw.title !== 'string' || !raw.title.trim()) return null;
+  if (typeof raw.platform !== 'string' || !VALID_PLATFORMS.has(raw.platform as Platform)) return null;
+  if (typeof raw.platformId !== 'string' || !raw.platformId) return null;
+  const item: WishlistItem = {
+    id: raw.id.slice(0, 140),
+    title: raw.title.trim().slice(0, 200),
+    platform: raw.platform as Platform,
+    platformId: raw.platformId.slice(0, 120),
+    manual: raw.manual === true,
+  };
+  if (typeof raw.addedAt === 'string' && !Number.isNaN(Date.parse(raw.addedAt))) item.addedAt = raw.addedAt;
+  if (typeof raw.itadId === 'string' && raw.itadId.trim() && raw.itadId.length <= 120) item.itadId = raw.itadId.trim();
+  if (typeof raw.image === 'string' && raw.image.length <= 2048 && isAllowedImageUrl(raw.image)) item.image = raw.image;
+  if (isObject(raw.steamPrice)) item.steamPrice = raw.steamPrice as unknown as Price;
+  if (isObject(raw.epicPrice)) item.epicPrice = raw.epicPrice as unknown as Price;
+  if (typeof raw.steamUrl === 'string' && isAllowedExternalLink(raw.steamUrl)) item.steamUrl = raw.steamUrl;
+  if (typeof raw.epicUrl === 'string' && isAllowedExternalLink(raw.epicUrl)) item.epicUrl = raw.epicUrl;
+  const best = sanitizeStoreOffer(raw.bestStoreOffer);
+  if (best) item.bestStoreOffer = best;
+  if (Array.isArray(raw.otherOffers)) {
+    const others = raw.otherOffers.map(sanitizeStoreOffer).filter((o): o is StoreOffer => o !== null).slice(0, 4);
+    if (others.length > 0) item.otherOffers = others;
+  }
+  if (typeof raw.offerCount === 'number' && Number.isFinite(raw.offerCount) && raw.offerCount > 0) item.offerCount = Math.min(200, Math.round(raw.offerCount));
+  const hl = sanitizeHistoryLow(raw.historyLow);
+  if (hl) item.historyLow = hl;
+  if (Array.isArray(raw.inBundles)) {
+    const bundles = raw.inBundles
+      .filter((b): b is { id: string; title: string; shop: string; url: string } =>
+        isObject(b) && typeof b.id === 'string' && typeof b.title === 'string' && typeof b.shop === 'string' && typeof b.url === 'string' && isAllowedExternalLink(b.url),
+      )
+      .slice(0, 10);
+    if (bundles.length > 0) item.inBundles = bundles;
+  }
+  return item;
+}
 
 let tmpCounter = 0;
 /** Écritures sérialisées par fichier : deux sauvegardes concurrentes du même fichier ne partagent
@@ -125,7 +211,7 @@ export class WishlistService {
           ? Math.max(0, Math.min(99, Math.round(o.settings.defaultDiscountThreshold)))
           : DEFAULT_WISHLIST_SETTINGS.defaultDiscountThreshold;
       this.user = {
-        manualItems: Array.isArray(o.manualItems) ? (o.manualItems as WishlistItem[]) : [],
+        manualItems: Array.isArray(o.manualItems) ? (o.manualItems as WishlistItem[]).map(sanitizeWishlistItem).filter((x): x is WishlistItem => x !== null) : [],
         targets: isObject(o.targets) ? (o.targets as PersistedUserWishlist['targets']) : {},
         hiddenIds: Array.isArray(o.hiddenIds) ? o.hiddenIds.filter((x): x is string => typeof x === 'string') : [],
         settings: { defaultDiscountThreshold: threshold },
@@ -201,7 +287,10 @@ export class WishlistService {
     await this.ensureLoaded();
     const nowMs = this.now().getTime();
     const fresh = this.cache && nowMs - Date.parse(this.cache.updatedAt) < CACHE_TTL_MS;
-    if (!fresh) return this.refresh();
+    if (!fresh) {
+      const enrich = this.deps.shouldEnrichStoreOnGet ? this.deps.shouldEnrichStoreOnGet() : true;
+      return this.runRefresh(enrich);
+    }
     if (await this.resolveImages()) {
       await this.saveCache().catch(() => undefined);
       await this.saveUser().catch(() => undefined);
@@ -212,14 +301,18 @@ export class WishlistService {
   async refresh(): Promise<WishlistSnapshot> {
     if (await this.deps.isDemo()) return demoWishlistSnapshot();
     await this.ensureLoaded();
+    return this.runRefresh(this.deps.isStoreEnabled ? this.deps.isStoreEnabled() : true);
+  }
+
+  private async runRefresh(includeStore: boolean): Promise<WishlistSnapshot> {
     if (this.inflight) return this.inflight;
-    this.inflight = this.doRefresh().finally(() => {
+    this.inflight = this.doRefresh(includeStore).finally(() => {
       this.inflight = null;
     });
     return this.inflight;
   }
 
-  private async doRefresh(): Promise<WishlistSnapshot> {
+  private async doRefresh(includeStore: boolean): Promise<WishlistSnapshot> {
     const steamId = await this.deps.getSteamId().catch(() => null);
     let steamEntries: { appId: string; addedAt?: string }[] = [];
 
@@ -310,9 +403,88 @@ export class WishlistService {
       if (changed) await this.saveUser().catch(() => undefined);
     }
 
-    if ((await this.resolveImages()) && this.user) await this.saveUser().catch(() => undefined);
+    const enriched = includeStore ? await this.enrichWithStore().catch(() => false) : false;
+    if (((await this.resolveImages()) || enriched) && this.user) await this.saveUser().catch(() => undefined);
     await this.saveCache().catch(() => undefined);
     return this.buildSnapshot();
+  }
+
+  /** Enrichit les jeux suivis avec le meilleur prix toutes boutiques et les bundles actifs (IsThereAnyDeal, 1 lot). */
+  private async enrichWithStore(): Promise<boolean> {
+    const store = this.deps.store;
+    if (!store) return false;
+    const allItems = [...(this.cache?.steamItems ?? []), ...(this.user?.manualItems ?? [])];
+    if (allItems.length === 0) return false;
+
+    const steamIds = [...new Set(allItems.filter((it) => it.platform === 'steam' && /^\d+$/.test(it.platformId)).map((it) => it.platformId))];
+    const [steamToItad, bundlesRes] = await Promise.all([
+      steamIds.length > 0 ? store.idsForSteamApps(steamIds).catch(() => new Map<string, string>()) : Promise.resolve(new Map<string, string>()),
+      store.bundles().catch((): StoreBundles => ({ status: 'error', bundles: [] })),
+    ]);
+
+    const itadIds = new Set<string>();
+    for (const it of allItems) {
+      const id = it.itadId ?? (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined);
+      if (id) itadIds.add(id);
+    }
+    const priceDetails = itadIds.size > 0
+      ? await store.priceDetailsForIds([...itadIds]).catch(() => new Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>())
+      : new Map<string, { offers: StoreOffer[]; historyLow: number | null; currency: string }>();
+
+    // Index des bundles actifs par ID ITAD et par titre normalisé.
+    const bundlesById = new Map<string, { id: string; title: string; shop: string; url: string }[]>();
+    const bundlesByTitle = new Map<string, { id: string; title: string; shop: string; url: string }[]>();
+    if (bundlesRes.status === 'ok') {
+      for (const b of bundlesRes.bundles) {
+        const ref = { id: b.id, title: b.title, shop: b.shop, url: b.url };
+        for (const g of bundleGames(b)) {
+          const listId = bundlesById.get(g.id);
+          if (listId) listId.push(ref);
+          else bundlesById.set(g.id, [ref]);
+          const norm = normalizeStoreTitle(g.title);
+          if (norm) {
+            const listT = bundlesByTitle.get(norm);
+            if (listT) listT.push(ref);
+            else bundlesByTitle.set(norm, [ref]);
+          }
+        }
+      }
+    }
+
+    let userChanged = false;
+    const apply = (it: WishlistItem, isManual: boolean): WishlistItem => {
+      const itadId = it.itadId ?? (it.platform === 'steam' ? steamToItad.get(it.platformId) : undefined);
+      const pd = itadId ? priceDetails.get(itadId) : undefined;
+      const best = pd?.offers[0] ?? null;
+      const others = pd ? pd.offers.slice(1, 4) : undefined;
+      const offerCount = pd ? pd.offers.length : undefined;
+      const historyLow = pd && pd.historyLow != null ? { price: pd.historyLow, currency: pd.currency } : undefined;
+      const matchedBundles = new Map<string, { id: string; title: string; shop: string; url: string }>();
+      if (itadId) for (const ref of bundlesById.get(itadId) ?? []) matchedBundles.set(ref.id, ref);
+      const norm = normalizeStoreTitle(it.title);
+      if (norm) for (const ref of bundlesByTitle.get(norm) ?? []) matchedBundles.set(ref.id, ref);
+      const inBundles = [...matchedBundles.values()];
+
+      const next: WishlistItem = { ...it };
+      if (itadId) next.itadId = itadId;
+      if (pd) {
+        next.bestStoreOffer = best;
+        if (others && others.length > 0) next.otherOffers = others;
+        else delete next.otherOffers;
+        if (offerCount != null) next.offerCount = offerCount;
+        if (historyLow) next.historyLow = historyLow;
+      }
+      if (bundlesRes.status === 'ok') {
+        if (inBundles.length > 0) next.inBundles = inBundles;
+        else delete next.inBundles;
+      }
+      if (isManual && JSON.stringify(next) !== JSON.stringify(it)) userChanged = true;
+      return next;
+    };
+
+    if (this.cache) this.cache = { ...this.cache, steamItems: this.cache.steamItems.map((it) => apply(it, false)) };
+    if (this.user) this.user.manualItems = this.user.manualItems.map((it) => apply(it, true));
+    return userChanged;
   }
 
   /**
@@ -349,28 +521,48 @@ export class WishlistService {
   async addItem(input: WishlistAddInput): Promise<WishlistSnapshot> {
     if (await this.deps.isDemo()) return demoWishlistSnapshot();
     await this.ensureLoaded();
-    const title = input.title.trim();
+    const title = typeof input.title === 'string' ? input.title.trim().slice(0, 200) : '';
     if (!title) return this.buildSnapshot();
 
-    const cleanPlatformId = (input.platformId ?? '').trim() || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60);
-    const id = `${input.platform}:${cleanPlatformId}`;
+    const platform: Platform = VALID_PLATFORMS.has(input.platform) ? input.platform : 'manual';
+    const rawPlatformId = typeof input.platformId === 'string' ? input.platformId.trim() : '';
+    const rawItadId = typeof input.itadId === 'string' ? input.itadId.trim().slice(0, 120) : '';
+    const cleanPlatformId = (rawPlatformId || rawItadId || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60)).slice(0, 120);
+    const id = `${platform}:${cleanPlatformId}`;
     const item: WishlistItem = {
       id,
       title,
-      platform: input.platform,
+      platform,
       platformId: cleanPlatformId,
       manual: true,
       addedAt: this.now().toISOString(),
     };
-    if (input.platform === 'steam' && /^\d+$/.test(cleanPlatformId)) {
+    if (rawItadId) item.itadId = rawItadId;
+    if (typeof input.image === 'string' && input.image.length <= 2048 && isAllowedImageUrl(input.image)) item.image = input.image;
+    const best = sanitizeStoreOffer(input.bestStoreOffer);
+    if (best) item.bestStoreOffer = best;
+    if (Array.isArray(input.otherOffers)) {
+      const others = input.otherOffers.map(sanitizeStoreOffer).filter((o): o is StoreOffer => o !== null).slice(0, 4);
+      if (others.length > 0) item.otherOffers = others;
+    }
+    if (typeof input.offerCount === 'number' && Number.isFinite(input.offerCount) && input.offerCount > 0) {
+      item.offerCount = Math.min(200, Math.round(input.offerCount));
+    }
+    const hl = sanitizeHistoryLow(input.historyLow);
+    if (hl) item.historyLow = hl;
+    if (platform === 'steam' && /^\d+$/.test(cleanPlatformId)) {
       item.steamUrl = `https://store.steampowered.com/app/${cleanPlatformId}`;
-      item.image = steamArt(cleanPlatformId).header;
+      if (!item.image) item.image = steamArt(cleanPlatformId).header;
       const prices = await this.pricesFn([cleanPlatformId]).catch(() => new Map<string, Price | null>());
       if (prices.has(cleanPlatformId)) item.steamPrice = prices.get(cleanPlatformId);
     }
-    if (input.steamUrl?.startsWith('https://store.steampowered.com/')) item.steamUrl = input.steamUrl;
-    if (input.epicUrl?.startsWith('https://store.epicgames.com/')) item.epicUrl = input.epicUrl;
-    if (typeof input.targetPrice === 'number' && input.targetPrice > 0) {
+    if (typeof input.steamUrl === 'string' && input.steamUrl.startsWith('https://store.steampowered.com/') && isAllowedExternalLink(input.steamUrl)) {
+      item.steamUrl = input.steamUrl;
+    }
+    if (typeof input.epicUrl === 'string' && input.epicUrl.startsWith('https://store.epicgames.com/') && isAllowedExternalLink(input.epicUrl)) {
+      item.epicUrl = input.epicUrl;
+    }
+    if (typeof input.targetPrice === 'number' && Number.isFinite(input.targetPrice) && input.targetPrice > 0) {
       this.user!.targets[id] = { ...this.user!.targets[id], targetPrice: Math.round(input.targetPrice) };
     }
 

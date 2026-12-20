@@ -1,16 +1,19 @@
 ---
 projet: ArcadeX
 statut: en cours
-avancement: 98
-derniere_etape: Version 0.3.72 le 2026-12-20 (grande fenêtre « Nouvelle version », maquette A)
-prochaine_etape: Lire docs/PASSATION.md (passation entre IA) ; vérifier que la release 0.3.72 contient .exe, .exe.blockmap et latest.yml ; Essayer la nouvelle page Amis sur le PC (vraies images Steam, bouton Lancer) ; essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur) et la connexion Xbox ; puis vérifier sur PC Windows la mise à jour auto 0.3.63 → 0.3.64, la CSP dans l'Electron installé, réactiver Vercel (Ignored Build Step), puis tester S2 groupé / S5 / S3–S4 / S6–S9 dès qu'une mise à jour Steam planifiée réapparaît
+avancement: 99
+derniere_etape: Version 0.3.73 le 2026-12-20 (Boutique comparateur de prix Vitrine, jeux gratuits + rappels, bundles, liste de souhaits multi-boutiques, correctif clé IsThereAnyDeal)
+prochaine_etape: Essayer la 0.3.73 sur Windows et Mac (nouvelle fenêtre de mise à jour 0.3.72 → 0.3.73, vraie clé gratuite IsThereAnyDeal dans Réglages pour le plus bas historique et les prix multi-boutiques, rappels de jeux gratuits, petite fenêtre) ; essayer sur le PC Windows GOG (jeu acheté pas installé), Epic (nouveau lanceur), connexion Xbox, et les scénarios Steam S2/S5/S3–S9 dès qu'une mise à jour Steam planifiée réapparaît
 mis_a_jour: 2026-12-20
-par: Claude (fenêtre Nouvelle version, 2026-12-20)
+par: Antigravity (Boutique comparateur de prix, 2026-12-20)
 liens:
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.66
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.72
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.73
 ---
 
 ## En cours
+**`0.3.73`** (2026-12-20) : **Boutique comparateur de prix** (option A, mise en page « Vitrine ») : soldes multi-boutiques officielles sans les jeux déjà possédés, bande « En solde, et tes amis l’ont », jeux gratuits de la semaine (Epic, GOG, Steam) avec temps restant, rappels système et « Déjà dans ta bibliothèque », bundles Humble et Fanatical avec alertes liste de souhaits, fiche complète par jeu, prix dans la recherche rapide (`Ctrl+K`) avant de cliquer, liste de souhaits multi-boutiques et clé gratuite IsThereAnyDeal dans les Réglages (corrige aussi le badge « Plus bas historique » dans l’appli installée). Rien ne se charge avant d’ouvrir la Boutique. Détails : `docs/PASSATION.md` §2. Tests **1 481 / 1 481** (188 fichiers) au vert deux fois de suite, QA Playwright 0 erreur (clair/sombre, 1440×900, 1100×700, 880×560), relecture par 2e IA appliquée. **À tester en vrai avec une clé ITAD sur Windows et Mac.**
+
 **`0.3.72`** (2026-12-20) : la pastille « Nouvelle version » ouvre une grande fenêtre au centre (maquette A choisie par le propriétaire) : 3 nouveautés en tuiles, le reste en une phrase, étiquettes Nouveau / Amélioré / Corrigé. Notes lues en sections par `src/shared/release-notes.ts`. Détails et suite : `docs/PASSATION.md` §1. Tests 1 437 au vert.
 
 **`0.3.71`** (2026-12-20) : « On joue à quoi ce soir ? » affiche « Voir les N autres » / « Voir moins » (le propriétaire voyait « 8 » mais seulement 5 jeux).
@@ -24,11 +27,11 @@ Publication de **`0.3.68`** le 2026-12-18 (PR nº 57) : la barre du haut se ress
 Publication de **`0.3.66`** sur `mizou5532/ArcadeX` le 2026-12-16 : les 37 correctifs de la boucle de correction de l'audit complet du même jour (11 Majeurs, 26 Mineurs), fusionnés dans `main` (PR nº 55, commit `60cd5d7f`). La version précédente, **`0.3.65`** (2026-12-11), avait mis fin à la fenêtre Steam qui flashe, rendu la synchro et les sauvegardes plus sûres et renommé l'installeur Windows **ArcadeX-Setup**.
 
 ## Où en est le projet
-- Version : **`0.3.66`** (notes bilingues EN/FR, `engines.node >=22`).
+- Version : **`0.3.73`** (notes bilingues EN/FR, `engines.node >=22`).
 - Correctif Steam (Partie 1) : **S1 réussi en réel** sur CS2 (730) et REMATCH (2138720) un par un (`content_log.txt` a confirmé RC-2 : planification Valve `Update delayed`). **Non roulés en réel** faute de jeux encore planifiés : S2 groupé (« Tout mettre à jour (2) »), S5 (mode standard), S3, S4, S6, S7, S8, S9.
 - Audit complet (Partie 2) : 4 Majeurs et 10 Mineurs corrigés (`de17b58`).
 - Audit complet du 2026-12-16 : 39 problèmes confirmés (11 Majeurs, 28 Mineurs) ; **37 corrigés** et prouvés par les tests, ré-audit à zéro problème confirmé ; 2 laissés au propriétaire (m22 réglage Vercel, m25 Legendary sur Mac).
-- Tests : **1 356 / 1 356 au vert** (179 fichiers, passage complet du 16 déc. 2026 après la boucle de correction de l'audit), `npm run typecheck` 0 erreur, builds Electron et web réussis.
+- Tests : **1 481 / 1 481 au vert** (188 fichiers, double passage complet du 20 déc. 2026), `npm run typecheck` 0 erreur, builds Electron et web réussis, QA Playwright 0 erreur.
 - Feuilles de route : n° 1 à 70 faites ; 3ᵉ feuille (n° 71 à 91) presque finie : reste n° 73. N° 91 (succès Epic) arrêté : non faisable.
 
 ## À vérifier sur le PC Windows et sur Vercel

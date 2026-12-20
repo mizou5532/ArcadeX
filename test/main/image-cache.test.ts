@@ -42,6 +42,12 @@ describe('isAllowedImageUrl (n° 9)', () => {
     expect(isAllowedImageUrl('https://evil.s-microsoft.com/x.png')).toBe(false);
     expect(isAllowedImageUrl('https://images-eds-ssl.xboxlive.com.evil.net/x.png')).toBe(false);
   });
+
+  it('accepte les images IsThereAnyDeal (jaquettes et bannières de la Boutique)', () => {
+    expect(isAllowedImageUrl('https://assets.isthereanydeal.com/018d937f/banner400.jpg')).toBe(true);
+    expect(isAllowedImageUrl('http://assets.isthereanydeal.com/018d937f/banner400.jpg')).toBe(false);
+    expect(isAllowedImageUrl('https://isthereanydeal.com.evil.example/x.jpg')).toBe(false);
+  });
 });
 
 describe('ImageCache (n° 9)', () => {

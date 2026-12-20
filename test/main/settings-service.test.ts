@@ -54,12 +54,12 @@ describe('SettingsService', () => {
     const detectSteamId = vi.fn<NonNullable<SettingsDeps['detectSteamId']>>(async () => '76561198000000009');
     const { storage, settings } = setup({ detectSteamId, steamPath: async () => '/steam' });
     expect(await settings.getSettings()).toEqual({
-      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, steamgriddb: { configured: false }, demo: false,
+      steam: { configured: false, detectedSteamId: '76561198000000009' }, epic: { loggedIn: false }, igdb: { configured: false }, steamgriddb: { configured: false }, itad: { configured: false }, demo: false,
     });
     expect(detectSteamId).toHaveBeenCalledWith('/steam');
     await storage.writeSecrets({ steam: STEAM, epic: session(1), igdb: { clientId: 'a', clientSecret: 'b' } });
     expect(await settings.getSettings()).toEqual({
-      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, steamgriddb: { configured: false }, demo: false,
+      steam: { configured: true, steamId: STEAM.steamId, personaName: 'Benj' }, epic: { loggedIn: true, displayName: 'Joueur' }, igdb: { configured: true }, steamgriddb: { configured: false }, itad: { configured: false }, demo: false,
     });
   });
 
@@ -200,5 +200,27 @@ describe('SettingsService — SteamGridDB (n° 35)', () => {
     expect((await storage.readSecrets()).steamgriddb).toBeUndefined();
     await library.idle();
     await fs.rm(d, { recursive: true, force: true });
+  });
+});
+
+describe('SettingsService — IsThereAnyDeal (Boutique)', () => {
+  it('enregistre, signale, retire la clé et prévient les services de prix', async () => {
+    const onItadKeyChange = vi.fn();
+    const { storage, settings } = setup({ onItadKeyChange });
+    expect((await settings.saveItadKey('  my-itad-key  ')).itad).toEqual({ configured: true });
+    expect((await storage.readSecrets()).itad).toEqual({ apiKey: 'my-itad-key' });
+    expect(onItadKeyChange).toHaveBeenCalledTimes(1);
+    expect((await settings.saveItadKey('   ')).itad).toEqual({ configured: false });
+    expect((await storage.readSecrets()).itad).toBeUndefined();
+    expect(onItadKeyChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuse une clé contenant des espaces ou des retours à la ligne', async () => {
+    const onItadKeyChange = vi.fn();
+    const { storage, settings } = setup({ onItadKeyChange });
+    await expect(settings.saveItadKey('abc def')).rejects.toThrow(/^invalid-itad-key$/);
+    await expect(settings.saveItadKey('abc\ndef')).rejects.toThrow(/^invalid-itad-key$/);
+    expect((await storage.readSecrets()).itad).toBeUndefined();
+    expect(onItadKeyChange).not.toHaveBeenCalled();
   });
 });

@@ -41,3 +41,13 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 
 ## 2026-12-20 — Voir tous les jeux en commun (0.3.71)
 - Signalé par le propriétaire (capture) : « Vous l'avez tous (8) » n'affichait que 5 jeux. Ajout de « Voir les N autres » / « Voir moins » sur les deux listes du planificateur, replié quand le groupe change. Test ajouté.
+
+## 2026-12-20 — Fenêtre « Nouvelle version » agrandie (0.3.72)
+- Maquette A « Grande carte » implémentée (`AppUpdatePill.tsx`, `release-notes.ts`, `updater.ts`) et publiée sur GitHub Releases (8 fichiers Windows et Mac vérifiés).
+
+## 2026-12-20 04:48 — Boutique comparateur de prix et correctif clé IsThereAnyDeal (0.3.73)
+- Option A + mise en page Vitrine : `StoreService` (requêtes à la demande ITAD v2 par en-tête `ITAD-API-Key`, cache disque 12 h prix / 7 j fiches, repli Steam/Epic sans clé, liens filtrés aux boutiques officielles), `StoreRemindersStore` (rappels de jeux gratuits avec notification système + suivi des jeux récupérés), `WishlistService` multi-boutiques + détection de bundles actifs (déclenché seulement à l'ouverture, jamais au démarrage).
+- Écrans paresseux : `Store.tsx` (Soldes + bande « En solde, et tes amis l'ont », Gratuits, Bundles, Liste de souhaits), `StoreGame.tsx` (fiche complète, prix partout, plus bas historique, amis + heures, suivi prix), prix dans `SearchPalette.tsx` (debounce 300 ms), carte IsThereAnyDeal + guide en 4 étapes + option « Afficher la Boutique » dans `Settings.tsx`.
+- Correctif du badge « Plus bas historique » : `ItadLowService` lit désormais la clé ITAD des secrets chiffrés (en-tête `ITAD-API-Key`). Relecture sécurité/code par une 2e IA appliquée.
+- Preuve : 1 481 tests (188 fichiers) au vert deux fois de suite, typecheck 0 erreur, builds Electron + web, QA Playwright 0 erreur (clair/sombre, 1440×900, 1100×700, 880×560). Reste à essayer avec une vraie clé ITAD sur Windows et Mac.
+

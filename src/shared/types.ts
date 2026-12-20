@@ -1,4 +1,19 @@
 import type { ReleaseNoteSection } from './release-notes';
+import type {
+  StoreBundles,
+  StoreClaimInput,
+  StoreDealsPage,
+  StoreDealsQuery,
+  StoreFreeGames,
+  StoreFreeState,
+  StoreFriendDeals,
+  StoreGameDetail,
+  StoreOffer,
+  StoreReminderInput,
+  StoreReminderLead,
+  StoreSearchResult,
+  StoreShop,
+} from './store';
 export type Platform = 'steam' | 'epic' | 'xbox' | 'riot' | 'battlenet' | 'ubisoft' | 'ea' | 'gog' | 'amazon' | 'rockstar' | 'manual';
 /** Plateformes dont les jeux sont trouvés sur ce PC (fichiers des lanceurs, registre Windows, ajout manuel). */
 export type StorePlatform = Exclude<Platform, 'steam' | 'epic'>;
@@ -129,6 +144,7 @@ export interface Price { currency: string; initial: number; final: number; disco
 export interface Dlc { id: string; name: string; image?: string; price?: Price; releaseDate?: string }
 export interface TimeToBeat { main?: number; extra?: number; completionist?: number; source: 'igdb' }
 export interface GameMeta {
+  name?: string;
   description?: string; genres: string[]; tags: string[]; developer?: string; publisher?: string;
   releaseYear?: number; criticScore?: number; criticSource?: 'metacritic' | 'igdb'; screenshots: string[];
   steamReviews?: SteamReviews;
@@ -263,7 +279,7 @@ export interface SmartCollectionRules {
 }
 export interface SmartCollection { id: string; name: string; rules: SmartCollectionRules }
 export type CollectionStyles = Record<string, { color?: string }>;
-export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; steamgriddb?: { configured: boolean }; demo: boolean }
+export interface SettingsView { steam: { configured: boolean; steamId?: string; personaName?: string; avatarUrl?: string; detectedSteamId?: string }; epic: { loggedIn: boolean; displayName?: string }; igdb: { configured: boolean }; steamgriddb?: { configured: boolean }; itad?: { configured: boolean }; demo: boolean }
 /** État de la mise à jour de Steammm lui-même (GitHub Releases, appli installée seulement). */
 export interface AppUpdateState {
   status: 'unsupported' | 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error';
@@ -286,6 +302,8 @@ export interface SystemPrefs {
   epicUpdaterAvailable?: boolean;
   /** Amis Steam : présence et section « Tes amis » (activé par défaut). */
   showFriends?: boolean;
+  /** Boutique comparateur de prix dans la barre du haut et la recherche (activée par défaut). */
+  showStore?: boolean;
   /** N° 76 : afficher le jeu en cours dans Discord Rich Presence local (désactivé par défaut). */
   discordRpc?: boolean;
   /** N° 89 : met en pause les mises à jour gérées par ArcadeX pendant qu'un jeu tourne. */
@@ -308,7 +326,7 @@ export interface GameBarGuideStatus {
 export interface EpicFreeGame { id: string; title: string; image?: string; url: string; startsAt?: string; endsAt?: string; upcoming?: boolean }
 /** N° 85 : DLC en rabais d'un jeu Steam possédé par l'utilisateur. */
 export interface DiscountedDlc { id: string; name: string; image?: string; price: Price; gameId: string; gameTitle: string; url: string }
-/** N° 72 : jeu suivi dans la wishlist unifiée Steam + Epic. */
+/** N° 72 : jeu suivi dans la wishlist multi-boutiques (Steam, Epic et toutes les boutiques officielles via IsThereAnyDeal). */
 export interface WishlistItem {
   id: string;
   title: string;
@@ -317,6 +335,18 @@ export interface WishlistItem {
   image?: string;
   steamPrice?: Price | null;
   epicPrice?: Price | null;
+  /** Identifiant IsThereAnyDeal (UUID), pour suivre le prix sur toutes les boutiques officielles. */
+  itadId?: string;
+  /** Meilleure offre parmi toutes les boutiques officielles (IsThereAnyDeal). */
+  bestStoreOffer?: StoreOffer | null;
+  /** Offres suivantes (autres boutiques), pour comparer d'un coup d'œil. */
+  otherOffers?: StoreOffer[];
+  /** Nombre de boutiques officielles qui vendent ce jeu. */
+  offerCount?: number;
+  /** Plus bas prix historique toutes boutiques (IsThereAnyDeal). */
+  historyLow?: { price: number; currency: string } | null;
+  /** Bundles en cours qui contiennent ce jeu. */
+  inBundles?: { id: string; title: string; shop: string; url: string }[];
   targetPrice?: number;
   targetDiscount?: number;
   steamUrl?: string;
@@ -338,6 +368,12 @@ export interface WishlistAddInput {
   title: string;
   platform: Platform;
   platformId?: string;
+  itadId?: string;
+  image?: string;
+  bestStoreOffer?: StoreOffer | null;
+  otherOffers?: StoreOffer[];
+  offerCount?: number;
+  historyLow?: { price: number; currency: string } | null;
   steamUrl?: string;
   epicUrl?: string;
   targetPrice?: number;
@@ -488,6 +524,22 @@ export interface SteammmApi {
   saveIgdb(input: { clientId: string; clientSecret: string }): Promise<SettingsView>;
   /** N° 35 : clé API SteamGridDB (vide = supprimer). */
   saveSteamGridDb(apiKey: string): Promise<SettingsView>;
+  /** Boutique : clé API IsThereAnyDeal (vide = supprimer). */
+  saveItadKey(apiKey: string): Promise<SettingsView>;
+  /** Boutique comparateur de prix (IsThereAnyDeal + repli Steam/Epic). */
+  storeSearch(query: string): Promise<StoreSearchResult>;
+  storeDetails(id: string): Promise<StoreGameDetail>;
+  storeShops(): Promise<StoreShop[]>;
+  storeDeals(query?: StoreDealsQuery): Promise<StoreDealsPage>;
+  storeFriendDeals(): Promise<StoreFriendDeals>;
+  storeFreeGames(): Promise<StoreFreeGames>;
+  storeBundles(): Promise<StoreBundles>;
+  /** Rappels avant la fin d'un jeu gratuit et bilan des jeux gratuits récupérés. */
+  getStoreFreeState(): Promise<StoreFreeState>;
+  setStoreReminderLead(lead: StoreReminderLead): Promise<StoreFreeState>;
+  toggleStoreReminder(input: StoreReminderInput): Promise<StoreFreeState>;
+  markStoreFreeClaimed(input: StoreClaimInput): Promise<StoreFreeState>;
+  unmarkStoreFreeClaimed(id: string): Promise<StoreFreeState>;
   setDemo(on: boolean): Promise<SettingsView>; clearCache(): Promise<void>;
   /** N° 38 : préférences système. */
   getSystemPrefs(): Promise<SystemPrefs>;

@@ -21,3 +21,22 @@ Fichier partagé par les fils de travail : chaque fil a sa section. Lis d'abord 
 - Voir la fenêtre en vrai à la prochaine mise à jour (0.3.71 → 0.3.72 montrera encore l'ancienne bulle, car c'est l'appli installée qui dessine la fenêtre ; la nouvelle fenêtre apparaîtra pour 0.3.72 → 0.3.73).
 - Vérifier la publication de la 0.3.72 : `.exe`, `.exe.blockmap` et `latest.yml` présents sur la release GitHub (si le workflow « Release » a échoué, le relancer à la main, voir `PASSATION.md` §4 bis).
 - Idée non faite (pas demandée) : montrer les nouveautés une fois après le redémarrage (« Quoi de neuf »).
+
+## 2. Boutique comparateur de prix : FAITE, version 0.3.73
+
+**Demande du propriétaire (20 déc. 2026)** : ajouter une Boutique comparateur de prix en option A (prix demandés à la demande à IsThereAnyDeal v2, gardés 12 h pour les prix et 7 jours pour les fiches, aucune copie de catalogue), mise en page « Vitrine » (maquette 2 dans `docs/design/boutique/maquettes.html`), et corriger d’abord le badge « Plus bas historique » qui ne marchait pas dans l’appli installée faute de clé ITAD.
+
+**Ce qui a été fait**
+- **Clé IsThereAnyDeal et correctif « Plus bas historique »** : `secrets.itad.apiKey` (`storage.ts`, `settings-service.ts`), carte « Boutique et comparateur de prix » dans `Settings.tsx` (`#itad`) avec guide en 4 étapes et option « Afficher la Boutique » (`SystemPrefs.showStore`), transmise à `ItadLowService` et `StoreService` via l’en-tête `ITAD-API-Key` (jamais dans l’URL).
+- **Backend & cache** : `src/main/store-service.ts` (soldes filtrables par boutique et rabais, « En solde, et tes amis l’ont », recherche multi-boutiques avec repli Steam sans clé, fiche complète, gratuits Epic + GOG/Steam/autres, bundles Humble/Fanatical, liens filtrés aux boutiques officielles dans `navigation.ts`), `src/main/store-reminders.ts` (rappels de jeux gratuits avec notification système 15 min, délais La veille 19:00 / 24 h / 6 h, suivi des jeux gratuits récupérés), `src/main/wishlist-service.ts` (prix multi-boutiques + détection de bundles actifs, déclenché seulement à l’ouverture de la Boutique ou de la liste de souhaits — jamais au démarrage).
+- **Écrans Vitrine (chargement paresseux)** : onglet « Boutique » dans `TopBar.tsx` et `BrumeSidebar.tsx`, `src/renderer/pages/Store.tsx` (Soldes + bande Amis, Gratuits + rappels + « Déjà dans ta bibliothèque », Bundles + alerte liste de souhaits + « À toi », Liste de souhaits intégrée), `src/renderer/pages/StoreGame.tsx` (fiche complète, tableau des boutiques, plus bas historique, amis qui l’ont + heures de jeu, suivi de prix, captures plein écran), `src/renderer/components/SearchPalette.tsx` (prix en boutique avant de cliquer, recherche déclenchée après 300 ms d’arrêt).
+- **Démo & tests** : `src/shared/demo-store.ts`, `test/shared/store.test.ts`, `test/main/store-service.test.ts`, `test/main/store-reminders.test.ts`, `test/renderer/store.test.tsx`, plus parcours Playwright dans `scripts/qa-explore.mjs` (captures 38 à 50, clair/sombre, 1440×900, 1100×700 et 880×560).
+- **Relecture sécurité & code (2e IA)** : en-tête `ITAD-API-Key` uniquement, validation stricte de la clé ITAD, retrait de `loaded.com` des boutiques officielles, rejet des URLs non officielles et paliers de bundle sans prix, verrouillage du démarrage sans appel ITAD avant ouverture de la Boutique, nettoyage des entrées persistées/IPC de la liste de souhaits.
+
+**Vérifié** : 1 481 tests / 188 fichiers au vert (passés deux fois de suite), `npm run typecheck` 0 erreur, `npm run build` et `npm run build:web` réussis, `npm run qa` réussi (0 erreur console, 0 débordement à 1440×900, 1100×700 et 880×560, clair et sombre vérifiés visuellement).
+
+**Reste à essayer sur le PC Windows et le MacBook**
+- Voir la nouvelle fenêtre de mise à jour (`0.3.72`) apparaître lors du passage `0.3.72 → 0.3.73`.
+- Coller une vraie clé gratuite IsThereAnyDeal dans Réglages (`#itad`) : vérifier les soldes multi-boutiques, le badge « Plus bas historique », les prix dans la recherche rapide, les bundles Humble/Fanatical, les jeux gratuits réels et la notification système d’un rappel.
+- Tester en petite fenêtre sur Windows/Mac (`1100 × 700` et `880 × 560`).
+
