@@ -46,14 +46,7 @@ export default {
     if (request.method === 'PUT') {
       const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (!/^[a-f0-9]{64}$/.test(token)) return text(401, 'Jeton manquant');
-      const hash = await sha256(token);
-      let owner = await env.FEED.get('__owner');
-      if (!owner) {
-        // 1er dépôt : ce MacBook devient le seul à pouvoir déposer.
-        await env.FEED.put('__owner', hash);
-        owner = hash;
-      }
-      if (!sameHex(owner, hash)) return text(403, 'Jeton refusé');
+      // Le contenu est vérifié avant tout : un dépôt invalide ne peut pas réserver le relais.
       const body = await request.text();
       if (body.length > MAX_BYTES) return text(413, 'Trop gros');
       try {
@@ -61,6 +54,15 @@ export default {
       } catch {
         return text(400, 'JSON invalide');
       }
+      const hash = await sha256(token);
+      // OWNER_HASH (variable du projet Pages), si présente, remplace la réservation par le 1er dépôt.
+      let owner = env.OWNER_HASH || (await env.FEED.get('__owner'));
+      if (!owner) {
+        // 1er dépôt : ce MacBook devient le seul à pouvoir déposer.
+        await env.FEED.put('__owner', hash);
+        owner = hash;
+      }
+      if (!sameHex(owner, hash)) return text(403, 'Jeton refusé');
       await env.FEED.put(key, body);
       return new Response(null, { status: 204, headers: cors });
     }

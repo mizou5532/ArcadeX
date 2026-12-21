@@ -113,11 +113,13 @@ async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPri
       };
       page.on('response', onResponse);
       try {
+        // On attend la réponse de la page en même temps que son chargement (sinon on raterait une réponse rapide).
+        const searched = page.waitForResponse((r: ResponseLike) => r.url().includes('/graphql'), { timeout: 15_000 }).catch(() => undefined);
         await page.goto(`https://store.epicgames.com/en-CA/browse?q=${encodeURIComponent(keywords)}&sortBy=relevancy&sortDir=DESC&count=40`, {
           waitUntil: 'domcontentloaded',
           timeout: 30_000,
         });
-        await page.waitForResponse((r: ResponseLike) => r.url().includes('/graphql'), { timeout: 15_000 }).catch(() => undefined);
+        await searched;
         await page.waitForTimeout(1500);
       } catch (e) {
         await log(`Epic : « ${keywords} » n'a pas répondu (${(e as Error).message.split('\n')[0]})`);
@@ -196,8 +198,13 @@ export async function runOnce(opts: { dryRun?: boolean } = {}): Promise<void> {
   );
 
   const meta: FeedMeta = { format: FEED_FORMAT, updatedAt, epicPrices: epic.size, deals: fixed.reduce((n, g) => n + g.length, 0) };
+  // Pages en trop d'un passage précédent : vidées, pour qu'une vieille page ne survive pas.
+  const dealPages = Array.from({ length: FEED_DEALS_PAGES }, (_, i): [string, FeedDealsPage] => [
+    `deals-${i}`,
+    { format: FEED_FORMAT, updatedAt, games: fixed[i] ?? [], nextOffset: i < fixed.length ? nexts[i] : null },
+  ]);
   const files: [string, unknown][] = [
-    ...fixed.map((games, i): [string, FeedDealsPage] => [`deals-${i}`, { format: FEED_FORMAT, updatedAt, games, nextOffset: nexts[i] }]),
+    ...dealPages,
     ['free', { format: FEED_FORMAT, updatedAt, ...free }],
     ['bundles', { format: FEED_FORMAT, updatedAt, ...bundles }],
     ['shops', { format: FEED_FORMAT, updatedAt, shops }],

@@ -48,8 +48,8 @@ echo "2/5 · Programme du serveur et navigateur (quelques minutes la 1re fois)�
 curl -fsSL -o arcadex-serveur.mjs.new "https://github.com/$REPO/releases/latest/download/arcadex-serveur.mjs"
 mv arcadex-serveur.mjs.new arcadex-serveur.mjs
 [ -f package.json ] || echo '{ "name": "arcadex-serveur", "private": true, "type": "module" }' > package.json
-npm install --silent --no-audit --no-fund "playwright-core@$PW_VERSION" >/dev/null
-npx --yes "playwright-core@$PW_VERSION" install chromium >/dev/null
+npm install --silent --no-audit --no-fund "playwright-core@$PW_VERSION" >/dev/null </dev/null
+npx --yes "playwright-core@$PW_VERSION" install chromium >/dev/null </dev/null
 
 echo "3/5 · Jeton secret…"
 if [ ! -f config.json ]; then
@@ -76,8 +76,9 @@ cat > desinstaller.sh <<UNINSTALL
 #!/bin/bash
 launchctl bootout "gui/\$(id -u)/$LABEL" 2>/dev/null || true
 rm -f "$PLIST"
-rm -rf "$DIR"
-echo "Serveur maison ArcadeX enlevé."
+# config.json (le jeton) est gardé : sans lui, une réinstallation ne pourrait plus déposer sur le relais.
+find "$DIR" -mindepth 1 ! -name config.json -delete
+echo "Serveur maison ArcadeX enlevé (jeton gardé dans $DIR/config.json pour une réinstallation)."
 UNINSTALL
 chmod +x desinstaller.sh
 
@@ -99,14 +100,25 @@ cat > "$PLIST" <<PL
 </plist>
 PL
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+sleep 2
 
 echo "5/5 · 1er passage (1 à 4 minutes)…"
-BEFORE="$(wc -l < serveur.log 2>/dev/null || echo 0)"
+BEFORE=0
+[ -f serveur.log ] && BEFORE="$(wc -l < serveur.log | tr -d ' ')"
 # macOS le lance tout de suite (RunAtLoad), puis toutes les 3 h.
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+OK=""
+for _ in 1 2 3; do
+  if launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; then OK=1; break; fi
+  sleep 2
+done
+if [ -z "$OK" ]; then
+  echo "macOS n'a pas accepté le lancement automatique. Ouvre une session sur le Mac (pas à distance) et relance la commande." >&2
+  exit 1
+fi
 for _ in $(seq 1 72); do
   sleep 5
-  tail -n +"$((BEFORE + 1))" serveur.log 2>/dev/null | grep -qE "Passage fini|Échec" && break
+  OUT="$(tail -n +"$((BEFORE + 1))" serveur.log 2>/dev/null || true)"
+  case "$OUT" in *"Passage fini"*|*"Échec"*) break ;; esac
 done
 
 echo
