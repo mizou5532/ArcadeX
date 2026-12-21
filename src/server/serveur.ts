@@ -99,6 +99,11 @@ const EMBEDDED_DATA = `(() => {
   return out;
 })()`;
 
+/** Page « Just a moment… » / « Attention Required » (vérification anti-robots) au lieu de la boutique. */
+export function isBotCheckPage(title: string, statuses: ReadonlySet<number>): boolean {
+  return /just a moment|attention required|un instant/i.test(title) || (statuses.has(403) && !statuses.has(200) && !title);
+}
+
 /** Lit les vrais prix Epic au Canada avec un vrai navigateur : la page de recherche fait sa propre requête. */
 async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPrice>> {
   const out = new Map<string, FeedEpicPrice>();
@@ -158,9 +163,14 @@ async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPri
             }
           }
         }
+        // Page de vérification anti-robots d'Epic : inutile d'insister pour les autres jeux de ce passage.
+        const title = (await page.title().catch(() => '')).slice(0, 60);
+        if (found.length === 0 && isBotCheckPage(title, seen.statuses)) {
+          await log(`Epic : la boutique Epic refuse les navigateurs automatiques (page « ${title} ») ; les prix Epic restent « Voir le prix »`);
+          break;
+        }
         // Toujours rien : on note ce que la page a montré (les 3 premières fois), pour savoir quoi corriger.
         if (found.length === 0 && explained++ < 3) {
-          const title = (await page.title().catch(() => '')).slice(0, 60);
           await log(
             `Epic : rien pour « ${keywords} » · page « ${title} » · ${page.url().slice(0, 80)} · codes ${[...seen.statuses].join('/') || '—'} · ` +
               `${seen.json} réponses JSON (${[...seen.paths].slice(0, 6).join(', ') || '—'}) · monnaies ${[...seen.currencies].join('/') || '—'}`,
