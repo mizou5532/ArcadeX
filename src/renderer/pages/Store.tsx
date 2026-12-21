@@ -392,7 +392,7 @@ function DealsTab({
               <li key={g.id} className="snap-start">
                 <Link
                   to={storeGamePath(g.id)}
-                  {...prefetchGame(g.id)}
+                  {...prefetchGame(g.id, g)}
                   className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
                 >
                   <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
@@ -627,7 +627,7 @@ function DealsTab({
                 <div key={g.id} className="group relative flex">
                 <Link
                   to={storeGamePath(g.id)}
-                  {...prefetchGame(g.id)}
+                  {...prefetchGame(g.id, g)}
                   className="flex w-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
                 >
                   <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
@@ -1424,7 +1424,7 @@ function DealRow({
                 <Link
                   to={to}
                   className={cardClass}
-                  {...('to' in g ? {} : prefetchGame(g.id))}
+                  {...('to' in g ? {} : prefetchGame(g.id, g))}
                 >
                   {body}
                 </Link>

@@ -524,8 +524,10 @@ else app.whenReady().then(async () => {
     friends: () => friends.ownedGamesIndex(),
     epicFree: () => getEpicFreeGames(),
     steamSpecials: () => getSteamSpecials(),
-    steamPrices: (ids) => getPrices(ids),
-    steamDetails: (appId) => getAppDetails(appId),
+    // La fiche ouverte passe devant l'enrichissement de la bibliothèque (sinon jusqu'à 15 s d'attente).
+    // Un petit lot de prix (une fiche) est urgent ; les gros lots (pages de soldes) restent dans la file.
+    steamPrices: (ids) => getPrices(ids, undefined, undefined, { urgent: ids.length <= 10 }),
+    steamDetails: (appId) => getAppDetails(appId, undefined, { urgent: true }),
     // Relais du serveur maison (STEAMMM_FEED_URL pour essayer un autre relais ; « off » pour s'en passer).
     feedUrl: process.env.STEAMMM_FEED_URL === 'off' ? '' : process.env.STEAMMM_FEED_URL || STORE_FEED_URL,
   });

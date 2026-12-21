@@ -41,6 +41,7 @@ import {
   useGameFriends,
   useLibrary,
   useStoreGameDetail,
+  useStoreGamePreview,
   useWishlist,
 } from '../hooks';
 import { imageSrc } from '../image-src';
@@ -69,6 +70,7 @@ export default function StoreGame() {
   const queryClient = useQueryClient();
 
   const { data: detail, isLoading, refetch } = useStoreGameDetail(id);
+  const preview = useStoreGamePreview(id);
   const { data: library } = useLibrary();
   const { data: wishlistSnap } = useWishlist();
   const { data: friendsOverview } = useFriendsOverview();
@@ -231,7 +233,28 @@ export default function StoreGame() {
 
       {isLoading ? (
         <div className="flex flex-col gap-5" aria-busy="true" aria-label={t('Chargement de la fiche')}>
-          <div className="h-[240px] animate-pulse rounded-[22px] bg-surface" />
+          {preview ? (
+            // La carte cliquée connaît déjà le titre et l'image : on les montre tout de suite, les prix suivent.
+            <div data-testid="store-game-preview" className="relative flex min-h-[240px] items-end overflow-hidden rounded-[22px] bg-surface">
+              <div className="absolute inset-0">
+                <ArtImage
+                  srcs={[preview.appId ? steamHeroImage(preview.appId) : undefined, preview.image]}
+                  alt=""
+                  fallback={<div style={{ background: titleGradient(preview.title) }} className="h-full w-full" />}
+                  className="h-full w-full object-cover"
+                />
+                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/20" />
+              </div>
+              <div className="relative z-10 flex flex-col gap-2 p-6 sm:p-8">
+                <h1 className="m-0 font-display text-3xl font-extrabold leading-tight tracking-tight text-on-art [text-wrap:balance] sm:text-4xl">
+                  {preview.title}
+                </h1>
+                <span className="text-sm font-medium text-on-art/80">{t('Recherche des prix dans les boutiques…')}</span>
+              </div>
+            </div>
+          ) : (
+            <div className="h-[240px] animate-pulse rounded-[22px] bg-surface" />
+          )}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
             <div className="h-[260px] animate-pulse rounded-[22px] bg-surface" />
             <div className="h-[260px] animate-pulse rounded-[22px] bg-surface" />

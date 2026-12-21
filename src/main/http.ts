@@ -62,13 +62,45 @@ export async function fetchText(url: string, init: RequestInit & { timeoutMs?: n
   }
 }
 
-/** Serialises calls and starts them at least `minIntervalMs` apart. */
+/**
+ * Serialises calls and starts them at least `minIntervalMs` apart.
+ *
+ * `burst` réserve quelques appels « urgents » (ex. la fiche Boutique que la personne vient d'ouvrir) qui passent
+ * devant la file de fond (enrichissement de la bibliothèque) au lieu d'attendre derrière elle. Chaque appel urgent
+ * repousse la file de fond d'un intervalle : le débit total envoyé au service ne dépasse pas la limite + `burst`.
+ * Les jetons urgents se rechargent à raison d'un par `minIntervalMs × 4`.
+ */
 export class RateLimiter {
   private last = 0;
   private chain: Promise<unknown> = Promise.resolve();
-  constructor(private minIntervalMs: number) {}
+  private tokens: number;
+  private refilledAt = Date.now();
+  constructor(
+    private minIntervalMs: number,
+    private burst = 0,
+  ) {
+    this.tokens = burst;
+  }
 
-  schedule<T>(fn: () => Promise<T>): Promise<T> {
+  private takeUrgentToken(): boolean {
+    if (this.burst <= 0) return false;
+    const now = Date.now();
+    const period = Math.max(1, this.minIntervalMs * 4);
+    const gained = Math.floor((now - this.refilledAt) / period);
+    if (gained > 0) {
+      this.tokens = Math.min(this.burst, this.tokens + gained);
+      this.refilledAt += gained * period;
+    }
+    if (this.tokens >= this.burst) this.refilledAt = now;
+    if (this.tokens <= 0) return false;
+    this.tokens -= 1;
+    // La file de fond rend la place prise : le débit moyen reste le même.
+    this.last = Math.max(this.last + this.minIntervalMs, now);
+    return true;
+  }
+
+  schedule<T>(fn: () => Promise<T>, opts: { urgent?: boolean } = {}): Promise<T> {
+    if (opts.urgent && this.takeUrgentToken()) return fn();
     const run = async () => {
       const wait = this.last + this.minIntervalMs - Date.now();
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));

@@ -354,11 +354,30 @@ export function useStoreGameDetail(id: string) {
  * Prépare la fiche d'un jeu quand la souris s'arrête sur sa carte (150 ms) ou au focus clavier : elle s'ouvre
  * déjà chargée au clic. Balayer une rangée à la souris ne lance rien (le délai est annulé en sortant).
  */
-export function usePrefetchStoreGame(): (id: string) => {
+/** Ce que la carte cliquée sait déjà du jeu : la fiche l'affiche tout de suite pendant qu'elle se charge. */
+export interface StoreGamePreview {
+  title: string;
+  appId?: string;
+  image?: string;
+}
+
+const storePreviewKey = (id: string) => ['store-preview', id] as const;
+
+/** Aperçu laissé par la carte cliquée (titre, image), ou `undefined`. */
+export function useStoreGamePreview(id: string): StoreGamePreview | undefined {
+  const queryClient = useQueryClient();
+  return queryClient.getQueryData<StoreGamePreview>(storePreviewKey(id));
+}
+
+export function usePrefetchStoreGame(): (
+  id: string,
+  preview?: StoreGamePreview,
+) => {
   onMouseEnter: () => void;
   onMouseLeave: () => void;
   onFocus: () => void;
   onBlur: () => void;
+  onPointerDown: () => void;
 } {
   const queryClient = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -366,8 +385,12 @@ export function usePrefetchStoreGame(): (id: string) => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
   return useCallback(
-    (id: string) => {
+    (id: string, preview?: StoreGamePreview) => {
+      const remember = () => {
+        if (preview?.title) queryClient.setQueryData(storePreviewKey(id), { title: preview.title, appId: preview.appId, image: preview.image });
+      };
       const start = () => {
+        remember();
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => void queryClient.prefetchQuery(storeGameQuery(id)), 150);
       };
@@ -375,7 +398,7 @@ export function usePrefetchStoreGame(): (id: string) => {
         if (timer.current) clearTimeout(timer.current);
         timer.current = null;
       };
-      return { onMouseEnter: start, onMouseLeave: cancel, onFocus: start, onBlur: cancel };
+      return { onMouseEnter: start, onMouseLeave: cancel, onFocus: start, onBlur: cancel, onPointerDown: remember };
     },
     [queryClient],
   );
