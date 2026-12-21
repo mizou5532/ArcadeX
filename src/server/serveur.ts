@@ -19,6 +19,7 @@ import {
   epicSearchKeywords,
   isEpicShop,
   matchEpicPrice,
+  epicCurrencies,
   parseEpicSearch,
   type FeedDealsPage,
   type FeedEpicPrice,
@@ -39,6 +40,8 @@ const EPIC_MAX = 80;
 /** Le peu de Playwright dont le serveur a besoin (installé sur le MacBook, pas dans ce dépôt). */
 interface ResponseLike {
   url(): string;
+  status(): number;
+  headers(): Record<string, string>;
   json(): Promise<unknown>;
 }
 interface PageLike {
@@ -47,6 +50,9 @@ interface PageLike {
   goto(url: string, opts: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<unknown>;
   waitForResponse(pred: (r: ResponseLike) => boolean, opts: { timeout: number }): Promise<unknown>;
   waitForTimeout(ms: number): Promise<void>;
+  evaluate<T>(expression: string): Promise<T>;
+  title(): Promise<string>;
+  url(): string;
 }
 interface PlaywrightLike {
   chromium: {
@@ -83,6 +89,16 @@ async function readConfig(): Promise<Config> {
   return { feedUrl: raw.feedUrl.replace(/\/$/, ''), token: raw.token };
 }
 
+/** Données que la page Epic embarque elle-même (rendu côté serveur), en texte JSON. */
+const EMBEDDED_DATA = `(() => {
+  const out = [];
+  for (const k of ['__REACT_QUERY_INITIAL_QUERIES__', '__NEXT_DATA__', '__INITIAL_STATE__']) {
+    try { if (window[k]) out.push(JSON.stringify(window[k])); } catch (e) {}
+  }
+  for (const s of document.querySelectorAll('script[type="application/json"]')) out.push(s.textContent || '');
+  return out;
+})()`;
+
 /** Lit les vrais prix Epic au Canada avec un vrai navigateur : la page de recherche fait sa propre requête. */
 async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPrice>> {
   const out = new Map<string, FeedEpicPrice>();
@@ -100,13 +116,22 @@ async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPri
       byKeyword.set(k, [...(byKeyword.get(k) ?? []), t]);
     }
     let n = 0;
+    let explained = 0;
     for (const [keywords, wanted] of byKeyword) {
       if (n++ >= EPIC_MAX) break;
       const found: FeedEpicPrice[] = [];
+      const seen = { json: 0, paths: new Set<string>(), statuses: new Set<number>(), currencies: new Set<string>() };
       const onResponse = async (res: ResponseLike) => {
-        if (!res.url().includes('/graphql')) return;
         try {
-          found.push(...parseEpicSearch(await res.json()));
+          const u = new URL(res.url());
+          if (!/(^|\.)epicgames\.com$/.test(u.hostname)) return;
+          seen.statuses.add(res.status());
+          if (!/json/i.test(res.headers()['content-type'] ?? '')) return;
+          seen.json++;
+          seen.paths.add(u.hostname.replace(/\.?epicgames\.com$/, '') + u.pathname.slice(0, 40));
+          const body = await res.json();
+          found.push(...parseEpicSearch(body));
+          for (const c of epicCurrencies(body)) seen.currencies.add(c);
         } catch {
           /* autre requête de la page */
         }
@@ -121,6 +146,26 @@ async function readEpicPrices(titles: string[]): Promise<Map<string, FeedEpicPri
         });
         await searched;
         await page.waitForTimeout(1500);
+        // Pas de réponse à part : les jeux sont peut-être dans les données que la page embarque elle-même.
+        if (found.length === 0) {
+          for (const text of await page.evaluate<string[]>(EMBEDDED_DATA).catch(() => [] as string[])) {
+            try {
+              const body = JSON.parse(text) as unknown;
+              found.push(...parseEpicSearch(body));
+              for (const c of epicCurrencies(body)) seen.currencies.add(c);
+            } catch {
+              /* pas du JSON */
+            }
+          }
+        }
+        // Toujours rien : on note ce que la page a montré (les 3 premières fois), pour savoir quoi corriger.
+        if (found.length === 0 && explained++ < 3) {
+          const title = (await page.title().catch(() => '')).slice(0, 60);
+          await log(
+            `Epic : rien pour « ${keywords} » · page « ${title} » · ${page.url().slice(0, 80)} · codes ${[...seen.statuses].join('/') || '—'} · ` +
+              `${seen.json} réponses JSON (${[...seen.paths].slice(0, 6).join(', ') || '—'}) · monnaies ${[...seen.currencies].join('/') || '—'}`,
+          );
+        }
       } catch (e) {
         await log(`Epic : « ${keywords} » n'a pas répondu (${(e as Error).message.split('\n')[0]})`);
       } finally {

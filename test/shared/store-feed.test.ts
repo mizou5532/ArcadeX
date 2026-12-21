@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEpicPrices, epicSearchKeywords, isFreshFeed, matchEpicPrice, parseEpicSearch, type FeedEpicPrices } from '../../src/shared/store-feed';
+import { applyEpicPrices, epicCurrencies, epicSearchKeywords, isFreshFeed, matchEpicPrice, parseEpicSearch, type FeedEpicPrices } from '../../src/shared/store-feed';
 import type { StoreOffer } from '../../src/shared/store';
 
 // Forme d'une réponse « searchStore » de la boutique Epic (abrégée).
@@ -30,6 +30,17 @@ const epicResponse = (currency = 'CAD') => ({
 });
 
 describe('Serveur maison : prix Epic lus dans la page de recherche', () => {
+  it('trouve aussi les jeux dans les données que la page embarque (autre forme que la réponse GraphQL)', () => {
+    const embedded = { queries: [{ state: { data: { Catalog: { searchStore: epicResponse().data.Catalog.searchStore } } } }] };
+    expect(parseEpicSearch(embedded).map((p) => p.title)).toEqual(['Need for Speed™ Heat Deluxe Edition', 'Need for Speed™ Heat']);
+    expect(parseEpicSearch(JSON.parse(JSON.stringify([embedded, embedded])))).toHaveLength(4);
+  });
+
+  it('dit quelles monnaies Epic a renvoyées (pour comprendre un passage sans prix)', () => {
+    expect(epicCurrencies(epicResponse('USD'))).toEqual(['USD']);
+    expect(epicCurrencies({ nothing: true })).toEqual([]);
+  });
+
   it('garde le titre, le prix en solde, le prix normal et le lien de la fiche Epic', () => {
     const list = parseEpicSearch(epicResponse());
     expect(list).toHaveLength(2);
