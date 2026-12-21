@@ -365,6 +365,22 @@ export function parseSteamSearch(raw: unknown): StoreGameSummary[] {
   return out;
 }
 
+/**
+ * Séries renommées ou surnoms : si la recherche ne donne rien, on réessaie sous le nom actuel
+ * (« fifa » → « EA SPORTS FC », vu le 21 déc. : 0 résultat). Seulement le début de la recherche.
+ */
+const SEARCH_ALIASES: [RegExp, string][] = [
+  [/^fifa\b/i, 'EA SPORTS FC'],
+  [/^(cod|call of duty)\b/i, 'Call of Duty'],
+  [/^gta\b/i, 'Grand Theft Auto'],
+  [/^rdr\s*2\b/i, 'Red Dead Redemption 2'],
+];
+
+export function searchAlias(q: string): string {
+  for (const [re, to] of SEARCH_ALIASES) if (re.test(q)) return q.replace(re, to).replace(/\s+/g, ' ').trim();
+  return q;
+}
+
 export class StoreService {
   private cache: Record<string, CacheEntry> | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -924,16 +940,24 @@ export class StoreService {
 
   async search(query: string): Promise<StoreSearchResult> {
     this._active = true;
-    const q = query.trim().replace(/\s+/g, ' ').slice(0, 80);
+    let q = query.trim().replace(/\s+/g, ' ').slice(0, 80);
     if (q.length < 2) return { status: 'ok', games: [] };
     const [key, owned, friends] = await Promise.all([this.key(), this.ownedSet(), this.friendLookup()]);
     try {
       if (!key) {
         try {
           const fx = await this.fxRate();
-          const hits = await this.cached(`s:cs:${q.toLowerCase()}`, TTL.search, async () =>
-            parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(q)}&limit=12`), fx),
-          );
+          const csHits = (term: string) =>
+            this.cached(`s:cs:${term.toLowerCase()}`, TTL.search, async () =>
+              parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(term)}&limit=12`), fx),
+            );
+          let hits = await csHits(q);
+          // Rien trouvé sous un ancien nom de série : on réessaie sous le nom actuel.
+          const alias = searchAlias(q);
+          if (hideOwned(hits, owned).length === 0 && alias !== q) {
+            hits = await csHits(alias);
+            q = alias;
+          }
           // CheapShark cherche large (« hades » donne « Cool Shades ») : on garde les titres qui commencent par les mots tapés.
           const notOwned = hideOwned(hits, owned);
           const relevant = notOwned.filter((h) => titleMatchesQuery(h.title, q));
@@ -1322,7 +1346,7 @@ export class StoreService {
         }
         // Vrais prix Epic du serveur maison, s'il tourne (sinon « Voir le prix »).
         const epic = await this.epicPrices();
-        const priced = epic ? page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g)) : page.games;
+        const priced = page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g));
         const kept = hideOwned(priced, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
         const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };

@@ -150,15 +150,22 @@ export function isEpicShop(shop: string): boolean {
  * correspond exactement. Les autres offres ne changent pas.
  */
 export function applyEpicPrices(offers: readonly StoreOffer[], title: string, prices: FeedEpicPrices | null): StoreOffer[] {
-  if (!prices) return [...offers];
   let changed = false;
   const out = offers.map((o) => {
     if (!isEpicShop(o.shop) || !o.estimated) return o;
-    const hit = prices.prices[normalizeStoreTitle(o.edition ?? title)];
-    if (!hit) return o;
+    const hit = prices?.prices[normalizeStoreTitle(o.edition ?? title)];
+    // Sans vrai prix : « Voir le prix » mène à la recherche Epic, toujours valide. Le lien CheapShark peut
+    // tomber sur une fiche Epic disparue (« Page not found », vu sur EA SPORTS FC 26 le 21 déc.).
+    if (!hit) return { ...o, url: epicSearchUrl(o.edition ?? title) };
     changed = true;
     const { estimated: _e, ...rest } = o;
     return { ...rest, price: hit.price, regular: hit.regular, cut: hit.cut, currency: hit.currency, url: hit.url };
   });
   return changed ? out.sort(compareOffersExactFirst) : out;
+}
+
+/** Page de recherche de la boutique Epic au Canada pour un titre (sans ™ ni ®, que la recherche Epic gère mal). */
+export function epicSearchUrl(title: string): string {
+  const q = title.replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+  return `https://store.epicgames.com/en-CA/browse?q=${encodeURIComponent(q)}&sortBy=relevancy&sortDir=DESC`;
 }

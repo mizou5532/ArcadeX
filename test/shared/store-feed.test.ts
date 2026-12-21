@@ -85,9 +85,14 @@ describe('Appli : vrais prix Epic du serveur maison', () => {
     expect(out[1]).toBe(steam);
   });
 
-  it('sans serveur, ou pour un autre jeu : rien ne change (toujours « Voir le prix »)', () => {
-    expect(applyEpicPrices([epic], 'Need for Speed Heat Deluxe Edition', null)).toEqual([epic]);
-    expect(applyEpicPrices([epic], 'Need for Speed Unbound', prices)).toEqual([epic]);
+  it('sans serveur, ou pour un autre jeu : toujours « Voir le prix », qui mène à la recherche Epic', () => {
+    // Le lien CheapShark menait parfois à une fiche Epic disparue (« Page not found », EA SPORTS FC 26, 21 déc.).
+    const search = (q: string) => `https://store.epicgames.com/en-CA/browse?q=${encodeURIComponent(q)}&sortBy=relevancy&sortDir=DESC`;
+    expect(applyEpicPrices([epic], 'Need for Speed Heat Deluxe Edition', null)).toEqual([{ ...epic, url: search('Need for Speed Heat Deluxe Edition') }]);
+    expect(applyEpicPrices([epic], 'Need for Speed Unbound', prices)).toEqual([{ ...epic, url: search('Need for Speed Unbound') }]);
+    expect(applyEpicPrices([{ ...epic, edition: 'EA SPORTS FC™ 26 Standard Edition' }], 'EA SPORTS FC 26', null)[0].url).toBe(search('EA SPORTS FC 26 Standard Edition'));
+    // Un prix exact (pas estimé) garde son lien.
+    expect(applyEpicPrices([steam], 'X', null)).toEqual([steam]);
   });
 
   it('un serveur arrêté depuis plus de 8 h n’est plus suivi', () => {

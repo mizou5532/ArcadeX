@@ -2224,4 +2224,6 @@ export const en = {
   "Tout réafficher": "Show all again",
   "Ne plus me montrer": "Don't show me this again",
   "Ne plus me montrer {title}": "Don't show me {title} again",
+  "Plus d’idées": "More ideas",
+  "Plus d’idées :": "More ideas:",
 } satisfies Record<string, string>;

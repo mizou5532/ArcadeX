@@ -332,16 +332,26 @@ export function useStoreBundles(enabled: boolean) {
   });
 }
 
+const storeGameQuery = (id: string) => ({
+  queryKey: ['store-game', id] as const,
+  queryFn: () => api.storeDetails(id),
+  staleTime: 30 * 60_000,
+  gcTime: 24 * 60 * 60_000,
+  retry: false as const,
+});
+
 /** Fiche complète d'un jeu de la boutique. */
 export function useStoreGameDetail(id: string) {
-  return useQuery({
-    queryKey: ['store-game', id],
-    queryFn: () => api.storeDetails(id),
-    enabled: !!id,
-    staleTime: 30 * 60_000,
-    gcTime: 24 * 60 * 60_000,
-    retry: false,
-  });
+  return useQuery({ ...storeGameQuery(id), enabled: !!id });
+}
+
+/**
+ * Prépare la fiche d'un jeu dès que la souris passe sur sa carte (ou au focus clavier) : elle s'ouvre
+ * déjà chargée au clic. Une seule demande par jeu (le cache de 30 min évite les doublons).
+ */
+export function usePrefetchStoreGame(): (id: string) => void {
+  const queryClient = useQueryClient();
+  return useCallback((id: string) => void queryClient.prefetchQuery(storeGameQuery(id)), [queryClient]);
 }
 
 /**

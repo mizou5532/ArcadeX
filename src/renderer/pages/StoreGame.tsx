@@ -44,6 +44,10 @@ import {
   useWishlist,
 } from '../hooks';
 import { imageSrc } from '../image-src';
+
+/** Grande image Steam du jeu (1920 × 620), nette sur toute la largeur de la bannière. */
+const steamHeroImage = (appId: string) =>
+  /^\d+$/.test(appId) ? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/library_hero.jpg` : undefined;
 import { actionErrorMessage, emitToast } from '../toast';
 
 const openExternal = (url: string) => {
@@ -257,7 +261,9 @@ export default function StoreGame() {
           >
             <div className="absolute inset-0">
               <ArtImage
-                srcs={[detail.image]}
+                // Image large d'abord (1920 × 620 de Steam, puis une capture plein écran) : la vignette de la liste,
+                // étirée sur toute la bannière, était floue.
+                srcs={[detail.appId ? steamHeroImage(detail.appId) : undefined, detail.screenshots[0], detail.image]}
                 alt=""
                 fallback={<div style={{ background: titleGradient(detail.title) }} className="h-full w-full" />}
                 className="h-full w-full object-cover"

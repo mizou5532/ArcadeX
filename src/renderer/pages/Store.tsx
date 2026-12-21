@@ -51,6 +51,7 @@ import {
 import { WishlistContent } from '../components/WishlistContent';
 import {
   storeGamePath,
+  usePrefetchStoreGame,
   useFriendsOverview,
   useLibrary,
   useStoreBundles,
@@ -180,6 +181,8 @@ function DealsTab({
   const [sort, setSort] = useState<DealsSort>('top');
   const [showAllShops, setShowAllShops] = useState(false);
   const [showAllFriends, setShowAllFriends] = useState(false);
+  const [extraRow, setExtraRow] = useState<'forYou' | 'big' | null>(null);
+  const prefetchGame = usePrefetchStoreGame();
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const { data: shops = [] } = useStoreShops(true);
@@ -389,6 +392,8 @@ function DealsTab({
               <li key={g.id} className="snap-start">
                 <Link
                   to={storeGamePath(g.id)}
+                  onMouseEnter={() => prefetchGame(g.id)}
+                  onFocus={() => prefetchGame(g.id)}
                   className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
                 >
                   <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
@@ -434,24 +439,57 @@ function DealsTab({
         </section>
       )}
 
-      {showRows && forYou.length > 0 && (
-        <DealRow
-          icon={Wand2}
-          title={t('Pour toi')}
-          subtitle={t('Selon les genres auxquels tu joues le plus')}
-          games={forYou}
-          onHide={onHide}
-        />
-      )}
-
-      {showRows && bigTitles.length > 0 && (
-        <DealRow
-          icon={Flame}
-          title={t('Les gros titres en solde')}
-          subtitle={t('Des jeux très connus et bien notés')}
-          games={bigTitles}
-          onHide={onHide}
-        />
+      {/* « Pour toi » et « Gros titres » : derrière un bouton (choix du 21 déc.), pour aller vite à la liste. */}
+      {showRows && (forYou.length > 0 || bigTitles.length > 0) && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Plus d’idées')}>
+            <span className="mr-1 text-xs font-semibold text-subtle">{t('Plus d’idées :')}</span>
+            {forYou.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={extraRow === 'forYou'}
+                onClick={() => setExtraRow((v) => (v === 'forYou' ? null : 'forYou'))}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  extraRow === 'forYou' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+                }`}
+              >
+                <Wand2 size={13} aria-hidden />
+                {t('Pour toi')}
+              </button>
+            )}
+            {bigTitles.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={extraRow === 'big'}
+                onClick={() => setExtraRow((v) => (v === 'big' ? null : 'big'))}
+                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  extraRow === 'big' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+                }`}
+              >
+                <Flame size={13} aria-hidden />
+                {t('Les gros titres en solde')}
+              </button>
+            )}
+          </div>
+          {extraRow === 'forYou' && forYou.length > 0 && (
+            <DealRow
+              icon={Wand2}
+              title={t('Pour toi')}
+              subtitle={t('Selon les genres auxquels tu joues le plus')}
+              games={forYou}
+              onHide={onHide}
+            />
+          )}
+          {extraRow === 'big' && bigTitles.length > 0 && (
+            <DealRow
+              icon={Flame}
+              title={t('Les gros titres en solde')}
+              subtitle={t('Des jeux très connus et bien notés')}
+              games={bigTitles}
+              onHide={onHide}
+            />
+          )}
+        </div>
       )}
 
       {/* Filtres */}
@@ -590,6 +628,8 @@ function DealsTab({
                 <div key={g.id} className="group relative flex">
                 <Link
                   to={storeGamePath(g.id)}
+                  onMouseEnter={() => prefetchGame(g.id)}
+                  onFocus={() => prefetchGame(g.id)}
                   className="flex w-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
                 >
                   <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
@@ -1343,6 +1383,7 @@ function DealRow({
   games: readonly (RowGame | StoreGameSummary)[];
   onHide?: (g: { title: string }) => void;
 }) {
+  const prefetchGame = usePrefetchStoreGame();
   return (
     <section aria-label={title} className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-0.5">
@@ -1382,7 +1423,12 @@ function DealRow({
           return (
             <li key={g.id} className="group relative flex snap-start">
               {to ? (
-                <Link to={to} className={cardClass}>
+                <Link
+                  to={to}
+                  className={cardClass}
+                  onMouseEnter={'to' in g ? undefined : () => prefetchGame(g.id)}
+                  onFocus={'to' in g ? undefined : () => prefetchGame(g.id)}
+                >
                   {body}
                 </Link>
               ) : (
