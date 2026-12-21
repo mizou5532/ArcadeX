@@ -70,6 +70,8 @@ export function demoWishlistItems(): WishlistItem[] {
     {
       id: 'epic:alan-wake-2',
       title: 'Alan Wake 2',
+      // Image officielle (catalogue Microsoft) : le jeu n'est pas sur Steam.
+      image: 'https://store-images.s-microsoft.com/image/apps.50837.14335040691238971.69596c0b-00e0-49eb-a6ce-2535ef602b5e.87a90dd1-e52d-4335-9d9b-f8837efca002?w=640',
       platform: 'epic',
       platformId: 'alan-wake-2',
       itadId: 'demo-itad-alanwake2',

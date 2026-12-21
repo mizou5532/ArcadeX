@@ -5,7 +5,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoreGameDetail } from '@shared/store';
 import { api } from '../../src/renderer/bridge';
-import { usePrefetchStoreGame } from '../../src/renderer/hooks';
+import { usePrefetchStoreGame, useStoreGamePreview } from '../../src/renderer/hooks';
 
 afterEach(() => {
   cleanup();
@@ -49,5 +49,15 @@ describe('Boutique : fiche préparée au survol d’une carte', () => {
     prefetch('cs:3').onFocus();
     await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
     expect(client.getQueryData(['store-game', 'cs:3'])).toBeUndefined();
+  });
+
+  it('garde le titre et l’image de la carte cliquée pour les montrer pendant le chargement', () => {
+    const { client, prefetch } = setup();
+    prefetch('cs:4', { title: 'Final Fantasy VII Rebirth', appId: '2909400', image: 'https://x/capsule.jpg' }).onPointerDown();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useStoreGamePreview('cs:4'), { wrapper });
+    expect(result.current).toEqual({ title: 'Final Fantasy VII Rebirth', appId: '2909400', image: 'https://x/capsule.jpg' });
+    const { result: none } = renderHook(() => useStoreGamePreview('cs:5'), { wrapper });
+    expect(none.current).toBeUndefined();
   });
 });

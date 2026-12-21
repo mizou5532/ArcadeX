@@ -2136,6 +2136,7 @@ export const en = {
   "{title} ajouté à ta liste de souhaits": "{title} added to your wishlist",
   "{title} retiré de ta liste de souhaits": "{title} removed from your wishlist",
   "Chargement de la fiche": "Loading game sheet",
+  "Recherche des prix dans les boutiques…": "Checking prices in every store…",
   "Impossible de charger la fiche de ce jeu pour l’instant.": "Couldn’t load this game’s page right now.",
   "Jeu introuvable dans la boutique": "Game not found in the store",
   "Retour à la Boutique": "Back to the Store",

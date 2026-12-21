@@ -314,6 +314,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   {
     id: 'demo-itad-alanwake2',
     title: 'Alan Wake 2',
+    image: 'https://store-images.s-microsoft.com/image/apps.50837.14335040691238971.69596c0b-00e0-49eb-a6ce-2535ef602b5e.87a90dd1-e52d-4335-9d9b-f8837efca002?w=640',
     description: 'Une série de meurtres rituels menace Bright Falls. Deux histoires entremêlées entre enquête paranormale et cauchemar littéraire.',
     tags: ['Horreur', 'Action', 'Histoire riche', 'Solo'],
     releaseDate: '2023-10-27',

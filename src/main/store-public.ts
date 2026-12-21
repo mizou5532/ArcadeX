@@ -13,6 +13,7 @@ import {
 } from '@shared/store';
 import { fetchJson } from './http';
 import { isAllowedImageUrl } from './image-cache';
+import { storeArtScore, upgradeStoreImage } from './store-art';
 import { isAdultGame } from '@shared/store-rank';
 import { isAllowedExternalLink } from './navigation';
 import { writeFileAtomic } from './storage';
@@ -200,8 +201,11 @@ export function pickCheapSharkImage(steamAppId: string | null | undefined, thumb
   const cleanApp = typeof steamAppId === 'string' && /^\d+$/.test(steamAppId) ? steamAppId : undefined;
   // CheapShark renvoie parfois l'URL avec « &amp; » (vignettes Ubisoft) : on la décode avant de la vérifier.
   const decoded = typeof thumb === 'string' ? thumb.replace(/&amp;/g, '&') : undefined;
-  const cleanThumb = decoded && isAllowedImageUrl(decoded) ? decoded : undefined;
+  // Vignette agrandie quand la boutique le permet (GOG, Ubisoft, vieilles capsules Steam → en-tête 460 × 215).
+  const upgraded = decoded ? upgradeStoreImage(decoded) : undefined;
+  const cleanThumb = upgraded && isAllowedImageUrl(upgraded) ? upgraded : undefined;
   // Les jeux Steam récents utilisent des URLs hachées (`/store_item_assets/...`) qui ne répondent pas sur l'ancien header fixe.
+  // (Leur petite capsule est remplacée ensuite par le vrai en-tête donné par Steam, voir `parseSteamItems`.)
   if (cleanThumb && cleanThumb.includes('/store_item_assets/')) return cleanThumb;
   if (cleanApp) return steamHeader(cleanApp);
   return cleanThumb;
@@ -285,10 +289,14 @@ export function parseCheapSharkDeals(
     };
 
     const existing = byGame.get(d.gameID);
-    if (existing?.best && compareOffers(offer, existing.best) >= 0) continue;
-
     const appId = typeof d.steamAppID === 'string' && /^\d+$/.test(d.steamAppID) ? d.steamAppID : undefined;
-    const image = pickCheapSharkImage(appId, d.thumb);
+    const ownImage = pickCheapSharkImage(appId, d.thumb);
+    if (existing?.best && compareOffers(offer, existing.best) >= 0) {
+      // Offre plus chère, mais sa vignette peut être meilleure (ex. jaquette Epic au lieu d'une vignette de revendeur).
+      if (storeArtScore(ownImage) > storeArtScore(existing.image)) existing.image = ownImage;
+      continue;
+    }
+    const image = storeArtScore(existing?.image) > storeArtScore(ownImage) ? existing?.image : ownImage;
     const ratingCount = Number.parseInt(String(d.steamRatingCount ?? ''), 10);
     const ratingPct = Number.parseInt(String(d.steamRatingPercent ?? ''), 10);
     const metacritic = Number.parseInt(String(d.metacriticScore ?? ''), 10);
@@ -919,13 +927,15 @@ export interface SteamItemInfo {
   reviews?: { count: number; percent: number };
   tagIds: number[];
   adult: boolean;
+  /** Vrai en-tête 460 × 215 de la boutique (adresse hachée des jeux récents), quand Steam le donne. */
+  header?: string;
 }
 
 export function steamItemsUrl(appIds: readonly string[]): string {
   const input = {
     ids: appIds.map((a) => ({ appid: Number(a) })),
     context: { country_code: 'CA', language: 'english' },
-    data_request: { include_tag_count: 12, include_reviews: true },
+    data_request: { include_tag_count: 12, include_reviews: true, include_assets: true },
   };
   return `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`;
 }
@@ -937,6 +947,19 @@ interface RawSteamItem {
   content_descriptorids?: number[];
   tagids?: number[];
   reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
+  assets?: { asset_url_format?: string; header?: string };
+}
+
+const STEAM_ASSETS_BASE = 'https://shared.akamai.steamstatic.com/store_item_assets/';
+
+function steamItemHeader(assets: RawSteamItem['assets']): string | undefined {
+  const fmt = assets?.asset_url_format;
+  const file = assets?.header;
+  if (typeof fmt !== 'string' || !fmt.includes('${FILENAME}') || typeof file !== 'string' || !/^[\w./-]+$/.test(file)) return undefined;
+  // Ex. « steam/apps/620/${FILENAME}?t=1790187113 » (le ?t= sert de version à l'image).
+  if (!/^[\w./${}-]+(?:\?t=\d+)?$/.test(fmt)) return undefined;
+  const url = STEAM_ASSETS_BASE + fmt.replace('${FILENAME}', file);
+  return isAllowedImageUrl(url) ? url : undefined;
 }
 
 export function parseSteamItems(raw: unknown): Map<string, SteamItemInfo> {
@@ -947,6 +970,7 @@ export function parseSteamItems(raw: unknown): Map<string, SteamItemInfo> {
     if (typeof it?.appid !== 'number' || it.success !== 1) continue;
     const tagIds = Array.isArray(it.tagids) ? it.tagids.filter((n) => Number.isInteger(n)) : [];
     const r = it.reviews?.summary_filtered;
+    const header = steamItemHeader(it.assets);
     const info: SteamItemInfo = {
       tagIds,
       adult: isAdultGame(it.content_descriptorids, tagIds),
@@ -954,6 +978,7 @@ export function parseSteamItems(raw: unknown): Map<string, SteamItemInfo> {
       ...(r && typeof r.review_count === 'number' && typeof r.percent_positive === 'number'
         ? { reviews: { count: r.review_count, percent: r.percent_positive } }
         : {}),
+      ...(header ? { header } : {}),
     };
     out.set(String(it.appid), info);
   }

@@ -66,6 +66,7 @@ import {
   type SteamItemInfo,
 } from './store-public';
 import { dealScore, hiddenReason } from '@shared/store-rank';
+import { betterStoreArt, msArtProductsUrl, msArtSearchUrl, parseMsArtProducts, parseMsArtSearch, storeArtScore, MS_ART_BATCH_MAX } from './store-art';
 import { FEED_DEALS_PAGES, FEED_FORMAT, applyEpicPrices, isFreshFeed, type FeedDealsPage, type FeedEpicPrices, type FeedMeta } from '@shared/store-feed';
 
 /**
@@ -110,6 +111,15 @@ const FEED_MAX_STALE = 8 * H;
 const STEAM_TITLE_DEADLINE_MS = 4000;
 const STEAM_ITEMS_KEY = 'l:steam-items';
 const STEAM_TITLES_KEY = 'l:steam-titles';
+/** Images trouvées par titre (jeux hors Steam ou sans image nette), gardées 7 jours (1 jour si rien trouvé). */
+const ART_TITLES_KEY = 'l:art-titles';
+const ART_MISS_TTL = 24 * H;
+/** Titres cherchés au plus par appel (Steam puis Microsoft) ; le reste attend le prochain affichage. */
+const ART_LOOKUP_MAX = 24;
+const ART_FAIL_COOLDOWN_MS = 10 * 60_000;
+/** Attente maximale pour les images : Soldes 1,5 s, recherche 2 s, fiche 2,5 s (le reste se finit en arrière-plan). */
+// Attente maximale de l'image la première fois (ensuite, le cache répond tout de suite). Court : la vitesse passe avant.
+const ART_DEADLINE = { deals: 800, search: 1200, detail: 1500, wishlist: 4000 } as const;
 const MAX_ENTRIES = 400;
 /** À augmenter quand le contenu du cache change de sens (0.3.79 : lanceurs seulement ; 0.3.80 : tri et ménage des Soldes). */
 const CACHE_SCHEMA = 3;
@@ -342,6 +352,12 @@ const steamPriceToOffer = (appId: string, p: Price): StoreOffer => ({
 
 const steamHeader = (appId: string) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`;
 
+/**
+ * Faux si l'AppID de CheapShark est en fait un lot Steam (`/steam/subs/`, `/steam/bundles/`) : l'en-tête de
+ * l'application du même numéro serait celle d'un autre jeu.
+ */
+const steamHeaderUsable = (g: { image?: string }): boolean => !g.image || !/\/steam\/(?:subs|bundles)\//.test(g.image);
+
 /** Remplace l'offre Steam estimée (CheapShark) par le vrai prix canadien Steam quand on l'a. */
 function mergeExactSteamOffer(offers: StoreOffer[], appId: string | undefined, steamPrice: Price | null | undefined): StoreOffer[] {
   if (!appId || steamPrice === undefined) return offers;
@@ -404,6 +420,9 @@ export class StoreService {
   private gogFailedAt = 0;
   private ubisoftFailedAt = 0;
   private microsoftFailedAt = 0;
+  private artFailedAt = 0;
+  /** Titres dont l'image est en train d'être cherchée (pas deux recherches à la fois). */
+  private readonly artPending = new Set<string>();
 
   constructor(private readonly deps: StoreServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -1043,7 +1062,7 @@ export class StoreService {
             };
             return s;
           });
-          return { status: 'ok', games: this.attachFriends(games, friends) };
+          return { status: 'ok', games: this.attachFriends(await this.withArt(games, ART_DEADLINE.search), friends) };
         } catch {
           // Repli sur la recherche publique Steam si CheapShark est temporairement indisponible.
           const lang = getLanguage() === 'fr' ? 'french' : 'english';
@@ -1248,6 +1267,11 @@ export class StoreService {
       const map = await this.cheapSharkGames([gameId]);
       const parsed = map.get(gameId);
       if (!parsed) return empty('error');
+      // Image cherchée en même temps que les prix : elle n'ajoute pas d'attente à la fiche.
+      const artP = this.withArt(
+        [{ title: parsed.title, ...(parsed.appId ? { appId: parsed.appId } : {}), ...(parsed.image ? { image: parsed.image } : {}) }],
+        ART_DEADLINE.detail,
+      ).catch(() => [{ title: parsed.title, image: parsed.image }]);
       const [meta, activeBundles] = await Promise.all([
         parsed.appId ? this.deps.steamDetails(parsed.appId).catch(() => null) : Promise.resolve(null),
         this.bundles().catch((): StoreBundles => ({ status: 'error', bundles: [] })),
@@ -1306,7 +1330,8 @@ export class StoreService {
         historyLow,
         bundles: matchedBundles,
       };
-      const image = parsed.image ?? (parsed.appId ? steamHeader(parsed.appId) : undefined);
+      const [withImage] = await artP;
+      const image = withImage?.image ?? (parsed.appId ? steamHeader(parsed.appId) : undefined);
       if (image) detail.image = image;
       if (parsed.appId) detail.appId = parsed.appId;
       if (meta?.releaseYear) detail.releaseDate = String(meta.releaseYear);
@@ -1388,7 +1413,10 @@ export class StoreService {
         if (shops.length === 0 && pageNum < FEED_DEALS_PAGES && (await this.feedAlive())) {
           const fed = await this.feedFile<FeedDealsPage>(`deals-${pageNum}`);
           if (fed && Array.isArray(fed.games)) {
-            const kept = hideOwned(fed.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+            const kept = await this.withArt(
+              hideOwned(fed.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut),
+              ART_DEADLINE.deals,
+            );
             return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset: typeof fed.nextOffset === 'number' ? fed.nextOffset : null, source: 'cheapshark' };
           }
         }
@@ -1408,7 +1436,11 @@ export class StoreService {
         // Vrais prix Epic du serveur maison, s'il tourne (sinon « Voir le prix »).
         const epic = await this.epicPrices();
         const priced = page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g));
-        const kept = hideOwned(priced, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+        // Images nettes pour les jeux hors Steam (cache d'abord ; court délai la première fois).
+        const kept = await this.withArt(
+          hideOwned(priced, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut),
+          ART_DEADLINE.deals,
+        );
         const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };
       } catch {
@@ -1522,8 +1554,12 @@ export class StoreService {
       const own = g.appId ? items.get(g.appId) : undefined;
       const info = own ?? items.get(appFor(g) ?? '');
       if (!info) return g;
+      // Vrai en-tête Steam du jeu (ou du même jeu sur Steam) si la vignette est petite, en portrait ou absente.
+      const header = steamHeaderUsable(g) ? info.header : undefined;
+      const image = betterStoreArt(g.image, header);
       return {
         ...g,
+        ...(image ? { image } : {}),
         ...(info.reviews ? { reviews: info.reviews } : {}),
         ...(info.tagIds.length ? { tagIds: info.tagIds } : {}),
         // Le type ne vaut que pour la fiche Steam du jeu lui-même (pas celle du jeu de base empruntée).
@@ -1536,13 +1572,14 @@ export class StoreService {
   /** Infos Steam par AppID, gardées 3 jours dans une seule entrée du cache (lots de 50). */
   private async steamItems(appIds: string[]): Promise<Map<string, SteamItemInfo>> {
     const cache = await this.loadCache();
-    const store = ((cache[STEAM_ITEMS_KEY]?.value as Record<string, { at: number; info: SteamItemInfo | null }> | undefined) ?? {});
+    const store = ((cache[STEAM_ITEMS_KEY]?.value as Record<string, { at: number; info: SteamItemInfo | null; a?: 1 }> | undefined) ?? {});
     const out = new Map<string, SteamItemInfo>();
     const want: string[] = [];
-    for (const id of appIds) {
+    for (const id of [...new Set(appIds)]) {
       if (!/^\d+$/.test(id)) continue;
       const hit = store[id];
-      if (hit && this.now() - hit.at < TTL.steamItems) {
+      // `a` : entrée lue avec les images (les plus vieilles, sans en-tête, sont relues une fois).
+      if (hit && hit.a === 1 && this.now() - hit.at < TTL.steamItems) {
         if (hit.info) out.set(id, hit.info);
       } else want.push(id);
     }
@@ -1559,7 +1596,7 @@ export class StoreService {
       }
       for (const id of batches[i]) {
         const info = res.get(id) ?? null;
-        store[id] = { at, info };
+        store[id] = { at, info, a: 1 };
         if (info) out.set(id, info);
       }
     });
@@ -1614,6 +1651,141 @@ export class StoreService {
       cache[STEAM_TITLES_KEY] = { at: this.now(), value: store };
       this.scheduleSave();
     }
+    return out;
+  }
+
+  // ---- images des cartes ---------------------------------------------------------------------
+
+  /**
+   * Remplace les images absentes, floues (petites vignettes) ou en portrait par une meilleure : vrai en-tête
+   * Steam du jeu, sinon image du même jeu trouvée par son titre (Steam, puis catalogue Microsoft).
+   * Attend au plus `deadlineMs` ; les recherches pas finies continuent en arrière-plan et servent la fois suivante.
+   */
+  private async withArt<T extends { title: string; appId?: string; image?: string }>(games: T[], deadlineMs: number): Promise<T[]> {
+    const weak = games.filter((g) => storeArtScore(g.image) < 3);
+    if (weak.length === 0) return games;
+    const lookup = this.lookupArt(weak).catch(() => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      lookup,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, deadlineMs);
+        timer.unref?.();
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    const known = await this.knownArt(weak);
+    if (known.size === 0) return games;
+    return games.map((g) => {
+      const found = known.get(g);
+      const image = found ? betterStoreArt(g.image, found) : g.image;
+      return image && image !== g.image ? { ...g, image } : g;
+    });
+  }
+
+  /** Meilleure image déjà connue (caches seulement, aucune requête) pour chaque jeu. */
+  private async knownArt<T extends { title: string; appId?: string; image?: string }>(games: T[]): Promise<Map<T, string>> {
+    const cache = await this.loadCache();
+    const items = (cache[STEAM_ITEMS_KEY]?.value as Record<string, { info: SteamItemInfo | null }> | undefined) ?? {};
+    const art = (cache[ART_TITLES_KEY]?.value as Record<string, { at: number; url: string | null }> | undefined) ?? {};
+    const out = new Map<T, string>();
+    for (const g of games) {
+      const header = g.appId && steamHeaderUsable(g) ? items[g.appId]?.info?.header : undefined;
+      const byTitle = art[editionKey(g.title)]?.url ?? undefined;
+      const best = betterStoreArt(header, byTitle);
+      if (best) out.set(g, best);
+    }
+    return out;
+  }
+
+  /** Recherches bornées : en-têtes Steam par AppID (1 requête par lot de 50), puis par titre. */
+  private async lookupArt(games: { title: string; appId?: string; image?: string }[]): Promise<void> {
+    const appIds = [...new Set(games.filter((g) => g.appId && steamHeaderUsable(g)).map((g) => g.appId as string))];
+    const items = appIds.length > 0 ? await this.steamItems(appIds).catch(() => new Map<string, SteamItemInfo>()) : new Map<string, SteamItemInfo>();
+    const titles = games.filter((g) => !(g.appId && items.get(g.appId)?.header)).map((g) => g.title);
+    if (titles.length > 0) await this.artByTitle(titles);
+  }
+
+  /**
+   * Image par titre (sans l'édition), gardée 7 jours : en-tête Steam du même jeu, sinon grande image du
+   * catalogue public Microsoft. Rien trouvé : noté 1 jour pour ne pas chercher à chaque affichage.
+   */
+  private async artByTitle(titles: string[]): Promise<void> {
+    const cache = await this.loadCache();
+    const store = ((cache[ART_TITLES_KEY]?.value as Record<string, { at: number; url: string | null }> | undefined) ?? {});
+    cache[ART_TITLES_KEY] = { at: this.now(), value: store };
+    const keys = [...new Set(titles.map((t) => editionKey(t)).filter(Boolean))];
+    const want = keys
+      .filter((k) => {
+        if (this.artPending.has(k)) return false;
+        const hit = store[k];
+        return !(hit && this.now() - hit.at < (hit.url ? TTL.info : ART_MISS_TTL));
+      })
+      .slice(0, ART_LOOKUP_MAX);
+    if (want.length === 0) return;
+    for (const k of want) this.artPending.add(k);
+    const save = (k: string, url: string | null) => {
+      store[k] = { at: this.now(), url };
+      this.scheduleSave();
+    };
+    try {
+      // 1. Même jeu sur Steam (recherche déjà faite pour les avis des Soldes : souvent en cache).
+      const apps = await this.steamAppsForTitles(want).catch(() => new Map<string, string | null>());
+      const ids = [...new Set([...apps.values()].filter((x): x is string => !!x))];
+      const items = ids.length > 0 ? await this.steamItems(ids).catch(() => new Map<string, SteamItemInfo>()) : new Map<string, SteamItemInfo>();
+      const rest: string[] = [];
+      for (const k of want) {
+        const appId = apps.get(k);
+        const header = appId ? items.get(appId)?.header : undefined;
+        if (header) save(k, header);
+        // Steam pas encore répondu pour ce titre : on ne conclut rien (réessayé la prochaine fois).
+        else if (apps.has(k)) rest.push(k);
+      }
+      // 2. Catalogue Microsoft (jeux aussi vendus sur Xbox / PC : exclusivités Epic, EA, Ubisoft…).
+      if (rest.length === 0 || this.now() - this.artFailedAt < ART_FAIL_COOLDOWN_MS) return;
+      const msIds = new Map<string, string>();
+      const searched = new Set<string>();
+      let i = 0;
+      const worker = async () => {
+        while (i < rest.length) {
+          const k = rest[i++];
+          try {
+            const id = parseMsArtSearch(await this.publicGet<unknown>(msArtSearchUrl(k)), k);
+            searched.add(k);
+            if (id) msIds.set(k, id);
+          } catch {
+            this.artFailedAt = this.now();
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, rest.length) }, worker));
+      const idList = [...new Set(msIds.values())].slice(0, MS_ART_BATCH_MAX);
+      let images = new Map<string, string>();
+      if (idList.length > 0) {
+        try {
+          images = parseMsArtProducts(await this.publicGet<unknown>(msArtProductsUrl(idList)));
+        } catch {
+          this.artFailedAt = this.now();
+          return;
+        }
+      }
+      for (const k of searched) {
+        const id = msIds.get(k);
+        save(k, (id && images.get(id)) || null);
+      }
+    } finally {
+      for (const k of want) this.artPending.delete(k);
+    }
+  }
+
+  /** Meilleure image connue ou trouvée pour des jeux suivis (liste de souhaits), par titre. */
+  async artFor(items: { title: string; appId?: string; image?: string }[]): Promise<Map<string, string>> {
+    const games = items.filter((g) => g.title?.trim()).slice(0, ART_LOOKUP_MAX);
+    const better = await this.withArt(games, ART_DEADLINE.wishlist).catch(() => games);
+    const out = new Map<string, string>();
+    better.forEach((g, i) => {
+      if (g.image && g.image !== games[i].image) out.set(g.title, g.image);
+    });
     return out;
   }
 
@@ -1674,7 +1846,7 @@ export class StoreService {
               id: csKey ?? `steam:${appId}`,
               appId,
               title: friends.names.get(appId) ?? appId,
-              image: csInfo?.image ?? steamHeader(appId),
+              image: betterStoreArt(csInfo?.image, steamHeader(appId)) ?? steamHeader(appId),
               best,
               offerCount: offers.length,
               historyLow: csInfo?.historyLow?.price ?? null,

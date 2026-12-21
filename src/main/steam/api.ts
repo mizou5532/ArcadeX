@@ -15,7 +15,8 @@ const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps';
 export interface OwnedGame { appId: string; name: string; playtimeMinutes: number; playtime2Weeks?: number; lastPlayed: string | null }
 
 /** Boutique Steam : 1 appel toutes les 1,6 s, partagé (fiches, genres des jeux des amis). */
-export const storeLimiter = new RateLimiter(1600);
+// 4 appels « urgents » réservés à la fiche Boutique ouverte par la personne (elle n'attend plus derrière la bibliothèque).
+export const storeLimiter = new RateLimiter(1600, 4);
 const iso = (sec: number) => new Date(sec * 1000).toISOString();
 const qs = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)])).toString();
 
@@ -165,7 +166,11 @@ export async function getSteamReviews(appId: string): Promise<GameMeta['steamRev
   }
 }
 
-export async function getAppDetails(appId: string, limiter: RateLimiter = storeLimiter): Promise<GameMeta | null> {
+export async function getAppDetails(
+  appId: string,
+  limiter: RateLimiter = storeLimiter,
+  opts: { urgent?: boolean } = {},
+): Promise<GameMeta | null> {
   type Movie = { mp4?: { '480'?: string; max?: string }; webm?: { '480'?: string; max?: string } };
   type Entry = { success: boolean; data?: {
     name?: string;
@@ -179,7 +184,7 @@ export async function getAppDetails(appId: string, limiter: RateLimiter = storeL
     pc_requirements?: Requirements | unknown[]; mac_requirements?: Requirements | unknown[];
   } };
   const [r, reviews] = await Promise.all([
-    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: steamLanguage(), cc: STORE_COUNTRY })}`)),
+    limiter.schedule(() => fetchJson<Record<string, Entry>>(`${STORE}?${qs({ appids: appId, l: steamLanguage(), cc: STORE_COUNTRY })}`), opts),
     getSteamReviews(appId).catch(() => null),
   ]);
   const e = r[appId];
@@ -256,6 +261,7 @@ export async function getPrices(
   appIds: readonly string[],
   fetch: <T>(url: string) => Promise<T> = (url) => fetchJson(url),
   limiter: RateLimiter = storeLimiter,
+  opts: { urgent?: boolean } = {},
 ): Promise<Map<string, Price | null>> {
   const out = new Map<string, Price | null>();
   const ids = [...new Set(appIds.filter((id) => /^\d+$/.test(id)))];
@@ -264,7 +270,7 @@ export async function getPrices(
     type E = { success?: boolean; data?: { price_overview?: PriceOverview } | [] };
     let r: Record<string, E>;
     try {
-      r = await limiter.schedule(() => fetch<Record<string, E>>(`${STORE}?${qs({ appids: batch.join(','), cc: STORE_COUNTRY, filters: 'price_overview' })}`));
+      r = await limiter.schedule(() => fetch<Record<string, E>>(`${STORE}?${qs({ appids: batch.join(','), cc: STORE_COUNTRY, filters: 'price_overview' })}`), opts);
     } catch {
       continue;
     }

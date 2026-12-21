@@ -7,6 +7,7 @@ import type { Platform, Price, WishlistAddInput, WishlistItem, WishlistSettings,
 import { DEFAULT_WISHLIST_SETTINGS, countWishlistAlerts } from '@shared/wishlist';
 import { fetchJson } from './http';
 import { isAllowedImageUrl } from './image-cache';
+import { storeArtScore, upgradeStoreImage } from './store-art';
 import { isAllowedExternalLink } from './navigation';
 import { getPrices, getStoreAssets, steamArt, STORE_COUNTRY, STORE_CURRENCY } from './steam/api';
 import { t } from '@shared/i18n';
@@ -36,6 +37,8 @@ export interface WishlistStoreBridge {
     ids: string[],
   ): Promise<Map<string, { offers: StoreOffer[]; historyLow: number | null; historyLowEstimated?: boolean; currency: string }>>;
   bundles(): Promise<StoreBundles>;
+  /** Images nettes par titre pour les jeux hors Steam (ou sans image), quand la Boutique en trouve. */
+  artFor?(items: { title: string; appId?: string; image?: string }[]): Promise<Map<string, string>>;
 }
 
 export interface WishlistServiceDeps {
@@ -555,7 +558,7 @@ export class WishlistService {
         ids.add(it.platformId);
       }
     }
-    if (ids.size === 0) return false;
+    if (ids.size === 0) return this.resolveOtherImages();
     for (const id of ids) this.imageTried.add(id);
     const assets = await this.assetsFn([...ids]).catch(() => new Map<string, { header?: string; cover?: string }>());
     let changed = false;
@@ -569,6 +572,42 @@ export class WishlistService {
     };
     if (this.cache) this.cache = { ...this.cache, steamItems: this.cache.steamItems.map(fix) };
     if (this.user) this.user.manualItems = this.user.manualItems.map(fix);
+    return (await this.resolveOtherImages()) || changed;
+  }
+
+  /**
+   * Jeux hors Steam (Epic, GOG, Ubisoft, EA…) sans image ou avec une petite vignette : vignette agrandie
+   * quand c'est possible, sinon image du même jeu trouvée par la Boutique (Steam, catalogue Microsoft).
+   * Une seule demande par jeu et par session.
+   */
+  private async resolveOtherImages(): Promise<boolean> {
+    let changed = false;
+    const upgrade = (it: WishlistItem): WishlistItem => {
+      if (!it.image) return it;
+      const up = upgradeStoreImage(it.image);
+      if (up === it.image || !isAllowedImageUrl(up)) return it;
+      changed = true;
+      return { ...it, image: up };
+    };
+    if (this.user) this.user.manualItems = this.user.manualItems.map(upgrade);
+
+    const store = this.deps.store;
+    const storeEnabled = this.deps.isStoreEnabled ? this.deps.isStoreEnabled() : true;
+    const mayCallStore = this.deps.shouldEnrichStoreOnGet ? this.deps.shouldEnrichStoreOnGet() : true;
+    if (!store?.artFor || !storeEnabled || !mayCallStore || !this.user) return changed;
+    const weak = this.user.manualItems.filter((it) => it.platform !== 'steam' && storeArtScore(it.image) < 3 && !this.imageTried.has(it.id));
+    if (weak.length === 0) return changed;
+    for (const it of weak) this.imageTried.add(it.id);
+    const found = await store
+      .artFor(weak.map((it) => ({ title: it.title, ...(it.image ? { image: it.image } : {}) })))
+      .catch(() => new Map<string, string>());
+    if (found.size === 0) return changed;
+    this.user.manualItems = this.user.manualItems.map((it) => {
+      const image = it.platform !== 'steam' ? found.get(it.title) : undefined;
+      if (!image || image === it.image || !isAllowedImageUrl(image) || storeArtScore(image) <= storeArtScore(it.image)) return it;
+      changed = true;
+      return { ...it, image };
+    });
     return changed;
   }
 
@@ -620,6 +659,7 @@ export class WishlistService {
     this.user!.hiddenIds = this.user!.hiddenIds.filter((x) => x !== id);
     this.user!.manualItems = [...this.user!.manualItems.filter((x) => x.id !== id), item];
     this.imageTried.delete(cleanPlatformId);
+    this.imageTried.delete(id);
     if (await this.resolveImages()) await this.saveCache().catch(() => undefined);
     await this.saveUser();
     return this.buildSnapshot();
