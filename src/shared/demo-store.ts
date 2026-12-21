@@ -58,6 +58,8 @@ interface DemoStoreEntry {
   historyLow: { price: number; currency: string };
   friendIds?: string[];
   bundles?: { id: string; title: string; shop: string; url: string }[];
+  /** Fin de la solde, en jours à partir de maintenant (pastille « Finit … » des cartes). */
+  endsInDays?: number;
 }
 
 const offer = (shopId: number, shop: string, price: number, regular: number, url: string, storeLow?: number): StoreOffer => ({
@@ -95,6 +97,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   },
   {
     id: 'demo-itad-cp2077',
+    endsInDays: 3,
     title: 'Cyberpunk 2077',
     appId: '1091500',
     image: steamHeader('1091500'),
@@ -116,6 +119,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   },
   {
     id: 'demo-itad-itt',
+    endsInDays: 5,
     title: 'It Takes Two',
     appId: '1426210',
     image: steamHeader('1426210'),
@@ -180,6 +184,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   },
   {
     id: 'demo-itad-bg3',
+    endsInDays: 2,
     title: 'Baldur’s Gate 3',
     appId: '1086940',
     image: steamHeader('1086940'),
@@ -198,6 +203,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   },
   {
     id: 'demo-itad-elden',
+    endsInDays: 7,
     title: 'ELDEN RING',
     appId: '1245620',
     image: steamHeader('1245620'),
@@ -275,6 +281,7 @@ const DEMO_CATALOG_ALL: DemoStoreEntry[] = [
   },
   {
     id: 'demo-itad-expedition33',
+    endsInDays: 4,
     title: 'Clair Obscur: Expedition 33',
     appId: '1903340',
     image: steamHeader('1903340'),
@@ -333,8 +340,12 @@ const DEMO_CATALOG: DemoStoreEntry[] = DEMO_CATALOG_ALL.map((e) => ({ ...e, offe
   (e) => e.offers.length > 0,
 );
 
+function withDemoExpiry(best: StoreOffer | null, endsInDays?: number): StoreOffer | null {
+  return best && endsInDays ? { ...best, expiry: new Date(Date.now() + endsInDays * 24 * 60 * 60_000).toISOString() } : best;
+}
+
 function toSummary(e: DemoStoreEntry): StoreGameSummary {
-  const best = bestOffer(e.offers);
+  const best = withDemoExpiry(bestOffer(e.offers), e.endsInDays);
   return {
     id: e.id,
     title: e.title,
@@ -424,7 +435,7 @@ export function demoStoreDeals(query: StoreDealsQuery = {}): StoreDealsPage {
   const offset = Math.max(0, query.offset ?? 0);
   const list = DEMO_CATALOG.map<StoreGameSummary | null>((e) => {
     const offers = shopFilter ? e.offers.filter((o) => shopFilter.has(o.shopId)) : e.offers;
-    const best = bestOffer(offers);
+    const best = withDemoExpiry(bestOffer(offers), e.endsInDays);
     if (!best || best.cut < minCut) return null;
     const s = toSummary(e);
     return { ...s, best };

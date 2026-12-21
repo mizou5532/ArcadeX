@@ -10,6 +10,8 @@ export interface ArtImageProps {
   className?: string;
   style?: CSSProperties;
   loading?: 'lazy' | 'eager';
+  /** Optionnel : dimensions réelles de l'image chargée (utile pour distinguer portrait et paysage). */
+  onDimensions?: (width: number, height: number) => void;
 }
 
 // Mémoire de session : une image déjà affichée réapparaît sans fondu (plus de clignotement au retour
@@ -23,11 +25,13 @@ export function resetArtCache(): void {
   failedSrcs.clear();
 }
 
-export function ArtImage({ srcs, alt, fallback, className = '', style, loading = 'lazy' }: ArtImageProps) {
+export function ArtImage({ srcs, alt, fallback, className = '', style, loading = 'lazy', onDimensions }: ArtImageProps) {
   const list = srcs.filter((s): s is string => Boolean(s) && !failedSrcs.has(s!));
   const key = list.join('\0');
   const [state, setState] = useState(() => ({ key, index: 0, loaded: list[0] ? loadedSrcs.has(list[0]) : false }));
   const imgRef = useRef<HTMLImageElement>(null);
+  const onDimensionsRef = useRef(onDimensions);
+  onDimensionsRef.current = onDimensions;
 
   const index = state.key === key ? state.index : 0;
   const current = list[index];
@@ -37,7 +41,8 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
     const el = imgRef.current;
     if (el && el.complete && el.naturalWidth > 0) {
       if (current) loadedSrcs.add(current);
-      setState((prev) => (prev.key === key && prev.index === index ? { ...prev, loaded: true } : { key, index, loaded: true }));
+      onDimensionsRef.current?.(el.naturalWidth, el.naturalHeight);
+      setState((prev) => (prev.key === key && prev.index === index && prev.loaded ? prev : { key, index, loaded: true }));
     }
   }, [key, index, current]);
 
@@ -50,9 +55,11 @@ export function ArtImage({ srcs, alt, fallback, className = '', style, loading =
       alt={alt}
       loading={loading}
       style={style}
-      onLoad={() => {
+      onLoad={(e) => {
         loadedSrcs.add(current);
-        setState({ key, index, loaded: true });
+        const img = e.currentTarget;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) onDimensionsRef.current?.(img.naturalWidth, img.naturalHeight);
+        setState((prev) => (prev.key === key && prev.index === index && prev.loaded ? prev : { key, index, loaded: true }));
       }}
       onError={() => {
         failedSrcs.add(current);

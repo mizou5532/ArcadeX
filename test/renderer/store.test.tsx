@@ -38,32 +38,38 @@ afterEach(async () => {
   await api.saveItadKey('').catch(() => undefined);
 });
 
-describe('Boutique comparateur de prix (maquette Vitrine)', () => {
-  it('affiche les Soldes sans clé, le bandeau amis, aucun prix « ~ » et le crédit CheapShark', async () => {
+describe('Boutique comparateur de prix (vitrine Nuit bleue)', () => {
+  it('affiche le titre « Boutique », la bande du haut, les jaquettes, aucun prix « ~ » et le crédit CheapShark', async () => {
     const user = userEvent.setup();
     setup('/store');
 
-    expect(await screen.findByRole('heading', { name: 'Soldes' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Boutique' })).toBeInTheDocument();
+    expect(screen.getByText('Boutiques officielles seulement')).toBeInTheDocument();
+    expect(screen.getByText('Prix en $ CA')).toBeInTheDocument();
     expect(await screen.findByText('En solde, et tes amis l’ont')).toBeInTheDocument();
+    expect(await screen.findByText('Tous les soldes')).toBeInTheDocument();
     // Un jeu non possédé apparaît, tandis qu'un jeu déjà dans la bibliothèque (Red Dead Redemption 2) est masqué
     expect((await screen.findAllByText('It Takes Two')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Red Dead Redemption 2')).toBeNull();
+    // Palette par défaut appliquée sur la vitrine
+    expect(document.querySelector('[data-store-palette="nuit"]')).not.toBeNull();
     // Note de transparence sur les prix estimés et crédit CheapShark
     expect(await screen.findByText(/« Voir le prix » : cette boutique ne publie pas son prix canadien/i)).toBeInTheDocument();
     expect(screen.queryByText(/~\d/)).toBeNull();
     expect(screen.getByRole('link', { name: 'CheapShark' })).toHaveAttribute('href', 'https://www.cheapshark.com/');
 
-    // Filtrer sur GOG masque les jeux vendus seulement hors GOG et garde Cyberpunk 2077
+    // Filtrer sur GOG garde Cyberpunk 2077 directement dans la grille des soldes
     await user.click(screen.getByRole('button', { name: 'GOG' }));
     await waitFor(() => {
       expect(screen.getAllByText('Cyberpunk 2077').length).toBeGreaterThan(0);
     });
 
-    // Ouvrir une fiche depuis les soldes
+    // Ouvrir une fiche depuis les soldes (et vérifier qu'elle porte la même palette Boutique)
     await user.click(screen.getAllByText('Cyberpunk 2077')[0]);
     await waitFor(() => {
       expect(screen.getByTestId('path').textContent).toContain('/store/game/demo-itad-cp2077');
     });
+    expect(document.querySelector('[data-store-palette="nuit"]')).not.toBeNull();
   });
 
   it('onglet Gratuits : affiche Epic/GOG/Steam, badge possédé, rappel, crédit GamerPower et suivi', async () => {

@@ -45,6 +45,7 @@ import {
   useWishlist,
 } from '../hooks';
 import { imageSrc } from '../image-src';
+import { useAppearance } from '../appearance';
 
 /** Grande image Steam du jeu (1920 × 620), nette sur toute la largeur de la bannière. */
 const steamHeroImage = (appId: string) =>
@@ -68,6 +69,7 @@ export default function StoreGame() {
   const id = safeDecode(rawId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { storePalette } = useAppearance();
 
   const { data: detail, isLoading, partial, refetch } = useStoreGameDetail(id);
   const preview = useStoreGamePreview(id);
@@ -216,7 +218,8 @@ export default function StoreGame() {
   const checkedAgo = formatCheckedAgo(detail?.checkedAt);
 
   return (
-    <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-7 pb-20 sm:px-8 lg:px-10">
+    // Même habillage que la Boutique (couleurs choisies dans Réglages › Apparence).
+    <div className="store-skin mx-auto flex max-w-[1280px] flex-col gap-6 px-5 py-7 pb-20 sm:px-8 lg:px-10" data-store-palette={storePalette}>
       <div className="flex items-center gap-3">
         <button
           type="button"

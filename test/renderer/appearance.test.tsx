@@ -12,7 +12,7 @@ import { DEMO_GAMES } from '@shared/demo';
 import { GameCover } from '../../src/renderer/components/GameCover';
 import Settings from '../../src/renderer/pages/Settings';
 
-const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off' };
+const BASE: Appearance = { theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off', storePalette: 'nuit' };
 
 afterEach(() => {
   cleanup();
@@ -248,5 +248,35 @@ describe('apparence : animations, effet 3D et flou (n° 33)', () => {
     expect(loadAppearance()).toMatchObject({ motion: 'reduced', tilt: true, blur: false, ambient: false });
     expect(document.documentElement.dataset.motion).toBe('reduced');
     expect(document.documentElement.dataset.blur).toBe('off');
+  });
+});
+
+describe('apparence : couleurs de la Boutique', () => {
+  it('utilise Bleu nuit par défaut, retient le choix et ignore une valeur inconnue', () => {
+    expect(loadAppearance().storePalette).toBe('nuit');
+    saveAppearance({ ...BASE, storePalette: 'emeraude' });
+    expect(loadAppearance().storePalette).toBe('emeraude');
+    localStorage.setItem(APPEARANCE_KEY, '{"storePalette":"arc-en-ciel"}');
+    expect(loadAppearance().storePalette).toBe('nuit');
+  });
+
+  it('permet de changer la palette de la Boutique dans Réglages avec aperçu en direct', async () => {
+    const user = userEvent.setup();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/settings']}>
+          <Settings />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const group = await screen.findByRole('radiogroup', { name: 'Couleurs de la Boutique' });
+    expect(within(group).getByRole('radio', { name: 'Bleu nuit' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('store-palette-preview')).toHaveAttribute('data-store-palette', 'nuit');
+
+    await user.click(within(group).getByRole('radio', { name: 'Sarcelle' }));
+    expect(within(group).getByRole('radio', { name: 'Sarcelle' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('store-palette-preview')).toHaveAttribute('data-store-palette', 'sarcelle');
+    expect(loadAppearance().storePalette).toBe('sarcelle');
   });
 });
