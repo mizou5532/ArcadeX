@@ -39,7 +39,13 @@ import {
   ITAD_BUNDLES_RSS_URL,
   PUBLIC_USER_AGENT,
   gogCatalogUrl,
+  matchMicrosoftProduct,
   matchUbisoftProduct,
+  microsoftProductsUrl,
+  microsoftSearchUrl,
+  parseMicrosoftProducts,
+  parseMicrosoftSearch,
+  type MicrosoftProduct,
   parseGogCatalogMatch,
   parseUbisoftSearch,
   ubisoftSearchQuery,
@@ -120,6 +126,10 @@ const isUbisoftShop = (o: StoreOffer) => /^(?:ubisoft|uplay)/i.test(o.shop);
 /** Recherches Ubisoft au plus par appel (une page par jeu de base, ~1 Mo chacune). */
 const UBISOFT_EXACT_MAX = 12;
 const UBISOFT_DEADLINE_MS = 4000;
+const isMicrosoftShop = (o: StoreOffer) => /^(?:microsoft|xbox)/i.test(o.shop);
+/** Microsoft Store PC : 1 recherche + 1 appel de détails, au plus 4 s en tout. Numéro de boutique IsThereAnyDeal. */
+const MICROSOFT_DEADLINE_MS = 4000;
+const MICROSOFT_SHOP_ID = 48;
 
 export interface StoreFriendsInput {
   /** AppID Steam → amis qui le possèdent. */
@@ -365,6 +375,22 @@ export function parseSteamSearch(raw: unknown): StoreGameSummary[] {
   return out;
 }
 
+/**
+ * Séries renommées ou surnoms : si la recherche ne donne rien, on réessaie sous le nom actuel
+ * (« fifa » → « EA SPORTS FC », vu le 21 déc. : 0 résultat). Seulement le début de la recherche.
+ */
+const SEARCH_ALIASES: [RegExp, string][] = [
+  [/^fifa\b/i, 'EA SPORTS FC'],
+  [/^(cod|call of duty)\b/i, 'Call of Duty'],
+  [/^gta\b/i, 'Grand Theft Auto'],
+  [/^rdr\s*2\b/i, 'Red Dead Redemption 2'],
+];
+
+export function searchAlias(q: string): string {
+  for (const [re, to] of SEARCH_ALIASES) if (re.test(q)) return q.replace(re, to).replace(/\s+/g, ' ').trim();
+  return q;
+}
+
 export class StoreService {
   private cache: Record<string, CacheEntry> | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -377,6 +403,7 @@ export class StoreService {
   /** Dernier échec du catalogue GOG : pendant 10 min, on garde les prix estimés sans rien redemander. */
   private gogFailedAt = 0;
   private ubisoftFailedAt = 0;
+  private microsoftFailedAt = 0;
 
   constructor(private readonly deps: StoreServiceDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -850,6 +877,52 @@ export class StoreService {
   }
 
   /**
+   * Vrai prix PC canadien du Microsoft Store (catalogue public sans clé), gardé 3 h par jeu de base.
+   * Au plus une recherche et un appel de détails, 4 s en tout ; une erreur met Microsoft en pause 10 min.
+   * Le résultat est rangé par titre normalisé, comme pour GOG.
+   */
+  private async microsoftExact(titles: string[]): Promise<Map<string, GogExactPrice | null>> {
+    const out = new Map<string, GogExactPrice | null>();
+    const list = [...new Set(titles.filter((t) => normalizeStoreTitle(t)))];
+    const base = list.map((t) => editionKey(t)).find(Boolean);
+    if (!base) return out;
+    const resolve = (products: MicrosoftProduct[]) => {
+      for (const t of list) out.set(normalizeStoreTitle(t), matchMicrosoftProduct(products, t));
+    };
+    const cache = await this.loadCache();
+    const hit = cache[`mx:${base}`];
+    if (hit && this.now() - hit.at < TTL.deals) {
+      resolve((hit.value as MicrosoftProduct[]) ?? []);
+      return out;
+    }
+    if (this.now() - this.microsoftFailedAt < GOG_FAIL_COOLDOWN_MS) return out;
+    const headers = { 'User-Agent': PUBLIC_USER_AGENT, Accept: 'application/json' };
+    const get = (url: string) => (this.deps.get ? this.deps.get<unknown>(url, headers) : fetchJson<unknown>(url, { headers, timeoutMs: MICROSOFT_DEADLINE_MS }));
+    const load = async (): Promise<MicrosoftProduct[]> => {
+      const hits = parseMicrosoftSearch(await get(microsoftSearchUrl(base)), list);
+      if (hits.length === 0) return [];
+      return parseMicrosoftProducts(await get(microsoftProductsUrl(hits.map((h) => h.id))), this.now());
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const products = await Promise.race([
+        load(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timeout')), MICROSOFT_DEADLINE_MS);
+        }),
+      ]);
+      cache[`mx:${base}`] = { at: this.now(), value: products };
+      this.scheduleSave();
+      resolve(products);
+    } catch {
+      this.microsoftFailedAt = this.now();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    return out;
+  }
+
+  /**
    * Remplace les offres Steam et GOG estimées (USD × taux) par les vrais prix canadiens.
    * Steam : une offre que Steam Canada ne vend pas est retirée. Les autres boutiques gardent l'estimation.
    */
@@ -924,16 +997,24 @@ export class StoreService {
 
   async search(query: string): Promise<StoreSearchResult> {
     this._active = true;
-    const q = query.trim().replace(/\s+/g, ' ').slice(0, 80);
+    let q = query.trim().replace(/\s+/g, ' ').slice(0, 80);
     if (q.length < 2) return { status: 'ok', games: [] };
     const [key, owned, friends] = await Promise.all([this.key(), this.ownedSet(), this.friendLookup()]);
     try {
       if (!key) {
         try {
           const fx = await this.fxRate();
-          const hits = await this.cached(`s:cs:${q.toLowerCase()}`, TTL.search, async () =>
-            parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(q)}&limit=12`), fx),
-          );
+          const csHits = (term: string) =>
+            this.cached(`s:cs:${term.toLowerCase()}`, TTL.search, async () =>
+              parseCheapSharkSearch(await this.publicGet<unknown>(`${CHEAPSHARK_API}/games?title=${encodeURIComponent(term)}&limit=12`), fx),
+            );
+          let hits = await csHits(q);
+          // Rien trouvé sous un ancien nom de série : on réessaie sous le nom actuel.
+          const alias = searchAlias(q);
+          if (hideOwned(hits, owned).length === 0 && alias !== q) {
+            hits = await csHits(alias);
+            q = alias;
+          }
           // CheapShark cherche large (« hades » donne « Cool Shades ») : on garde les titres qui commencent par les mots tapés.
           const notOwned = hideOwned(hits, owned);
           const relevant = notOwned.filter((h) => titleMatchesQuery(h.title, q));
@@ -1086,7 +1167,7 @@ export class StoreService {
     const extra: StoreOffer[] = [];
     const withName = (o: StoreOffer, name: string): StoreOffer => (normalizeStoreTitle(name) === want ? o : { ...o, edition: name });
 
-    const [csVariants, steamHits, ubi, gog] = await Promise.all([
+    const [csVariants, steamHits, ubi, gog, ms] = await Promise.all([
       // 1. Les autres fiches CheapShark du même jeu (autres éditions, autres boutiques).
       (async () => {
         const hits = await this.cached(`s:csv:${base}`, TTL.search, async () =>
@@ -1108,6 +1189,8 @@ export class StoreService {
       // Ubisoft seulement pour ses propres jeux (éditeur Ubisoft) : une recherche Ubisoft prend ~2 s.
       offers.some(isUbisoftShop) || !opts.ubisoft ? Promise.resolve(null) : this.ubisoftExact([title, base]).catch(() => null),
       offers.some(isGogShop) ? Promise.resolve(null) : this.gogExact([title, base]).catch(() => null),
+      // 5. Microsoft Store PC Canada (prix exact, PC seulement, pas la console) si absent.
+      offers.some(isMicrosoftShop) ? Promise.resolve(null) : this.microsoftExact([title, base]).catch(() => null),
     ]);
 
     // Un seul appel pour toutes les autres éditions (prix Steam, GOG et Ubisoft exacts en parallèle).
@@ -1121,11 +1204,13 @@ export class StoreService {
     for (const [map, shopId, shop] of [
       [ubi, 13, 'Ubisoft Connect'],
       [gog, 7, 'GOG'],
+      [ms, MICROSOFT_SHOP_ID, 'Microsoft Store'],
     ] as const) {
       if (!map) continue;
       const hit = map.get(want) ?? map.get(base);
       if (!hit) continue;
-      const name = map.get(want) ? title : (hit.title ?? title);
+      // Microsoft donne déjà le bon nom (le titre demandé, ou celui de l'autre édition trouvée).
+      const name = map === ms ? (hit.title ?? title) : map.get(want) ? title : (hit.title ?? title);
       extra.push(withName({ shopId, shop, price: hit.price, regular: hit.regular, cut: hit.cut, currency: hit.currency, url: hit.url }, name));
     }
 
@@ -1136,7 +1221,7 @@ export class StoreService {
       (a.edition ? 1 : 0) - (b.edition ? 1 : 0) || (a.estimated ? 1 : 0) - (b.estimated ? 1 : 0) || compareOffers(a, b);
     for (const o of [...offers, ...extra]) {
       if (!isOfficialShop(o.shop)) continue;
-      const k = isUbisoftShop(o) ? 'ubisoft' : o.shop.toLowerCase();
+      const k = isUbisoftShop(o) ? 'ubisoft' : isMicrosoftShop(o) ? 'microsoft' : o.shop.toLowerCase();
       const cur = byShop.get(k);
       if (!cur || better(o, cur) < 0) byShop.set(k, o);
     }
@@ -1322,7 +1407,7 @@ export class StoreService {
         }
         // Vrais prix Epic du serveur maison, s'il tourne (sinon « Voir le prix »).
         const epic = await this.epicPrices();
-        const priced = epic ? page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g)) : page.games;
+        const priced = page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g));
         const kept = hideOwned(priced, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
         const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };

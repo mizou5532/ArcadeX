@@ -1,0 +1,117 @@
+{
+ "Products": [
+  {
+   "ProductId": "9N442DM2MD6F",
+   "ProductType": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "Battlefield V Definitive Edition"
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Sku": {
+      "SkuId": "0010",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2026-12-16T20:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 3.24,
+         "MSRP": 64.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-12-16T20:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 58.49,
+         "MSRP": 64.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details"
+       ],
+       "Conditions": {
+        "StartDate": "1753-01-01T00:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Mobile"
+          },
+          {
+           "PlatformName": "Windows.Team"
+          },
+          {
+           "PlatformName": "Windows.Holographic"
+          },
+          {
+           "PlatformName": "Windows.8828080"
+          },
+          {
+           "PlatformName": "Windows.Core"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "USD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

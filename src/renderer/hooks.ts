@@ -332,16 +332,53 @@ export function useStoreBundles(enabled: boolean) {
   });
 }
 
+const storeGameQuery = (id: string) => ({
+  queryKey: ['store-game', id] as const,
+  queryFn: async () => {
+    const detail = await api.storeDetails(id);
+    // Une panne passagère n'est pas gardée 30 min comme une vraie fiche : la prochaine ouverture redemande.
+    if (detail.status === 'error') throw new Error('store-error');
+    return detail;
+  },
+  staleTime: 30 * 60_000,
+  gcTime: 24 * 60 * 60_000,
+  retry: false as const,
+});
+
 /** Fiche complète d'un jeu de la boutique. */
 export function useStoreGameDetail(id: string) {
-  return useQuery({
-    queryKey: ['store-game', id],
-    queryFn: () => api.storeDetails(id),
-    enabled: !!id,
-    staleTime: 30 * 60_000,
-    gcTime: 24 * 60 * 60_000,
-    retry: false,
-  });
+  return useQuery({ ...storeGameQuery(id), enabled: !!id });
+}
+
+/**
+ * Prépare la fiche d'un jeu quand la souris s'arrête sur sa carte (150 ms) ou au focus clavier : elle s'ouvre
+ * déjà chargée au clic. Balayer une rangée à la souris ne lance rien (le délai est annulé en sortant).
+ */
+export function usePrefetchStoreGame(): (id: string) => {
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+} {
+  const queryClient = useQueryClient();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  return useCallback(
+    (id: string) => {
+      const start = () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => void queryClient.prefetchQuery(storeGameQuery(id)), 150);
+      };
+      const cancel = () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+      };
+      return { onMouseEnter: start, onMouseLeave: cancel, onFocus: start, onBlur: cancel };
+    },
+    [queryClient],
+  );
 }
 
 /**

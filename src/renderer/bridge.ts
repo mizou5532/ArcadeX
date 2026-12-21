@@ -32,7 +32,7 @@ import { demoMessage, emitToast } from './toast';
 /** QA seulement : `localStorage['steammm.demoAppUpdate'] = '1'` simule une version 0.9.9 disponible. */
 export const DEMO_APP_UPDATE_KEY = 'steammm.demoAppUpdate';
 
-/** Démo sans clé, comme l'appli : Steam, GOG et Ubisoft ont un vrai prix canadien ; Epic, EA, Blizzard non (« Voir le prix »). */
+/** Démo sans clé, comme l'appli : Steam, GOG, Ubisoft et Microsoft Store ont un vrai prix canadien ; Epic, EA, Blizzard non (« Voir le prix »). */
 const demoNoExactPrice = (shop: string) => !hasExactCadPriceSource(shop);
 
 /** Notes de la version de démonstration, au format de build/release-notes.md. */

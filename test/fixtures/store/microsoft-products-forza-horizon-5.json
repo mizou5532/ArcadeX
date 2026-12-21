@@ -1,0 +1,523 @@
+{
+ "Products": [
+  {
+   "ProductId": "9NKX70BBCDRN",
+   "ProductType": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "Forza Horizon 5 Standard Edition"
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Sku": {
+      "SkuId": "0010",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 31.99,
+         "MSRP": 79.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details"
+       ],
+       "Conditions": {
+        "StartDate": "1753-01-01T00:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Mobile"
+          },
+          {
+           "PlatformName": "Windows.Team"
+          },
+          {
+           "PlatformName": "Windows.Holographic"
+          },
+          {
+           "PlatformName": "Windows.8828080"
+          },
+          {
+           "PlatformName": "Windows.Core"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "USD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    },
+    {
+     "Sku": {
+      "SkuId": "0017",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2021-11-09T05:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ProductId": "9P1HX37NMJLT",
+   "ProductType": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "Forza Horizon 5 Deluxe Edition"
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Sku": {
+      "SkuId": "0010",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 39.99,
+         "MSRP": 99.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 79.99,
+         "MSRP": 99.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details",
+        "Purchase",
+        "Browse",
+        "Curate"
+       ],
+       "RemediationRequired": true,
+       "Conditions": {
+        "StartDate": "2026-11-13T00:00:00.0000000Z",
+        "EndDate": "2027-01-07T09:59:59.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 79.99,
+         "MSRP": 99.99
+        }
+       }
+      },
+      {
+       "Actions": [
+        "Details"
+       ],
+       "Conditions": {
+        "StartDate": "1753-01-01T00:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Mobile"
+          },
+          {
+           "PlatformName": "Windows.Team"
+          },
+          {
+           "PlatformName": "Windows.Holographic"
+          },
+          {
+           "PlatformName": "Windows.8828080"
+          },
+          {
+           "PlatformName": "Windows.Core"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "USD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    },
+    {
+     "Sku": {
+      "SkuId": "0017",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2021-11-09T05:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "ProductId": "9NNX1VVR3KNQ",
+   "ProductType": "Game",
+   "LocalizedProperties": [
+    {
+     "ProductTitle": "Forza Horizon 5"
+    }
+   ],
+   "DisplaySkuAvailabilities": [
+    {
+     "Sku": {
+      "SkuId": "0017",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "1753-01-01T00:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    },
+    {
+     "Sku": {
+      "SkuId": "0010",
+      "Properties": {
+       "IsTrial": false
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "Browse",
+        "Curate",
+        "Fulfill",
+        "Redeem"
+       ],
+       "Conditions": {
+        "StartDate": "2021-06-13T19:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "CAD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    },
+    {
+     "Sku": {
+      "SkuId": "0011",
+      "Properties": {
+       "IsTrial": true
+      }
+     },
+     "Availabilities": [
+      {
+       "Actions": [
+        "Details",
+        "License",
+        "Fulfill"
+       ],
+       "Conditions": {
+        "StartDate": "1753-01-01T00:00:00.0000000Z",
+        "EndDate": "9998-12-30T00:00:00.0000000Z",
+        "ClientConditions": {
+         "AllowedPlatforms": [
+          {
+           "PlatformName": "Windows.Desktop"
+          },
+          {
+           "PlatformName": "Windows.Xbox"
+          }
+         ]
+        }
+       },
+       "OrderManagementData": {
+        "Price": {
+         "CurrencyCode": "USD",
+         "ListPrice": 0.0,
+         "MSRP": 0.0
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

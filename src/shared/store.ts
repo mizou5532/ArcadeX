@@ -259,9 +259,9 @@ export function sameStoreTitle(a: string, b: string): boolean {
   return dx.length > 0 && (dx === y || dy === x || dx === dy);
 }
 
-/** Boutiques dont l'appli lit un vrai prix canadien (Steam, GOG, Ubisoft). Les autres : « Voir le prix ». */
+/** Boutiques dont l'appli lit un vrai prix canadien (Steam, GOG, Ubisoft, Microsoft Store PC). Les autres : « Voir le prix ». */
 export function hasExactCadPriceSource(shop: string): boolean {
-  return /^(?:steam|gog|ubisoft|uplay)/i.test(shop);
+  return /^(?:steam|gog|ubisoft|uplay|microsoft|xbox)/i.test(shop);
 }
 
 /** Meilleure offre en mettant les prix exacts devant les prix estimés (affichés « Voir le prix »). */
