@@ -1,6 +1,6 @@
 /**
  * Serveur maison ArcadeX (MacBook) : prépare la Boutique et la dépose sur le relais Cloudflare.
- * Lancé toutes les 3 h par macOS (launchd), voir `server/mac/install.sh`.
+ * Lancé toutes les 3 h par systemd (Ubuntu, `server/linux/install.sh`) ou launchd (macOS, `server/mac/install.sh`).
  *
  *   node arcadex-serveur.mjs            un passage complet (soldes, gratuits, bundles, prix Epic)
  *   node arcadex-serveur.mjs --essai    prépare tout sans rien déposer (pour vérifier)
