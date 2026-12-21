@@ -172,6 +172,9 @@ describe('Relecture : pas de jeu confondu, pas de « ~ »', () => {
 describe('Images manquantes de la Boutique', () => {
   it('garde la jaquette Ubisoft renvoyée par CheapShark avec « &amp; » dans l’adresse', () => {
     const thumb = 'https://store.ubisoft.com/dw/image/v2/ABBS_PRD/on/demandware.static/-/Sites-masterCatalog/default/dw4e1602ee/images/large/616eda300d253c42d49fa64b.jpg?sw=197&amp;sh=261&amp;sm=fit';
-    expect(pickCheapSharkImage(null, thumb)).toBe(thumb.replace(/&amp;/g, '&'));
+    // Adresse décodée (« & ») et agrandie à 600 px de large (même image, même proportion).
+    expect(pickCheapSharkImage(null, thumb)).toBe(
+      'https://store.ubisoft.com/dw/image/v2/ABBS_PRD/on/demandware.static/-/Sites-masterCatalog/default/dw4e1602ee/images/large/616eda300d253c42d49fa64b.jpg?sw=600&sh=795&sm=fit',
+    );
   });
 });
