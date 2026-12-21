@@ -334,7 +334,12 @@ export function useStoreBundles(enabled: boolean) {
 
 const storeGameQuery = (id: string) => ({
   queryKey: ['store-game', id] as const,
-  queryFn: () => api.storeDetails(id),
+  queryFn: async () => {
+    const detail = await api.storeDetails(id);
+    // Une panne passagère n'est pas gardée 30 min comme une vraie fiche : la prochaine ouverture redemande.
+    if (detail.status === 'error') throw new Error('store-error');
+    return detail;
+  },
   staleTime: 30 * 60_000,
   gcTime: 24 * 60 * 60_000,
   retry: false as const,
@@ -346,12 +351,34 @@ export function useStoreGameDetail(id: string) {
 }
 
 /**
- * Prépare la fiche d'un jeu dès que la souris passe sur sa carte (ou au focus clavier) : elle s'ouvre
- * déjà chargée au clic. Une seule demande par jeu (le cache de 30 min évite les doublons).
+ * Prépare la fiche d'un jeu quand la souris s'arrête sur sa carte (150 ms) ou au focus clavier : elle s'ouvre
+ * déjà chargée au clic. Balayer une rangée à la souris ne lance rien (le délai est annulé en sortant).
  */
-export function usePrefetchStoreGame(): (id: string) => void {
+export function usePrefetchStoreGame(): (id: string) => {
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+} {
   const queryClient = useQueryClient();
-  return useCallback((id: string) => void queryClient.prefetchQuery(storeGameQuery(id)), [queryClient]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  return useCallback(
+    (id: string) => {
+      const start = () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => void queryClient.prefetchQuery(storeGameQuery(id)), 150);
+      };
+      const cancel = () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = null;
+      };
+      return { onMouseEnter: start, onMouseLeave: cancel, onFocus: start, onBlur: cancel };
+    },
+    [queryClient],
+  );
 }
 
 /**

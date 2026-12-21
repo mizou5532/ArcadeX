@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { StoreGameDetail } from '@shared/store';
+import { api } from '../../src/renderer/bridge';
+import { usePrefetchStoreGame } from '../../src/renderer/hooks';
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const setup = () => {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => usePrefetchStoreGame(), { wrapper });
+  return { client, prefetch: result.current };
+};
+
+const detail = (status: StoreGameDetail['status']) => ({ status, id: 'cs:1', title: 'Jeu', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] }) as StoreGameDetail;
+
+describe('Boutique : fiche préparée au survol d’une carte', () => {
+  it('se prépare quand la souris s’arrête sur la carte, pas quand elle ne fait que passer', async () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(api, 'storeDetails').mockResolvedValue(detail('ok'));
+    const { prefetch } = setup();
+
+    const passing = prefetch('cs:1');
+    passing.onMouseEnter();
+    await act(async () => void vi.advanceTimersByTime(100));
+    passing.onMouseLeave();
+    await act(async () => void vi.advanceTimersByTime(500));
+    expect(spy).not.toHaveBeenCalled();
+
+    const staying = prefetch('cs:2');
+    staying.onMouseEnter();
+    await act(async () => void vi.advanceTimersByTime(200));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith('cs:2');
+  });
+
+  it('une panne passagère n’est pas gardée comme fiche (la vraie ouverture redemande)', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(api, 'storeDetails').mockResolvedValue(detail('error'));
+    const { client, prefetch } = setup();
+    prefetch('cs:3').onFocus();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
+    expect(client.getQueryData(['store-game', 'cs:3'])).toBeUndefined();
+  });
+});

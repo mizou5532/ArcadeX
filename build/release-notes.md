@@ -1,15 +1,31 @@
-## What’s new in 0.3.83
+## What’s new in 0.3.84
+
+### New
+- **Microsoft Store prices**: game pages now also show the real Canadian price from the Microsoft Store (PC) when it sells the game.
+
+### Improved
+- **Sharp banners**: game pages use a large, sharp image instead of a stretched thumbnail.
+- **Shorter Deals page**: your wishlist on sale, then games your friends own, then the deals right away. “For you” and “Big titles on sale” are one click away under “More ideas”.
+- **Faster game pages**: a game page starts loading as soon as your mouse is over its card.
+- **Smarter search**: old series names find the new ones (for example “fifa” finds EA SPORTS FC).
 
 ### Fixed
-- **Home server updates**: the home server could not update itself (the new version was refused before being checked). Run the install command once more to repair it; your token is kept.
-- **Faster home server**: when the Epic store refuses automated browsers, the home server stops asking right away instead of waiting on every game. Epic prices stay “See price”.
+- **Epic link**: “See price” for Epic now opens the Epic search for the game instead of a page that sometimes said “Page not found”.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.83
+## Nouveautés de la version 0.3.84
+
+### Nouveautés
+- **Prix du Microsoft Store** : les fiches affichent aussi le vrai prix canadien du Microsoft Store (PC) quand il vend le jeu.
+
+### Améliorations
+- **Bannières nettes** : la fiche d’un jeu utilise une grande image nette au lieu d’une vignette étirée.
+- **Page Soldes plus courte** : ta liste de souhaits en solde, puis les jeux de tes amis, puis tout de suite les soldes. « Pour toi » et « Les gros titres en solde » sont à un clic, sous « Plus d’idées ».
+- **Fiches plus rapides** : la fiche d’un jeu commence à se charger dès que ta souris passe sur sa carte.
+- **Recherche plus futée** : un ancien nom de série trouve le nouveau (par exemple « fifa » trouve EA SPORTS FC).
 
 ### Corrections
-- **Mises à jour du serveur maison** : le serveur maison ne pouvait pas se mettre à jour tout seul (la nouvelle version était refusée avant d’être vérifiée). Relance une fois la commande d’installation pour le réparer ; ton jeton est gardé.
-- **Serveur maison plus rapide** : quand la boutique Epic refuse les navigateurs automatiques, le serveur maison arrête tout de suite au lieu d’attendre pour chaque jeu. Les prix Epic restent « Voir le prix ».
+- **Lien Epic** : « Voir le prix » d’Epic ouvre la recherche Epic du jeu, au lieu d’une page qui disait parfois « Page not found ».
