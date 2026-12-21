@@ -1,6 +1,6 @@
 {
   "name": "steammm",
-  "version": "0.3.80",
+  "version": "0.3.81",
   "private": true,
   "description": "Bibliothèque de jeux unifiée : Steam, Epic Games, Xbox / Game Pass PC, Riot, Battle.net, Ubisoft Connect, EA app, GOG, Amazon Games, Rockstar",
   "author": "Steammm",
@@ -18,7 +18,8 @@
     "build:mac": "electron-vite build && electron-builder --mac --publish never",
     "test": "vitest run",
     "qa": "node scripts/qa-explore.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "build:server": "vite build --config vite.server.config.ts"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",

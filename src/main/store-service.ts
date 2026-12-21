@@ -60,6 +60,7 @@ import {
   type SteamItemInfo,
 } from './store-public';
 import { dealScore, hiddenReason } from '@shared/store-rank';
+import { FEED_DEALS_PAGES, FEED_FORMAT, applyEpicPrices, isFreshFeed, type FeedDealsPage, type FeedEpicPrices, type FeedMeta } from '@shared/store-feed';
 
 /**
  * Boutique (maquette « Vitrine », 2026-12-20).
@@ -97,6 +98,9 @@ const DEALS_POOL = 180;
 const DEALS_MAX_STALE = 48 * H;
 /** Recherches Steam par titre au plus par page (jeux vendus hors Steam). */
 const STEAM_TITLE_LOOKUP_MAX = 30;
+/** Fichiers du serveur maison : relus après 20 min, montrés tels quels jusqu'à 8 h (validité vérifiée à part). */
+const FEED_TTL = 20 * 60_000;
+const FEED_MAX_STALE = 8 * H;
 const STEAM_TITLE_DEADLINE_MS = 4000;
 const STEAM_ITEMS_KEY = 'l:steam-items';
 const STEAM_TITLES_KEY = 'l:steam-titles';
@@ -142,6 +146,11 @@ export interface StoreServiceDeps {
   getText?: (url: string, headers: Record<string, string>) => Promise<string>;
   post?: <T>(url: string, body: unknown, headers: Record<string, string>) => Promise<T>;
   now?: () => number;
+  /**
+   * Relais du serveur maison (https://arcadex-boutique.pages.dev) : Soldes préparées d'avance
+   * et vrais prix Epic. Vide : l'appli prépare tout elle-même, comme avant.
+   */
+  feedUrl?: string;
 }
 
 interface CacheEntry {
@@ -363,6 +372,8 @@ export class StoreService {
   private readonly now: () => number;
   private readonly inflight = new Map<string, Promise<unknown>>();
   private _active = false;
+  /** Dernier échec de lecture de chaque fichier du serveur maison. */
+  private readonly feedFailedAt = new Map<string, number>();
   /** Dernier échec du catalogue GOG : pendant 10 min, on garde les prix estimés sans rien redemander. */
   private gogFailedAt = 0;
   private ubisoftFailedAt = 0;
@@ -485,6 +496,40 @@ export class StoreService {
       return hit.value as T;
     }
     return this.cached(key, ttl, load);
+  }
+
+  // ---- serveur maison -------------------------------------------------------------------------
+
+  /** Un fichier du relais (3 s au plus), gardé 20 min ; null si pas de serveur, vieux ou illisible. */
+  private async feedFile<T extends { format?: number; updatedAt?: string }>(name: string): Promise<T | null> {
+    const base = this.deps.feedUrl?.replace(/\/$/, '');
+    if (!base || !/^https:\/\//.test(base)) return null;
+    // Relais vide ou injoignable : on ne redemande pas avant 20 min (aucune attente à chaque ouverture).
+    const failed = this.feedFailedAt.get(name);
+    if (failed && this.now() - failed < FEED_TTL) return null;
+    try {
+      const value = await this.swr(`feed:${name}`, FEED_TTL, FEED_MAX_STALE, async () => {
+        const url = `${base}/v1/${name}.json`;
+        const headers = { 'User-Agent': PUBLIC_USER_AGENT };
+        return this.deps.get ? await this.deps.get<T>(url, headers) : await fetchJson<T>(url, { headers, timeoutMs: 3000 });
+      });
+      if (!value || value.format !== FEED_FORMAT || !isFreshFeed(value.updatedAt, this.now())) return null;
+      return value;
+    } catch {
+      this.feedFailedAt.set(name, this.now());
+      return null;
+    }
+  }
+
+  /** Le serveur maison a-t-il fait un passage récent ? (sinon on ne lit aucun de ses fichiers) */
+  private async feedAlive(): Promise<boolean> {
+    return (await this.feedFile<FeedMeta>('meta')) !== null;
+  }
+
+  /** Vrais prix Epic au Canada lus par le serveur maison (null sans serveur récent). */
+  private async epicPrices(): Promise<FeedEpicPrices | null> {
+    if (!(await this.feedAlive())) return null;
+    return this.feedFile<FeedEpicPrices>('epic-prices');
   }
 
   private headers(key: string): Record<string, string> {
@@ -1096,7 +1141,9 @@ export class StoreService {
       if (!cur || better(o, cur) < 0) byShop.set(k, o);
     }
     // Prix exacts d'abord : un prix estimé (affiché « Voir le prix ») ne passe jamais devant comme « meilleur prix ».
-    return normalizeOutlierRegulars([...byShop.values()]).sort(compareOffersExactFirst);
+    const merged = normalizeOutlierRegulars([...byShop.values()]).sort(compareOffersExactFirst);
+    // Vrais prix Epic du serveur maison (édition exacte seulement), sinon « Voir le prix ».
+    return applyEpicPrices(merged, title, await this.epicPrices());
   }
 
   private async cheapSharkDetail(id: string, gameId: string): Promise<StoreGameDetail> {
@@ -1252,6 +1299,14 @@ export class StoreService {
     if (!key) {
       const pageNum = Math.floor(offset / DEALS_POOL);
       try {
+        // Serveur maison : Soldes préparées d'avance, avec les vrais prix Epic (sans filtre de boutique).
+        if (shops.length === 0 && pageNum < FEED_DEALS_PAGES && (await this.feedAlive())) {
+          const fed = await this.feedFile<FeedDealsPage>(`deals-${pageNum}`);
+          if (fed && Array.isArray(fed.games)) {
+            const kept = hideOwned(fed.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+            return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset: typeof fed.nextOffset === 'number' ? fed.nextOffset : null, source: 'cheapshark' };
+          }
+        }
         const { list } = await this.cheapSharkShops();
         // Sans filtre, on demande seulement les boutiques des lanceurs : sinon les revendeurs (retirés ensuite)
         // rempliraient les pages et il ne resterait qu'une poignée de soldes.
@@ -1265,7 +1320,10 @@ export class StoreService {
           const entry = (await this.loadCache())[dvKey];
           if (entry) entry.at = Math.min(entry.at, this.now() - TTL.deals + 10 * 60_000);
         }
-        const kept = hideOwned(page.games, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
+        // Vrais prix Epic du serveur maison, s'il tourne (sinon « Voir le prix »).
+        const epic = await this.epicPrices();
+        const priced = epic ? page.games.map((g) => (g.best ? { ...g, best: applyEpicPrices([g.best], g.title, epic)[0] } : g)) : page.games;
+        const kept = hideOwned(priced, owned).filter((g) => (g.best?.cut ?? 0) > 0 && (g.best?.cut ?? 0) >= minCut);
         const nextOffset = page.hasMore ? (pageNum + 1) * DEALS_POOL : null;
         return { status: 'ok', games: this.attachFriends(kept, friends), nextOffset, source: 'cheapshark' };
       } catch {
