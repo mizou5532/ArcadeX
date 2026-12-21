@@ -2,25 +2,21 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: PR 74 (« fiche express ») fusionnée dans main. Vitrine Boutique « H · Nuit bleue » (maquette B, titre « Boutique », choix des 5 couleurs de la Boutique dans Réglages) terminée, relue par une 2e IA et vérifiée sur la branche feat/vitrine-nuit-bleue, prête pour la version 0.3.86.
-prochaine_etape: Attendre l'accord du propriétaire pour fusionner la PR de feat/vitrine-nuit-bleue dans main et publier la version 0.3.86 (workflow Release).
+derniere_etape: Version 0.3.86 publiée le 2026-12-21 (PR 74 fiche express + PR 75 vitrine Boutique « H · Nuit bleue », grandes jaquettes 2:3, titre « Boutique », 5 couleurs de Boutique dans Réglages).
+prochaine_etape: Retour du propriétaire après essai de la 0.3.86 sur son PC Windows (et Mac).
 mis_a_jour: 2026-12-21
-par: Antigravity (PR 74 fusionnée + vitrine Nuit bleue 0.3.86 prête, 2026-12-21)
+par: Antigravity (0.3.86 publiée, 2026-12-21)
 liens:
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.73
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.74
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.75
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.76
-  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.77
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.86
+  - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.85
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.78
 ---
 
 ## En cours
-- **PR 74 fusionnée (`783ee83`)** : fiche Boutique express (`storeDetails(id, { quick: true })` → prix Steam exact tout de suite, autres boutiques ensuite ; 1 633 tests passés et builds Windows/Mac verts avant fusion).
-- **`0.3.86` prête sur `feat/vitrine-nuit-bleue` (en attente d'accord avant fusion et publication)** :
-  - Vitrine **H « Nuit bleue »** sur la mise en page **B** (`src/renderer/components/StoreCards.tsx`, `Store.tsx`, `StoreGame.tsx`, `styles.css`, `appearance.ts`, `Settings.tsx`) : bande bleu nuit en haut, titre simplement « Boutique », grandes jaquettes verticales 2:3 avec date de fin (« Finit … »), pastille « Plus bas », plaque de prix givrée par-dessus, offre vedette Steam, 5 palettes de Boutique au choix dans Réglages › Apparence (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) avec aperçu en direct et contrastes WCAG AA >= 4,5:1 vérifiés sur les 9 thèmes (`test/renderer/store-palettes.test.ts`, `test/renderer/store-cards.test.tsx`). Fichier temporaire `docs/wip/vitrine-nuit-bleue.patch` supprimé.
-  - Règles respectées : boutiques officielles seulement, zéro prix « ~ », Epic reste à « Voir le prix » (démo wishlist alignée), `server/linux/` intact.
-  - Relecture par une 2e IA appliquée (pastille « Plus bas » sans flou, dates de fin en démo, focus clavier/manette sur zones sombres, hauteur de l'offre vedette vers 768 px, contrastes, 320 px, reset d'image portrait/paysage).
+- **`0.3.86`** (2026-12-21, **publiée** : PR 74 `783ee83` + PR 75 `5bd08e5`, release `v0.3.86`) :
+  - **Fiche Boutique express** (`storeDetails(id, { quick: true })`) : affiche tout de suite le prix Steam exact pendant que les autres boutiques officielles arrivent.
+  - **Vitrine H « Nuit bleue »** sur la mise en page **B** (`src/renderer/components/StoreCards.tsx`, `Store.tsx`, `StoreGame.tsx`, `styles.css`, `appearance.ts`, `Settings.tsx`) : bande bleu nuit en haut, titre simplement « Boutique », grandes jaquettes verticales 2:3 avec date de fin (« Finit … »), pastille « Plus bas », plaque de prix givrée par-dessus, offre vedette Steam, 5 palettes de Boutique au choix dans Réglages › Apparence (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) avec aperçu en direct et contrastes WCAG AA >= 4,5:1 vérifiés sur les 9 thèmes.
+  - Règles respectées : boutiques officielles seulement, zéro prix « ~ », Epic reste à « Voir le prix », `server/linux/` intact. Tests **1 647 / 1 647** (206 fichiers) × 2, builds Windows + Mac + serveur maison publiés.
 - **Publié précédemment** : `0.3.85` (PR 73, fiche rapide + images nettes). Borderlands 2 : seul Steam a un prix officiel connu (normal).
 
 **`0.3.83`** (2026-12-21) : vrai serveur Ubuntu en marche (426 soldes déposées). Bogue trouvé par le propriétaire : `run.sh` vérifiait `arcadex-serveur.mjs.new` avec `node --check` (refusé : extension inconnue) → fichier temporaire `arcadex-serveur.new.mjs` (Linux et Mac, test `test/shared/server-install.test.ts`) ; réinstallation nécessaire une fois. Epic : page anti-robots « Just a moment… » (403) → le serveur s'arrête tout de suite (`isBotCheckPage`), prix Epic toujours « Voir le prix ». 0.3.82 : recherche Epic élargie (`findEpicElements`) et journal explicatif.
