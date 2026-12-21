@@ -54,8 +54,8 @@ fi
 export PATH="$DIR/node/bin:$PATH"
 
 echo "2/5 · Programme du serveur et navigateur (quelques minutes la 1re fois)…"
-curl -fsSL -o arcadex-serveur.mjs.new "https://github.com/$REPO/releases/latest/download/arcadex-serveur.mjs"
-mv arcadex-serveur.mjs.new arcadex-serveur.mjs
+curl -fsSL -o arcadex-serveur.new.mjs "https://github.com/$REPO/releases/latest/download/arcadex-serveur.mjs"
+mv arcadex-serveur.new.mjs arcadex-serveur.mjs
 [ -f package.json ] || echo '{ "name": "arcadex-serveur", "private": true, "type": "module" }' > package.json
 npm install --silent --no-audit --no-fund "playwright-core@$PW_VERSION" >/dev/null </dev/null
 if ! npx --yes "playwright-core@$PW_VERSION" install chromium >install-chromium.log 2>&1 </dev/null; then
@@ -90,8 +90,8 @@ cat > run.sh <<RUN
 # Lancé par systemd toutes les 3 h : met le programme à jour s'il y a une nouvelle version, puis fait un passage.
 cd "$DIR"
 export PATH="$DIR/node/bin:\$PATH"
-if curl -fsSL -o arcadex-serveur.mjs.new "https://github.com/$REPO/releases/latest/download/arcadex-serveur.mjs"; then
-  if node --check arcadex-serveur.mjs.new 2>/dev/null; then mv arcadex-serveur.mjs.new arcadex-serveur.mjs; else rm -f arcadex-serveur.mjs.new; fi
+if curl -fsSL -o arcadex-serveur.new.mjs "https://github.com/$REPO/releases/latest/download/arcadex-serveur.mjs"; then
+  if node --check arcadex-serveur.new.mjs 2>/dev/null; then mv arcadex-serveur.new.mjs arcadex-serveur.mjs; else rm -f arcadex-serveur.new.mjs; fi
 fi
 exec node arcadex-serveur.mjs
 RUN
