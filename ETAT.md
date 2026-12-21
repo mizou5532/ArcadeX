@@ -2,10 +2,10 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: Version 0.3.85 le 2026-12-21 (fiche Boutique qui ne fait plus la file derrière la bibliothèque, aperçu immédiat, images nettes des cartes 545/559 ; 0.3.84 : prix Microsoft Store PC, bannières nettes, Soldes réordonnées, recherche « fifa » ; 0.3.83 : serveur Ubuntu réparé). Fiche express (prix Steam d'abord) faite sur la branche claude/project-thread-2fg3s1, pas encore publiée.
-prochaine_etape: 1) Fusionner la PR de la branche claude/project-thread-2fg3s1 (fiche express) une fois les vérifications GitHub vertes. 2) Finir la vitrine « Nuit bleue » (maquette H choisie) à partir de docs/wip/vitrine-nuit-bleue.patch : titre simplement « Boutique », grandes jaquettes avec infos et prix par-dessus, couleurs de la Boutique au choix dans Réglages. Puis tests, captures clair/sombre 320/375/390/1280, relecture 2e IA, version 0.3.86 et publication.
+derniere_etape: PR 74 (« fiche express ») fusionnée dans main. Vitrine Boutique « H · Nuit bleue » (maquette B, titre « Boutique », choix des 5 couleurs de la Boutique dans Réglages) terminée, relue par une 2e IA et vérifiée sur la branche feat/vitrine-nuit-bleue, prête pour la version 0.3.86.
+prochaine_etape: Attendre l'accord du propriétaire pour fusionner la PR de feat/vitrine-nuit-bleue dans main et publier la version 0.3.86 (workflow Release).
 mis_a_jour: 2026-12-21
-par: Claude Code (Boutique 0.3.84–0.3.85 + vitrine en cours, 2026-12-21)
+par: Antigravity (PR 74 fusionnée + vitrine Nuit bleue 0.3.86 prête, 2026-12-21)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.73
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.74
@@ -16,11 +16,12 @@ liens:
 ---
 
 ## En cours
-**Reprise (2026-12-21, quota de Claude épuisé)** :
-- **Publié** : 0.3.85 (PR 73). La fiche Boutique passait derrière l'enrichissement de la bibliothèque (`storeLimiter`, 1 appel Steam / 1,6 s) → `RateLimiter` a une voie « urgente » (4 jetons) utilisée par la fiche (`src/main/index.ts`) ; aperçu titre + image de la carte cliquée (`useStoreGamePreview`) ; images nettes des cartes (`src/main/store-art.ts`). Le propriétaire a confirmé que c'est rapide en 0.3.85.
-- **Sur la branche `claude/project-thread-2fg3s1`, pas publié** : fiche express (`storeDetails(id, { quick: true })` → prix Steam seulement, `partial: true` ; `useStoreGameDetail` affiche l'express puis la complète, ligne « Recherche des prix dans les boutiques… »). Tests ajoutés (`store-microsoft.test.ts`, `store-prefetch.test.tsx`). La suite complète n'a pas été relancée après ce commit : lance `npm test`.
-- **Vitrine à finir** : maquette choisie = **H « Nuit bleue »** (`/mnt/project-files/boutique-tests/maquettes-vitrine/tour-2/H-nuit-bleue.html` dans les fichiers du projet) = mise en page B (grandes jaquettes 2:3, date de fin, « Plus bas », plaque de prix givrée par-dessus) + bande bleu nuit en haut. Demandes : titre simplement « Boutique » (pas « Les bons jeux, au bon prix »), couleurs de la Boutique au choix dans Réglages. Travail commencé par une IA puis arrêté : `docs/wip/vitrine-nuit-bleue.patch` (applique avec `git apply docs/wip/vitrine-nuit-bleue.patch` ; nouveau `src/renderer/components/StoreCards.tsx`, Store.tsx, StoreGame.tsx, appearance.ts, Settings.tsx, styles.css). Non testé, non relu : vérifie tout, puis supprime le fichier patch.
-- Borderlands 2 : seul Steam a un prix officiel connu (CheapShark n'a pas d'offre Epic) ; normal.
+- **PR 74 fusionnée (`783ee83`)** : fiche Boutique express (`storeDetails(id, { quick: true })` → prix Steam exact tout de suite, autres boutiques ensuite ; 1 633 tests passés et builds Windows/Mac verts avant fusion).
+- **`0.3.86` prête sur `feat/vitrine-nuit-bleue` (en attente d'accord avant fusion et publication)** :
+  - Vitrine **H « Nuit bleue »** sur la mise en page **B** (`src/renderer/components/StoreCards.tsx`, `Store.tsx`, `StoreGame.tsx`, `styles.css`, `appearance.ts`, `Settings.tsx`) : bande bleu nuit en haut, titre simplement « Boutique », grandes jaquettes verticales 2:3 avec date de fin (« Finit … »), pastille « Plus bas », plaque de prix givrée par-dessus, offre vedette Steam, 5 palettes de Boutique au choix dans Réglages › Apparence (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) avec aperçu en direct et contrastes WCAG AA >= 4,5:1 vérifiés sur les 9 thèmes (`test/renderer/store-palettes.test.ts`, `test/renderer/store-cards.test.tsx`). Fichier temporaire `docs/wip/vitrine-nuit-bleue.patch` supprimé.
+  - Règles respectées : boutiques officielles seulement, zéro prix « ~ », Epic reste à « Voir le prix » (démo wishlist alignée), `server/linux/` intact.
+  - Relecture par une 2e IA appliquée (pastille « Plus bas » sans flou, dates de fin en démo, focus clavier/manette sur zones sombres, hauteur de l'offre vedette vers 768 px, contrastes, 320 px, reset d'image portrait/paysage).
+- **Publié précédemment** : `0.3.85` (PR 73, fiche rapide + images nettes). Borderlands 2 : seul Steam a un prix officiel connu (normal).
 
 **`0.3.83`** (2026-12-21) : vrai serveur Ubuntu en marche (426 soldes déposées). Bogue trouvé par le propriétaire : `run.sh` vérifiait `arcadex-serveur.mjs.new` avec `node --check` (refusé : extension inconnue) → fichier temporaire `arcadex-serveur.new.mjs` (Linux et Mac, test `test/shared/server-install.test.ts`) ; réinstallation nécessaire une fois. Epic : page anti-robots « Just a moment… » (403) → le serveur s'arrête tout de suite (`isBotCheckPage`), prix Epic toujours « Voir le prix ». 0.3.82 : recherche Epic élargie (`findEpicElements`) et journal explicatif.
 
