@@ -529,7 +529,7 @@ export interface SteammmApi {
   saveItadKey(apiKey: string): Promise<SettingsView>;
   /** Boutique comparateur de prix (IsThereAnyDeal + repli Steam/Epic). */
   storeSearch(query: string): Promise<StoreSearchResult>;
-  storeDetails(id: string): Promise<StoreGameDetail>;
+  storeDetails(id: string, opts?: { quick?: boolean }): Promise<StoreGameDetail>;
   storeShops(): Promise<StoreShop[]>;
   storeDeals(query?: StoreDealsQuery): Promise<StoreDealsPage>;
   storeFriendDeals(): Promise<StoreFriendDeals>;

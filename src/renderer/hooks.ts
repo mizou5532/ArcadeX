@@ -345,9 +345,33 @@ const storeGameQuery = (id: string) => ({
   retry: false as const,
 });
 
-/** Fiche complète d'un jeu de la boutique. */
+/**
+ * Fiche d'un jeu de la boutique. La fiche express (prix Steam seulement) s'affiche dès qu'elle arrive ; la
+ * fiche complète (toutes les boutiques) la remplace ensuite. `partial` reste vrai tant que la complète manque.
+ */
 export function useStoreGameDetail(id: string) {
-  return useQuery({ ...storeGameQuery(id), enabled: !!id });
+  const full = useQuery({ ...storeGameQuery(id), enabled: !!id });
+  const quick = useQuery({
+    queryKey: ['store-game-quick', id] as const,
+    queryFn: async () => {
+      const detail = await api.storeDetails(id, { quick: true });
+      if (detail.status === 'error') throw new Error('store-error');
+      return detail;
+    },
+    // Inutile si la fiche complète est déjà là (préparée au survol ou déjà ouverte).
+    enabled: !!id && !full.data,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const quickUsable = quick.data && quick.data.status === 'ok' && !!quick.data.title;
+  const data = full.data ?? (quickUsable ? quick.data : undefined);
+  return {
+    data,
+    isLoading: !data && (full.isFetching || quick.isFetching),
+    // Les autres boutiques sont encore cherchées (si la fiche complète échoue, on garde la fiche express).
+    partial: !full.data && !!data && full.isFetching,
+    refetch: full.refetch,
+  };
 }
 
 /**

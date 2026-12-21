@@ -159,6 +159,25 @@ async function makeService(o: { title: string; microsoft: (url: string) => Promi
   return { svc: new StoreService(deps), get };
 }
 
+describe('Boutique : fiche express', () => {
+  it('répond sans attendre les autres boutiques (Microsoft qui ne répond jamais) : prix Steam seulement, marquée partielle', async () => {
+    const { svc, get } = await makeService({ title: 'Forza Horizon 5', microsoft: () => new Promise(() => {}) });
+    const t0 = Date.now();
+    const quick = await svc.details('cs:70', { quick: true });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(quick).toMatchObject({ status: 'ok', title: 'Forza Horizon 5', partial: true, appId: '1551360' });
+    expect(quick.offers.map((o) => [o.shop, o.price])).toEqual([['Steam', 3599]]);
+    expect(get.mock.calls.some((c) => (c[0] as string).includes('displaycatalog'))).toBe(false);
+  });
+
+  it('la fiche complète, elle, n’est pas marquée partielle', async () => {
+    const { svc } = await makeService({ title: 'Forza Horizon 5', microsoft: async (url) => (url.includes('/autosuggest') ? searchFh5 : productsFh5) });
+    const full = await svc.details('cs:70');
+    expect(full.partial).toBeUndefined();
+    expect(full.offers.map((o) => o.shop)).toContain('Microsoft Store');
+  });
+});
+
 describe('Boutique : fiche avec le prix Microsoft Store PC', () => {
   it('jeu vendu sur PC : ajoute Microsoft Store au vrai prix CAD (1 recherche + 1 appel de détails)', async () => {
     const { svc, get } = await makeService({
