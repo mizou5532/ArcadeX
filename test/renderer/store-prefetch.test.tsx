@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoreGameDetail } from '@shared/store';
 import { api } from '../../src/renderer/bridge';
-import { usePrefetchStoreGame, useStoreGamePreview } from '../../src/renderer/hooks';
+import { usePrefetchStoreGame, useStoreGameDetail, useStoreGamePreview } from '../../src/renderer/hooks';
 
 afterEach(() => {
   cleanup();
@@ -59,5 +59,23 @@ describe('Boutique : fiche préparée au survol d’une carte', () => {
     expect(result.current).toEqual({ title: 'Final Fantasy VII Rebirth', appId: '2909400', image: 'https://x/capsule.jpg' });
     const { result: none } = renderHook(() => useStoreGamePreview('cs:5'), { wrapper });
     expect(none.current).toBeUndefined();
+  });
+
+  it('montre la fiche express d’abord (partielle), puis la complète la remplace', async () => {
+    let finishFull: (d: StoreGameDetail) => void = () => {};
+    vi.spyOn(api, 'storeDetails').mockImplementation((_id: string, opts?: { quick?: boolean }) =>
+      opts?.quick
+        ? Promise.resolve({ ...detail('ok'), partial: true, offers: [{ shopId: 1, shop: 'Steam', price: 1004, regular: 6699, cut: 85, currency: 'CAD', url: 'https://s' }] })
+        : new Promise<StoreGameDetail>((r) => (finishFull = r)),
+    );
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+    const { result } = renderHook(() => useStoreGameDetail('cs:9'), { wrapper });
+    await waitFor(() => expect(result.current.data?.partial).toBe(true));
+    expect(result.current.partial).toBe(true);
+    expect(result.current.isLoading).toBe(false);
+    await act(async () => finishFull({ ...detail('ok'), offers: [] }));
+    await waitFor(() => expect(result.current.partial).toBe(false));
+    expect(result.current.data?.partial).toBeUndefined();
   });
 });

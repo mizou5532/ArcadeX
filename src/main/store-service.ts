@@ -1100,7 +1100,11 @@ export class StoreService {
 
   // ---- fiche ---------------------------------------------------------------------------------
 
-  async details(id: string): Promise<StoreGameDetail> {
+  /**
+   * Fiche d'un jeu. `quick` : version express (prix Steam exact seulement, sans les autres boutiques ni les
+   * bundles) pour afficher la fiche tout de suite ; la fiche complète est demandée en parallèle par l'interface.
+   */
+  async details(id: string, opts: { quick?: boolean } = {}): Promise<StoreGameDetail> {
     this._active = true;
     const empty = (status: StoreGameDetail['status'], title = ''): StoreGameDetail => ({
       status,
@@ -1116,7 +1120,7 @@ export class StoreService {
     });
 
     const csId = cheapSharkGameId(id);
-    if (csId) return this.cheapSharkDetail(id, csId);
+    if (csId) return this.cheapSharkDetail(id, csId, opts.quick);
 
     const fallbackApp = steamFallbackAppId(id);
     const key = await this.key();
@@ -1124,7 +1128,7 @@ export class StoreService {
       if (!key) {
         const mapped = (await this.cheapSharkLookupSteam([fallbackApp]).catch(() => new Map<string, string>())).get(fallbackApp);
         const mappedCs = mapped ? cheapSharkGameId(mapped) : null;
-        if (mappedCs) return this.cheapSharkDetail(mapped!, mappedCs);
+        if (mappedCs) return this.cheapSharkDetail(mapped!, mappedCs, opts.quick);
       }
       return this.steamDetail(id, fallbackApp, 'ok');
     }
@@ -1141,7 +1145,7 @@ export class StoreService {
         ).catch(() => [] as StoreBundle[]),
       ]);
       const appId = typeof info.appid === 'number' && info.appid > 0 ? String(info.appid) : undefined;
-      const meta = appId ? await this.deps.steamDetails(appId).catch(() => null) : null;
+      const meta = appId ? await this.steamMeta(appId) : null;
       const p = prices.get(id);
       const reviews = (info.reviews ?? [])
         .filter((r) => typeof r.score === 'number' && Number.isFinite(r.score) && r.score > 0 && !!r.source)
@@ -1250,7 +1254,49 @@ export class StoreService {
     return applyEpicPrices(merged, title, await this.epicPrices());
   }
 
-  private async cheapSharkDetail(id: string, gameId: string): Promise<StoreGameDetail> {
+  /** Fiche Steam d'un jeu, une seule requête à la fois par jeu (la fiche express et la complète la partagent). */
+  private readonly steamMetaInFlight = new Map<string, Promise<GameMeta | null>>();
+  private steamMeta(appId: string): Promise<GameMeta | null> {
+    const cur = this.steamMetaInFlight.get(appId);
+    if (cur) return cur;
+    const p = this.deps.steamDetails(appId).catch(() => null);
+    this.steamMetaInFlight.set(appId, p);
+    // Gardée 60 s : la fiche complète, lancée en même temps, la réutilise.
+    const t = setTimeout(() => this.steamMetaInFlight.delete(appId), 60_000);
+    (t as { unref?: () => void }).unref?.();
+    return p;
+  }
+
+  /** Fiche express : infos Steam et prix Steam exact, sans attendre les autres boutiques. */
+  private async quickDetail(id: string, parsed: ParsedCheapSharkGame): Promise<StoreGameDetail> {
+    const meta = parsed.appId ? await this.steamMeta(parsed.appId) : null;
+    const offers = mergeExactSteamOffer(parsed.offers, parsed.appId, meta?.price).filter((o) => isSteamShop(o) && !o.estimated);
+    const detail: StoreGameDetail = {
+      status: 'ok',
+      id,
+      title: meta?.name || parsed.title,
+      screenshots: meta?.screenshots?.slice(0, 6) ?? [],
+      tags: [...(meta?.genres ?? []), ...(meta?.tags ?? [])].slice(0, 6),
+      developers: meta?.developer ? [meta.developer] : [],
+      publishers: meta?.publisher ? [meta.publisher] : [],
+      reviews:
+        meta?.steamReviews && meta.steamReviews.score > 0
+          ? [{ source: 'Steam', score: meta.steamReviews.score, count: meta.steamReviews.total }]
+          : [],
+      offers,
+      historyLow: null,
+      bundles: [],
+      partial: true,
+    };
+    const image = parsed.image ?? (parsed.appId ? steamHeader(parsed.appId) : undefined);
+    if (image) detail.image = image;
+    if (parsed.appId) detail.appId = parsed.appId;
+    if (meta?.releaseYear) detail.releaseDate = String(meta.releaseYear);
+    if (meta?.description) detail.description = meta.description;
+    return detail;
+  }
+
+  private async cheapSharkDetail(id: string, gameId: string, quick = false): Promise<StoreGameDetail> {
     const empty = (status: StoreGameDetail['status']): StoreGameDetail => ({
       status,
       id,
@@ -1272,8 +1318,9 @@ export class StoreService {
         [{ title: parsed.title, ...(parsed.appId ? { appId: parsed.appId } : {}), ...(parsed.image ? { image: parsed.image } : {}) }],
         ART_DEADLINE.detail,
       ).catch(() => [{ title: parsed.title, image: parsed.image }]);
+      if (quick) return await this.quickDetail(id, parsed);
       const [meta, activeBundles] = await Promise.all([
-        parsed.appId ? this.deps.steamDetails(parsed.appId).catch(() => null) : Promise.resolve(null),
+        parsed.appId ? this.steamMeta(parsed.appId) : Promise.resolve(null),
         this.bundles().catch((): StoreBundles => ({ status: 'error', bundles: [] })),
       ]);
 
@@ -1344,7 +1391,7 @@ export class StoreService {
   }
 
   private async steamDetail(id: string, appId: string, status: StoreGameDetail['status']): Promise<StoreGameDetail> {
-    const meta = await this.deps.steamDetails(appId).catch(() => null);
+    const meta = await this.steamMeta(appId);
     if (!meta) return { status: 'error', id, title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
     const price = meta.price ?? null;
     const detail: StoreGameDetail = {

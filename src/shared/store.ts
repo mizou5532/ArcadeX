@@ -221,6 +221,8 @@ export interface StoreGameDetail {
   bundles: { id: string; title: string; shop: string; url: string }[];
   /** Date ISO du dernier relevé des prix en cache. */
   checkedAt?: string;
+  /** Fiche express : seulement le prix Steam, les autres boutiques arrivent avec la fiche complète. */
+  partial?: boolean;
 }
 
 /** Titre réduit pour comparer des jeux entre boutiques : « Hades II™ » et « HADES 2 » restent différents, mais pas la ponctuation. */

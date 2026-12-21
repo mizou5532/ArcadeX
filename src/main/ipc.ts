@@ -587,7 +587,8 @@ export function registerIpc(
       }
       return storeSvc ? storeSvc.search(q) : { status: 'no-key', games: [] };
     },
-    storeDetails: async (id) => {
+    storeDetails: async (id, opts) => {
+      const quick = !!(opts && typeof opts === 'object' && (opts as { quick?: unknown }).quick === true);
       const gid = str(id).trim();
       if (!gid || gid.length > 120) {
         return { status: 'error', id: gid.slice(0, 120), title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
@@ -601,7 +602,7 @@ export function registerIpc(
         };
       }
       return storeSvc
-        ? storeSvc.details(gid)
+        ? storeSvc.details(gid, { quick })
         : { status: 'no-key', id: gid, title: '', screenshots: [], tags: [], developers: [], publishers: [], reviews: [], offers: [], bundles: [] };
     },
     storeShops: async () => {

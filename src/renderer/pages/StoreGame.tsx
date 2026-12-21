@@ -69,7 +69,7 @@ export default function StoreGame() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const { data: detail, isLoading, refetch } = useStoreGameDetail(id);
+  const { data: detail, isLoading, partial, refetch } = useStoreGameDetail(id);
   const preview = useStoreGamePreview(id);
   const { data: library } = useLibrary();
   const { data: wishlistSnap } = useWishlist();
@@ -389,7 +389,13 @@ export default function StoreGame() {
                   )}
                 </div>
 
-                {detail.offers.length === 0 ? (
+                {partial && (
+                  <p role="status" className="m-0 flex items-center gap-2 text-xs font-medium text-subtle" data-testid="store-offers-pending">
+                    <span aria-hidden className="h-3 w-3 animate-spin rounded-full border-2 border-fg/20 border-t-accent" />
+                    {t('Recherche des prix dans les boutiques…')}
+                  </p>
+                )}
+                {detail.offers.length === 0 && partial ? null : detail.offers.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 rounded-[16px] border border-dashed border-fg/15 p-6 text-center text-sm text-subtle">
                     <p className="m-0 font-semibold text-text">{t('Ce jeu n’est vendu nulle part en ce moment')}</p>
                     <p className="m-0 text-xs">{t('Tu peux quand même le suivre : on te prévient s’il revient en vente.')}</p>
