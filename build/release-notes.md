@@ -1,23 +1,21 @@
-## What’s new in 0.3.81
-
-### New
-- **Home server for the Store**: a computer at home (the owner’s MacBook) can now prepare the whole Store every 3 hours, including **real Canadian Epic prices** read from the Epic store, and share it with every ArcadeX app, friends included.
-- **Instant Store for everyone**: when the home server is running, the Deals open in a fraction of a second, even the first time.
+## What’s new in 0.3.82
 
 ### Improved
-- **Epic prices**: Epic offers now show their real price (instead of “See price”) as soon as the home server has read them.
-- **Always works**: if the home server is off for more than 8 hours, ArcadeX quietly prepares the Store itself, like before.
+- **Home server on Linux**: the home server can now run on a computer with Ubuntu, installed with a single command over SSH. It runs every 3 hours and at startup, even when nobody is logged in.
+- **Epic prices**: the home server now also looks for Epic prices in the data the Epic page carries itself, and writes a short note in its log when it finds none, to fix it quickly.
+
+### Fixed
+- **Steadier checks**: two interface tests no longer fail on slow build machines.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.81
-
-### Nouveautés
-- **Serveur maison pour la Boutique** : un ordinateur à la maison (le MacBook) peut maintenant préparer toute la Boutique toutes les 3 heures, avec les **vrais prix Epic au Canada** lus sur la boutique Epic, et la partager à toutes les applis ArcadeX, celles des amis comprises.
-- **Une Boutique instantanée pour tout le monde** : quand le serveur maison tourne, les Soldes s’ouvrent en une fraction de seconde, même la première fois.
+## Nouveautés de la version 0.3.82
 
 ### Améliorations
-- **Prix Epic** : les offres Epic affichent leur vrai prix (au lieu de « Voir le prix ») dès que le serveur maison les a lus.
-- **Toujours fonctionnelle** : si le serveur maison est éteint depuis plus de 8 heures, ArcadeX prépare la Boutique lui-même, comme avant.
+- **Serveur maison sous Linux** : le serveur maison peut maintenant tourner sur un ordinateur sous Ubuntu, installé avec une seule commande en SSH. Il se lance toutes les 3 heures et au démarrage, même sans session ouverte.
+- **Prix Epic** : le serveur maison cherche aussi les prix Epic dans les données que la page Epic contient elle-même, et note dans son journal pourquoi il n’en trouve pas, pour corriger vite.
+
+### Corrections
+- **Vérifications plus stables** : deux tests de l’interface n’échouent plus sur les machines de construction lentes.

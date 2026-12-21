@@ -74,14 +74,38 @@ function epicSlug(e: RawEpicElement): string | null {
 }
 
 /**
- * Lit les jeux et leurs prix dans une réponse GraphQL de la boutique Epic (`data.Catalog.searchStore.elements`).
+ * Fiches de jeu Epic (titre + `price.totalPrice`) cachées n'importe où dans une réponse : la réponse GraphQL
+ * classique (`data.Catalog.searchStore.elements`) comme les données que la page embarque elle-même.
+ */
+export function findEpicElements(raw: unknown): RawEpicElement[] {
+  const out: RawEpicElement[] = [];
+  const seen = new Set<unknown>();
+  let budget = 200_000;
+  const walk = (v: unknown, depth: number): void => {
+    if (!v || typeof v !== 'object' || depth > 14 || budget-- <= 0 || seen.has(v)) return;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, depth + 1);
+      return;
+    }
+    const o = v as RawEpicElement & Record<string, unknown>;
+    if (typeof o.title === 'string' && o.price && typeof o.price === 'object' && o.price.totalPrice && typeof o.price.totalPrice === 'object') {
+      out.push(o);
+      return;
+    }
+    for (const k of Object.keys(o)) walk(o[k], depth + 1);
+  };
+  walk(raw, 0);
+  return out;
+}
+
+/**
+ * Lit les jeux et leurs prix dans une réponse de la boutique Epic (voir `findEpicElements`).
  * Seulement les prix en dollars canadiens : un autre pays ne donne rien.
  */
 export function parseEpicSearch(raw: unknown): FeedEpicPrice[] {
-  const elements = (raw as { data?: { Catalog?: { searchStore?: { elements?: RawEpicElement[] } } } })?.data?.Catalog?.searchStore?.elements;
-  if (!Array.isArray(elements)) return [];
   const out: FeedEpicPrice[] = [];
-  for (const e of elements) {
+  for (const e of findEpicElements(raw)) {
     const title = e?.title?.trim();
     const tp = e?.price?.totalPrice;
     if (!title || !tp || tp.currencyCode !== 'CAD') continue;
@@ -100,6 +124,11 @@ export function parseEpicSearch(raw: unknown): FeedEpicPrice[] {
     });
   }
   return out;
+}
+
+/** Monnaies vues dans une réponse Epic (pour le journal du serveur quand aucun prix n'est trouvé). */
+export function epicCurrencies(raw: unknown): string[] {
+  return [...new Set(findEpicElements(raw).map((e) => e.price?.totalPrice?.currencyCode).filter((c): c is string => typeof c === 'string'))];
 }
 
 /** Le bon jeu dans les résultats Epic : même titre (accents et ™ ignorés), jamais une suite ou un autre jeu. */
