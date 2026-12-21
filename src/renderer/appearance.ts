@@ -53,6 +53,19 @@ export const ACCENTS: { id: AccentId; label: string }[] = [
   { id: 'rose', get label() { return t('Rose'); } },
 ];
 
+/**
+ * Couleurs de la Boutique (demande du 21 déc.) : la bande du haut et les accents des pages Boutique.
+ * Les couleurs sont dans styles.css ([data-store-palette="…"]) ; « Bleu nuit » est la maquette choisie.
+ */
+export type StorePaletteId = 'nuit' | 'violet' | 'sarcelle' | 'emeraude' | 'ardoise';
+export const STORE_PALETTES: { id: StorePaletteId; label: string }[] = [
+  { id: 'nuit', get label() { return t('Bleu nuit'); } },
+  { id: 'violet', get label() { return t('Améthyste'); } },
+  { id: 'sarcelle', get label() { return t('Sarcelle'); } },
+  { id: 'emeraude', get label() { return t('Émeraude'); } },
+  { id: 'ardoise', get label() { return t('Gris ardoise'); } },
+];
+
 /** N° 34 : zoom de toute l'interface (utile en 1440p / 4K). */
 export const ZOOMS = [0.9, 1, 1.1, 1.25] as const;
 export type Zoom = (typeof ZOOMS)[number];
@@ -95,6 +108,8 @@ export interface Appearance {
   trailers: boolean;
   /** N° 39 : effet de verre Windows 11 (Mica / Acrylic) derrière l'appli. */
   glass: GlassMaterial;
+  /** Couleurs de la Boutique (bande du haut, pastilles de rabais, liens). */
+  storePalette: StorePaletteId;
 }
 
 /** N° 39 : choix proposés dans la section Apparence (Windows 11 22H2+ seulement). */
@@ -106,13 +121,14 @@ export const GLASSES: { id: GlassMaterial; label: string }[] = [
 
 export const APPEARANCE_KEY = 'steammm.appearance';
 export const DEFAULT_APPEARANCE: Appearance = {
-  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off',
+  theme: 'nuit', accent: 'theme', zoom: 1, density: 'normal', motion: 'full', tilt: false, blur: true, ambient: true, trailers: true, glass: 'off', storePalette: 'nuit',
 };
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
 const isAccent = (v: unknown): v is AccentId => ACCENTS.some((a) => a.id === v);
 const isZoom = (v: unknown): v is Zoom => ZOOMS.includes(v as Zoom);
 const isDensity = (v: unknown): v is Density => DENSITIES.some((d) => d.id === v);
+const isStorePalette = (v: unknown): v is StorePaletteId => STORE_PALETTES.some((p) => p.id === v);
 const isMotion = (v: unknown): v is Motion => MOTIONS.some((m) => m.id === v);
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback);
 
@@ -131,6 +147,7 @@ export function loadAppearance(): Appearance {
       ambient: bool(parsed.ambient, DEFAULT_APPEARANCE.ambient),
       trailers: bool(parsed.trailers, DEFAULT_APPEARANCE.trailers),
       glass: GLASS_MATERIALS.includes(parsed.glass as GlassMaterial) ? (parsed.glass as GlassMaterial) : DEFAULT_APPEARANCE.glass,
+      storePalette: isStorePalette(parsed.storePalette) ? parsed.storePalette : DEFAULT_APPEARANCE.storePalette,
     };
   } catch {
     return { ...DEFAULT_APPEARANCE };

@@ -422,13 +422,13 @@ try {
     if (await p.getByRole('complementary', { name: /^Tes amis sur/ }).count()) throw new Error('card shown without friends on Rockstar');
   });
 
-  // BOUTIQUE COMPARATEUR DE PRIX (Vitrine)
+  // BOUTIQUE COMPARATEUR DE PRIX (Vitrine Nuit bleue)
   await p.setViewportSize({ width: 1440, height: 900 });
   await step('boutique: soldes, bande amis et filtres', async () => {
     await go('#/library'); await p.waitForTimeout(600);
     await p.getByRole('navigation', { name: 'Navigation' }).getByRole('link', { name: 'Boutique' }).click();
     await p.waitForTimeout(1000);
-    if (!(await p.getByRole('heading', { level: 1, name: 'Soldes' }).count())) throw new Error('Soldes heading missing');
+    if (!(await p.getByRole('heading', { level: 1, name: 'Boutique' }).count())) throw new Error('Boutique heading missing');
     if (!(await p.getByText('En solde, et tes amis l’ont').count())) throw new Error('friend deals strip missing');
     if (await p.getByText('Red Dead Redemption 2').count()) throw new Error('owned game leaked into Soldes');
     await shot('38-store-deals'); await audit('store-deals');
@@ -476,8 +476,14 @@ try {
     await shot('43-search-store');
     await p.keyboard.press('Escape');
   });
-  await step('boutique: carte IsThereAnyDeal dans les Réglages', async () => {
-    await go('#/settings#itad'); await p.waitForTimeout(800);
+  await step('boutique: choix des couleurs et carte IsThereAnyDeal dans les Réglages', async () => {
+    await go('#/settings'); await p.waitForTimeout(800);
+    const paletteGroup = p.getByRole('radiogroup', { name: 'Couleurs de la Boutique' });
+    await paletteGroup.scrollIntoViewIfNeeded(); await p.waitForTimeout(250);
+    await paletteGroup.getByRole('radio', { name: 'Émeraude' }).click(); await p.waitForTimeout(250);
+    if ((await p.getByTestId('store-palette-preview').getAttribute('data-store-palette')) !== 'emeraude') throw new Error('palette preview did not switch');
+    await shot('44b-settings-store-palette');
+    await paletteGroup.getByRole('radio', { name: 'Bleu nuit' }).click(); await p.waitForTimeout(200);
     const itad = p.locator('#itad');
     await itad.scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
     if (!(await itad.getByText('Boutique et comparateur de prix').count())) throw new Error('ITAD card missing');

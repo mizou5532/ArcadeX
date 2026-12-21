@@ -92,3 +92,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Relais Cloudflare Pages + KV en ligne (`arcadex-boutique.pages.dev`), testé : lecture publique, dépôt refusé sans le bon jeton (403), JSON invalide refusé (400).
 - `workers.dev` abandonné (adresse avec le nom du compte) ; variable GitHub Actions impossible à créer d'ici (403 du proxy).
 - Lecture des prix Epic écrite d'après la forme publique des réponses `searchStore`, mais jamais essayée : le mode auto bloque Epic depuis le cloud. À vérifier sur le MacBook.
+
+## 2026-12-21 — PR 74 fusionnée + Vitrine Boutique « Nuit bleue » (prête pour 0.3.86)
+- PR 74 (« fiche express », `claude/project-thread-2fg3s1`) vérifiée (1 633 tests, builds Windows/Mac verts) puis fusionnée dans `main` (`783ee83`).
+- Patch `docs/wip/vitrine-nuit-bleue.patch` appliqué, relu, corrigé et supprimé : vitrine H « Nuit bleue » sur la mise en page B (grandes jaquettes 2:3 avec fin d'offre, « Plus bas » et prix givré), titre « Boutique », offre vedette, 5 palettes de Boutique au choix dans Réglages › Apparence.
+- Relecture indépendante par une 2e IA appliquée : contraste des 5 palettes >= 4,5:1 sur les 9 thèmes (y compris la carte translucide et le mode sans flou), dates de fin conservées en démo, focus clavier/manette lisible sur les zones sombres, offre vedette sans rognage à 768 px, empilement propre à 320 px, démo Epic alignée sur « Voir le prix », `server/linux/` intact.

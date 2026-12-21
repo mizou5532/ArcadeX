@@ -4,17 +4,18 @@ import { StoresCard } from '../components/StoresCard';
 import { PlatformAccountsCard } from '../components/PlatformAccountsCard';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, ExternalLink, FolderOpen, Gamepad2, HardDriveDownload, Layers, LogOut, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { AppUpdateState, DiagnosticRecordingState, GameBarGuideStatus, SettingsView, SystemPrefs } from '@shared/types';
 import { api } from '../bridge';
 import { DetailLayoutEditor } from '../components/DetailLayoutEditor';
+import { formatStoreCents } from '../components/StoreShared';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { DiagnosticModal } from '../components/DiagnosticModal';
 import { FriendAvatar } from '../components/FriendsButton';
 import { GamepadTesterModal } from '../components/GamepadTesterModal';
 import { useAppUpdate, useFriends, useLibrary, useSettings, useToast } from '../hooks';
 import { actionErrorMessage } from '../toast';
-import { ACCENTS, DENSITIES, GLASSES, MOTIONS, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
+import { ACCENTS, DENSITIES, GLASSES, MOTIONS, STORE_PALETTES, THEMES, ZOOMS, setAppearance, useAppearance, type AccentId, type Appearance, type ThemeId } from '../appearance';
 import { GROUP_PRIORITIES, clearAllGroupOverrides, setGameGrouping, useGameGrouping } from '../game-grouping';
 import { t } from '@shared/i18n';
 
@@ -462,6 +463,54 @@ export default function Settings() {
               </button>
             );
           })}
+        </div>
+      </div>
+      {/* Couleurs de la Boutique (demande du 21 déc.) : aperçu en direct avec les vraies couleurs de la palette. */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-sm font-semibold text-text">{t('Couleurs de la Boutique')}</span>
+          <span className="text-xs text-subtle">{t('Le haut de la Boutique, les pastilles de rabais et les liens. Le reste suit ton thème.')}</span>
+        </div>
+        <div className="flex flex-wrap items-start gap-4">
+          <div
+            data-store-palette={appearance.storePalette}
+            data-testid="store-palette-preview"
+            role="img"
+            aria-label={t('Aperçu des couleurs de la Boutique')}
+            className="store-swatch flex w-full max-w-[230px] shrink-0 flex-col gap-2 rounded-[16px] p-3.5 sm:w-[230px]"
+          >
+            <span className="font-display text-lg font-extrabold leading-none">{t('Boutique')}</span>
+            <span className="store-band-soft inline-flex items-center gap-1 text-[11px] font-semibold">
+              <Check size={12} strokeWidth={2.6} className="store-band-hi" aria-hidden />
+              {t('Prix en $ CA')}
+            </span>
+            <span className="mt-1 inline-flex items-center gap-2">
+              <span className="store-cut rounded-full px-2 py-1 text-[11px] font-extrabold">−75 %</span>
+              <span className="text-sm font-extrabold tabular-nums">{formatStoreCents(1999)}</span>
+            </span>
+          </div>
+          <div role="radiogroup" aria-label={t('Couleurs de la Boutique')} className="flex min-w-[min(200px,100%)] flex-1 flex-wrap items-center gap-2.5">
+            {STORE_PALETTES.map((p) => {
+              const selected = appearance.storePalette === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => updateAppearance({ storePalette: p.id })}
+                  className={`flex h-11 cursor-pointer items-center gap-2 rounded-full border pl-1.5 pr-3.5 text-[13px] font-semibold transition-colors ${
+                    selected ? 'border-accent bg-accent/10 text-text' : 'border-fg/10 text-soft hover:border-fg/25'
+                  }`}
+                >
+                  <span data-store-palette={p.id} className="store-swatch relative h-8 w-8 rounded-full ring-1 ring-fg/15" aria-hidden>
+                    <span className="store-cut absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full" />
+                  </span>
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
       <div className="grid gap-5 md:grid-cols-2">

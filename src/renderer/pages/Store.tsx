@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -7,7 +7,6 @@ import {
   Check,
   Clock,
   ExternalLink,
-  EyeOff,
   Flame,
   Gift,
   Heart,
@@ -23,11 +22,12 @@ import {
   bundleGames,
   bundleWishlistMatches,
   dedupeEditions,
-  isAtHistoryLow,
+  isOfficialShop,
   normalizeStoreTitle,
   type StoreFreeGame,
   type StoreFreeGames,
   type StoreGameSummary,
+  type StoreOffer,
   type StoreReminderLead,
 } from '@shared/store';
 import { bestWishlistStorePrice } from '@shared/wishlist';
@@ -35,6 +35,7 @@ import { dealScore, favoriteGenres, isBigTitle, matchesGenres } from '@shared/st
 import type { WishlistItem } from '@shared/types';
 import { plural, t } from '@shared/i18n';
 import { api } from '../bridge';
+import { useAppearance } from '../appearance';
 import { FriendAvatar } from '../components/FriendsButton';
 import {
   ShopBadge,
@@ -45,9 +46,20 @@ import {
   formatShortDateTime,
   formatShortDay,
   formatStoreCents,
-  formatStoreRegular,
   formatTimeLeft,
 } from '../components/StoreShared';
+import {
+  FeaturedDeal,
+  POSTER_GRID,
+  POSTER_ROW,
+  POSTER_ROW_BIG,
+  PosterCard,
+  PosterGridSkeleton,
+  ShopDots,
+  atHistoryLow,
+  shortShopName,
+  storeAppId,
+} from '../components/StoreCards';
 import { WishlistContent } from '../components/WishlistContent';
 import {
   storeGamePath,
@@ -67,6 +79,14 @@ import { clearHiddenStoreGames, hideStoreGame, isStoreGameHidden, useHiddenStore
 type StoreTab = 'deals' | 'free' | 'bundles' | 'wishlist';
 type DealsSort = 'top' | 'cut' | 'price';
 
+/** Ce que l'onglet Soldes annonce à la bande du haut (compteur et heure de mise à jour). */
+interface DealStats {
+  count: number;
+  more: boolean;
+  shops: string[];
+  updatedAt: number;
+}
+
 const VALID_TABS = new Set<StoreTab>(['deals', 'free', 'bundles', 'wishlist']);
 const MIN_CUTS = [0, 25, 50, 75] as const;
 
@@ -78,6 +98,12 @@ const openShopLink = (url: string) => {
   void api.openExternalUrl(url).catch((e) => emitToast(actionErrorMessage(e)));
 };
 
+/** Heure locale « 15:00 ». */
+const formatClock = (ms: number): string => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
 export default function Store() {
   const [params, setParams] = useSearchParams();
   const tab = parseTab(params.get('tab'));
@@ -85,6 +111,9 @@ export default function Store() {
     setParams(next === 'deals' ? {} : { tab: next }, { replace: true });
     document.querySelector('main')?.scrollTo({ top: 0 });
   };
+  const { storePalette } = useAppearance();
+  const [sort, setSort] = useState<DealsSort>('top');
+  const [stats, setStats] = useState<DealStats | null>(null);
 
   // Données chargées seulement une fois la Boutique ouverte (jamais au lancement de l'appli).
   const { data: library } = useLibrary();
@@ -116,69 +145,154 @@ export default function Store() {
     { id: 'wishlist', label: t('Liste de souhaits'), icon: Heart, ...(wishlistAlerts > 0 ? { badge: wishlistAlerts } : {}) },
   ];
 
-  return (
-    <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-5 py-7 pb-20 sm:px-8 lg:px-10">
-      <nav aria-label={t('Sections de la boutique')} className="flex flex-wrap items-center gap-2">
-        {tabs.map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => setTab(item.id)}
-              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-                active
-                  ? 'border-text bg-text text-on-light'
-                  : 'border-fg/12 bg-surface text-soft hover:border-fg/25 hover:text-text'
-              }`}
-            >
-              <Icon size={16} aria-hidden />
-              <span>{item.label}</span>
-              {item.badge != null && (
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                    active ? 'bg-accent text-on-accent' : 'bg-accent/20 text-accent-ink'
-                  }`}
-                >
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+  const sorts: { id: DealsSort; label: string }[] = [
+    { id: 'top', label: t('Meilleurs choix') },
+    { id: 'cut', label: t('Plus gros rabais') },
+    { id: 'price', label: t('Moins cher d’abord') },
+  ];
 
-      {tab === 'deals' && <DealsTab ownedTitles={ownedTitles} friendsById={friendsById} />}
-      {tab === 'free' && (
-        <FreeGamesTab
-          data={freeGamesRes}
-          isLoading={freeLoading}
-          freeState={freeState}
-          ownedTitles={ownedTitles}
-          onRetry={() => void refetchFree()}
-        />
-      )}
-      {tab === 'bundles' && <BundlesTab ownedTitles={ownedTitles} />}
-      {tab === 'wishlist' && <WishlistContent embedded onOpenBundles={() => setTab('bundles')} />}
+  return (
+    <div className="store-skin min-h-full pb-20" data-store-palette={storePalette}>
+      {/* Bande du haut : l'enseigne de la Boutique, toujours foncée (clair comme sombre). */}
+      <section aria-labelledby="store-title" className="store-band">
+        <div className="mx-auto max-w-[1320px] px-5 pb-6 pt-8 sm:px-8 lg:px-10 lg:pt-11">
+          <div className="grid items-end gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <h1 id="store-title" className="m-0 font-display text-[34px] font-extrabold leading-none tracking-tight sm:text-[42px]">
+                {t('Boutique')}
+              </h1>
+              <p className="store-band-soft m-0 mt-3 max-w-[560px] text-[15px] leading-relaxed">
+                {t('Les rabais des boutiques officielles, comparés en un coup d’œil. Tes jeux déjà possédés sont cachés.')}
+              </p>
+              <ul className="store-band-soft m-0 mt-4 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-[13px] font-semibold">
+                <li className="inline-flex items-center gap-1.5">
+                  <Check size={15} strokeWidth={2.6} className="store-band-hi" aria-hidden />
+                  {t('Boutiques officielles seulement')}
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <Check size={15} strokeWidth={2.6} className="store-band-hi" aria-hidden />
+                  {t('Prix en $ CA')}
+                </li>
+                {stats && stats.updatedAt > 0 && (
+                  <li className="inline-flex items-center gap-1.5">
+                    <Check size={15} strokeWidth={2.6} className="store-band-hi" aria-hidden />
+                    {t('À jour à {time}', { time: formatClock(stats.updatedAt) })}
+                  </li>
+                )}
+              </ul>
+            </div>
+            {tab === 'deals' && stats && stats.count > 0 && (
+              <div className="store-band-card grid max-w-full gap-1 justify-self-start rounded-[18px] px-5 py-4 sm:min-w-[230px] lg:justify-self-end">
+                <span className="store-band-soft text-xs font-semibold">{t('En solde en ce moment')}</span>
+                <b className="font-display text-[34px] font-extrabold leading-none tabular-nums">
+                  {stats.count}
+                  {stats.more ? '+' : ''}
+                </b>
+                {stats.shops.length > 0 && (
+                  <span className="store-band-soft text-xs font-semibold">
+                    {plural(stats.shops.length, 'dans {n} boutique', 'dans {n} boutiques')} · {stats.shops.join(', ')}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label={t('Sections de la boutique')} className="store-band-card flex flex-wrap gap-1 rounded-xl p-1">
+              {tabs.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setTab(item.id)}
+                    className="store-tab inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-[9px] px-3.5 text-sm font-semibold"
+                  >
+                    <Icon size={16} aria-hidden />
+                    <span>{item.label}</span>
+                    {item.badge != null && (
+                      <span className="store-pill-count min-w-[18px] rounded-full px-1.5 text-center text-[11px] font-bold leading-[18px] tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+            {tab === 'deals' && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('Trier les soldes')}>
+                {sorts.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={sort === s.id}
+                    onClick={() => setSort(s.id)}
+                    className="store-sort h-10 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold"
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-5 pt-9 sm:px-8 lg:px-10">
+        {tab === 'deals' && <DealsTab ownedTitles={ownedTitles} friendsById={friendsById} sort={sort} onStats={setStats} />}
+        {tab === 'free' && (
+          <FreeGamesTab
+            data={freeGamesRes}
+            isLoading={freeLoading}
+            freeState={freeState}
+            ownedTitles={ownedTitles}
+            onRetry={() => void refetchFree()}
+          />
+        )}
+        {tab === 'bundles' && <BundlesTab ownedTitles={ownedTitles} />}
+        {tab === 'wishlist' && <WishlistContent embedded onOpenBundles={() => setTab('bundles')} />}
+      </div>
     </div>
   );
 }
 
 // ---- Onglet Soldes ---------------------------------------------------------------------------
 
+/** Titre d'une rangée (h2, sous-titre, action à droite). */
+function RowHead({ icon: Icon, title, subtitle, action }: { icon: typeof Tag; title: string; subtitle: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 className="m-0 inline-flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-tight text-text">
+          <Icon size={21} className="shrink-0 text-accent-ink" aria-hidden />
+          {title}
+        </h2>
+        <p className="m-0 text-sm text-subtle">{subtitle}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+const dealShops = (g: StoreGameSummary): string[] => (g.best ? [g.best.shop] : []);
+const dealExtra = (g: StoreGameSummary): number => Math.max(0, (g.offerCount ?? 1) - 1);
+
 function DealsTab({
   ownedTitles,
   friendsById,
+  sort,
+  onStats,
 }: {
   ownedTitles: ReadonlySet<string>;
   friendsById: ReadonlyMap<string, { steamId: string; name: string; avatarUrl?: string }>;
+  sort: DealsSort;
+  onStats: (s: DealStats | null) => void;
 }) {
   const [selectedShops, setSelectedShops] = useState<number[]>([]);
   const [minCut, setMinCut] = useState<number>(0);
   const [lowOnly, setLowOnly] = useState(false);
-  const [sort, setSort] = useState<DealsSort>('top');
   const [showAllShops, setShowAllShops] = useState(false);
   const [showAllFriends, setShowAllFriends] = useState(false);
   const [extraRow, setExtraRow] = useState<'forYou' | 'big' | null>(null);
@@ -236,18 +350,34 @@ function DealsTab({
     const out: StoreGameSummary[] = [];
     const byCut = (a: StoreGameSummary, b: StoreGameSummary) =>
       (b.best?.cut ?? 0) - (a.best?.cut ?? 0) || (a.best?.price ?? 0) - (b.best?.price ?? 0);
-    const byPrice = (a: StoreGameSummary, b: StoreGameSummary) => (a.best?.price ?? Infinity) - (b.best?.price ?? Infinity);
+    const byPrice = (a: StoreGameSummary, b: StoreGameSummary) =>
+      Number(Boolean(a.best?.estimated)) - Number(Boolean(b.best?.estimated)) ||
+      (a.best?.price ?? Infinity) - (b.best?.price ?? Infinity);
     const byTop = (a: StoreGameSummary, b: StoreGameSummary) => dealScore(b) - dealScore(a);
     for (const page of dealsQuery.data?.pages ?? []) {
       const fresh = page.games.filter((g) => {
         if (seen.has(g.id) || ownedTitles.has(normalizeStoreTitle(g.title)) || isStoreGameHidden(hidden, g.title)) return false;
         seen.add(g.id);
-        return !lowOnly || (g.best ? isAtHistoryLow(g.best.price, g.historyLow) : false);
+        return !lowOnly || atHistoryLow(g);
       });
       out.push(...dedupeEditions(fresh, editions).sort(sort === 'price' ? byPrice : sort === 'cut' ? byCut : byTop));
     }
     return out;
   }, [dealsQuery.data, ownedTitles, lowOnly, sort, hidden]);
+
+  const hasFilters = selectedShops.length > 0 || minCut > 0 || lowOnly;
+  // Compteur et heure de mise à jour de la bande du haut (sur la liste sans filtre, pour ne pas rétrécir l'enseigne).
+  const statShops = useMemo(() => [...new Set(allGames.flatMap((g) => (g.best ? [shortShopName(g.best.shop)] : [])))], [allGames]);
+  const statShopsKey = statShops.join('|');
+  const updatedAt = dealsQuery.dataUpdatedAt;
+  useEffect(() => {
+    if (!dealsQuery.data || hasFilters) return;
+    if (status === 'error' || status === 'no-key') {
+      onStats(null);
+      return;
+    }
+    onStats({ count: allGames.length, more: Boolean(hasNextPage), shops: statShopsKey ? statShopsKey.split('|') : [], updatedAt });
+  }, [allGames.length, hasNextPage, statShopsKey, updatedAt, dealsQuery.data, status, hasFilters, onStats]);
 
   const friendDeals = useMemo(
     () => (friendDealsRes?.games ?? []).filter((g) => !ownedTitles.has(normalizeStoreTitle(g.title)) && !isStoreGameHidden(hidden, g.title)),
@@ -281,6 +411,18 @@ function DealsTab({
       .slice(0, 10);
   }, [pool, genres, bigTitles]);
   const showRows = sort === 'top' && !lowOnly;
+  // Offre vedette (maquette H) : le meilleur choix qui a une image Steam (prix exact d'abord), sorti de la grille
+  // pour ne pas le montrer deux fois. Dès qu'un filtre est actif ou qu'il reste peu de résultats, tout reste dans la grille.
+  const featured = useMemo(
+    () =>
+      showRows && !hasFilters && allGames.length >= 3
+        ? allGames.find((g) => g.best && !g.best.estimated && g.best.cut > 0 && storeAppId(g)) ??
+          allGames.find((g) => g.best && g.best.cut > 0 && storeAppId(g)) ??
+          null
+        : null,
+    [showRows, hasFilters, allGames],
+  );
+  const gridGames = useMemo(() => (featured ? allGames.filter((g) => g.id !== featured.id) : allGames), [allGames, featured]);
   const onHide = (g: { title: string }) => {
     hideStoreGame(g.title);
     emitToast(t('{title} ne sera plus montré dans la Boutique', { title: g.title }));
@@ -297,431 +439,334 @@ function DealsTab({
   };
 
   const visibleShops = showAllShops ? shops : shops.slice(0, 8);
-  const hasFilters = selectedShops.length > 0 || minCut > 0 || lowOnly;
   const hasEstimated =
     allGames.some((g) => g.best?.estimated) ||
     friendDeals.some((g) => g.best?.estimated);
   const showCheapSharkCredit = source === 'cheapshark';
 
-  return (
-    <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
-            {t('Soldes')}
-          </h1>
-          <p className="m-0 text-sm text-subtle">
-            {t('Les meilleurs rabais sur PC, boutiques officielles seulement · tes jeux déjà possédés sont cachés')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2" role="group" aria-label={t('Trier les soldes')}>
-          <button
-            type="button"
-            aria-pressed={sort === 'top'}
-            onClick={() => setSort('top')}
-            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-              sort === 'top' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
-            }`}
-          >
-            {t('Meilleurs choix')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={sort === 'cut'}
-            onClick={() => setSort('cut')}
-            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-              sort === 'cut' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
-            }`}
-          >
-            {t('Plus gros rabais')}
-          </button>
-          <button
-            type="button"
-            aria-pressed={sort === 'price'}
-            onClick={() => setSort('price')}
-            className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-              sort === 'price' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
-            }`}
-          >
-            {t('Moins cher d’abord')}
-          </button>
-        </div>
-      </header>
+  const summaryCard = (g: StoreGameSummary, hide?: boolean) => (
+    <PosterCard
+      game={{ ...g, appId: storeAppId(g) }}
+      to={storeGamePath(g.id)}
+      prefetch={prefetchGame(g.id, g)}
+      footer={<ShopDots shops={dealShops(g)} extra={dealExtra(g)} />}
+      {...(hide ? { onHide: () => onHide(g) } : {})}
+    />
+  );
 
+  const chip = (on: boolean) =>
+    `h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+      on ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+    }`;
+
+  return (
+    <div className="flex flex-col gap-12">
       {status === 'no-key' && <StoreNoKeyBanner />}
 
       {showRows && wishlistDeals.length > 0 && (
-        <DealRow
-          icon={Heart}
-          title={t('Ta liste de souhaits en solde')}
-          subtitle={t('Les jeux que tu suis, en rabais en ce moment')}
-          games={wishlistDeals}
-        />
-      )}
-
-      {/* En solde, et tes amis l'ont */}
-      {friendDeals.length > 0 && (
-        <section aria-label={t('En solde, et tes amis l’ont')} className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <h2 className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold text-text">
-                <Users size={20} className="text-accent-ink" aria-hidden />
-                {t('En solde, et tes amis l’ont')}
-              </h2>
-              <p className="m-0 text-xs text-subtle">{t('Pour jouer ensemble sans payer le gros prix')}</p>
-            </div>
-            {friendDeals.length > 6 && (
-              <button
-                type="button"
-                aria-expanded={showAllFriends}
-                onClick={() => setShowAllFriends((v) => !v)}
-                className="ghost h-9 cursor-pointer rounded-full border border-fg/12 px-3.5 text-xs font-semibold text-text"
-              >
-                {showAllFriends ? t('Voir moins') : t('Voir les {n}', { n: friendDeals.length })}
-              </button>
-            )}
-          </div>
-          <ul
-            className={
-              showAllFriends
-                ? 'm-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-                : 'm-0 grid list-none auto-cols-[minmax(220px,260px)] grid-flow-col gap-4 overflow-x-auto p-0 pb-1.5 [scroll-snap-type:x_mandatory]'
-            }
-          >
-            {(showAllFriends ? friendDeals : friendDeals.slice(0, 8)).map((g) => (
+        <section aria-label={t('Ta liste de souhaits en solde')} className="flex flex-col gap-4">
+          <RowHead icon={Heart} title={t('Ta liste de souhaits en solde')} subtitle={t('Les jeux que tu suis, en rabais en ce moment')} />
+          <ul className={POSTER_ROW_BIG}>
+            {wishlistDeals.map((g) => (
               <li key={g.id} className="snap-start">
-                <Link
-                  to={storeGamePath(g.id)}
-                  {...prefetchGame(g.id, g)}
-                  className="group flex h-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
-                >
-                  <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
-                  <div className="flex flex-1 flex-col gap-2 p-3.5">
-                    <span className="truncate text-sm font-bold text-text group-hover:underline">{g.title}</span>
-                    {g.best && (
-                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                        {g.best.cut > 0 && (
-                          <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
-                            −{g.best.cut} %
-                          </span>
-                        )}
-                        <span className="text-base font-extrabold text-text">
-                          {formatStoreCents(g.best.price, g.best.currency, g.best.estimated)}
-                        </span>
-                        {g.best.cut > 0 && (
-                          <span className="text-xs text-muted line-through">
-                            {formatStoreRegular(g.best)}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    <div className="mt-auto flex items-center gap-2 pt-1">
-                      <span className="flex -space-x-1.5">
-                        {g.friendIds.slice(0, 4).map((fid) => {
-                          const p = friendsById.get(fid);
-                          return (
-                            <span key={fid} className="rounded-full ring-2 ring-surface">
-                              <FriendAvatar name={p?.name ?? '?'} url={p?.avatarUrl} size={22} />
-                            </span>
-                          );
-                        })}
-                      </span>
-                      <span className="truncate text-xs font-medium text-subtle">
-                        {plural(g.friendIds.length, '{n} ami l’a', '{n} amis l’ont')}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
+                <PosterCard
+                  game={g}
+                  to={g.storeId ? storeGamePath(g.storeId) : null}
+                  {...(g.storeId ? { prefetch: prefetchGame(g.storeId, { title: g.title, appId: g.appId, image: g.image }) } : {})}
+                  footer={<ShopDots shops={g.shops} />}
+                />
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {/* « Pour toi » et « Gros titres » : derrière un bouton (choix du 21 déc.), pour aller vite à la liste. */}
-      {showRows && (forYou.length > 0 || bigTitles.length > 0) && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Plus d’idées')}>
-            <span className="mr-1 text-xs font-semibold text-subtle">{t('Plus d’idées :')}</span>
-            {forYou.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={extraRow === 'forYou'}
-                onClick={() => setExtraRow((v) => (v === 'forYou' ? null : 'forYou'))}
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  extraRow === 'forYou' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
-                }`}
-              >
-                <Wand2 size={13} aria-hidden />
-                {t('Pour toi')}
-              </button>
-            )}
-            {bigTitles.length > 0 && (
-              <button
-                type="button"
-                aria-expanded={extraRow === 'big'}
-                onClick={() => setExtraRow((v) => (v === 'big' ? null : 'big'))}
-                className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  extraRow === 'big' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
-                }`}
-              >
-                <Flame size={13} aria-hidden />
-                {t('Les gros titres en solde')}
-              </button>
-            )}
-          </div>
-          {extraRow === 'forYou' && forYou.length > 0 && (
-            <DealRow
-              icon={Wand2}
-              title={t('Pour toi')}
-              subtitle={t('Selon les genres auxquels tu joues le plus')}
-              games={forYou}
-              onHide={onHide}
-            />
-          )}
-          {extraRow === 'big' && bigTitles.length > 0 && (
-            <DealRow
-              icon={Flame}
-              title={t('Les gros titres en solde')}
-              subtitle={t('Des jeux très connus et bien notés')}
-              games={bigTitles}
-              onHide={onHide}
-            />
-          )}
-        </div>
+      {/* En solde, et tes amis l'ont */}
+      {friendDeals.length > 0 && (
+        <section aria-label={t('En solde, et tes amis l’ont')} className="flex flex-col gap-4">
+          <RowHead
+            icon={Users}
+            title={t('En solde, et tes amis l’ont')}
+            subtitle={t('Pour jouer ensemble sans payer le gros prix')}
+            action={
+              friendDeals.length > 6 ? (
+                <button
+                  type="button"
+                  aria-expanded={showAllFriends}
+                  onClick={() => setShowAllFriends((v) => !v)}
+                  className="store-link inline-flex h-10 cursor-pointer items-center px-1 text-sm font-bold hover:underline"
+                >
+                  {showAllFriends ? t('Voir moins') : t('Voir les {n}', { n: friendDeals.length })}
+                </button>
+              ) : undefined
+            }
+          />
+          <ul className={showAllFriends ? `m-0 list-none p-0 ${POSTER_GRID}` : POSTER_ROW}>
+            {(showAllFriends ? friendDeals : friendDeals.slice(0, 8)).map((g) => (
+              <li key={g.id} className="snap-start">
+                <PosterCard
+                  game={{ ...g, appId: storeAppId(g) }}
+                  to={storeGamePath(g.id)}
+                  prefetch={prefetchGame(g.id, g)}
+                  footer={
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <span className="flex -space-x-2">
+                        {g.friendIds.slice(0, 4).map((fid) => {
+                          const p = friendsById.get(fid);
+                          return (
+                            <span key={fid} className="rounded-full ring-2 ring-bg">
+                              <FriendAvatar name={p?.name ?? '?'} url={p?.avatarUrl} size={22} />
+                            </span>
+                          );
+                        })}
+                      </span>
+                      <span className="truncate text-xs font-semibold text-soft">
+                        {plural(g.friendIds.length, '{n} ami l’a', '{n} amis l’ont')}
+                      </span>
+                    </div>
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      {/* Filtres */}
-      <div className="flex flex-col gap-3 rounded-[20px] border border-fg/[.06] bg-surface p-4">
-        {shops.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtrer par boutique')}>
-            <button
-              type="button"
-              aria-pressed={selectedShops.length === 0}
-              onClick={() => setSelectedShops([])}
-              className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                selectedShops.length === 0
-                  ? 'border-accent bg-accent/15 text-text'
-                  : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
-              }`}
-            >
-              {t('Toutes les boutiques')}
-            </button>
-            {visibleShops.map((shop) => {
-              const on = selectedShops.includes(shop.id);
-              return (
+      <section aria-labelledby="store-all-title" className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <h2 id="store-all-title" className="m-0 inline-flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-tight text-text">
+            <Tag size={21} className="shrink-0 text-accent-ink" aria-hidden />
+            {t('Tous les soldes')}
+          </h2>
+          <p className="m-0 text-sm text-subtle">
+            {featured ? t('L’offre vedette, puis tous les rabais') : t('Les meilleurs rabais sur PC, boutiques officielles seulement')}
+          </p>
+        </div>
+
+        {featured && (
+          <FeaturedDeal
+            game={{ ...featured, appId: storeAppId(featured), ...(featured.best?.url ? { url: featured.best.url } : {}) }}
+            to={storeGamePath(featured.id)}
+            prefetch={prefetchGame(featured.id, featured)}
+            {...(featured.offerCount != null ? { offerCount: featured.offerCount } : {})}
+            {...(featured.best?.url ? { onOpenOffer: () => openShopLink(featured.best!.url) } : {})}
+          />
+        )}
+
+        {/* « Pour toi » et « Gros titres » : derrière un bouton (choix du 21 déc.), pour aller vite à la liste. */}
+        {showRows && (forYou.length > 0 || bigTitles.length > 0) && (
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Plus d’idées')}>
+              <span className="mr-1 text-sm font-bold text-text">{t('Plus d’idées :')}</span>
+              {forYou.length > 0 && (
                 <button
-                  key={shop.id}
                   type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleShop(shop.id)}
-                  className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                    on
-                      ? 'border-accent bg-accent/15 text-text'
-                      : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+                  aria-expanded={extraRow === 'forYou'}
+                  onClick={() => setExtraRow((v) => (v === 'forYou' ? null : 'forYou'))}
+                  className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border px-4 text-[13px] font-semibold transition-colors ${
+                    extraRow === 'forYou' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
                   }`}
                 >
-                  {shop.title}
+                  <Wand2 size={14} aria-hidden />
+                  {t('Pour toi')}
                 </button>
-              );
-            })}
-            {shops.length > 8 && (
-              <button
-                type="button"
-                onClick={() => setShowAllShops((v) => !v)}
-                className="cursor-pointer px-2 text-xs font-semibold text-accent-ink hover:underline"
-              >
-                {showAllShops ? t('Moins de boutiques') : t('+{n} autres', { n: shops.length - 8 })}
-              </button>
+              )}
+              {bigTitles.length > 0 && (
+                <button
+                  type="button"
+                  aria-expanded={extraRow === 'big'}
+                  onClick={() => setExtraRow((v) => (v === 'big' ? null : 'big'))}
+                  className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border px-4 text-[13px] font-semibold transition-colors ${
+                    extraRow === 'big' ? 'border-accent bg-accent/15 text-text' : 'border-fg/12 bg-surface text-soft hover:border-fg/25'
+                  }`}
+                >
+                  <Flame size={14} aria-hidden />
+                  {t('Les gros titres en solde')}
+                </button>
+              )}
+            </div>
+            {extraRow === 'forYou' && forYou.length > 0 && (
+              <section aria-label={t('Pour toi')} className="flex flex-col gap-4">
+                <RowHead icon={Wand2} title={t('Pour toi')} subtitle={t('Selon les genres auxquels tu joues le plus')} />
+                <ul className={POSTER_ROW}>
+                  {forYou.map((g) => (
+                    <li key={g.id} className="snap-start">
+                      {summaryCard(g, true)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {extraRow === 'big' && bigTitles.length > 0 && (
+              <section aria-label={t('Les gros titres en solde')} className="flex flex-col gap-4">
+                <RowHead icon={Flame} title={t('Les gros titres en solde')} subtitle={t('Des jeux très connus et bien notés')} />
+                <ul className={POSTER_ROW}>
+                  {bigTitles.map((g) => (
+                    <li key={g.id} className="snap-start">
+                      {summaryCard(g, true)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtres de rabais')}>
-          {MIN_CUTS.map((pct) => {
-            const on = minCut === pct;
-            return (
-              <button
-                key={pct}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setMinCut(pct)}
-                className={`h-9 cursor-pointer rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  on
-                    ? 'border-accent bg-accent/15 text-text'
-                    : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
-                }`}
-              >
+        {/* Filtres */}
+        <div className="flex flex-col gap-3 rounded-[18px] border border-fg/[.07] bg-surface p-4">
+          {shops.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtrer par boutique')}>
+              <button type="button" aria-pressed={selectedShops.length === 0} onClick={() => setSelectedShops([])} className={chip(selectedShops.length === 0)}>
+                {t('Toutes les boutiques')}
+              </button>
+              {visibleShops.map((shop) => {
+                const on = selectedShops.includes(shop.id);
+                return (
+                  <button key={shop.id} type="button" aria-pressed={on} onClick={() => toggleShop(shop.id)} className={chip(on)}>
+                    {shop.title}
+                  </button>
+                );
+              })}
+              {shops.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllShops((v) => !v)}
+                  className="cursor-pointer px-2 text-xs font-semibold text-accent-ink hover:underline"
+                >
+                  {showAllShops ? t('Moins de boutiques') : t('+{n} autres', { n: shops.length - 8 })}
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Filtres de rabais')}>
+            {MIN_CUTS.map((pct) => (
+              <button key={pct} type="button" aria-pressed={minCut === pct} onClick={() => setMinCut(pct)} className={chip(minCut === pct)}>
                 {pct === 0 ? t('Tous les rabais') : t('−{pct} % et plus', { pct })}
               </button>
-            );
-          })}
-          <button
-            type="button"
-            aria-pressed={lowOnly}
-            onClick={() => setLowOnly((v) => !v)}
-            className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-              lowOnly
-                ? 'border-recent/50 bg-recent/15 text-recent'
-                : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
-            }`}
-          >
-            <TrendingDown size={13} aria-hidden />
-            {t('Plus bas seulement')}
-          </button>
-          {hasFilters && (
+            ))}
             <button
               type="button"
-              onClick={resetFilters}
-              className="ml-auto cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
+              aria-pressed={lowOnly}
+              onClick={() => setLowOnly((v) => !v)}
+              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                lowOnly ? 'border-recent/50 bg-recent/15 text-recent' : 'border-fg/12 bg-bg text-soft hover:border-fg/25'
+              }`}
             >
-              {t('Retirer les filtres')}
+              <TrendingDown size={13} aria-hidden />
+              {t('Plus bas seulement')}
             </button>
-          )}
-        </div>
-      </div>
-
-      {/* Grille Vitrine des soldes */}
-      {dealsQuery.isLoading ? (
-        <StoreGridSkeleton count={8} />
-      ) : status === 'error' && allGames.length === 0 ? (
-        <StoreErrorBox
-          message={t('Prix indisponibles pour l’instant. Le service de prix ne répond pas.')}
-          onRetry={() => void dealsQuery.refetch()}
-        />
-      ) : allGames.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
-          <Tag size={28} className="text-subtle" aria-hidden />
-          <p className="m-0 text-base font-bold text-text">{t('Aucun rabais avec ces filtres')}</p>
-          <p className="m-0 text-sm text-subtle">{t('Essaie un rabais moins élevé ou ajoute d’autres boutiques.')}</p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            {dealsQuery.hasNextPage && (
-              <button
-                type="button"
-                disabled={dealsQuery.isFetchingNextPage}
-                onClick={() => void dealsQuery.fetchNextPage()}
-                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 bg-surface px-4 text-sm font-semibold text-text disabled:opacity-60"
-              >
-                {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
-              </button>
-            )}
             {hasFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+                className="ml-auto cursor-pointer text-xs font-semibold text-accent-ink hover:underline"
               >
                 {t('Retirer les filtres')}
               </button>
             )}
           </div>
         </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {allGames.map((g) => {
-              const best = g.best;
-              const atLow = best ? isAtHistoryLow(best.price, g.historyLow) : false;
-              const friendCount = g.friendIds?.length ?? 0;
-              return (
-                <div key={g.id} className="group relative flex">
-                <Link
-                  to={storeGamePath(g.id)}
-                  {...prefetchGame(g.id, g)}
-                  className="flex w-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20"
+
+        {/* Grille des jaquettes */}
+        {dealsQuery.isLoading ? (
+          <PosterGridSkeleton count={10} />
+        ) : status === 'error' && allGames.length === 0 ? (
+          <StoreErrorBox
+            message={t('Prix indisponibles pour l’instant. Le service de prix ne répond pas.')}
+            onRetry={() => void dealsQuery.refetch()}
+          />
+        ) : allGames.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-[22px] border border-dashed border-fg/18 p-10 text-center">
+            <Tag size={28} className="text-subtle" aria-hidden />
+            <p className="m-0 text-base font-bold text-text">{t('Aucun rabais avec ces filtres')}</p>
+            <p className="m-0 text-sm text-subtle">{t('Essaie un rabais moins élevé ou ajoute d’autres boutiques.')}</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {dealsQuery.hasNextPage && (
+                <button
+                  type="button"
+                  disabled={dealsQuery.isFetchingNextPage}
+                  onClick={() => void dealsQuery.fetchNextPage()}
+                  className="ghost h-10 cursor-pointer rounded-full border border-fg/15 bg-surface px-4 text-sm font-semibold text-text disabled:opacity-60"
                 >
-                  <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
-                  <div className="flex flex-1 flex-col gap-2 p-3.5">
-                    <h3 className="m-0 truncate pr-1 text-[15px] font-bold text-text group-hover:underline">{g.title}</h3>
-                    {best && (
-                      <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                        {best.cut > 0 && (
-                          <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">
-                            −{best.cut} %
-                          </span>
-                        )}
-                        <span className="text-base font-extrabold text-text">
-                          {formatStoreCents(best.price, best.currency, best.estimated)}
-                        </span>
-                        {best.cut > 0 && (
-                          <span className="text-xs text-muted line-through">
-                            {formatStoreRegular(best)}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
-                      {best && <ShopBadge shop={best.shop} />}
-                      {atLow && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-recent/15 px-2 py-0.5 text-[11px] font-bold text-recent">
-                          <TrendingDown size={11} aria-hidden />
-                          {t('Plus bas')}
-                        </span>
-                      )}
-                    </div>
-                    {friendCount > 0 && (
-                      <span className="text-xs text-subtle">
-                        {plural(friendCount, '{n} ami l’a', '{n} amis l’ont')}
-                      </span>
-                    )}
-                  </div>
-                </Link>
-                <HideButton title={g.title} onHide={() => onHide(g)} />
-                </div>
-              );
-            })}
+                  {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
+                </button>
+              )}
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="ghost h-10 cursor-pointer rounded-full border border-fg/15 px-4 text-sm font-semibold text-text"
+                >
+                  {t('Retirer les filtres')}
+                </button>
+              )}
+            </div>
           </div>
+        ) : (
+          <>
+            <ul className={`m-0 list-none p-0 ${POSTER_GRID}`}>
+              {gridGames.map((g) => (
+                <li key={g.id}>{summaryCard(g, true)}</li>
+              ))}
+            </ul>
 
-          <div ref={loadMoreRef} className="flex justify-center pt-2">
-            {dealsQuery.hasNextPage && (
-              <button
-                type="button"
-                disabled={dealsQuery.isFetchingNextPage}
-                onClick={() => void dealsQuery.fetchNextPage()}
-                className="ghost h-10 cursor-pointer rounded-full border border-fg/15 bg-surface px-5 text-sm font-semibold text-text disabled:opacity-60"
-              >
-                {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
+            <div ref={loadMoreRef} className="flex justify-center pt-2">
+              {dealsQuery.hasNextPage && (
+                <button
+                  type="button"
+                  disabled={dealsQuery.isFetchingNextPage}
+                  onClick={() => void dealsQuery.fetchNextPage()}
+                  className="ghost h-11 cursor-pointer rounded-[10px] border border-fg/15 bg-surface px-5 text-sm font-semibold text-text disabled:opacity-60"
+                >
+                  {dealsQuery.isFetchingNextPage ? t('Chargement…') : t('Afficher plus de soldes')}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </section>
+
+      {(hidden.size > 0 || hasEstimated || showCheapSharkCredit) && (
+        <div className="flex flex-col gap-2 border-t border-fg/[.08] pt-5">
+          {hidden.size > 0 && (
+            <p className="m-0 text-center text-xs text-subtle">
+              {plural(hidden.size, '{n} jeu masqué', '{n} jeux masqués')} ·{' '}
+              <button type="button" onClick={() => clearHiddenStoreGames()} className="cursor-pointer font-semibold text-text underline">
+                {t('Tout réafficher')}
               </button>
-            )}
-          </div>
-        </>
-      )}
-
-      {hidden.size > 0 && (
-        <p className="m-0 text-center text-xs text-subtle">
-          {plural(hidden.size, '{n} jeu masqué', '{n} jeux masqués')} ·{' '}
-          <button type="button" onClick={() => clearHiddenStoreGames()} className="cursor-pointer font-semibold text-text underline">
-            {t('Tout réafficher')}
-          </button>
-        </p>
-      )}
-      {(hasEstimated || showCheapSharkCredit) && (
-        <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-subtle">
-          {hasEstimated && <span>{t('« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.')}</span>}
-
-          {hasEstimated && showCheapSharkCredit && <span aria-hidden>·</span>}
-          {showCheapSharkCredit && (
-            <span>
-              {t('Prix multi-boutiques fournis par')}{' '}
-              <a
-                href="https://www.cheapshark.com/"
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => {
-                  e.preventDefault();
-                  openShopLink('https://www.cheapshark.com/');
-                }}
-                className="font-semibold text-soft underline decoration-fg/30 underline-offset-2 hover:text-text"
-              >
-                CheapShark
-              </a>
-            </span>
+            </p>
           )}
-        </p>
+          {(hasEstimated || showCheapSharkCredit) && (
+            <p className="m-0 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center text-xs text-subtle">
+              {hasEstimated && <span>{t('« Voir le prix » : cette boutique ne publie pas son prix canadien, ouvre-la pour le voir.')}</span>}
+
+              {hasEstimated && showCheapSharkCredit && <span aria-hidden>·</span>}
+              {showCheapSharkCredit && (
+                <span>
+                  {t('Prix multi-boutiques fournis par')}{' '}
+                  <a
+                    href="https://www.cheapshark.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      openShopLink('https://www.cheapshark.com/');
+                    }}
+                    className="font-semibold text-soft underline decoration-fg/30 underline-offset-2 hover:text-text"
+                  >
+                    CheapShark
+                  </a>
+                </span>
+              )}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
 }
+
 
 // ---- Onglet Gratuits -------------------------------------------------------------------------
 
@@ -845,9 +890,9 @@ function FreeGamesTab({
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
+          <h2 className="m-0 font-display text-[26px] font-extrabold tracking-tight text-text [text-wrap:balance]">
             {t('Jeux gratuits')}
-          </h1>
+          </h2>
           <p className="m-0 text-sm text-subtle">
             {t('À récupérer cette semaine sur Epic, GOG et Steam · on te rappelle avant la fin')}
           </p>
@@ -931,7 +976,7 @@ function FreeGamesTab({
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <h2 className="m-0 font-display text-lg font-extrabold leading-snug text-text">{g.title}</h2>
+                    <h3 className="m-0 font-display text-lg font-extrabold leading-snug text-text">{g.title}</h3>
                     <div className="flex flex-wrap items-baseline gap-2 tabular-nums">
                       <span className="font-display text-lg font-extrabold text-recent">{t('Gratuit')}</span>
                       {typeof g.regular === 'number' && g.regular > 0 && (
@@ -1135,9 +1180,9 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 font-display text-3xl font-extrabold tracking-tight text-text [text-wrap:balance]">
+          <h2 className="m-0 font-display text-[26px] font-extrabold tracking-tight text-text [text-wrap:balance]">
             {t('Bundles')}
-          </h1>
+          </h2>
           <p className="m-0 text-sm text-subtle">
             {t('Plusieurs jeux pour un petit prix (Humble, Fanatical…) · on te signale ceux qui contiennent un jeu de ta liste')}
           </p>
@@ -1218,7 +1263,7 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
                       <ShopBadge shop={b.shop} />
                       {left && <span>· {t('Finit dans {left}', { left })}</span>}
                     </div>
-                    <h2 className="m-0 font-display text-xl font-extrabold leading-snug text-text">{b.title}</h2>
+                    <h3 className="m-0 font-display text-xl font-extrabold leading-snug text-text">{b.title}</h3>
                   </div>
                   {firstTier ? (
                     <div className="text-right tabular-nums">
@@ -1322,120 +1367,50 @@ function BundlesTab({ ownedTitles }: { ownedTitles: ReadonlySet<string> }) {
   );
 }
 
-/** Une carte d'une rangée du haut (solde de la boutique ou jeu de ta liste de souhaits). */
-type RowGame = Pick<StoreGameSummary, 'id' | 'title' | 'image' | 'best'> & { to: string | null };
+/** Une carte de la rangée « Ta liste de souhaits en solde ». */
+type RowGame = {
+  id: string;
+  /** Identifiant de la fiche Boutique (null : pas de fiche connue, carte sans lien). */
+  storeId: string | null;
+  title: string;
+  appId?: string;
+  image?: string;
+  best: Pick<StoreOffer, 'shop' | 'price' | 'regular' | 'cut' | 'currency'> & { estimated?: boolean; expiry?: string | null };
+  historyLow: number | null;
+  shops: string[];
+};
 
 /** Jeu de ta liste de souhaits en rabais, pour la rangée du haut (null s'il n'est pas en solde). */
 function wishlistToDeal(item: WishlistItem): RowGame | null {
   const best = bestWishlistStorePrice(item);
   if (!best || best.price.discount <= 0 || best.price.final <= 0) return null;
-  const to = item.itadId
-    ? storeGamePath(item.itadId)
-    : item.platform === 'steam' && /^\d+$/.test(item.platformId)
-      ? storeGamePath(`steam:${item.platformId}`)
-      : null;
+  const steamId = item.platform === 'steam' && /^\d+$/.test(item.platformId) ? item.platformId : undefined;
+  const storeId = item.itadId ?? (steamId ? `steam:${steamId}` : null);
+  const shops = [
+    best.shop,
+    ...(item.bestStoreOffer ? [item.bestStoreOffer.shop] : []),
+    ...(item.otherOffers ?? []).map((o) => o.shop),
+    ...(item.steamPrice ? ['Steam'] : []),
+    ...(item.epicPrice ? ['Epic Games'] : []),
+  ].filter(isOfficialShop);
+  const expiry = item.bestStoreOffer && item.bestStoreOffer.shop === best.shop ? item.bestStoreOffer.expiry : null;
+  const low = item.historyLow && (!item.historyLow.currency || item.historyLow.currency === best.price.currency) && !item.historyLow.estimated ? item.historyLow.price : null;
   return {
     id: `wish:${item.id}`,
+    storeId,
     title: item.title,
-    image: item.image ?? (item.platform === 'steam' && /^\d+$/.test(item.platformId) ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${item.platformId}/header.jpg` : undefined),
-    to,
+    ...(steamId ? { appId: steamId } : {}),
+    ...(item.image || steamId ? { image: item.image ?? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${steamId}/header.jpg` } : {}),
     best: {
-      shopId: 0,
       shop: best.shop,
       price: best.price.final,
       regular: best.price.initial,
       cut: best.price.discount,
       currency: best.price.currency,
-      url: best.url ?? '',
       ...(best.price.estimated ? { estimated: true } : {}),
+      ...(expiry ? { expiry } : {}),
     },
+    historyLow: low,
+    shops,
   };
-}
-
-/** Bouton « Ne plus me montrer » d'une carte (hors du lien, pour rester un vrai bouton). */
-function HideButton({ title, onHide }: { title: string; onHide: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onHide}
-      title={t('Ne plus me montrer')}
-      aria-label={t('Ne plus me montrer {title}', { title })}
-      className="absolute right-2 top-2 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-fg/15 bg-surface/85 text-text opacity-0 shadow backdrop-blur transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-    >
-      <EyeOff size={15} aria-hidden />
-    </button>
-  );
-}
-
-/** Rangée défilante du haut des Soldes. */
-function DealRow({
-  icon: Icon,
-  title,
-  subtitle,
-  games,
-  onHide,
-}: {
-  icon: typeof Tag;
-  title: string;
-  subtitle: string;
-  games: readonly (RowGame | StoreGameSummary)[];
-  onHide?: (g: { title: string }) => void;
-}) {
-  const prefetchGame = usePrefetchStoreGame();
-  return (
-    <section aria-label={title} className="flex flex-col gap-3.5">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="m-0 inline-flex items-center gap-2 font-display text-xl font-extrabold text-text">
-          <Icon size={20} className="text-accent-ink" aria-hidden />
-          {title}
-        </h2>
-        <p className="m-0 text-xs text-subtle">{subtitle}</p>
-      </div>
-      <ul className="m-0 grid list-none auto-cols-[minmax(220px,260px)] grid-flow-col gap-4 overflow-x-auto p-0 pb-1.5 [scroll-snap-type:x_mandatory]">
-        {games.map((g) => {
-          const to = 'to' in g ? g.to : storeGamePath(g.id);
-          const body = (
-            <>
-              <StoreArt src={g.image} title={g.title} className="aspect-[460/215] w-full" />
-              <div className="flex flex-1 flex-col gap-2 p-3.5">
-                <span className="truncate text-sm font-bold text-text group-hover:underline">{g.title}</span>
-                {g.best && (
-                  <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                    {g.best.cut > 0 && (
-                      <span className="rounded-md bg-accent px-1.5 py-0.5 text-xs font-extrabold text-on-accent">−{g.best.cut} %</span>
-                    )}
-                    <span className="text-base font-extrabold text-text">{formatStoreCents(g.best.price, g.best.currency, g.best.estimated)}</span>
-                    {g.best.cut > 0 && <span className="text-xs text-muted line-through">{formatStoreRegular(g.best)}</span>}
-                  </div>
-                )}
-                {g.best && (
-                  <div className="mt-auto pt-1">
-                    <ShopBadge shop={g.best.shop} />
-                  </div>
-                )}
-              </div>
-            </>
-          );
-          const cardClass =
-            'flex h-full w-full flex-col overflow-hidden rounded-[20px] border border-fg/[.07] bg-surface transition-transform duration-150 hover:-translate-y-0.5 hover:border-fg/20';
-          return (
-            <li key={g.id} className="group relative flex snap-start">
-              {to ? (
-                <Link
-                  to={to}
-                  className={cardClass}
-                  {...('to' in g ? {} : prefetchGame(g.id, g))}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className={cardClass}>{body}</div>
-              )}
-              {onHide && <HideButton title={g.title} onHide={() => onHide(g)} />}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
 }

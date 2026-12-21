@@ -1,15 +1,21 @@
-## What’s new in 0.3.85
+## What’s new in 0.3.86
+
+### New
+- **“Midnight blue” Storefront**: the Store now has a dark midnight-blue header band titled simply “Store”, a featured deal banner, and large vertical 2:3 game covers with end dates, “Lowest” badges, and frosted price plates right on top.
+- **Store colours in Settings**: pick from 5 palettes (Midnight blue, Amethyst, Teal, Emerald, Slate grey) under Settings › Appearance with a live preview, while the rest of the app keeps your chosen theme.
 
 ### Improved
-- **Game pages open much faster**: a Store game page no longer waits behind your library’s background update (it could take 15 seconds). The title and picture show right away while prices load.
-- **Sharp pictures on Store cards**: games outside Steam (Epic, GOG, Ubisoft, EA…) and Steam games now get a large, sharp picture instead of a tiny blurry one or an empty card. Pictures come from the official stores (Steam, GOG, Ubisoft, Microsoft).
+- **Instant game page prices**: Store game pages now open immediately with the exact Steam price while the other official stores load in the background.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.85
+## Nouveautés de la version 0.3.86
+
+### Nouveautés
+- **Vitrine « Nuit bleue » pour la Boutique** : nouvelle bande bleu nuit en haut titrée simplement « Boutique », offre vedette en grand et grandes jaquettes verticales avec la date de fin, la pastille « Plus bas » et le prix givré directement par-dessus.
+- **Couleurs de la Boutique dans les Réglages** : choisis parmi 5 palettes (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) dans Réglages › Apparence avec un aperçu en direct, pendant que le reste de l’appli garde ton thème.
 
 ### Améliorations
-- **Fiches beaucoup plus rapides** : la fiche d’un jeu de la Boutique n’attend plus derrière la mise à jour de ta bibliothèque (ça pouvait prendre 15 secondes). Le titre et l’image s’affichent tout de suite pendant que les prix arrivent.
-- **Images nettes dans la Boutique** : les jeux hors Steam (Epic, GOG, Ubisoft, EA…) et les jeux Steam ont maintenant une grande image nette au lieu d’une petite image floue ou d’une carte vide. Les images viennent des boutiques officielles (Steam, GOG, Ubisoft, Microsoft).
+- **Fiche express** : la fiche d’un jeu dans la Boutique s’affiche tout de suite avec le prix Steam exact, pendant que les autres boutiques officielles arrivent juste après.
