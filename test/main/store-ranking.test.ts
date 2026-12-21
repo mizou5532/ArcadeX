@@ -181,3 +181,118 @@ describe('Soldes : tri et ménage', () => {
     expect(getMock.mock.calls.length).toBeGreaterThan(n);
   });
 });
+
+describe('Serveur maison : l’appli lit les Soldes préparées et les vrais prix Epic', () => {
+  const FEED = 'https://arcadex-boutique.pages.dev';
+  const fresh = () => new Date().toISOString();
+  const portalDeal = {
+    id: 'cs:4',
+    title: 'Portal 2',
+    appId: '620',
+    best: { shopId: 1, shop: 'Steam', price: 249, regular: 1249, cut: 80, currency: 'CAD', url: 'https://store.steampowered.com/app/620' },
+  };
+  async function feedService(files: Record<string, unknown>) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'arcadex-store-feed-'));
+    dirs.push(dir);
+    const getMock = vi.fn(async (url: string) => {
+      for (const [name, body] of Object.entries(files)) if (url === `${FEED}/v1/${name}.json`) return body;
+      if (url.startsWith(FEED)) throw new Error('404');
+      if (url.includes('/api/1.0/stores')) return STORES;
+      if (url.includes('/api/1.0/deals')) return [deal('9', 'Jeu local', '999')];
+      return {};
+    });
+    const deps: StoreServiceDeps = {
+      cacheFile: path.join(dir, 'store.json'),
+      apiKey: async () => undefined,
+      usdToCad: async () => 1.4,
+      ownedTitles: async () => [],
+      ownedAppIds: async () => [],
+      friends: async () => null,
+      epicFree: async () => [],
+      steamSpecials: async () => [],
+      steamPrices: async (ids) => new Map(ids.map((id) => [id, price(499)])),
+      steamDetails: async () => null,
+      get: getMock as never,
+      feedUrl: FEED,
+    };
+    return { svc: new StoreService(deps), getMock };
+  }
+
+  it('serveur récent : la page vient du serveur, sans rien préparer dans l’appli', async () => {
+    const { svc, getMock } = await feedService({
+      meta: { format: 1, updatedAt: fresh(), epicPrices: 0, deals: 1 },
+      'deals-0': { format: 1, updatedAt: fresh(), games: [portalDeal], nextOffset: 180 },
+    });
+    const page = await svc.deals();
+    expect(page.games.map((g) => g.title)).toEqual(['Portal 2']);
+    expect(page.nextOffset).toBe(180);
+    expect(getMock.mock.calls.some((c) => String(c[0]).includes('cheapshark'))).toBe(false);
+  });
+
+  it('serveur arrêté (plus de 8 h) ou absent : l’appli fait comme avant', async () => {
+    const old = new Date(Date.now() - 10 * 60 * 60_000).toISOString();
+    const { svc } = await feedService({
+      meta: { format: 1, updatedAt: old, epicPrices: 0, deals: 1 },
+      'deals-0': { format: 1, updatedAt: old, games: [portalDeal], nextOffset: 180 },
+    });
+    const page = await svc.deals();
+    expect(page.games.map((g) => g.title)).toEqual(['Jeu local']);
+    const { svc: none } = await feedService({});
+    expect((await none.deals()).games.map((g) => g.title)).toEqual(['Jeu local']);
+  });
+
+  it('fiche d’un jeu : le prix Epic « Voir le prix » devient le vrai prix lu par le serveur', async () => {
+    const { svc } = await feedService({
+      meta: { format: 1, updatedAt: fresh(), epicPrices: 1, deals: 0 },
+      'epic-prices': {
+        format: 1,
+        updatedAt: fresh(),
+        prices: { 'need for speed heat deluxe edition': { title: 'Need for Speed™ Heat Deluxe Edition', price: 449, regular: 8999, cut: 95, currency: 'CAD', url: 'https://store.epicgames.com/en-CA/p/need-for-speed-heat' } },
+      },
+    });
+    const svcAny = svc as unknown as { allStoreOffers: (t: string, o: unknown[]) => Promise<{ shop: string; price: number; estimated?: boolean }[]> };
+    const offers = await svcAny.allStoreOffers('Need for Speed Heat Deluxe Edition', [
+      { shopId: 25, shop: 'Epic Games Store', price: 490, regular: 9798, cut: 95, currency: 'CAD', url: 'https://www.cheapshark.com/redirect?dealID=x', estimated: true },
+    ]);
+    const epic = offers.find((o) => o.shop === 'Epic Games Store');
+    expect(epic).toMatchObject({ price: 449 });
+    expect(epic?.estimated).toBeUndefined();
+  });
+});
+
+describe('Serveur maison absent : aucune attente répétée', () => {
+  it('un relais vide n’est redemandé qu’après 20 min', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'arcadex-store-feed-off-'));
+    dirs.push(dir);
+    let t = 1_000_000;
+    const feedCalls: string[] = [];
+    const svc = new StoreService({
+      cacheFile: path.join(dir, 'store.json'),
+      apiKey: async () => undefined,
+      usdToCad: async () => 1.4,
+      ownedTitles: async () => [],
+      ownedAppIds: async () => [],
+      friends: async () => null,
+      epicFree: async () => [],
+      steamSpecials: async () => [],
+      steamPrices: async () => new Map(),
+      steamDetails: async () => null,
+      get: (async (url: string) => {
+        if (url.startsWith('https://arcadex-boutique.pages.dev')) {
+          feedCalls.push(url);
+          throw new Error('404');
+        }
+        if (url.includes('/api/1.0/stores')) return STORES;
+        return [];
+      }) as never,
+      feedUrl: 'https://arcadex-boutique.pages.dev',
+      now: () => t,
+    });
+    await svc.deals();
+    await svc.deals({ minCut: 50 });
+    expect(feedCalls).toHaveLength(1);
+    t += 21 * 60_000;
+    await svc.deals({ minCut: 25 });
+    expect(feedCalls).toHaveLength(2);
+  });
+});

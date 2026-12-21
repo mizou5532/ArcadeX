@@ -87,3 +87,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Questionnaire rempli : tri « connus et bien notés d'abord », cacher < 500 avis / extensions / jeux pour adultes, 4 rangées du haut, « Ne plus me montrer », serveur maison toutes les 3 h vers Cloudflare.
 - Avis Steam via `IStoreBrowseService/GetItems` (public, lots de 50) ; The Serena Villa Files (exemple du propriétaire) caché comme jeu pour adultes (contenu sexuel en 1re étiquette).
 - Test réel : 143 soldes sur 180 gardées, en tête Left 4 Dead 2, Portal 2, The Witcher 3 ; 1re ouverture à froid ~14 s, ensuite ~10 ms (cache « périmé mais tout de suite » + préparation au démarrage).
+
+## 2026-12-21 00:15 — Version 0.3.81 (serveur maison de la Boutique)
+- Relais Cloudflare Pages + KV en ligne (`arcadex-boutique.pages.dev`), testé : lecture publique, dépôt refusé sans le bon jeton (403), JSON invalide refusé (400).
+- `workers.dev` abandonné (adresse avec le nom du compte) ; variable GitHub Actions impossible à créer d'ici (403 du proxy).
+- Lecture des prix Epic écrite d'après la forme publique des réponses `searchStore`, mais jamais essayée : le mode auto bloque Epic depuis le cloud. À vérifier sur le MacBook.

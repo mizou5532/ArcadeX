@@ -131,6 +131,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run build:mac
 
+      # Programme du serveur maison (MacBook), téléchargé par server/mac/install.sh.
+      - name: Build the home server program
+        run: npm run build:server
+
       - name: Upload the Mac files to the draft release
         shell: bash
         env:
@@ -140,7 +144,7 @@ jobs:
           ls -l dist/*.dmg dist/*.zip
           (cd dist && shasum -a 256 "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" > "ArcadeX-$VERSION-mac-sha256.txt")
           cat "dist/ArcadeX-$VERSION-mac-sha256.txt"
-          gh release upload "v$VERSION" --repo mizou5532/ArcadeX --clobber             dist/ArcadeX-$VERSION-arm64.dmg dist/ArcadeX-$VERSION-x64.dmg             dist/ArcadeX-$VERSION-arm64-mac.zip dist/ArcadeX-$VERSION-x64-mac.zip dist/ArcadeX-$VERSION-mac-sha256.txt
+          gh release upload "v$VERSION" --repo mizou5532/ArcadeX --clobber             dist/ArcadeX-$VERSION-arm64.dmg dist/ArcadeX-$VERSION-x64.dmg             dist/ArcadeX-$VERSION-arm64-mac.zip dist/ArcadeX-$VERSION-x64-mac.zip dist/ArcadeX-$VERSION-mac-sha256.txt dist-server/arcadex-serveur.mjs
 
   publish:
     needs: [windows, mac]
@@ -159,7 +163,7 @@ jobs:
           VERSION="$(node -p "require('./package.json').version")"
           assets="$(gh release view "v$VERSION" --repo mizou5532/ArcadeX --json assets --jq '.assets[].name')"
           echo "$assets"
-          for f in "ArcadeX-Setup-$VERSION.exe" "ArcadeX-Setup-$VERSION.exe.blockmap" "latest.yml" "ArcadeX-$VERSION-arm64.dmg" "ArcadeX-$VERSION-x64.dmg" "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" "ArcadeX-$VERSION-mac-sha256.txt"; do
+          for f in "ArcadeX-Setup-$VERSION.exe" "ArcadeX-Setup-$VERSION.exe.blockmap" "latest.yml" "ArcadeX-$VERSION-arm64.dmg" "ArcadeX-$VERSION-x64.dmg" "ArcadeX-$VERSION-arm64-mac.zip" "ArcadeX-$VERSION-x64-mac.zip" "ArcadeX-$VERSION-mac-sha256.txt" "arcadex-serveur.mjs"; do
             if ! grep -qxF "$f" <<< "$assets"; then
               echo "::error::Fichier manquant sur la release v$VERSION : $f"
               exit 1

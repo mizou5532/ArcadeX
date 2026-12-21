@@ -22,6 +22,7 @@ import { WishlistService } from './wishlist-service';
 import { ItadLowService } from './itad';
 import { StoreService } from './store-service';
 import { ExchangeRateService } from './store-public';
+import { STORE_FEED_URL } from '@shared/store-feed';
 import { StoreRemindersStore } from './store-reminders';
 import { getEpicFreeGames } from './epic/free-games';
 import { getSteamSpecials } from './steam/specials';
@@ -525,6 +526,8 @@ else app.whenReady().then(async () => {
     steamSpecials: () => getSteamSpecials(),
     steamPrices: (ids) => getPrices(ids),
     steamDetails: (appId) => getAppDetails(appId),
+    // Relais du serveur maison (STEAMMM_FEED_URL pour essayer un autre relais ; « off » pour s'en passer).
+    feedUrl: process.env.STEAMMM_FEED_URL === 'off' ? '' : process.env.STEAMMM_FEED_URL || STORE_FEED_URL,
   });
   const storeReminders = new StoreRemindersStore(app.getPath('userData'));
   const wishlist = new WishlistService({
