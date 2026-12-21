@@ -1,6 +1,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import {
   compareOffers,
+  editionKey,
   normalizeStoreTitle,
   sameStoreTitle,
   type StoreBundle,
@@ -558,6 +559,139 @@ export function matchUbisoftProduct(products: readonly UbisoftProduct[], title: 
     return { price: p.price, regular: p.regular, cut, currency: 'CAD', url: p.url, title: p.edition && !/^standard(?: edition)?$/i.test(p.edition) ? `${p.title} ${p.edition}` : p.title };
   }
   return null;
+}
+
+// ---- 2 quater. Microsoft Store PC (vrais prix CAD, catalogue public sans clé) -------------------
+// Deux appels publics : la recherche (« autosuggest ») donne les identifiants, puis la fiche détaillée donne
+// les prix par plateforme. Seul un prix achetable sur PC (Windows.Desktop) compte : beaucoup de jeux ne sont
+// vendus que pour la console (ex. Battlefield V Definitive Edition, déc. 2026).
+
+const MS_CATALOG = 'https://displaycatalog.mp.microsoft.com/v7.0';
+const MS_PRODUCT_ID = /^[A-Z0-9]{12}$/;
+/** Identifiants au plus dans l'appel de détails (un seul appel, quelques éditions du même jeu). */
+export const MICROSOFT_DETAILS_MAX = 6;
+
+export function microsoftSearchUrl(title: string): string {
+  return `${MS_CATALOG}/productFamilies/autosuggest?market=CA&languages=en-CA&query=${encodeURIComponent(title.trim().slice(0, 120))}&productFamilyNames=Games&mediaType=games`;
+}
+
+export function microsoftProductsUrl(ids: readonly string[]): string {
+  return `${MS_CATALOG}/products?bigIds=${ids.filter((id) => MS_PRODUCT_ID.test(id)).join(',')}&market=CA&languages=en-CA`;
+}
+
+/** Page du produit sur la boutique Xbox canadienne (achat PC ou console). */
+export function microsoftProductUrl(id: string): string | null {
+  return MS_PRODUCT_ID.test(id) ? `https://www.xbox.com/en-CA/games/store/p/${id}` : null;
+}
+
+export interface MicrosoftSearchHit {
+  id: string;
+  title: string;
+}
+
+/**
+ * Jeux de la recherche Microsoft qui sont le même jeu que l'un des titres demandés (toutes éditions confondues).
+ * Les extensions (« Durable »), les objets (« Consumable »), les suites et les lots de plusieurs jeux sont écartés.
+ */
+export function parseMicrosoftSearch(raw: unknown, titles: readonly string[]): MicrosoftSearchHit[] {
+  const results = (raw as { Results?: { Products?: { ProductId?: unknown; Title?: unknown; Type?: unknown }[] }[] } | null)?.Results;
+  if (!Array.isArray(results)) return [];
+  const keys = new Set(titles.map((t) => editionKey(t)).filter(Boolean));
+  const out: MicrosoftSearchHit[] = [];
+  const seen = new Set<string>();
+  for (const r of results) {
+    for (const p of Array.isArray(r?.Products) ? r.Products : []) {
+      if (p?.Type !== 'Game' || typeof p.ProductId !== 'string' || typeof p.Title !== 'string') continue;
+      if (!MS_PRODUCT_ID.test(p.ProductId) || seen.has(p.ProductId)) continue;
+      if (!keys.has(editionKey(p.Title)) && !titles.some((t) => sameStoreTitle(t, p.Title as string))) continue;
+      seen.add(p.ProductId);
+      out.push({ id: p.ProductId, title: p.Title });
+    }
+  }
+  return out.slice(0, MICROSOFT_DETAILS_MAX);
+}
+
+export interface MicrosoftProduct {
+  id: string;
+  title: string;
+  /** Prix actuel et prix normal (centimes, CAD). */
+  price: number;
+  regular: number;
+  url: string;
+}
+
+interface RawMsAvailability {
+  Actions?: unknown;
+  RemediationRequired?: unknown;
+  Conditions?: { StartDate?: unknown; EndDate?: unknown; ClientConditions?: { AllowedPlatforms?: { PlatformName?: unknown }[] } };
+  OrderManagementData?: { Price?: { CurrencyCode?: unknown; ListPrice?: unknown; MSRP?: unknown } };
+}
+
+const msCents = (n: unknown): number | null => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null);
+
+/**
+ * Prix PC canadien de chaque produit de la fiche Microsoft. Une offre compte seulement si elle est :
+ * achetable (« Purchase »), pour PC (Windows.Desktop), en CAD, en cours, et ouverte à tous (les prix
+ * réservés aux abonnés Game Pass portent « RemediationRequired »). Gratuit seulement si le prix normal
+ * est aussi 0 (vrai jeu gratuit). Plusieurs offres : la moins chère.
+ */
+export function parseMicrosoftProducts(raw: unknown, nowMs: number): MicrosoftProduct[] {
+  const products = (raw as { Products?: unknown[] } | null)?.Products;
+  if (!Array.isArray(products)) return [];
+  const out: MicrosoftProduct[] = [];
+  for (const p of products as {
+    ProductId?: unknown;
+    LocalizedProperties?: { ProductTitle?: unknown }[];
+    DisplaySkuAvailabilities?: { Sku?: { Properties?: { IsTrial?: unknown } }; Availabilities?: RawMsAvailability[] }[];
+  }[]) {
+    const id = typeof p?.ProductId === 'string' ? p.ProductId : '';
+    const url = microsoftProductUrl(id);
+    const title = p?.LocalizedProperties?.[0]?.ProductTitle;
+    if (!url || typeof title !== 'string' || !title.trim() || !isAllowedExternalLink(url)) continue;
+    let best: { price: number; regular: number } | null = null;
+    for (const sku of Array.isArray(p.DisplaySkuAvailabilities) ? p.DisplaySkuAvailabilities : []) {
+      if (sku?.Sku?.Properties?.IsTrial === true) continue;
+      for (const a of Array.isArray(sku?.Availabilities) ? sku.Availabilities : []) {
+        if (!Array.isArray(a?.Actions) || !a.Actions.includes('Purchase')) continue;
+        if (a.RemediationRequired === true) continue;
+        const platforms = a.Conditions?.ClientConditions?.AllowedPlatforms;
+        if (!Array.isArray(platforms) || !platforms.some((x) => x?.PlatformName === 'Windows.Desktop')) continue;
+        const start = typeof a.Conditions?.StartDate === 'string' ? Date.parse(a.Conditions.StartDate) : NaN;
+        const end = typeof a.Conditions?.EndDate === 'string' ? Date.parse(a.Conditions.EndDate) : NaN;
+        if ((Number.isFinite(start) && start > nowMs) || (Number.isFinite(end) && end < nowMs)) continue;
+        const pr = a.OrderManagementData?.Price;
+        if (pr?.CurrencyCode !== 'CAD') continue;
+        const price = msCents(pr.ListPrice);
+        const msrp = msCents(pr.MSRP) ?? price;
+        if (price == null || msrp == null) continue;
+        if (price === 0 && msrp !== 0) continue; // 0 $ sans être gratuit : offre spéciale, pas le vrai prix
+        if (!best || price < best.price) best = { price, regular: Math.max(msrp, price) };
+      }
+    }
+    if (best) out.push({ id, title: title.trim(), ...best, url });
+  }
+  return out;
+}
+
+/**
+ * Prix Microsoft du jeu demandé : l'édition au même nom d'abord (« X Standard Edition » vaut « X »),
+ * sinon la moins chère des autres éditions du même jeu, avec son nom. Jamais une suite ni un autre jeu.
+ */
+export function matchMicrosoftProduct(products: readonly MicrosoftProduct[], title: string): GogExactPrice | null {
+  const toPrice = (p: MicrosoftProduct, name: string): GogExactPrice => {
+    const cut = p.regular > 0 ? Math.max(0, Math.min(100, Math.round((1 - p.price / p.regular) * 100))) : 0;
+    return { price: p.price, regular: p.regular, cut, currency: 'CAD', url: p.url, title: name };
+  };
+  const plain = (t: string) => t.replace(/\s*(?:[-–—:(]\s*)?standard(?:\s+edition)?\s*\)?\s*$/i, '').trim();
+  const exact = products.filter((p) => sameStoreTitle(p.title, title) || sameStoreTitle(plain(p.title), title));
+  if (exact.length > 0) {
+    const p = [...exact].sort((a, b) => a.price - b.price)[0];
+    return toPrice(p, title);
+  }
+  const key = editionKey(title);
+  if (!key) return null;
+  const same = products.filter((p) => editionKey(p.title) === key).sort((a, b) => a.price - b.price);
+  return same[0] ? toPrice(same[0], same[0].title) : null;
 }
 
 // ---- 3. GamerPower (jeux gratuits PC) ----------------------------------------------------------

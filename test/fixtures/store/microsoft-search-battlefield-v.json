@@ -1,0 +1,44 @@
+{
+ "Results": [
+  {
+   "ProductFamilyName": "Games",
+   "Products": [
+    {
+     "ProductId": "9N442DM2MD6F",
+     "Title": "Battlefield V Definitive Edition",
+     "Type": "Game"
+    }
+   ]
+  },
+  {
+   "ProductFamilyName": "Games",
+   "Products": [
+    {
+     "ProductId": "BRWLK3HR65TF",
+     "Title": "Battlefield V Premium Starter Pack",
+     "Type": "Durable"
+    }
+   ]
+  },
+  {
+   "ProductFamilyName": "Games",
+   "Products": [
+    {
+     "ProductId": "C5FD2W60G362",
+     "Title": "Battlefield V Starter Pack",
+     "Type": "Durable"
+    }
+   ]
+  },
+  {
+   "ProductFamilyName": "Games",
+   "Products": [
+    {
+     "ProductId": "9PBK6WXKBK62",
+     "Title": "Battlefield V Definitive Edition Content",
+     "Type": "Consumable"
+    }
+   ]
+  }
+ ]
+}
