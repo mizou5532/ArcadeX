@@ -5,25 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  appli:
+  commandes:
     runs-on: windows-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        variante: [seule, steam, controle-direct, sunshine]
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - shell: bash
+      - shell: powershell
         run: |
-          npm i --no-save --no-audit --no-fund ws
-          curl -fsSL -o "$RUNNER_TEMP/handle64.exe" https://live.sysinternals.com/handle64.exe
-      - name: Mesurer
-        shell: bash
-        run: HANDLE_EXE="$(cygpath -w "$RUNNER_TEMP/handle64.exe")" node diag/appli.cjs ${{ matrix.variante }}
+          Invoke-WebRequest https://live.sysinternals.com/handle64.exe -OutFile "$env:TEMP\handle64.exe" -UseBasicParsing
+          Get-AuthenticodeSignature "$env:TEMP\handle64.exe" | Select-Object Status, @{N='Editeur';E={$_.SignerCertificate.Subject}} | Format-List
+          $p = (Get-CimInstance Win32_Process -Filter "Name='svchost.exe'" | Sort-Object HandleCount -Descending)[0].ProcessId; & "$env:TEMP\handle64.exe" -accepteula -nobanner -s -p $p; (Get-Process -Name 'Runner.Worker').Modules | Where-Object { $_.Company -notmatch 'Microsoft' } | Format-Table ModuleName, Company -AutoSize
+          Write-Host '--- menaces'
+          Get-MpThreat | Select-Object ThreatName, IsActive, DidThreatExecute, @{N='Fichiers';E={$_.Resources -join "`n"}} | Format-List
+          Write-Host 'fin'
