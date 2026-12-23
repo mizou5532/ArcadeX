@@ -32,11 +32,11 @@ const types = (pid) => { try { const out = execFileSync(process.env.HANDLE_EXE, 
     let n = 0; net.createServer((s) => { n++; s.on('error', () => {}); }).listen(47989, '127.0.0.1'); setInterval(() => console.log('sondes Sunshine reçues :', n), 60000).unref();
   }
   const child = spawn(require('electron'), [ROOT, `--user-data-dir=${profil}`], { env, stdio: 'ignore' });
-  await sleep(60000);
+  await sleep(40000);
   const t0 = types(child.pid); const serie = [handles(child.pid)];
-  for (let i = 0; i < 12; i++) { await sleep(20000); serie.push(handles(child.pid)); }
+  for (let i = 0; i < 6; i++) { await sleep(20000); serie.push(handles(child.pid)); }
   const t1 = types(child.pid);
   const diff = Object.fromEntries(Object.keys({ ...t0, ...t1 }).map((k) => [k, (t1[k] || 0) - (t0[k] || 0)]).filter(([, v]) => v));
-  console.log('RESULTAT ' + JSON.stringify({ variante, serie, parDeuxMinutes: (serie.at(-1) - serie[0]) / 2, types: diff }));
+  console.log('RESULTAT ' + JSON.stringify({ variante, serie, parDeuxMinutes: (serie.at(-1) - serie[0]) / 1, types: diff }));
   child.kill(); process.exit(0);
 })();

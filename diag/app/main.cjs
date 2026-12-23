@@ -1,5 +1,6 @@
 // Expérience : répète UNE opération du processus principal d'ArcadeX, pour voir laquelle accumule des handles.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, net: enet, safeStorage, Notification, clipboard, screen } = require('electron');
+const os = require('node:os');
 const { execFile } = require('node:child_process');
 const net = require('node:net');
 const fs = require('node:fs');
@@ -28,6 +29,9 @@ const fetchLocal = async (port) => {
 const logFile = path.join(dir, 'log.txt');
 fs.writeFileSync(logFile, 'ligne\n'.repeat(5000));
 const ops = {
+  fetch_https: async () => { try { const r = await fetch('https://api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/'); await r.text(); } catch {} },
+  net_fetch: async () => { try { const r = await enet.fetch('https://api.steampowered.com/ISteamWebAPIUtil/GetServerInfo/v1/'); await r.text(); } catch {} },
+  divers: async () => { safeStorage.isEncryptionAvailable(); Notification.isSupported(); app.getLoginItemSettings(); os.cpus(); os.networkInterfaces(); screen.getAllDisplays(); clipboard.readText(); },
   rien: () => sleep(50),
   tasklist: () => run('tasklist', ['/FI', 'IMAGENAME eq steam.exe', '/NH']),
   reg: () => run('reg', ['query', 'HKCU\\Software\\Microsoft\\GameBar', '/v', 'RunningAppID']),

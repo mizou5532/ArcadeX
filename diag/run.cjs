@@ -11,7 +11,7 @@ const types = (pid) => {
   } catch (e) { return { erreur: String(e.message).slice(0, 80) }; }
 };
 const waitFile = async (f, ms) => { const end = Date.now() + ms; while (!fs.existsSync(f)) { if (Date.now() > end) throw new Error('trop long : ' + path.basename(f)); await sleep(300); } return Number(fs.readFileSync(f, 'utf8')); };
-const plan = [['rien', 150], ['fichier', 150], ['tasklist', 150], ['reg', 150], ['powershell', 50], ['sonde_fermee', 150], ['sonde_ouverte', 150], ['cef_ferme', 60], ['cef_ouvert', 150], ['tube_discord', 150]];
+const plan = (process.env.DIAG_PLAN || 'rien:60').split(',').map((x) => { const [a, b] = x.split(':'); return [a, Number(b)]; });
 (async () => {
   const srv = http.createServer((q, r) => { r.setHeader('content-type', 'application/json'); r.end('[]'); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
