@@ -1,0 +1,28 @@
+name: Diagnostic handles (temporaire)
+on:
+  push:
+    branches: ['diag/**']
+permissions:
+  contents: read
+jobs:
+  mesure:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        electron: ['45.5.0', '45.8.2']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Electron seul (sans les autres paquets)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/banc" && cp -r diag/. "$RUNNER_TEMP/banc/" && cd "$RUNNER_TEMP/banc"
+          npm init -y >/dev/null && npm i --no-audit --no-fund electron@${{ matrix.electron }}
+          curl -fsSL -o handle64.exe https://live.sysinternals.com/handle64.exe
+      - name: Mesurer
+        shell: bash
+        run: cd "$RUNNER_TEMP/banc" && HANDLE_EXE="$(cygpath -w "$PWD/handle64.exe")" node run.cjs
