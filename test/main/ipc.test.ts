@@ -179,6 +179,7 @@ function registerStores(service: ReturnType<typeof storeService>, platform: Node
   let prefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true };
   const system = {
     get: () => prefs,
+    fresh: vi.fn(() => prefs),
     update: vi.fn(async (patch: Partial<Omit<SystemPrefs, 'supported'>>) => {
       prefs = { ...prefs, ...patch, stores: { ...prefs.stores, ...patch.stores } };
       return prefs;
@@ -356,7 +357,7 @@ describe('registerIpc — langue', () => {
   it('change de langue : les infos des jeux sont refaites dans la nouvelle langue, une seule fois', async () => {
     const { setLanguage } = await import('@shared/i18n');
     let prefs: SystemPrefs = { launchAtStartup: false, closeToTray: false, notifications: true, supported: true, language: 'fr' };
-    const system = { get: () => prefs, update: vi.fn(async (p: Partial<SystemPrefs>) => (prefs = { ...prefs, ...p })) };
+    const system = { get: () => prefs, fresh: () => prefs, update: vi.fn(async (p: Partial<SystemPrefs>) => (prefs = { ...prefs, ...p })) };
     const retryEnrichment = vi.fn();
     const service = { ...fakeService(false), retryEnrichment } as unknown as Service;
     registerIpc(service, {} as Settings, noUpdates(), () => null, system);
@@ -369,6 +370,17 @@ describe('registerIpc — langue', () => {
     } finally {
       setLanguage('fr');
     }
+  });
+});
+
+describe('registerIpc — réglages système (fuite de handles)', () => {
+  it('redemande le lancement au démarrage à Windows seulement quand les Réglages le demandent', async () => {
+    const { system } = registerStores(storeService());
+    await call('play', 'riot:valorant');
+    await call('setSystemPrefs', { notifications: false });
+    expect(system.fresh).not.toHaveBeenCalled();
+    expect(await call('getSystemPrefs')).toMatchObject({ notifications: false, supported: true });
+    expect(system.fresh).toHaveBeenCalledTimes(1);
   });
 });
 

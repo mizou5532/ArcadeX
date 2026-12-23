@@ -60,6 +60,37 @@ describe('intégration système (n° 38)', () => {
     expect(await new SystemPrefsStore(dir, null).load()).toEqual({ launchAtStartup: false, closeToTray: true, notifications: false, steamUpdateMode: 'direct', epicUpdateMode: 'steammm', showFriends: true, showStore: false, discordRpc: false, autoPauseUpdates: true, autoSalonOnMoonlight: true, language: 'en', supported: false });
   });
 
+  // Electron ouvre la clé de registre « StartupApproved\\Run » à chaque getLoginItemSettings() et ne la referme
+  // jamais quand l'appli démarre avec Windows : lu toutes les 3 s, le réglage avait accumulé 85 000 handles en 2 jours.
+  it('does not ask Windows for the login item each time a preference is read (fuite de handles)', async () => {
+    let reads = 0;
+    let login = true;
+    const store = new SystemPrefsStore(dir, { get: () => { reads += 1; return login; }, set: (on) => { login = on; } });
+    expect((await store.load()).launchAtStartup).toBe(true);
+    expect(reads).toBe(1);
+    for (let i = 0; i < 500; i++) expect(store.get().launchAtStartup).toBe(true);
+    await store.update({ closeToTray: true });
+    expect(reads).toBe(1);
+    expect((await store.update({ launchAtStartup: false })).launchAtStartup).toBe(false);
+    expect(store.get().launchAtStartup).toBe(false);
+    expect(reads).toBe(2);
+  });
+
+  it('sees a login item turned off in Windows itself when the settings are shown', async () => {
+    let login = true;
+    const store = new SystemPrefsStore(dir, { get: () => login, set: (on) => { login = on; } });
+    await store.load();
+    login = false; // coupé dans le Gestionnaire des tâches
+    expect(store.fresh().launchAtStartup).toBe(false);
+    expect(store.get().launchAtStartup).toBe(false);
+  });
+
+  it('treats an unreadable login item as off', async () => {
+    const store = new SystemPrefsStore(dir, { get: () => { throw new Error('registre'); }, set: () => undefined });
+    expect((await store.load()).launchAtStartup).toBe(false);
+    expect(store.fresh()).toMatchObject({ launchAtStartup: false, supported: true });
+  });
+
   it('starts in English when no language was ever chosen, and remembers the choice (langue)', async () => {
     const store = new SystemPrefsStore(dir, null);
     expect((await store.load()).language).toBe('en');
