@@ -12,9 +12,8 @@ jobs:
       - shell: powershell
         run: |
           Invoke-WebRequest https://live.sysinternals.com/handle64.exe -OutFile "$env:TEMP\handle64.exe" -UseBasicParsing
-          Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','$k=1..20000 | % { [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Microsoft") }; Start-Sleep 90'
-          Start-Sleep 15
-          $p = (Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Sort-Object HandleCount -Descending)[0].ProcessId
+          $k = 1..85000 | ForEach-Object { [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Microsoft") }
+          $p = $PID
           Measure-Command {
           $n = @{}
           & "$env:TEMP\handle64.exe" -accepteula -nobanner -a -p $p | ForEach-Object { if ($_ -match ':\s+Key\s+(.*)$') { $n[($Matches[1] -replace 'S-1-5-21[\d-]+', '<SID>')]++ } }
@@ -38,7 +37,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/banc" && cp -r diag/. "$RUNNER_TEMP/banc/" && cd "$RUNNER_TEMP/banc"
           npm init -y >/dev/null && npm i --no-audit --no-fund electron@45.5.0
-          curl -fsSL -o handle64.exe https://live.sysinternals.com/handle64a.exe
+          curl -fsSL -o h.zip https://download.sysinternals.com/files/Handle.zip && unzip -oq h.zip -d h && cp h/handle64a.exe handle64.exe
           powershell -Command "Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, DisplayVersion, CurrentBuild, UBR | Format-List; Test-Path C:\Windows\System32\wtdccm.dll"
           DIAG_PLAN="${{ matrix.plan }}" HANDLE_EXE="$(cygpath -w "$PWD/handle64.exe")" node run.cjs
   appli:
@@ -57,5 +56,5 @@ jobs:
       - shell: bash
         run: |
           npm i --no-save --no-audit --no-fund ws
-          curl -fsSL -o "$RUNNER_TEMP/handle64.exe" https://live.sysinternals.com/handle64a.exe
+          curl -fsSL -o "$RUNNER_TEMP/h.zip" https://download.sysinternals.com/files/Handle.zip && unzip -oq "$RUNNER_TEMP/h.zip" -d "$RUNNER_TEMP/h" && cp "$RUNNER_TEMP/h/handle64a.exe" "$RUNNER_TEMP/handle64.exe"
           HANDLE_EXE="$(cygpath -w "$RUNNER_TEMP/handle64.exe")" node diag/appli.cjs ${{ matrix.variante }}
