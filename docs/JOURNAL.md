@@ -102,3 +102,7 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - Signalé par le propriétaire : 85 000 handles après 53 h (+52 en 2 min), presque tous sur la clé `HKCU\…\Explorer\StartupApproved\Run` (outil `handle64` de Sysinternals).
 - Cause : `systemPrefs.get()` appelait `app.getLoginItemSettings()` à chaque lecture d'un réglage (toutes les 3 s avec Sunshine). Dans `shell/browser/browser_win.cc`, Electron fait `RegOpenKeyEx` sans `RegCloseKey` quand l'appli est inscrite au démarrage de Windows.
 - Correctif : `get()` lit la mémoire, `fresh()` redemande à Windows. Pistes écartées par la mesure sur de vrais Windows (serveur et Windows 11) : `tasklist`, `reg`, PowerShell, sondes Sunshine, pont CEF, tube Discord.
+
+## 2026-12-23 — 0.3.87 non publiée, remplacée par 0.3.88
+- La publication 0.3.87 a échoué aux tests, rien n'est sorti : le 24 décembre (UTC), deux amis de la démo (Sarah et Lucas) fêtent leur amitié le même jour, et `friends-hub.test.tsx` n'attendait qu'un seul « Aujourd’hui ». Test réécrit avec des dates fixées (jour ordinaire et 24 décembre).
+- Étiquette `v0.3.87` et brouillon vide impossibles à supprimer depuis une séance dans le nuage : numéro sauté, même contenu en 0.3.88. À supprimer à la main sur GitHub (Releases et Tags).

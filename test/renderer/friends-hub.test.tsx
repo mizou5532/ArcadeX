@@ -39,6 +39,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -403,14 +404,22 @@ describe('page « Tes amis », mise en page Vitrine', () => {
     expect(rows()).toBe(before);
   });
 
-  it('hands out titles of the moment and shows the friendship anniversary and close races', async () => {
+  // Date fixée : Sarah fête toujours ses 5 ans « aujourd’hui », mais Lucas aussi chaque 24 décembre
+  // (la publication de la 0.3.87, lancée ce soir-là, a échoué sur un seul « Aujourd’hui » attendu).
+  it.each([
+    ['un jour ordinaire', new Date(2026, 9, 15, 18), 1],
+    ['le 24 décembre, deux anniversaires le même jour', new Date(2026, 11, 24, 18), 2],
+  ])('hands out titles of the moment and shows the friendship anniversary and close races (%s)', async (_nom, date, today) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: date });
     renderHub();
     const titles = await screen.findByRole('region', { name: 'Titres du moment' });
     expect(within(titles).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3);
     expect(within(titles).getByRole('heading', { name: 'Le nolife du moment' })).toBeInTheDocument();
     const moments = screen.getByRole('region', { name: 'À ne pas manquer' });
     expect(within(moments).getAllByText('5 ans d’amitié').length).toBeGreaterThan(0);
-    expect(within(moments).getByText('Aujourd’hui')).toBeInTheDocument();
+    const sarah = within(moments).getAllByRole('listitem').find((li) => /5 ans d’amitié avec Sarah/.test(li.textContent ?? ''));
+    expect(within(sarah!).getByText('Aujourd’hui')).toBeInTheDocument();
+    expect(within(moments).getAllByText('Aujourd’hui')).toHaveLength(today);
     expect(within(moments).getAllByText(/pour toi,/).length).toBeGreaterThanOrEqual(2);
   });
 
