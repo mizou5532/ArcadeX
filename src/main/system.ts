@@ -78,6 +78,8 @@ export interface LoginItem { get(): boolean; set(on: boolean): void }
 export class SystemPrefsStore {
   private readonly file: string;
   private prefs: Omit<SystemPrefs, 'supported'> = { ...DEFAULT_SYSTEM_PREFS };
+  /** Dernière réponse de Windows : voir `fresh()`. */
+  private launchAtStartup = false;
 
   constructor(dir: string, private readonly loginItem: LoginItem | null) {
     this.file = path.join(dir, 'system-prefs.json');
@@ -103,18 +105,30 @@ export class SystemPrefsStore {
     } catch {
       /* valeurs par défaut */
     }
-    return this.get();
+    return this.fresh();
   }
 
-  /** Le lancement au démarrage est lu dans Windows lui-même (l'utilisateur peut le couper ailleurs). */
+  /**
+   * Réglages en mémoire, sans rien demander à Windows : lus sans arrêt (toutes les 3 s avec Sunshine).
+   * Ne jamais y remettre `loginItem.get()`, voir `fresh()`.
+   */
   get(): SystemPrefs {
-    let launchAtStartup = false;
+    return { ...this.prefs, launchAtStartup: this.launchAtStartup, supported: this.loginItem !== null };
+  }
+
+  /**
+   * Comme `get()`, mais redemande à Windows si l'appli se lance au démarrage (l'utilisateur peut le couper
+   * ailleurs). À réserver au chargement et à l'affichage des Réglages : sous Windows, Electron ouvre la clé
+   * `…\Explorer\StartupApproved\Run` à chaque `getLoginItemSettings()` et ne la referme jamais
+   * (`shell/browser/browser_win.cc`, encore vrai dans la 45.8.2) : un handle perdu par lecture.
+   */
+  fresh(): SystemPrefs {
     try {
-      launchAtStartup = this.loginItem?.get() ?? false;
+      this.launchAtStartup = this.loginItem?.get() ?? false;
     } catch {
-      /* non pris en charge */
+      this.launchAtStartup = false; // non pris en charge
     }
-    return { ...this.prefs, launchAtStartup, supported: this.loginItem !== null };
+    return this.get();
   }
 
   async update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> {
@@ -132,7 +146,10 @@ export class SystemPrefsStore {
     const stores = cleanStores(patch.stores);
     if (stores) this.prefs.stores = { ...this.prefs.stores, ...stores };
     if (patch.language === 'en' || patch.language === 'fr') this.prefs.language = patch.language;
-    if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) this.loginItem.set(patch.launchAtStartup);
+    if (typeof patch.launchAtStartup === 'boolean' && this.loginItem) {
+      this.loginItem.set(patch.launchAtStartup);
+      this.fresh();
+    }
     await mkdir(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     await writeFile(tmp, JSON.stringify({ closeToTray: this.prefs.closeToTray, notifications: this.prefs.notifications, steamUpdateMode: this.prefs.steamUpdateMode, epicUpdateMode: this.prefs.epicUpdateMode, showFriends: this.prefs.showFriends, showStore: this.prefs.showStore !== false, discordRpc: this.prefs.discordRpc === true, autoPauseUpdates: this.prefs.autoPauseUpdates !== false, autoSalonOnMoonlight: this.prefs.autoSalonOnMoonlight !== false, syncFolder: this.prefs.syncFolder ?? null, backupFolder: this.prefs.backupFolder ?? null, ...(this.prefs.stores ? { stores: this.prefs.stores } : {}), language: this.prefs.language }));

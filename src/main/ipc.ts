@@ -208,7 +208,7 @@ export function registerIpc(
   settings: SettingsService,
   appUpdate: AppUpdateService,
   getWindow: () => BrowserWindow | null,
-  system?: { get(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
+  system?: { get(): SystemPrefs; fresh(): SystemPrefs; update(patch: Partial<Omit<SystemPrefs, 'supported'>>): Promise<SystemPrefs> },
   friends?: FriendsService,
   profiles?: FriendProfileService,
   sync?: SyncService,
@@ -715,7 +715,8 @@ export function registerIpc(
       await Promise.all([itad?.clearCache(), storeSvc?.clearCache(), wishlist?.clearCache(), storeFx?.clearCache()]);
     },
     getSystemPrefs: async () => ({
-      ...(system?.get() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),
+      // Affichage des Réglages : seul endroit qui redemande à Windows l'état du lancement au démarrage.
+      ...(system?.fresh() ?? { launchAtStartup: false, closeToTray: false, notifications: false, supported: false }),
       epicUpdaterAvailable: service.canUpdateEpic,
     }),
     setSystemPrefs: async (patch) => {

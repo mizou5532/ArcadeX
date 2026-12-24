@@ -1,21 +1,13 @@
-## What’s new in 0.3.86
+## What’s new in 0.3.87
 
-### New
-- **“Midnight blue” Storefront**: the Store now has a dark midnight-blue header band titled simply “Store”, a featured deal banner, and large vertical 2:3 game covers with end dates, “Lowest” badges, and frosted price plates right on top.
-- **Store colours in Settings**: pick from 5 palettes (Midnight blue, Amethyst, Teal, Emerald, Slate grey) under Settings › Appearance with a live preview, while the rest of the app keeps your chosen theme.
-
-### Improved
-- **Instant game page prices**: Store game pages now open immediately with the exact Steam price while the other official stores load in the background.
+### Fixed
+- **Lighter in the background**: when ArcadeX was set to start with Windows, it slowly piled up system resources the longer it stayed open (tens of thousands after two days). It now stays stable, even when left open for days.
 
 ---
 
 ## Français
 
-## Nouveautés de la version 0.3.86
+## Nouveautés de la version 0.3.87
 
-### Nouveautés
-- **Vitrine « Nuit bleue » pour la Boutique** : nouvelle bande bleu nuit en haut titrée simplement « Boutique », offre vedette en grand et grandes jaquettes verticales avec la date de fin, la pastille « Plus bas » et le prix givré directement par-dessus.
-- **Couleurs de la Boutique dans les Réglages** : choisis parmi 5 palettes (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) dans Réglages › Apparence avec un aperçu en direct, pendant que le reste de l’appli garde ton thème.
-
-### Améliorations
-- **Fiche express** : la fiche d’un jeu dans la Boutique s’affiche tout de suite avec le prix Steam exact, pendant que les autres boutiques officielles arrivent juste après.
+### Corrections
+- **Plus légère en arrière-plan** : quand ArcadeX démarrait avec Windows, elle accumulait peu à peu des ressources du système tant qu’elle restait ouverte (des dizaines de milliers après deux jours). Elle reste maintenant stable, même ouverte pendant des jours.

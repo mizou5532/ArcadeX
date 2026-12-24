@@ -97,3 +97,8 @@ Une entrée : `## AAAA-MM-JJ HH:MM — titre`, puis 2 à 5 lignes.
 - PR 74 (« fiche express », `claude/project-thread-2fg3s1`) vérifiée (1 633 tests, builds Windows/Mac verts) puis fusionnée dans `main` (`783ee83`).
 - Patch `docs/wip/vitrine-nuit-bleue.patch` appliqué, relu, corrigé et supprimé : vitrine H « Nuit bleue » sur la mise en page B (grandes jaquettes 2:3 avec fin d'offre, « Plus bas » et prix givré), titre « Boutique », offre vedette, 5 palettes de Boutique au choix dans Réglages › Apparence.
 - Relecture indépendante par une 2e IA appliquée : contraste des 5 palettes >= 4,5:1 sur les 9 thèmes (y compris la carte translucide et le mode sans flou), dates de fin conservées en démo, focus clavier/manette lisible sur les zones sombres, offre vedette sans rognage à 768 px, empilement propre à 320 px, démo Epic alignée sur « Voir le prix », `server/linux/` intact.
+
+## 2026-12-23 — Fuite de handles sous Windows (prête pour 0.3.87)
+- Signalé par le propriétaire : 85 000 handles après 53 h (+52 en 2 min), presque tous sur la clé `HKCU\…\Explorer\StartupApproved\Run` (outil `handle64` de Sysinternals).
+- Cause : `systemPrefs.get()` appelait `app.getLoginItemSettings()` à chaque lecture d'un réglage (toutes les 3 s avec Sunshine). Dans `shell/browser/browser_win.cc`, Electron fait `RegOpenKeyEx` sans `RegCloseKey` quand l'appli est inscrite au démarrage de Windows.
+- Correctif : `get()` lit la mémoire, `fresh()` redemande à Windows. Pistes écartées par la mesure sur de vrais Windows (serveur et Windows 11) : `tasklist`, `reg`, PowerShell, sondes Sunshine, pont CEF, tube Discord.
