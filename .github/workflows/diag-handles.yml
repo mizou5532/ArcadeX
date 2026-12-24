@@ -5,27 +5,27 @@ on:
 permissions:
   contents: read
 jobs:
-  bilan:
+  menage:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: |
-          $s = 'C:\FauxSteam'; New-Item -Force -ItemType Directory "$s\steamapps\common\Jeu" | Out-Null
-          Set-Content "$s\steamapps\libraryfolders.vdf" "`"libraryfolders`"`n{`n`"0`"`n{`n`"path`" `"C:\\FauxSteam`"`n}`n}"
-          Set-Content -Encoding UTF8 "$s\steamapps\appmanifest_1.acf" "`"AppState`"`n{`n`"name`" `"Jeu d'essai`"`n`"SizeOnDisk`" `"64424509440`"`n`"LastPlayed`" `"1609459200`"`n}"
-          fsutil file createnew "$s\steamapps\common\Jeu\gros.pak" 1610612736 | Out-Null
-          New-Item -Force 'HKCU:\Software\Valve\Steam' | Out-Null; Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/fauxsteam'
-          New-Item -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-Null
-          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Essai' '"C:\essai.exe" --hidden'
-          foreach ($d in 'D:\Program Files\Alpha', 'D:\Program Files (x86)\Beta') { New-Item -Force -ItemType Directory $d | Out-Null; fsutil file createnew "$d\gros.bin" 1610612736 | Out-Null }
-          $e = $null; [Management.Automation.Language.Parser]::ParseFile((Resolve-Path diag\bilan-pc.ps1), [ref]$null, [ref]$e) | Out-Null; "ERREURS DE SYNTAXE : $($e.Count)"
-          # Essai court : seulement le disque D.
-          (Get-Content -Raw -Encoding UTF8 diag\bilan-pc.ps1).Replace("'DriveType=3'", "`"DeviceID='D:'`"") | Set-Content -Encoding UTF8 court.ps1
-          powershell.exe -ExecutionPolicy Bypass -File court.ps1 2>&1 | Out-Host
+          $d = "$env:USERPROFILE\Downloads"; New-Item -Force -ItemType Directory "$d\dossier [avec crochets]\sous dossier", "$d\a garder", "$env:LOCALAPPDATA\NVIDIA\DXCache" | Out-Null
+          fsutil file createnew "$d\Archive (essai 1).zip" 1610612736 | Out-Null
+          fsutil file createnew "$d\dossier [avec crochets]\sous dossier\gros.bin" 1073741824 | Out-Null
+          Set-Content -LiteralPath "$d\a garder\disque.txt" 'important'; Set-Content -LiteralPath "$d\ne-pas-toucher.txt" 'intact'
+          fsutil file createnew "$env:LOCALAPPDATA\NVIDIA\DXCache\libre.nvph" 536870912 | Out-Null
+          # Un fichier du cache reste ouvert, comme quand un jeu tourne ; un autre bloque l'archive au 2e passage.
+          $o = [IO.File]::Open("$env:LOCALAPPDATA\NVIDIA\DXCache\ouvert.nvph", 'Create', 'ReadWrite', 'None'); $o.WriteByte(1); $o.Flush()
+          powershell.exe -ExecutionPolicy Bypass -File diag\menage-essai.ps1 -Oui 2>&1 | Out-Host
           "CODE $LASTEXITCODE"
-          $f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'bilan-pc.txt'
-          "=====DEBUT RAPPORT ($((Get-Item $f).Length) octets, presse-papiers : $((Get-Clipboard -Raw).Length) caracteres)"
-          Get-Content -Encoding UTF8 $f
-          "=====FIN RAPPORT"
+          '--- resultat'; Get-ChildItem -Recurse -File 'D:\A-supprimer', 'D:\Rangement' | ForEach-Object { "$($_.FullName)  $($_.Length)" }
+          '--- reste dans Telechargements'; Get-ChildItem -Recurse $d | ForEach-Object { $_.FullName }
+          '--- reste du cache'; Get-ChildItem "$env:LOCALAPPDATA\NVIDIA\DXCache" | ForEach-Object { $_.Name }
+          '--- 2e passage, archive ouverte'
+          fsutil file createnew "$d\Archive (essai 1).zip" 1048576 | Out-Null; $v = [IO.File]::Open("$d\Archive (essai 1).zip", 'Open', 'ReadWrite', 'None')
+          powershell.exe -ExecutionPolicy Bypass -File diag\menage-essai.ps1 -Oui 2>&1 | Out-Host
+          "ORIGINAL ENCORE LA : $(Test-Path -LiteralPath "$d\Archive (essai 1).zip")"
+          exit 0
