@@ -9,7 +9,7 @@ function Tableau($objets) { $s = ($objets | Format-Table -AutoSize | Out-String 
 function Go($o) { [math]::Round([double]$o / 1GB, 1) }
 function Court($t, $n) { $t = [string]$t; if ($t.Length -gt $n) { $t.Substring(0, $n - 1) + '~' } else { $t } }
 Write-Host ''
-Write-Host 'Bilan du PC en cours : 2 a 10 minutes. Rien ne sera modifie.' -ForegroundColor Green
+Write-Host 'Bilan du PC en cours : 5 a 15 minutes, surtout pour les disques. Rien ne sera modifie.' -ForegroundColor Green
 
 Titre 'MACHINE'
 $os = Get-CimInstance Win32_OperatingSystem
@@ -121,7 +121,7 @@ foreach ($d in $disques) {
   Dire "$($b.Fichiers) fichiers lus, $(Go $somme) Go trouves, $($b.Refus) endroits proteges"
   Dire 'Dossiers (Go) :'
   $gardes = $b.Dossiers.GetEnumerator() | Where-Object { $_.Key.TrimEnd('\').Length -gt 2 } | Sort-Object Value -Descending | Select-Object -First 70
-  foreach ($x in ($gardes | Sort-Object Key)) { $n = ($x.Key.TrimEnd('\') -split '\\').Count - 2; Dire ('{0,8:N1}  {1}{2}' -f ($x.Value / 1GB), ('  ' * $n), $(if ($n) { Split-Path $x.Key -Leaf } else { $x.Key })) }
+  foreach ($x in ($gardes | Sort-Object { $_.Key -replace '\\', [string][char]1 })) { $n = ($x.Key.TrimEnd('\') -split '\\').Count - 2; Dire ('{0,8:N1}  {1}{2}' -f ($x.Value / 1GB), ('  ' * $n), $(if ($n) { Split-Path $x.Key -Leaf } else { $x.Key })) }
   Dire 'Plus gros fichiers (Go) :'
   foreach ($x in ($b.Gros | Sort-Object Key -Descending | Select-Object -First 25)) { Dire ('{0,8:N1}  {1}' -f ($x.Key / 1GB), $x.Value) }
 }

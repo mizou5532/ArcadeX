@@ -19,7 +19,11 @@ jobs:
           New-Item -Force 'HKCU:\Software\Valve\Steam' | Out-Null; Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/fauxsteam'
           New-Item -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Essai' '"C:\essai.exe" --hidden'
-          powershell.exe -ExecutionPolicy Bypass -File diag\bilan-pc.ps1 2>&1 | Out-Host
+          foreach ($d in 'D:\Program Files\Alpha', 'D:\Program Files (x86)\Beta') { New-Item -Force -ItemType Directory $d | Out-Null; fsutil file createnew "$d\gros.bin" 1610612736 | Out-Null }
+          $e = $null; [Management.Automation.Language.Parser]::ParseFile((Resolve-Path diag\bilan-pc.ps1), [ref]$null, [ref]$e) | Out-Null; "ERREURS DE SYNTAXE : $($e.Count)"
+          # Essai court : seulement le disque D.
+          (Get-Content -Raw -Encoding UTF8 diag\bilan-pc.ps1).Replace("'DriveType=3'", "`"DeviceID='D:'`"") | Set-Content -Encoding UTF8 court.ps1
+          powershell.exe -ExecutionPolicy Bypass -File court.ps1 2>&1 | Out-Host
           "CODE $LASTEXITCODE"
           $f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'bilan-pc.txt'
           "=====DEBUT RAPPORT ($((Get-Item $f).Length) octets, presse-papiers : $((Get-Clipboard -Raw).Length) caracteres)"
