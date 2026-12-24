@@ -5,27 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  menage:
+  ubisoft:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     steps:
       - uses: actions/checkout@v4
       - shell: powershell
         run: |
-          $d = "$env:USERPROFILE\Downloads"; New-Item -Force -ItemType Directory "$d\dossier [avec crochets]\sous dossier", "$d\a garder", "$env:LOCALAPPDATA\NVIDIA\DXCache" | Out-Null
-          fsutil file createnew "$d\Archive (essai 1).zip" 1610612736 | Out-Null
-          fsutil file createnew "$d\dossier [avec crochets]\sous dossier\gros.bin" 1073741824 | Out-Null
-          Set-Content -LiteralPath "$d\a garder\disque.txt" 'important'; Set-Content -LiteralPath "$d\ne-pas-toucher.txt" 'intact'
-          fsutil file createnew "$env:LOCALAPPDATA\NVIDIA\DXCache\libre.nvph" 536870912 | Out-Null
-          # Un fichier du cache reste ouvert, comme quand un jeu tourne ; un autre bloque l'archive au 2e passage.
-          $o = [IO.File]::Open("$env:LOCALAPPDATA\NVIDIA\DXCache\ouvert.nvph", 'Create', 'ReadWrite', 'None'); $o.WriteByte(1); $o.Flush()
-          powershell.exe -ExecutionPolicy Bypass -File diag\menage-essai.ps1 -Oui 2>&1 | Out-Host
+          Invoke-WebRequest https://static3.cdn.ubi.com/orbit/launcher_installer/UbisoftConnectInstaller.exe -OutFile "$env:TEMP\ubi.exe" -UseBasicParsing
+          "SIGNATURE $((Get-AuthenticodeSignature "$env:TEMP\ubi.exe").Status)"
+          Start-Process "$env:TEMP\ubi.exe" '/S' -Wait; Start-Sleep 5
+          $l = 'C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher'
+          "LANCEUR INSTALLE : $(Test-Path "$l\upc.exe")  DESINSTALLEUR : $(Test-Path "$l\Uninstall.exe")"
+          $r = 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher'; $d = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'
+          "REGISTRE : $((Get-ItemProperty $r).InstallDir)"
+          function Jeu($id, $nom, $dir) { New-Item -Force "$r\Installs\$id" | Out-Null; Set-ItemProperty "$r\Installs\$id" InstallDir $dir; New-Item -Force "$d\Uplay Install $id" | Out-Null; Set-ItemProperty "$d\Uplay Install $id" DisplayName $nom }
+          New-Item -Force -ItemType Directory "$l\games\XFaux", "D:\Tom's Faux Six", 'D:\dossier jeu\Anno Faux\maindata', 'D:\autre' | Out-Null
+          fsutil file createnew "$l\games\XFaux\a.bin" 536870912 | Out-Null; fsutil file createnew "D:\Tom's Faux Six\b.bin" 1073741824 | Out-Null
+          Set-Content 'D:\dossier jeu\Anno Faux\maindata\ro.txt' 'x'; Set-ItemProperty 'D:\dossier jeu\Anno Faux\maindata\ro.txt' IsReadOnly $true
+          Set-Content 'D:\autre\precieux.txt' 'intact'; Set-Content 'D:\dossier jeu\voisin.txt' 'intact'
+          # Raccourci de dossier dans un jeu : la cible ne doit pas etre videe.
+          cmd /c mklink /J "D:\Tom's Faux Six\lien" 'D:\autre' | Out-Null
+          Jeu 1 'XFaux' "$($l.Replace('\','/'))/games/XFaux/"; Jeu 2 "Tom's Faux Six" "D:/Tom's Faux Six/"; Jeu 3 'Anno Faux' 'D:/dossier jeu/Anno Faux/'
+          Jeu 4 'Piege disque D' 'D:/'; Jeu 5 'Piege Program Files' 'C:/Program Files/'; Jeu 6 'Deja efface' 'D:/nexiste pas/'
+          Start-Process "$l\upc.exe"; Start-Sleep 12; "LANCEUR OUVERT : $(@(Get-Process | Where-Object { $_.Path -like "$l\*" }).Count) programmes"
+          powershell.exe -ExecutionPolicy Bypass -File diag\enlever-ubisoft.ps1 -Oui 2>&1 | Out-Host
           "CODE $LASTEXITCODE"
-          '--- resultat'; Get-ChildItem -Recurse -File 'D:\A-supprimer', 'D:\Rangement' | ForEach-Object { "$($_.FullName)  $($_.Length)" }
-          '--- reste dans Telechargements'; Get-ChildItem -Recurse $d | ForEach-Object { $_.FullName }
-          '--- reste du cache'; Get-ChildItem "$env:LOCALAPPDATA\NVIDIA\DXCache" | ForEach-Object { $_.Name }
-          '--- 2e passage, archive ouverte'
-          fsutil file createnew "$d\Archive (essai 1).zip" 1048576 | Out-Null; $v = [IO.File]::Open("$d\Archive (essai 1).zip", 'Open', 'ReadWrite', 'None')
-          powershell.exe -ExecutionPolicy Bypass -File diag\menage-essai.ps1 -Oui 2>&1 | Out-Host
-          "ORIGINAL ENCORE LA : $(Test-Path -LiteralPath "$d\Archive (essai 1).zip")"
+          "RESTE lanceur=$(Test-Path $l) xfaux=$(Test-Path "$l\games\XFaux") six=$(Test-Path -LiteralPath "D:\Tom's Faux Six") anno=$(Test-Path 'D:\dossier jeu\Anno Faux')"
+          "INTACT voisin=$(Test-Path 'D:\dossier jeu\voisin.txt') precieux=$(Test-Path 'D:\autre\precieux.txt') programfiles=$((Get-ChildItem 'C:\Program Files').Count)"
+          "LISTE DES APPLIS : $((Get-ChildItem $d | ForEach-Object { $_.GetValue('DisplayName') } | Where-Object { $_ -match 'Ubisoft|Faux|Piege|efface' }) -join ', ')"
+          "TACHES : $(@(Get-ScheduledTask -TaskName 'Ubisoft*' -ErrorAction SilentlyContinue).Count)"
+          '--- 2e passage'; powershell.exe -ExecutionPolicy Bypass -File diag\enlever-ubisoft.ps1 -Oui 2>&1 | Out-Host
           exit 0
