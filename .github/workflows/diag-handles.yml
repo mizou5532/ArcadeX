@@ -17,6 +17,7 @@ jobs:
           Set-Content -Encoding UTF8 "$s\steamapps\appmanifest_1.acf" "`"AppState`"`n{`n`"name`" `"Jeu d'essai`"`n`"SizeOnDisk`" `"64424509440`"`n`"LastPlayed`" `"1609459200`"`n}"
           fsutil file createnew "$s\steamapps\common\Jeu\gros.pak" 1610612736 | Out-Null
           New-Item -Force 'HKCU:\Software\Valve\Steam' | Out-Null; Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/fauxsteam'
+          New-Item -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-Null
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Essai' '"C:\essai.exe" --hidden'
           powershell.exe -ExecutionPolicy Bypass -File diag\bilan-pc.ps1 2>&1 | Out-Host
           "CODE $LASTEXITCODE"
