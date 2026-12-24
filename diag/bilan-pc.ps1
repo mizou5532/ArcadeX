@@ -121,7 +121,11 @@ foreach ($d in $disques) {
   Dire "$($b.Fichiers) fichiers lus, $(Go $somme) Go trouves, $($b.Refus) endroits proteges"
   Dire 'Dossiers (Go) :'
   $gardes = $b.Dossiers.GetEnumerator() | Where-Object { $_.Key.TrimEnd('\').Length -gt 2 } | Sort-Object Value -Descending | Select-Object -First 70
-  foreach ($x in ($gardes | Sort-Object { $_.Key -replace '\\', [string][char]1 })) { $n = ($x.Key.TrimEnd('\') -split '\\').Count - 2; Dire ('{0,8:N1}  {1}{2}' -f ($x.Value / 1GB), ('  ' * $n), $(if ($n) { Split-Path $x.Key -Leaf } else { $x.Key })) }
+  # Tri strict : chaque sous-dossier reste sous son dossier (« Program Files » avant « Program Files (x86) »).
+  $sep = [string][char]1
+  $cles = [string[]]@($gardes | ForEach-Object { $_.Key.Replace('\', $sep) })
+  [Array]::Sort($cles, [StringComparer]::OrdinalIgnoreCase)
+  foreach ($c in $cles) { $k = $c.Replace($sep, '\'); $n = ($k.TrimEnd('\') -split '\\').Count - 2; Dire ('{0,8:N1}  {1}{2}' -f ($b.Dossiers[$k] / 1GB), ('  ' * $n), $(if ($n) { Split-Path $k -Leaf } else { $k })) }
   Dire 'Plus gros fichiers (Go) :'
   foreach ($x in ($b.Gros | Sort-Object Key -Descending | Select-Object -First 25)) { Dire ('{0,8:N1}  {1}' -f ($x.Key / 1GB), $x.Value) }
 }
