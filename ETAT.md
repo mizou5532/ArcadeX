@@ -2,9 +2,9 @@
 projet: ArcadeX
 statut: en cours
 avancement: 99
-derniere_etape: Fuite de handles sous Windows trouvée et corrigée (lancement au démarrage relu toutes les 3 s), version 0.3.87 prête, pas encore publiée.
-prochaine_etape: Fusionner la demande de fusion puis publier la 0.3.87 (workflow « Release »).
-mis_a_jour: 2026-12-23 19:00
+derniere_etape: Fuite de handles sous Windows trouvée et corrigée (lancement au démarrage relu toutes les 3 s), version 0.3.88 (la 0.3.87 a été sautée).
+prochaine_etape: Retour du propriétaire après essai de la 0.3.88 sur son PC : le nombre de handles doit rester stable.
+mis_a_jour: 2026-12-23 19:20
 par: Claude Code (nuage)
 liens:
   - https://github.com/mizou5532/ArcadeX/releases/tag/v0.3.86
@@ -13,7 +13,7 @@ liens:
 ---
 
 ## En cours
-- **`0.3.87`** (2026-12-23, **prête, pas publiée**) : fuite de handles corrigée (`src/main/system.ts`, `get()` en mémoire et `fresh()` pour les Réglages). Détails : `docs/JOURNAL.md`.
+- **`0.3.88`** (2026-12-23, publication lancée ; la 0.3.87 a été sautée) : fuite de handles corrigée (`src/main/system.ts`, `get()` en mémoire et `fresh()` pour les Réglages). Détails : `docs/JOURNAL.md`.
 - **`0.3.86`** (2026-12-21, **publiée** : PR 74 `783ee83` + PR 75 `5bd08e5`, release `v0.3.86`) :
   - **Fiche Boutique express** (`storeDetails(id, { quick: true })`) : affiche tout de suite le prix Steam exact pendant que les autres boutiques officielles arrivent.
   - **Vitrine H « Nuit bleue »** sur la mise en page **B** (`src/renderer/components/StoreCards.tsx`, `Store.tsx`, `StoreGame.tsx`, `styles.css`, `appearance.ts`, `Settings.tsx`) : bande bleu nuit en haut, titre simplement « Boutique », grandes jaquettes verticales 2:3 avec date de fin (« Finit … »), pastille « Plus bas », plaque de prix givrée par-dessus, offre vedette Steam, 5 palettes de Boutique au choix dans Réglages › Apparence (Bleu nuit, Améthyste, Sarcelle, Émeraude, Gris ardoise) avec aperçu en direct et contrastes WCAG AA >= 4,5:1 vérifiés sur les 9 thèmes.
