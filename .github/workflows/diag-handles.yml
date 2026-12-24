@@ -1,30 +1,26 @@
-name: Diagnostic handles (temporaire)
+name: Diagnostic (temporaire)
 on:
   push:
     branches: ['diag/**']
 permissions:
   contents: read
 jobs:
-  avant-apres:
+  bilan:
     runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { version: 'AVANT (0.3.86)', ref: main }
-          - { version: 'APRES (0.3.87)', ref: claude/fuite-handles-demarrage }
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-        with: { path: banc }
-      - uses: actions/checkout@v4
-        with: { path: appli, ref: '${{ matrix.ref }}' }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm, cache-dependency-path: appli/package-lock.json }
-      - run: npm ci && npm run build && npx electron-builder --win dir --publish never
-        shell: bash
-        working-directory: appli
-        env: { CSC_IDENTITY_AUTO_DISCOVERY: false }
-      - run: ./banc/diag/avant-apres.ps1
-        shell: powershell
-        env: { APP_DIR: '${{ github.workspace }}\appli', VERSION: '${{ matrix.version }}' }
+      - shell: powershell
+        run: |
+          $s = 'C:\FauxSteam'; New-Item -Force -ItemType Directory "$s\steamapps\common\Jeu" | Out-Null
+          Set-Content "$s\steamapps\libraryfolders.vdf" "`"libraryfolders`"`n{`n`"0`"`n{`n`"path`" `"C:\\FauxSteam`"`n}`n}"
+          Set-Content -Encoding UTF8 "$s\steamapps\appmanifest_1.acf" "`"AppState`"`n{`n`"name`" `"Jeu d'essai`"`n`"SizeOnDisk`" `"64424509440`"`n`"LastPlayed`" `"1609459200`"`n}"
+          fsutil file createnew "$s\steamapps\common\Jeu\gros.pak" 1610612736 | Out-Null
+          New-Item -Force 'HKCU:\Software\Valve\Steam' | Out-Null; Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/fauxsteam'
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' 'Essai' '"C:\essai.exe" --hidden'
+          powershell.exe -ExecutionPolicy Bypass -File diag\bilan-pc.ps1 2>&1 | Out-Host
+          "CODE $LASTEXITCODE"
+          $f = Join-Path ([Environment]::GetFolderPath('Desktop')) 'bilan-pc.txt'
+          "=====DEBUT RAPPORT ($((Get-Item $f).Length) octets, presse-papiers : $((Get-Clipboard -Raw).Length) caracteres)"
+          Get-Content -Encoding UTF8 $f
+          "=====FIN RAPPORT"
